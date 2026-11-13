@@ -19,7 +19,6 @@ export function OrdersOperationsPage() {
       </div>
       <section className="dashboard-welcome">
         <div>
-          <span className="eyebrow">Vận hành cửa hàng</span>
           <h1>Đơn hàng &amp; thanh toán</h1>
           <p>
             Chọn nghiệp vụ mua hàng, bán lẻ tại quầy, quản lý ca hoặc đổi trả hàng

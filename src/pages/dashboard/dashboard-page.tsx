@@ -99,9 +99,6 @@ export function DashboardPage() {
       {/* Banner chào mừng: Nhã nhặn, tự nhiên, chuẩn phong cách SaaS cao cấp */}
       <section className="dashboard-welcome">
         <div>
-          <span className="eyebrow">
-            {profile?.business ? "HỆ THỐNG QUẢN TRỊ BÁN LẺ & KHO FEFO" : "QUẢN TRỊ NỀN TẢNG"}
-          </span>
           <h1>Xin chào, {firstName}.</h1>
           <p>
             {profile?.business ? (
@@ -204,7 +201,6 @@ export function DashboardPage() {
         <Card className="onboarding-checklist">
           <CardHeader className="dashboard-card-header">
             <div>
-              <span className="eyebrow">QUY TRÌNH VẬN HÀNH</span>
               <CardTitle>Phân hệ nghiệp vụ cốt lõi</CardTitle>
             </div>
             <span className="progress-counter">
@@ -240,8 +236,7 @@ export function DashboardPage() {
         <Card className="access-card">
           <CardHeader className="dashboard-card-header">
             <div>
-              <span className="eyebrow">TÀI KHOẢN VẬN HÀNH</span>
-              <CardTitle>Danh tính & Quyền hạn</CardTitle>
+              <CardTitle>Danh tính &amp; Quyền hạn</CardTitle>
             </div>
             <span className="secure-badge">
               <LockKeyhole size={13} /> Bảo mật
