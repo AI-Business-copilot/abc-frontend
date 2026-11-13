@@ -68,38 +68,36 @@ export function ReturnsPage() {
         <strong>Đổi trả hàng</strong>
       </div>
 
-      <div className="returns-page-wrapper">
-        <header className="returns-header-bar">
-          <div className="returns-header-info">
-            <h1>Quản lý Đổi trả hàng</h1>
-            <p>Xử lý khách đổi trả hàng tại quầy POS, xuất trả hàng lỗi cho nhà cung cấp và đối soát công nợ.</p>
-          </div>
+      <div className="returns-workspace">
+        <header className="returns-header">
+          <h1>Đổi trả hàng</h1>
+          <p>Xử lý đổi trả hàng cho khách lẻ tại quầy và xuất trả hàng lỗi cho nhà cung cấp.</p>
         </header>
 
-        {/* Segmented Pill Tabs */}
-        <div className="returns-nav-tabs">
+        {/* Segmented Navigation */}
+        <div className="returns-nav-segment">
           <button
             type="button"
-            className={`returns-nav-tab ${activeTab === "customer" ? "active" : ""}`}
+            className={`returns-nav-item ${activeTab === "customer" ? "active" : ""}`}
             onClick={() => setActiveTab("customer")}
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
             <span>Khách đổi &amp; trả tại quầy</span>
           </button>
           <button
             type="button"
-            className={`returns-nav-tab ${activeTab === "vendor" ? "active" : ""}`}
+            className={`returns-nav-item ${activeTab === "vendor" ? "active" : ""}`}
             onClick={() => setActiveTab("vendor")}
           >
-            <Building2 size={16} />
+            <Building2 size={15} />
             <span>Xuất trả nhà cung cấp</span>
           </button>
           <button
             type="button"
-            className={`returns-nav-tab ${activeTab === "history" ? "active" : ""}`}
+            className={`returns-nav-item ${activeTab === "history" ? "active" : ""}`}
             onClick={() => setActiveTab("history")}
           >
-            <ReceiptText size={16} />
+            <ReceiptText size={15} />
             <span>Lịch sử phiếu trả</span>
           </button>
         </div>
@@ -113,7 +111,7 @@ export function ReturnsPage() {
 }
 
 // ==========================================
-// TAB 1: KHÁCH ĐỔI & TRẢ HÀNG TẠI QUẦY
+// TAB 1: KHÁCH ĐỔI & TRẢ TẠI QUẦY
 // ==========================================
 function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
   const [searchOrderCode, setSearchOrderCode] = useState("");
@@ -244,29 +242,29 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
   };
 
   return (
-    <div className="returns-layout">
-      {/* Cột trái: Tra cứu & Chọn sản phẩm */}
-      <div className="space-y-5">
-        <div className="returns-card">
-          <div className="returns-card-header">
-            <h3>
-              <Search size={18} className="text-[#0f4c3a]" />
+    <div className="returns-workbench">
+      {/* Cột trái: Tra cứu & Thao tác hàng */}
+      <div>
+        <section className="returns-section">
+          <div className="returns-section-header">
+            <h2>
+              <Search size={17} className="text-[#0f4c3a]" />
               Tra cứu hóa đơn gốc
-            </h3>
+            </h2>
             {shiftResult.data ? (
-              <span className="returns-pill success">
-                ● Ca thu ngân: {shiftResult.data.status}
+              <span className="returns-badge open">
+                ● Ca thu ngân đang mở
               </span>
             ) : (
-              <span className="returns-pill warning">
+              <span className="returns-badge warn">
                 <AlertTriangle size={13} />
                 Chưa mở ca thu ngân
               </span>
             )}
           </div>
 
-          <form className="returns-search-wrapper" onSubmit={handleLookup}>
-            <div className="returns-input-group">
+          <form className="returns-search-dock" onSubmit={handleLookup}>
+            <div className="returns-search-input-group">
               <Search size={17} />
               <input
                 type="text"
@@ -277,10 +275,10 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
             </div>
             <button
               type="submit"
-              className="returns-btn-search"
+              className="returns-search-btn"
               disabled={lookupAction.busy || !searchOrderCode.trim()}
             >
-              {lookupAction.busy ? "Đang tra cứu…" : "Tra cứu"}
+              {lookupAction.busy ? "Đang tra cứu…" : "Tra cứu đơn"}
             </button>
           </form>
 
@@ -288,57 +286,57 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
 
           {lookupData ? (
             <>
-              {/* Order Meta Banner */}
-              <div className="returns-order-banner">
-                <div className="returns-meta-item">
-                  <small>Mã đơn bán</small>
-                  <strong>{lookupData.order.orderCode}</strong>
+              {/* Order Overview Banner */}
+              <div className="returns-order-overview">
+                <div>
+                  <div className="returns-order-stat-title">Mã hóa đơn</div>
+                  <div className="returns-order-stat-value font-mono">{lookupData.order.orderCode}</div>
                 </div>
-                <div className="returns-meta-item">
-                  <small>Khách hàng</small>
-                  <strong>{lookupData.order.customer?.name || "Khách lẻ tại quầy"}</strong>
+                <div>
+                  <div className="returns-order-stat-title">Khách hàng</div>
+                  <div className="returns-order-stat-value truncate">{lookupData.order.customer?.name || "Khách lẻ tại quầy"}</div>
                 </div>
-                <div className="returns-meta-item">
-                  <small>Ngày mua</small>
-                  <strong>{date(lookupData.order.createdAt)}</strong>
+                <div>
+                  <div className="returns-order-stat-title">Ngày mua</div>
+                  <div className="returns-order-stat-value">{date(lookupData.order.createdAt)}</div>
                 </div>
-                <div className="returns-meta-item">
-                  <small>Tổng thanh toán</small>
-                  <strong className="text-[#0f4c3a]">{money(lookupData.order.totalNetAmount)}</strong>
+                <div>
+                  <div className="returns-order-stat-title">Tổng thanh toán</div>
+                  <div className="returns-order-stat-value text-[#0f4c3a]">{money(lookupData.order.totalNetAmount)}</div>
                 </div>
               </div>
 
-              <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-[14px] font-semibold text-slate-900">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-[14px] font-semibold text-slate-900 m-0">
                   Sản phẩm khách muốn trả ({returnItems.length})
-                </h4>
+                </h3>
                 <span className="text-[12px] text-slate-500">
-                  Nhập số lượng cần trả cho từng món bên dưới
+                  Nhập số lượng và xác định tình trạng sản phẩm
                 </span>
               </div>
 
-              <div className="returns-table-wrapper">
-                <table className="returns-table">
+              <div className="returns-data-table-container">
+                <table className="returns-data-table">
                   <thead>
                     <tr>
                       <th>Sản phẩm / SKU</th>
                       <th>Đã mua</th>
                       <th>Đã trả</th>
-                      <th>Còn được trả</th>
+                      <th>Được trả</th>
                       <th>Đơn giá hoàn</th>
-                      <th>SL trả</th>
-                      <th>Tình trạng hàng nhận lại</th>
+                      <th>Số lượng trả</th>
+                      <th>Tình trạng hàng nhận</th>
                     </tr>
                   </thead>
                   <tbody>
                     {returnItems.map((item, index) => (
                       <tr key={item.orderItemId}>
                         <td>
-                          <strong className="text-slate-900">{item.name}</strong>
+                          <div className="font-semibold text-slate-900">{item.name}</div>
                           <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5">
                             <span className="font-mono">{item.sku}</span>
                             {item.lotId && (
-                              <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 font-semibold border border-amber-200">
+                              <span className="returns-badge warn py-0 px-1 text-[11px]">
                                 Có Lô Date
                               </span>
                             )}
@@ -359,9 +357,10 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                           </span>
                         </td>
                         <td>
-                          <div className="returns-qty-control">
+                          <div className="returns-stepper">
                             <button
                               type="button"
+                              className="returns-stepper-btn"
                               disabled={item.returnQty <= 0}
                               onClick={() => {
                                 const next = [...returnItems];
@@ -373,6 +372,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                             </button>
                             <input
                               type="number"
+                              className="returns-stepper-input"
                               min="0"
                               max={item.maxQty}
                               value={item.returnQty || 0}
@@ -385,6 +385,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                             />
                             <button
                               type="button"
+                              className="returns-stepper-btn"
                               disabled={item.returnQty >= item.maxQty}
                               onClick={() => {
                                 const next = [...returnItems];
@@ -398,7 +399,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                         </td>
                         <td>
                           <select
-                            className="returns-condition-select"
+                            className="returns-select"
                             value={item.itemCondition}
                             onChange={(e) => {
                               const next = [...returnItems];
@@ -406,8 +407,8 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                               setReturnItems(next);
                             }}
                           >
-                            <option value="RESTOCKABLE">🟢 Hàng nguyên vẹn (Nhập kệ)</option>
-                            <option value="DAMAGED_QUARANTINE">🟠 Hàng lỗi/hỏng (Cách ly)</option>
+                            <option value="RESTOCKABLE">🟢 Nhập lại kho bán</option>
+                            <option value="DAMAGED_QUARANTINE">🟠 Cách ly hàng lỗi</option>
                           </select>
                         </td>
                       </tr>
@@ -418,32 +419,33 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
 
               {/* Toggle đổi hàng */}
               <div
-                className="returns-exchange-toggle-box"
+                className="returns-exchange-toggle"
                 onClick={() => setIsExchange(!isExchange)}
               >
-                <label onClick={(e) => e.stopPropagation()}>
+                <label className="returns-exchange-toggle-label" onClick={(e) => e.stopPropagation()}>
                   <input
                     type="checkbox"
                     className="w-4 h-4 rounded text-[#0f4c3a] focus:ring-[#0f4c3a]"
                     checked={isExchange}
                     onChange={(e) => setIsExchange(e.target.checked)}
                   />
-                  <div className="flex items-center gap-2">
-                    <ArrowLeftRight size={17} className="text-[#0f4c3a]" />
-                    <span>Khách muốn đổi sang sản phẩm khác ngay tại quầy</span>
-                  </div>
+                  <ArrowLeftRight size={16} className="text-[#0f4c3a]" />
+                  <span>Khách đổi sang sản phẩm khác ngay tại quầy</span>
                 </label>
                 <span className="text-[12px] font-medium text-slate-500">
-                  {isExchange ? "Đang bật chế độ đổi hàng" : "Nhấn để thêm hàng đổi"}
+                  {isExchange ? "Đang mở trạm chọn hàng đổi" : "Nhấn để kích hoạt"}
                 </span>
               </div>
 
-              {/* Khung chọn sản phẩm đổi */}
+              {/* Khung đổi hàng */}
               {isExchange && (
-                <div className="returns-exchange-area">
-                  <h4>Chọn sản phẩm đổi mới</h4>
-                  <div className="returns-search-wrapper mb-3">
-                    <div className="returns-input-group">
+                <div className="returns-exchange-drawer">
+                  <h3 className="text-[14px] font-semibold text-slate-900 m-0 mb-3">
+                    Chọn sản phẩm đổi mới cho khách
+                  </h3>
+
+                  <div className="returns-search-dock mb-3">
+                    <div className="returns-search-input-group">
                       <Barcode size={17} />
                       <input
                         type="text"
@@ -468,7 +470,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                     </div>
                     <button
                       type="button"
-                      className="returns-btn-search"
+                      className="returns-search-btn"
                       onClick={async () => {
                         if (!exchangeSearch.trim()) return;
                         const res = await salesApi.variants(exchangeSearch.trim());
@@ -481,13 +483,13 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                         }
                       }}
                     >
-                      <Plus size={15} /> Thêm sản phẩm
+                      <Plus size={15} /> Thêm món đổi
                     </button>
                   </div>
 
                   {exchangeItems.length > 0 ? (
-                    <div className="returns-table-wrapper">
-                      <table className="returns-table">
+                    <div className="returns-data-table-container mb-0">
+                      <table className="returns-data-table">
                         <thead>
                           <tr>
                             <th>Sản phẩm mới</th>
@@ -502,7 +504,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                           {exchangeItems.map((item, idx) => (
                             <tr key={item.variant.id}>
                               <td>
-                                <strong className="text-slate-900">{item.variant.productName}</strong>
+                                <div className="font-semibold text-slate-900">{item.variant.productName}</div>
                                 <div className="text-[11.5px] text-slate-500 font-mono mt-0.5">
                                   {item.variant.sku}
                                 </div>
@@ -514,9 +516,10 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                               </td>
                               <td>{money(item.variant.basePrice)}</td>
                               <td>
-                                <div className="returns-qty-control">
+                                <div className="returns-stepper">
                                   <button
                                     type="button"
+                                    className="returns-stepper-btn"
                                     disabled={item.quantity <= 1}
                                     onClick={() => {
                                       const next = [...exchangeItems];
@@ -528,6 +531,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                                   </button>
                                   <input
                                     type="number"
+                                    className="returns-stepper-input"
                                     min="1"
                                     value={item.quantity}
                                     onChange={(e) => {
@@ -539,6 +543,7 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
                                   />
                                   <button
                                     type="button"
+                                    className="returns-stepper-btn"
                                     onClick={() => {
                                       const next = [...exchangeItems];
                                       next[idx].quantity = item.quantity + 1;
@@ -579,101 +584,97 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
           ) : (
             <div className="py-12 text-center text-sm text-slate-500">
               <ShoppingBag size={32} className="mx-auto text-slate-300 mb-2" />
-              Nhập mã hóa đơn gốc hoặc số điện thoại khách hàng phía trên để bắt đầu đổi trả.
+              Nhập mã hóa đơn gốc hoặc số điện thoại khách hàng phía trên để bắt đầu đối soát đổi trả.
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Cột phải: Sticky Panel Cân đối thanh toán */}
+      <aside className="returns-settlement-panel">
+        <h3 className="returns-settlement-header">Tổng kết đổi trả</h3>
+
+        <div className="space-y-1 mb-4">
+          <div className="returns-settlement-row">
+            <span>Tiền hàng trả (A)</span>
+            <strong className="text-rose-600">−{money(totalRefund)}</strong>
+          </div>
+
+          {isExchange && (
+            <div className="returns-settlement-row">
+              <span>Tiền hàng đổi mới (B)</span>
+              <strong className="text-emerald-700">+{money(totalExchange)}</strong>
             </div>
           )}
         </div>
-      </div>
 
-      {/* Cột phải: Tổng kết tài chính & Xác nhận */}
-      <div className="returns-sidebar-summary">
-        <div className="returns-card">
-          <div className="returns-card-header">
-            <h3>Tổng kết đổi &amp; trả</h3>
-          </div>
-
-          <div className="space-y-1">
-            <div className="returns-financial-row">
-              <span>Tiền hàng trả (A)</span>
-              <strong className="text-rose-600">−{money(totalRefund)}</strong>
-            </div>
-
-            {isExchange && (
-              <div className="returns-financial-row">
-                <span>Tiền hàng đổi mới (B)</span>
-                <strong className="text-emerald-700">+{money(totalExchange)}</strong>
-              </div>
-            )}
-          </div>
-
-          {/* Delta card */}
-          {isExchange ? (
-            <div
-              className={`returns-delta-card ${
-                delta > 0 ? "positive" : delta < 0 ? "negative" : "neutral"
-              }`}
-            >
-              <span>Cân đối thanh toán</span>
-              <strong>
-                {delta > 0
-                  ? `Khách trả thêm: +${money(delta)}`
-                  : delta < 0
-                    ? `Hoàn lại khách: ${money(Math.abs(delta))}`
-                    : "Đổi ngang giá trị (0 đ)"}
-              </strong>
-            </div>
-          ) : (
-            <div className="returns-delta-card negative">
-              <span>Tổng số tiền hoàn lại khách</span>
-              <strong>{money(totalRefund)}</strong>
-            </div>
-          )}
-
-          <div className="mb-4 mt-3">
-            <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-              Hình thức hoàn tiền / thanh toán
-            </label>
-            <select
-              value={refundMethod}
-              onChange={(e) => setRefundMethod(e.target.value as any)}
-              className="w-full p-2.5 bg-white border border-[#d0d5dd] rounded-lg text-[13.5px] outline-none focus:border-[#0f4c3a]"
-            >
-              <option value="CASH">Tiền mặt tại quầy (CASH)</option>
-              <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (BANK_TRANSFER)</option>
-            </select>
-            <p className="text-[12px] text-slate-500 mt-1">
-              {refundMethod === "CASH"
-                ? "Ghi nhận xuất tiền mặt từ ca thu ngân hiện tại."
-                : "Hoàn tiền hoặc nhận tiền qua tài khoản ngân hàng."}
-            </p>
-          </div>
-
-          <ErrorBox error={submitAction.error} />
-
-          {successMsg && (
-            <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
-              <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="returns-action-btn"
-            disabled={submitAction.busy || !lookupData || (returnItems.filter((i) => i.returnQty > 0).length === 0)}
-            onClick={handleSubmit}
+        {/* Delta Card */}
+        {isExchange ? (
+          <div
+            className={`returns-delta-box ${
+              delta > 0 ? "due-store" : delta < 0 ? "due-customer" : "even"
+            }`}
           >
-            {submitAction.busy ? (
-              "Đang xử lý…"
-            ) : (
-              <>
-                <CheckCircle2 size={17} />
-                Xác nhận Đổi / Trả hàng
-              </>
-            )}
-          </button>
+            <span>Cân đối thanh toán</span>
+            <strong>
+              {delta > 0
+                ? `Khách trả thêm: +${money(delta)}`
+                : delta < 0
+                  ? `Hoàn lại khách: ${money(Math.abs(delta))}`
+                  : "Đổi ngang giá trị (0 đ)"}
+            </strong>
+          </div>
+        ) : (
+          <div className="returns-delta-box due-customer">
+            <span>Tổng số tiền hoàn lại khách</span>
+            <strong>{money(totalRefund)}</strong>
+          </div>
+        )}
+
+        <div className="mb-4">
+          <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+            Hình thức hoàn tiền / thanh toán
+          </label>
+          <select
+            value={refundMethod}
+            onChange={(e) => setRefundMethod(e.target.value as any)}
+            className="returns-select w-full p-2.5 text-[13.5px]"
+          >
+            <option value="CASH">Tiền mặt tại quầy (CASH)</option>
+            <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (BANK_TRANSFER)</option>
+          </select>
+          <p className="text-[12px] text-slate-500 mt-1">
+            {refundMethod === "CASH"
+              ? "Ghi nhận xuất tiền mặt từ ca thu ngân hiện tại."
+              : "Hoàn tiền hoặc nhận tiền qua tài khoản ngân hàng."}
+          </p>
         </div>
-      </div>
+
+        <ErrorBox error={submitAction.error} />
+
+        {successMsg && (
+          <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
+            <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="returns-submit-btn"
+          disabled={submitAction.busy || !lookupData || (returnItems.filter((i) => i.returnQty > 0).length === 0)}
+          onClick={handleSubmit}
+        >
+          {submitAction.busy ? (
+            "Đang xử lý…"
+          ) : (
+            <>
+              <CheckCircle2 size={17} />
+              Xác nhận Đổi / Trả hàng
+            </>
+          )}
+        </button>
+      </aside>
     </div>
   );
 }
@@ -754,19 +755,18 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
   };
 
   return (
-    <div className="returns-layout">
-      {/* Cột trái */}
-      <div className="space-y-5">
-        <div className="returns-card">
-          <div className="returns-card-header">
-            <h3>
-              <Building2 size={18} className="text-[#0f4c3a]" />
+    <div className="returns-workbench">
+      <div>
+        <section className="returns-section">
+          <div className="returns-section-header">
+            <h2>
+              <Building2 size={17} className="text-[#0f4c3a]" />
               Phiếu xuất trả hàng Nhà cung cấp
-            </h3>
+            </h2>
             {!isOwner && (
-              <span className="returns-pill warning">
+              <span className="returns-badge warn">
                 <Lock size={12} />
-                Chỉ Chủ cửa hàng (OWNER) có quyền
+                Chỉ Chủ cửa hàng có quyền
               </span>
             )}
           </div>
@@ -787,7 +787,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                 disabled={!isOwner}
                 value={selectedSupplierId}
                 onChange={(e) => setSelectedSupplierId(e.target.value)}
-                className="w-full p-2.5 bg-white border border-[#d0d5dd] rounded-lg text-[13.5px] outline-none focus:border-[#0f4c3a]"
+                className="returns-select w-full p-2.5 text-[13.5px]"
               >
                 <option value="">-- Chọn Nhà cung cấp --</option>
                 {suppliersResult.data?.map((s) => (
@@ -814,34 +814,34 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
           </div>
 
           {selectedSupplier && (
-            <div className="returns-order-banner">
-              <div className="returns-meta-item">
-                <small>Điện thoại</small>
-                <strong>{selectedSupplier.phone}</strong>
+            <div className="returns-order-overview">
+              <div>
+                <div className="returns-order-stat-title">Điện thoại</div>
+                <div className="returns-order-stat-value">{selectedSupplier.phone}</div>
               </div>
-              <div className="returns-meta-item">
-                <small>Người liên hệ</small>
-                <strong>{selectedSupplier.contactPerson || "—"}</strong>
+              <div>
+                <div className="returns-order-stat-title">Người liên hệ</div>
+                <div className="returns-order-stat-value">{selectedSupplier.contactPerson || "—"}</div>
               </div>
-              <div className="returns-meta-item">
-                <small>Công nợ hiện tại</small>
-                <strong className="text-amber-700">{money(selectedSupplier.debtAmount)}</strong>
+              <div>
+                <div className="returns-order-stat-title">Công nợ hiện tại</div>
+                <div className="returns-order-stat-value text-amber-700">{money(selectedSupplier.debtAmount)}</div>
               </div>
-              <div className="returns-meta-item">
-                <small>Mã nhà cung cấp</small>
-                <strong className="font-mono text-slate-700">{selectedSupplier.id.slice(0, 8)}</strong>
+              <div>
+                <div className="returns-order-stat-title">Mã đối tác</div>
+                <div className="returns-order-stat-value font-mono text-slate-600">{selectedSupplier.id.slice(0, 8)}</div>
               </div>
             </div>
           )}
 
-          <div className="mb-3 flex items-center justify-between">
-            <h4 className="text-[14px] font-semibold text-slate-900">
+          <div className="mb-2">
+            <h3 className="text-[14px] font-semibold text-slate-900 m-0">
               Chọn mặt hàng xuất trả
-            </h4>
+            </h3>
           </div>
 
-          <div className="returns-search-wrapper mb-4">
-            <div className="returns-input-group">
+          <div className="returns-search-dock mb-4">
+            <div className="returns-search-input-group">
               <Search size={17} />
               <input
                 type="text"
@@ -859,7 +859,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
             </div>
             <button
               type="button"
-              className="returns-btn-search"
+              className="returns-search-btn"
               disabled={!isOwner || !searchVariant.trim()}
               onClick={handleAddVariant}
             >
@@ -868,8 +868,8 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
           </div>
 
           {items.length > 0 ? (
-            <div className="returns-table-wrapper">
-              <table className="returns-table">
+            <div className="returns-data-table-container">
+              <table className="returns-data-table">
                 <thead>
                   <tr>
                     <th>Sản phẩm</th>
@@ -884,7 +884,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                   {items.map((item, idx) => (
                     <tr key={item.variant.id}>
                       <td>
-                        <strong className="text-slate-900">{item.variant.productName}</strong>
+                        <div className="font-semibold text-slate-900">{item.variant.productName}</div>
                         <div className="text-[11.5px] text-slate-500 font-mono mt-0.5">
                           {item.variant.sku} · Tồn bán: {item.variant.onHand}
                         </div>
@@ -898,16 +898,17 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                             next[idx].source = e.target.value as any;
                             setItems(next);
                           }}
-                          className="returns-condition-select"
+                          className="returns-select"
                         >
                           <option value="SELLABLE">🟢 Tồn bán được</option>
                           <option value="DAMAGED_STOCK">🟠 Hàng hỏng cách ly</option>
                         </select>
                       </td>
                       <td>
-                        <div className="returns-qty-control">
+                        <div className="returns-stepper">
                           <button
                             type="button"
+                            className="returns-stepper-btn"
                             disabled={!isOwner || item.returnQty <= 1}
                             onClick={() => {
                               const next = [...items];
@@ -919,6 +920,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                           </button>
                           <input
                             type="number"
+                            className="returns-stepper-input"
                             min="1"
                             disabled={!isOwner}
                             value={item.returnQty}
@@ -931,6 +933,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                           />
                           <button
                             type="button"
+                            className="returns-stepper-btn"
                             disabled={!isOwner}
                             onClick={() => {
                               const next = [...items];
@@ -982,71 +985,67 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
               Chưa có sản phẩm nào được chọn. Nhập SKU vào ô trên để thêm hàng xuất trả.
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       {/* Cột phải */}
-      <div className="returns-sidebar-summary">
-        <div className="returns-card">
-          <div className="returns-card-header">
-            <h3>Tổng kết xuất trả NCC</h3>
+      <aside className="returns-settlement-panel">
+        <h3 className="returns-settlement-header">Tổng kết xuất trả NCC</h3>
+
+        <div className="space-y-1 mb-4">
+          <div className="returns-settlement-row">
+            <span>Số SKU xuất trả</span>
+            <strong>{items.length} SKU</strong>
           </div>
-
-          <div className="space-y-1 mb-4">
-            <div className="returns-financial-row">
-              <span>Số lượng SKU xuất trả</span>
-              <strong>{items.length} SKU</strong>
-            </div>
-            <div className="returns-financial-row">
-              <span>Tổng số lượng sản phẩm</span>
-              <strong>{items.reduce((s, i) => s + i.returnQty, 0)} cái</strong>
-            </div>
+          <div className="returns-settlement-row">
+            <span>Tổng số lượng xuất</span>
+            <strong>{items.reduce((s, i) => s + i.returnQty, 0)} sản phẩm</strong>
           </div>
-
-          <div className="returns-delta-card negative">
-            <span>Tổng giá trị hàng xuất trả</span>
-            <strong>{money(totalReturnValue)}</strong>
-          </div>
-
-          {selectedSupplier && (
-            <div className="p-3.5 mb-4 rounded-lg bg-slate-50 border border-slate-200 text-[13px] space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Công nợ hiện tại:</span>
-                <strong>{money(selectedSupplier.debtAmount)}</strong>
-              </div>
-              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-emerald-800">
-                <span>Công nợ sau cấn trừ:</span>
-                <span>{money(Math.max(0, selectedSupplier.debtAmount - totalReturnValue))}</span>
-              </div>
-            </div>
-          )}
-
-          <ErrorBox error={submitAction.error} />
-
-          {successMsg && (
-            <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
-              <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="returns-action-btn"
-            disabled={!isOwner || submitAction.busy || items.length === 0}
-            onClick={handleSubmit}
-          >
-            {submitAction.busy ? (
-              "Đang xử lý…"
-            ) : (
-              <>
-                <CheckCircle2 size={17} />
-                Xác nhận Xuất trả NCC
-              </>
-            )}
-          </button>
         </div>
-      </div>
+
+        <div className="returns-delta-box due-customer">
+          <span>Tổng giá trị hàng xuất trả</span>
+          <strong>{money(totalReturnValue)}</strong>
+        </div>
+
+        {selectedSupplier && (
+          <div className="p-3.5 mb-4 rounded-lg bg-slate-50 border border-slate-200 text-[13px] space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Công nợ hiện tại:</span>
+              <strong>{money(selectedSupplier.debtAmount)}</strong>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-emerald-800">
+              <span>Công nợ sau cấn trừ:</span>
+              <span>{money(Math.max(0, selectedSupplier.debtAmount - totalReturnValue))}</span>
+            </div>
+          </div>
+        )}
+
+        <ErrorBox error={submitAction.error} />
+
+        {successMsg && (
+          <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
+            <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="returns-submit-btn"
+          disabled={!isOwner || submitAction.busy || items.length === 0}
+          onClick={handleSubmit}
+        >
+          {submitAction.busy ? (
+            "Đang xử lý…"
+          ) : (
+            <>
+              <CheckCircle2 size={17} />
+              Xác nhận Xuất trả NCC
+            </>
+          )}
+        </button>
+      </aside>
     </div>
   );
 }
@@ -1079,36 +1078,36 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
     [];
 
   return (
-    <div className="returns-card">
+    <section className="returns-section">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         {/* Sub-tab pills */}
-        <div className="returns-nav-tabs mb-0">
+        <div className="returns-nav-segment mb-0">
           <button
             type="button"
-            className={`returns-nav-tab ${subTab === "customer" ? "active" : ""}`}
+            className={`returns-nav-item ${subTab === "customer" ? "active" : ""}`}
             onClick={() => {
               setSubTab("customer");
               setPage(1);
             }}
           >
-            <RotateCcw size={15} />
+            <RotateCcw size={14} />
             Phiếu Khách trả
           </button>
           <button
             type="button"
-            className={`returns-nav-tab ${subTab === "vendor" ? "active" : ""}`}
+            className={`returns-nav-item ${subTab === "vendor" ? "active" : ""}`}
             onClick={() => {
               setSubTab("vendor");
               setPage(1);
             }}
           >
-            <Building2 size={15} />
+            <Building2 size={14} />
             Phiếu Trả Nhà cung cấp
           </button>
         </div>
 
-        <div className="returns-search-wrapper mb-0 sm:w-72">
-          <div className="returns-input-group">
+        <div className="returns-search-dock mb-0 sm:w-72">
+          <div className="returns-search-input-group">
             <Search size={16} />
             <input
               type="text"
@@ -1125,8 +1124,8 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
           <Empty>Đang tải danh sách phiếu trả của khách…</Empty>
         ) : (
           <>
-            <div className="returns-table-wrapper">
-              <table className="returns-table">
+            <div className="returns-data-table-container">
+              <table className="returns-data-table">
                 <thead>
                   <tr>
                     <th>Mã phiếu trả</th>
@@ -1166,7 +1165,7 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
                         </strong>
                       </td>
                       <td>
-                        <span className="returns-pill success">{r.status}</span>
+                        <span className="returns-badge open">{r.status}</span>
                       </td>
                     </tr>
                   ))}
@@ -1186,8 +1185,8 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
         <Empty>Đang tải danh sách phiếu xuất trả NCC…</Empty>
       ) : (
         <>
-          <div className="returns-table-wrapper">
-            <table className="returns-table">
+          <div className="returns-data-table-container">
+            <table className="returns-data-table">
               <thead>
                 <tr>
                   <th>Mã phiếu xuất</th>
@@ -1215,7 +1214,7 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
                       </td>
                     )}
                     <td>
-                      <span className="returns-pill success">{r.status}</span>
+                      <span className="returns-badge open">{r.status}</span>
                     </td>
                   </tr>
                 ))}
@@ -1231,6 +1230,6 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }
