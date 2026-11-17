@@ -19,10 +19,12 @@ import {
   Tag,
   Truck,
   UsersRound,
+  Menu,
+  X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
@@ -96,6 +98,12 @@ function initials(value: string) {
 export function AppLayout({ children }: { children?: ReactNode }) {
   const { profile, logout } = useAuth();
   const { can, isSystemAdmin } = usePermissions();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
   const platformItems: NavigationItem[] = [
     { to: "/app/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/app/admin/businesses", label: "Doanh nghiệp", icon: BriefcaseBusiness, permission: "platform.businesses.manage" },
@@ -125,8 +133,26 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   return (
     <div className="app-frame">
-      <aside className="app-sidebar">
-        <div className="sidebar-brand"><Brand /><span className="sidebar-collapse"><Command size={14} /></span></div>
+      {mobileMenuOpen && (
+        <div
+          className="app-sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`app-sidebar${mobileMenuOpen ? " mobile-open" : ""}`}>
+        <div className="sidebar-brand">
+          <Brand />
+          <button
+            type="button"
+            className="sidebar-mobile-close"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Đóng menu"
+          >
+            <X size={18} />
+          </button>
+          <span className="sidebar-collapse"><Command size={14} /></span>
+        </div>
         <div className="branch-select">
           <span className="side-caption">{isSystemAdmin ? "Không gian quản trị" : "Cửa hàng đang chọn"}</span>
           <div className="branch-chip">
@@ -178,7 +204,17 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </aside>
       <div className="app-main">
         <header className="app-topbar">
-          <div className="topbar-context"><span className="context-dot" />{isSystemAdmin ? "Quản trị nền tảng" : profile?.business?.name || "Không gian quản trị"}</div>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="topbar-mobile-menu"
+              aria-label="Mở thanh điều hướng"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu size={19} />
+            </button>
+            <div className="topbar-context"><span className="context-dot" />{isSystemAdmin ? "Quản trị nền tảng" : profile?.business?.name || "Không gian quản trị"}</div>
+          </div>
           <div className="topbar-right">
             <span className="topbar-date">{new Intl.DateTimeFormat("vi-VN", { dateStyle: "full" }).format(new Date())}</span>
             <span className="topbar-divider" />

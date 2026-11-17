@@ -835,6 +835,7 @@
     padding-left: 20px;
   }
   .sales-stats {
+    grid-template-columns: 1fr;
     gap: 10px;
   }
   .sales-stat {
