@@ -24,7 +24,7 @@ const permissionLabels: Record<string, string> = {
   "orders.read": "Xem đơn bán hàng và chi tiết đơn",
   "orders.create": "Tạo đơn bán hàng",
   "promotions.manage": "Quản lý chương trình khuyến mãi",
-  "business_data.manage": "Tổng hợp dữ liệu kinh doanh và nhập báo cáo kênh bán",
+  "business_data.manage": "Tổng hợp dữ liệu kinh doanh POS và nhập báo cáo Shopee (chức năng phụ)",
   "cash.shift.read": "Xem ca tiền mặt, giao dịch và bàn giao",
   "cash.shift.manage": "Mở, đóng ca và ghi nhận thu chi tiền mặt",
   "cash.shift.reconcile": "Xem số dư tiền dự kiến và chênh lệch tiền mặt",
@@ -33,6 +33,7 @@ const permissionLabels: Record<string, string> = {
   "vendor_returns.create": "Tạo phiếu trả hàng cho nhà cung cấp",
   "finance.read": "Xem thông tin tài chính và giá vốn",
   "analytics.read": "Xem dữ liệu kinh doanh và báo cáo phân tích",
+  "ai_insights.manage": "Chạy phân tích và cấu hình ngưỡng cảnh báo tồn kho",
   "copilot.use": "Sử dụng trợ lý phân tích và tư vấn kinh doanh",
   "platform.users.manage": "Quản lý tài khoản người dùng",
   "platform.businesses.manage": "Quản lý doanh nghiệp",
@@ -67,7 +68,7 @@ const permissionDescriptions: Record<string, string> = {
   "orders.read": "Tra cứu đơn bán hàng và thông tin chi tiết.",
   "orders.create": "Lập đơn bán hàng mới.",
   "promotions.manage": "Tạo, chỉnh sửa, kích hoạt và tạm dừng các chương trình khuyến mãi của cửa hàng.",
-  "business_data.manage": "Chạy tổng hợp dữ liệu bán hàng POS và nhập báo cáo tài chính từ các kênh trực tuyến. Để xem dữ liệu tài chính hoặc nhập báo cáo cần thêm quyền xem tài chính.",
+  "business_data.manage": "Chạy tổng hợp dữ liệu bán hàng POS. Ngoài ra cho phép nhập báo cáo doanh thu Shopee, là chức năng bổ sung chỉ phục vụ xem tài chính, không đồng bộ đơn hàng hay tồn kho. Để xem dữ liệu tài chính hoặc nhập báo cáo cần thêm quyền xem tài chính.",
   "cash.shift.read": "Tra cứu ca làm, các khoản thu chi và yêu cầu bàn giao.",
   "cash.shift.manage": "Thực hiện thao tác mở ca, đóng ca và ghi nhận thu chi.",
   "cash.shift.reconcile": "Xem số tiền hệ thống dự tính và khoản chênh lệch khi đối soát.",
@@ -76,6 +77,7 @@ const permissionDescriptions: Record<string, string> = {
   "vendor_returns.create": "Lập phiếu trả hàng hoặc hàng lỗi gửi lại nhà cung cấp.",
   "finance.read": "Truy cập các thông tin tài chính nhạy cảm, gồm cả giá vốn.",
   "analytics.read": "Xem dữ liệu kinh doanh đã tổng hợp và các báo cáo phân tích. Một số dữ liệu tài chính cần thêm quyền xem tài chính.",
+  "ai_insights.manage": "Chạy phân tích cảnh báo tồn kho, đổi ngưỡng cảnh báo, ghi nhận hoặc bỏ qua cảnh báo. Xem cảnh báo chỉ cần quyền xem báo cáo phân tích.",
   "copilot.use": "Sử dụng các công cụ phân tích và gợi ý của trợ lý kinh doanh.",
 };
 

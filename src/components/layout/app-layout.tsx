@@ -7,15 +7,18 @@ import {
   CircleHelp,
   Command,
   CreditCard,
+  FileSpreadsheet,
   LayoutDashboard,
   KeyRound,
   LogOut,
   Wallet,
   PackageSearch,
+  PackagePlus,
   RotateCcw,
   Settings2,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Tag,
   Truck,
   UsersRound,
@@ -27,6 +30,7 @@ import type { LucideIcon } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { Brand } from "@/components/layout/brand";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -76,6 +80,25 @@ const navigation: NavigationGroup[] = [
     ],
   },
   {
+    label: "BÁO CÁO BỔ SUNG",
+    items: [
+      {
+        to: "/online-reports/shopee",
+        label: "Báo cáo Shopee",
+        icon: FileSpreadsheet,
+        permissionGroups: [["business_data.manage", "finance.read"], ["analytics.read", "finance.read"]],
+      },
+    ],
+  },
+  {
+    label: "TRỢ LÝ KINH DOANH",
+    items: [
+      { to: "/app/insights", label: "Cảnh báo tồn kho", icon: Sparkles, permission: "analytics.read" },
+      { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
+      { to: "/app/forecast", label: "Dự báo hàng hóa", icon: PackageSearch, disabled: true },
+    ],
+  },
+  {
     label: "Doanh nghiệp & Đội ngũ",
     items: [
       { to: "/app/business", label: "Hồ sơ doanh nghiệp", icon: BriefcaseBusiness, permission: "business.read" },
@@ -95,7 +118,7 @@ function initials(value: string) {
     .join("");
 }
 
-export function AppLayout({ children }: { children?: ReactNode }) {
+export function AppLayout({ children, contentClassName }: { children?: ReactNode; contentClassName?: string }) {
   const { profile, logout } = useAuth();
   const { can, isSystemAdmin } = usePermissions();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -216,13 +239,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             <div className="topbar-context"><span className="context-dot" />{isSystemAdmin ? "Quản trị nền tảng" : profile?.business?.name || "Không gian quản trị"}</div>
           </div>
           <div className="topbar-right">
+            <NotificationBell />
             <span className="topbar-date">{new Intl.DateTimeFormat("vi-VN", { dateStyle: "full" }).format(new Date())}</span>
             <span className="topbar-divider" />
             <div className="topbar-account"><span className="avatar small">{initials(displayName)}</span><span><strong>{displayName}</strong><small>{roleLabel}</small></span></div>
             <Button asChild className="topbar-logout" size="sm" variant="ghost"><Link to="/app/security"><Settings2 size={15} /> Tài khoản</Link></Button>
           </div>
         </header>
-        <main className="app-content">{children ?? <Outlet />}</main>
+        <main className={`app-content${contentClassName ? ` ${contentClassName}` : ""}`}>{children ?? <Outlet />}</main>
         <footer className="app-footer"><span>© 2026 ABC Copilot</span><span>Thông tin được hiển thị theo vai trò của bạn</span><span><ShieldCheck size={13} /> Kết nối an toàn</span></footer>
       </div>
     </div>
