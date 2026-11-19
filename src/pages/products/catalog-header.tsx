@@ -88,16 +88,16 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
       <div className="h-16 px-4 sm:px-6 flex items-center gap-3 sm:gap-6">
         <Link className="flex items-center gap-2.5 shrink-0" to={(mode === "purchases" || mode === "sales") ? "/app/orders" : "/products"}>
           <div className="w-9 h-9 rounded-lg bg-[#0f4c3a] grid place-items-center text-white border border-[#0a3528]/20 shadow-xs">
-            <Icon name="auto_awesome" className="text-[19px]" />
+            <Icon name="storefront" className="text-[19px]" />
           </div>
           <div className="leading-tight">
             <div className="flex items-baseline gap-2">
-              <span className="text-[15.5px] font-bold tracking-tight text-slate-900">ABC Retail</span>
+              <span className="text-[15.5px] font-semibold tracking-tight text-slate-900">ABC Retail</span>
               <span className="text-[11px] font-medium text-[#0f4c3a] bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded">
                 ERP
               </span>
             </div>
-            <div className="hidden sm:block text-[11.5px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý Đơn hàng & Thanh toán" : "Quản lý Kho & Danh mục"}</div>
+            <div className="hidden sm:block text-[11.5px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
           </div>
         </Link>
 
@@ -110,7 +110,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
               onChange={(event) => onKeywordChange(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Enter") onSearch?.(); }}
               aria-label={mode === "sales" ? "Tra cứu đơn bán hoặc khách hàng" : mode === "purchases" ? "Tra cứu chứng từ hoặc nhà cung cấp" : "Tra cứu hàng hóa"}
-              placeholder={mode === "sales" ? "Tìm sản phẩm, đơn bán hoặc khách hàng… Nhấn Enter để tìm" : mode === "purchases" ? "Tìm mã chứng từ, nhà cung cấp, SKU… Nhấn Enter để tìm" : "Tra cứu nhanh SKU, mã vạch, tên hàng hóa, danh mục..."}
+              placeholder={mode === "sales" ? "Tìm sản phẩm, đơn bán hoặc khách hàng" : mode === "purchases" ? "Tìm mã chứng từ, nhà cung cấp, SKU" : "Tra cứu SKU, mã vạch, tên hàng hóa, danh mục"}
               className="flex-1 bg-transparent outline-none text-[13px] text-[#101828] placeholder:text-[#98a2b3]"
             />
           </div>

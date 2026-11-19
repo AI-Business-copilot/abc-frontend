@@ -18,7 +18,6 @@ import {
   Settings2,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Tag,
   Truck,
   UsersRound,
@@ -80,7 +79,7 @@ const navigation: NavigationGroup[] = [
     ],
   },
   {
-    label: "BÁO CÁO BỔ SUNG",
+    label: "Báo cáo bổ sung",
     items: [
       {
         to: "/online-reports/shopee",
@@ -91,9 +90,9 @@ const navigation: NavigationGroup[] = [
     ],
   },
   {
-    label: "TRỢ LÝ KINH DOANH",
+    label: "Trợ lý kho & kinh doanh",
     items: [
-      { to: "/app/insights", label: "Cảnh báo tồn kho", icon: Sparkles, permission: "analytics.read" },
+      { to: "/app/insights", label: "Cảnh báo tồn kho", icon: Activity, permission: "analytics.read" },
       { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
       { to: "/app/forecast", label: "Dự báo hàng hóa", icon: PackageSearch, disabled: true },
     ],
