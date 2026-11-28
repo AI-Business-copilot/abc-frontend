@@ -658,7 +658,6 @@ body { font-size: 15px; }
 .nav-group .side-caption { margin-bottom: 8px; }
 .side-link { min-height: 40px; gap: 11px; font-size: 13px; }
 .side-link>svg { width: 18px; height: 18px; }
-.coming-soon { font-size: 10px; }
 .support-link { height: 38px; font-size: 12px; }
 .avatar { width: 36px; height: 36px; font-size: 13px; }
 .avatar.small { width: 32px; height: 32px; font-size: 12px; }

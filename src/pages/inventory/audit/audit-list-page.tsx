@@ -4,8 +4,11 @@ import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Alert } from '../../../components/ui/alert';
 import { PermissionGate } from '../../../components/common/permission-gate';
+import { useAlert, useConfirm } from '../../../components/common/confirm-provider';
 import { AuditStatusBadge } from './components/audit-status-badge';
 import { useAudits } from './hooks/use-audits';
+import { useAuditActions } from './hooks/use-audit-actions';
+import { usePermissions } from '../../../hooks/use-permissions';
 import { CatalogHeader } from '../../products/catalog-header';
 import type { AuditScopeType, AuditStatus } from '../../../types/audit';
 
@@ -13,13 +16,17 @@ export function AuditListPage() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<AuditStatus | undefined>(undefined);
+  const { can } = usePermissions();
+  const { deleteAudit } = useAuditActions();
+  const confirm = useConfirm();
+  const showAlert = useAlert();
   const SCOPE_LABELS: Record<AuditScopeType, string> = {
     FULL_STORE: 'Toàn cửa hàng',
     CATEGORY: 'Theo danh mục',
     SHELF: 'Theo kệ',
   };
 
-  const { audits, total, page, totalPages, loading, error, goToPage, updateFilter } = useAudits({
+  const { audits, total, page, totalPages, loading, error, goToPage, updateFilter, refetch } = useAudits({
     status: statusFilter,
   });
 
@@ -30,6 +37,36 @@ export function AuditListPage() {
 
   const handleViewAudit = (auditId: string) => {
     navigate(`/inventory/audit/${auditId}`);
+  };
+
+  /**
+   * Owner: a draft can be deleted. The list is reloaded so the row disappears.
+   *
+   * The failure is kept aside while the confirm modal is still open, so the error modal only
+   * opens once that one is closed.
+   */
+  const handleDelete = async (auditId: string, auditCode: string) => {
+    let failure: string | null = null;
+    await confirm({
+      title: "Xoá đợt kiểm kê",
+      message: `Xoá đợt kiểm kê ${auditCode}? Toàn bộ dòng đã giao sẽ bị xoá.`,
+      confirmLabel: "Xoá",
+      variant: "destructive",
+      onConfirm: async () => {
+        try {
+          await deleteAudit(auditId);
+          await refetch();
+        } catch (err) {
+          failure = err instanceof Error ? err.message : 'Không xoá được đợt kiểm kê.';
+        }
+      },
+    });
+    if (failure) {
+      await showAlert({
+        title: "Không xoá được đợt kiểm kê",
+        message: failure,
+      });
+    }
   };
 
   // The backend has no text search, so the header box narrows the loaded page.
@@ -68,6 +105,12 @@ export function AuditListPage() {
           Tất cả ({total})
         </Button>
         <Button
+          variant={statusFilter === 'DRAFT' ? 'default' : 'outline'}
+          onClick={() => handleStatusChange('DRAFT')}
+        >
+          Nháp
+        </Button>
+        <Button
           variant={statusFilter === 'IN_PROGRESS' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('IN_PROGRESS')}
         >
@@ -84,6 +127,12 @@ export function AuditListPage() {
           onClick={() => handleStatusChange('DONE')}
         >
           Hoàn thành
+        </Button>
+        <Button
+          variant={statusFilter === 'CANCELLED' ? 'default' : 'outline'}
+          onClick={() => handleStatusChange('CANCELLED')}
+        >
+          Đã hủy
         </Button>
       </div>
 
@@ -109,14 +158,40 @@ export function AuditListPage() {
                   </div>
                   <div className="text-sm text-gray-600 space-x-3">
                     <span>Phạm vi: {SCOPE_LABELS[audit.scopeType]}</span>
+                    {audit.categoryName && (
+                      <>
+                        <span>•</span>
+                        <span>Danh mục: {audit.categoryName}</span>
+                      </>
+                    )}
+                    {audit.shelfLabel && (
+                      <>
+                        <span>•</span>
+                        <span>{audit.shelfLabel}</span>
+                      </>
+                    )}
                     <span>•</span>
                     <span>Số dòng: {audit.itemCount}</span>
                     <span>•</span>
-                    <span>Bắt đầu: {new Date(audit.countStartAt).toLocaleDateString('vi-VN')}</span>
+                    <span>
+                      Bắt đầu:{' '}
+                      {audit.countStartAt
+                        ? new Date(audit.countStartAt).toLocaleDateString('vi-VN')
+                        : 'Chưa bắt đầu'}
+                    </span>
                   </div>
                 </div>
                 <div className="flex gap-2">
 
+                  {audit.status === 'DRAFT' && can('inventory.audit.create') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleDelete(audit.id, audit.auditCode)}
+                    >
+                      Xoá
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"

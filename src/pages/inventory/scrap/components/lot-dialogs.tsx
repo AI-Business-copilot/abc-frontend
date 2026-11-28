@@ -7,11 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import {
   ALLOWED_SCRAP_IMAGE_TYPES,
-  MAX_SCRAP_IMAGES,
+    MAX_SCRAP_IMAGES,
   MAX_SCRAP_IMAGE_BYTES,
+  scrapOrderBlocksNew,
   scrapStatusText,
+  type DisposalMethod,
   type ExpiringLot,
+  type ScrapCauseCode,
 } from "@/types/scrap";
+import { DisposalFields, validateDisposalFields } from "./disposal-fields";
 import { Modal } from "./scrap-ui";
 
 export function lotStock(lot: ExpiringLot) {
@@ -108,14 +112,18 @@ export function CreateScrapDialog({
 }) {
   const max = lot.quarantineQty ?? lotStock(lot);
   const [quantity, setQuantity] = useState(String(max));
-  const [reason, setReason] = useState("");
+  const [causeCode, setCauseCode] = useState<ScrapCauseCode | "">("");
+  const [disposalMethod, setDisposalMethod] = useState<DisposalMethod | "">("");
+  const [disposalLocation, setDisposalLocation] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // A lot can only have one scrap order, so a lot that already has one cannot get another.
+  // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
+  // stays quarantined and any staff member can file a fresh order.
   const existingOrder = lot.scrapOrder;
+  const existingBlocksNew = scrapOrderBlocksNew(lot);
 
   const addFiles = (list: FileList | null) => {
     const chosen = list ? Array.from(list) : [];
@@ -141,10 +149,10 @@ export function CreateScrapDialog({
   };
 
   const submit = async () => {
-    if (existingOrder) {
+    if (existingBlocksNew) {
       setError(
-        `Lô này đã có phiếu hủy ${existingOrder.scrapCode} (${scrapStatusText(existingOrder.status)}). ` +
-          "Mỗi lô chỉ được có một phiếu hủy.",
+        `Lô này đã có phiếu hủy ${existingOrder?.scrapCode} đang chờ duyệt. ` +
+          "Hãy chờ chủ cửa hàng xử lý phiếu đó trước khi tạo phiếu mới.",
       );
       return;
     }
@@ -153,8 +161,9 @@ export function CreateScrapDialog({
       setError(`Số lượng phải là số nguyên từ 1 đến ${max}.`);
       return;
     }
-    if (!reason.trim()) {
-      setError("Vui lòng nhập lý do hủy hàng.");
+    const disposal = validateDisposalFields(causeCode, disposalMethod, disposalLocation);
+    if (!disposal.ok) {
+      setError(disposal.error);
       return;
     }
     if (files.length === 0) {
@@ -167,7 +176,9 @@ export function CreateScrapDialog({
       const order = await scrapApi.createScrapOrder({
         lotItemId: lot.id,
         scrapQty: qty,
-        scrapReason: reason.trim(),
+        causeCode: disposal.causeCode,
+        disposalMethod: disposal.disposalMethod,
+        disposalLocation: disposal.disposalLocation,
         images: files,
       });
       onCreated(order.id);
@@ -182,10 +193,16 @@ export function CreateScrapDialog({
       <p className="mb-4 text-sm text-slate-600">
         {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
       </p>
-      {existingOrder && (
+      {existingOrder && existingBlocksNew && (
         <Alert className="mb-3" variant="destructive">
-          Lô này đã có phiếu hủy {existingOrder.scrapCode} ({scrapStatusText(existingOrder.status)}). Mỗi
-          lô chỉ được có một phiếu hủy, nên không thể tạo phiếu mới.
+          Lô này đã có phiếu hủy {existingOrder.scrapCode} ({scrapStatusText(existingOrder.status)}) đang chờ
+          duyệt, nên chưa thể tạo phiếu mới.
+        </Alert>
+      )}
+      {existingOrder && !existingBlocksNew && (
+        <Alert className="mb-3">
+          Phiếu hủy trước {existingOrder.scrapCode} đã bị xử lý ({scrapStatusText(existingOrder.status)}). Lô
+          hàng vẫn đang được cách ly, và bạn có thể tạo một phiếu hủy mới.
         </Alert>
       )}
       {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
@@ -202,16 +219,14 @@ export function CreateScrapDialog({
         type="number"
         value={quantity}
       />
-      <label className="mb-1 mt-3 block text-sm font-medium text-slate-700" htmlFor="scrap-reason">
-        Lý do hủy
-      </label>
-      <Input
+      <DisposalFields
+        causeCode={causeCode}
         disabled={submitting}
-        id="scrap-reason"
-        maxLength={255}
-        onChange={(event) => setReason(event.target.value)}
-        placeholder="Ví dụ: hết hạn sử dụng, bao bì hư hỏng"
-        value={reason}
+        disposalLocation={disposalLocation}
+        disposalMethod={disposalMethod}
+        onCauseCodeChange={setCauseCode}
+        onDisposalLocationChange={setDisposalLocation}
+        onDisposalMethodChange={setDisposalMethod}
       />
 
       <div className="mt-3">
