@@ -225,6 +225,41 @@ export interface VariantLot {
   scrapOrder?: { id: string; scrapCode: string; status: string } | null;
   /** The lot was already scrapped, so it has no stock left to count. */
   isScrapped?: boolean;
+  /** The lot is in quarantine, so it must not be counted as usable stock. */
+  isQuarantined?: boolean;
+  /** The status the lot carries in the database, e.g. HEALTHY, QUARANTINED, SCRAPPED. */
+  status?: string | null;
+}
+
+/**
+ * The lot item a scanned label points at, as returned by
+ * GET /inventory/lot-items/barcode/:barcode.
+ *
+ * One scan fills a whole audit row: the product, the SKU and the lot.
+ */
+export interface ScannedLotItem {
+  /** The lot item id, which is what an audit row points at. */
+  lotItemId: string;
+  barcode?: string | null;
+  lotId: string;
+  lotNumber: string;
+  variantId: string;
+  sku: string;
+  variantBarcode: string;
+  attributeText: string;
+  productId: string;
+  productName: string;
+  productImageUrl?: string | null;
+  hasLotTracking: boolean;
+  manufacturingDate?: string | Date | null;
+  expirationDate?: string | Date | null;
+  onHand: number;
+  dbStatus: string;
+  effectiveStatus: string;
+  isScrapped: boolean;
+  isQuarantined: boolean;
+  /** True when a scrap order still blocks the lot from being counted. */
+  hasOpenScrapOrder: boolean;
 }
 
 /** A product (template) the owner picks first in the row editor. */

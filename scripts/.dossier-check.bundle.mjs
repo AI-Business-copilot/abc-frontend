@@ -1506,13 +1506,17 @@ function lotStatusText(status) {
   if (!status || status === "UNRECORDED") return "Ch\u01B0a ghi nh\u1EADn";
   return lotStatusLabel[status] ?? status;
 }
+function disposalMethodText(method) {
+  if (!method) return "Ch\u01B0a ghi nh\u1EADn";
+  return disposalMethodLabel[method] ?? method;
+}
 var lotStatusLabel, MAX_SCRAP_IMAGE_BYTES, scrapCauseCodeLabel, disposalMethodLabel;
 var init_scrap = __esm({
   "src/types/scrap.ts"() {
     lotStatusLabel = {
       HEALTHY: "B\xECnh th\u01B0\u1EDDng",
       WARNING: "S\u1EAFp h\u1EBFt h\u1EA1n",
-      UNUSABLE: "Kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c",
+      UNUSABLE: "\u0110\xE3 h\u1EBFt h\u1EA1n",
       QUARANTINED: "\u0110ang c\xE1ch ly",
       SCRAPPED: "\u0110\xE3 h\u1EE7y"
     };
@@ -1525,8 +1529,10 @@ var init_scrap = __esm({
     };
     disposalMethodLabel = {
       INCINERATION: "\u0110\u1ED1t ch\xE1y",
-      BURIAL: "Ch\xF4n l\u1EADp",
-      CHEMICAL: "H\xF3a ch\u1EA5t",
+      BURIAL: "Ch\xF4n l\u1EA5p",
+      LANDFILL: "V\u1EE9t r\xE1c (ch\xF4n l\u1EA5p r\xE1c)",
+      MECHANICAL: "Bi\u1EC7n ph\xE1p c\u01A1 h\u1ECDc",
+      CHEMICAL: "S\u1EED d\u1EE5ng h\xF3a ch\u1EA5t",
       CONTRACTOR: "Thu\xEA \u0111\u01A1n v\u1ECB ti\xEAu h\u1EE7y"
     };
   }
@@ -1883,7 +1889,7 @@ function Field({ label, value }) {
 }
 function DisposalDossierDocument({ report: report2 }) {
   const causeLabel = report2.step3_decision.causeCode ? scrapCauseCodeLabel[report2.step3_decision.causeCode] : null;
-  const methodLabel = report2.step3_decision.disposalMethod ? disposalMethodLabel[report2.step3_decision.disposalMethod] : null;
+  const methodLabel = report2.step3_decision.disposalMethod ? disposalMethodText(report2.step3_decision.disposalMethod) : null;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Document, { title: `Bi\xEAn b\u1EA3n ti\xEAu h\u1EE7y ${report2.scrapCode}`, author: report2.businessName, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Page, { size: "A4", style: styles.page, children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.header, children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.nation, children: "C\u1ED9ng h\xF2a x\xE3 h\u1ED9i ch\u1EE7 ngh\u0129a Vi\u1EC7t Nam" }),
@@ -1893,6 +1899,10 @@ function DisposalDossierDocument({ report: report2 }) {
         "Doanh nghi\u1EC7p: ",
         report2.businessName,
         report2.businessAddress ? ` \u2014 ${report2.businessAddress}` : ""
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { style: styles.business, children: [
+        "M\xE3 s\u1ED1 thu\u1EBF: ",
+        report2.tax_fields.businessTaxCode ?? "Ch\u01B0a ghi nh\u1EADn"
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { style: styles.business, children: [
         "S\u1ED1 phi\u1EBFu: ",
@@ -1960,12 +1970,14 @@ function DisposalDossierDocument({ report: report2 }) {
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.sectionTitle, children: "Th\xF4ng tin thu\u1EBF" }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.table, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "M\xE3 s\u1ED1 thu\u1EBF doanh nghi\u1EC7p", value: report2.tax_fields.businessTaxCode }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "T\u1ED5ng gi\xE1 tr\u1ECB t\u1ED5n th\u1EA5t", value: formatMoney(report2.tax_fields.totalLossValue) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "S\u1ED1 \u0111\xE3 \u0111\u01B0\u1EE3c b\u1ED3i th\u01B0\u1EDDng", value: formatMoney(report2.tax_fields.compensatedAmount) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Ph\u1EA7n tr\xEDch l\u1EADp d\u1EF1 ph\xF2ng", value: formatMoney(report2.tax_fields.provisionAmount) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "T\u1ED5n th\u1EA5t \u0111\u01B0\u1EE3c tr\u1EEB", value: formatMoney(report2.tax_fields.deductibleLoss) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "C\u0103n c\u1EE9", value: report2.tax_fields.taxLegislation })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.note, children: "H\u1ED3 s\u01A1 n\xE0y \u0111\u01B0\u1EE3c l\u1EADp theo Th\xF4ng t\u01B0 78/2014/TT-BTC ng\xE0y 02/09/2014 c\u1EE7a B\u1ED9 T\xE0i ch\xEDnh, \u0111\u01B0\u1EE3c s\u1EEDa \u0111\u1ED5i, b\u1ED5 sung b\u1EDFi Th\xF4ng t\u01B0 96/2015/TT-BTC ng\xE0y 25/12/2015. B\u1EA3ng k\xEA xu\u1EA5t nh\u1EADp t\u1ED3n ph\u1EA3i \u0111\u01B0\u1EE3c ng\u01B0\u1EDDi \u0111\u1EA1i di\u1EC7n theo ph\xE1p lu\u1EADt c\u1EE7a doanh nghi\u1EC7p k\xFD." }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.note, children: "B\u1EA3n bi\xEAn b\u1EA3n n\xE0y l\xE0 m\u1ED9t ph\u1EA7n c\u1EE7a h\u1ED3 s\u01A1 thu\u1EBF theo Ngh\u1ECB \u0111\u1ECBnh 320/2025/N\u0110-CP \u0110i\u1EC1u 9 kho\u1EA3n 2 \u0111i\u1EC3m i7 (chi ph\xED h\u1EE7y h\xE0ng t\u1ED3n kho h\u01B0 h\u1ECFng, h\u1EBFt h\u1EA1n s\u1EED d\u1EE5ng, kh\xF4ng c\xF2n gi\xE1 tr\u1ECB s\u1EED d\u1EE5ng \u0111\u01B0\u1EE3c t\xEDnh v\xE0o chi ph\xED \u0111\u01B0\u1EE3c tr\u1EEB theo gi\xE1 v\u1ED1n, tr\u1EEB ph\u1EA7n \u0111\xE3 tr\xEDch l\u1EADp d\u1EF1 ph\xF2ng v\xE0 s\u1ED1 \u0111\xE3 \u0111\u01B0\u1EE3c b\u1ED3i th\u01B0\u1EDDng), Th\xF4ng t\u01B0 20/2026/TT-BTC kho\u1EA3n 9 \u0110i\u1EC1u 3 \u0111i\u1EC3m g (h\u1ED3 s\u01A1 g\u1ED3m quy\u1EBFt \u0111\u1ECBnh c\u1EE7a ng\u01B0\u1EDDi c\xF3 th\u1EA9m quy\u1EC1n v\u1EC1 vi\u1EC7c h\u1EE7y h\xE0ng, bi\xEAn b\u1EA3n ki\u1EC3m k\xEA gi\xE1 tr\u1ECB h\xE0ng h\xF3a do \u0111\u1EA1i di\u1EC7n h\u1EE3p ph\xE1p x\xE1c nh\u1EADn, quy\u1EBFt \u0111\u1ECBnh th\xE0nh l\u1EADp H\u1ED9i \u0111\u1ED3ng x\u1EED l\xFD vi\u1EC7c ti\xEAu h\u1EE7y v\xE0 quy\u1EBFt \u0111\u1ECBnh x\u1EED l\xFD c\u1EE7a H\u1ED9i \u0111\u1ED3ng) v\xE0 Th\xF4ng t\u01B0 173/2013/TT-BTC \u0110i\u1EC1u 4 (h\xECnh th\u1EE9c ti\xEAu h\u1EE7y h\xE0ng h\xF3a). Doanh nghi\u1EC7p ph\u1EA3i l\u01B0u gi\u1EEF v\xE0 xu\u1EA5t tr\xECnh h\u1ED3 s\u01A1 n\xE0y v\u1EDBi c\u01A1 quan thu\u1EBF khi \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u. B\u1EA3ng k\xEA xu\u1EA5t nh\u1EADp t\u1ED3n ph\u1EA3i \u0111\u01B0\u1EE3c ng\u01B0\u1EDDi \u0111\u1EA1i di\u1EC7n theo ph\xE1p lu\u1EADt c\u1EE7a doanh nghi\u1EC7p k\xFD." }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.signatures, children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.signatureBlock, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.signatureRole, children: "NG\u01AF\u1EDCI L\u1EACP BI\xCAN B\u1EA2N" }),
@@ -2102,13 +2114,13 @@ var report = {
   },
   step3_decision: {
     causeCode: "EXPIRED",
-    disposalMethod: "CONTRACTOR",
+    disposalMethod: "INCINERATION",
     disposalLocation: "Cong ty CP Xu ly moi truong Tan Phu",
     approvedBy: "Le Thi Cuong",
     approvedDate: "2026-11-21T14:00:00Z",
     witnesses: ["Nguyen Van An", "Tran Thi Bich"]
   },
-  step4_execution: { status: "Da ghi nhan phuong thuc tieu huy: CONTRACTOR" },
+  step4_execution: { status: "Da ghi nhan phuong thuc tieu huy: INCINERATION" },
   step5_disposal: { actualDate: "2026-11-22T10:30:00Z", confirmedBy: "Le Thi Cuong" },
   step6_archive_bangke: {
     bangKeXuatNhapTon: [
@@ -2117,10 +2129,12 @@ var report = {
     ]
   },
   tax_fields: {
+    businessTaxCode: "0301234567",
     totalLossValue: 5e6,
     compensatedAmount: 1e6,
-    deductibleLoss: 4e6,
-    taxLegislation: "Thong tu 96/2015 sua doi Thong tu 78/2014/TT-BTC"
+    provisionAmount: 5e5,
+    deductibleLoss: 35e5,
+    taxLegislation: "Nghi dinh 320/2025/ND-CP Dieu 9 khoan 2 diem i7; Thong tu 20/2026/TT-BTC khoan 9 Dieu 3 diem g; Thong tu 173/2013/TT-BTC Dieu 4"
   }
 };
 var buffer = await renderToBuffer(import_react.default.createElement(DisposalDossierDocument2, { report }));
@@ -2139,7 +2153,8 @@ var clearedReport = {
     witnesses: []
   },
   step5_disposal: { ...report.step5_disposal, actualDate: null },
-  step6_archive_bangke: { bangKeXuatNhapTon: [] }
+  step6_archive_bangke: { bangKeXuatNhapTon: [] },
+  tax_fields: { ...report.tax_fields, businessTaxCode: null }
 };
 var clearedBuffer = await renderToBuffer(
   import_react.default.createElement(DisposalDossierDocument2, { report: clearedReport })
@@ -2181,6 +2196,18 @@ assert.ok(text.includes("T\xECnh tr\u1EA1ng h\xE0ng h\xF3a"), 'The dossier must 
 assert.ok(
   !text.includes("Nguy\xEAn nh\xE2n h\u01B0 h\u1ECFng"),
   'The dossier must not print "Nguy\xEAn nh\xE2n h\u01B0 h\u1ECFng" in step 2.'
+);
+for (const label of [
+  "M\xE3 s\u1ED1 thu\u1EBF doanh nghi\u1EC7p",
+  "Ph\u1EA7n tr\xEDch l\u1EADp d\u1EF1 ph\xF2ng",
+  "T\u1ED5n th\u1EA5t \u0111\u01B0\u1EE3c tr\u1EEB"
+]) {
+  assert.ok(text.includes(label), `The dossier must print "${label}".`);
+}
+assert.ok(text.includes("M\xE3 s\u1ED1 thu\u1EBF:"), "The header must print the tax code of the business.");
+assert.ok(
+  text.includes("Ngh\u1ECB \u0111\u1ECBnh 320/2025/N\u0110-CP"),
+  "The dossier must state the legal basis it was written under."
 );
 assert.ok(!text.includes("L\xFD do h\u1EE7y h\xE0ng"), 'The dossier must not print "L\xFD do h\u1EE7y h\xE0ng" any more.');
 console.log(

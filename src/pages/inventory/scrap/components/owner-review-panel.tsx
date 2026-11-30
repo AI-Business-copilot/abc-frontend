@@ -101,6 +101,11 @@ export function OwnerReviewPanel({
       <p className="text-sm text-slate-600">
         Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{order.scrapQty}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
       </p>
+      {order.scannedBarcode && (
+        <p className="text-sm text-slate-600">
+          Tem đã quét: <b>{order.scannedBarcode}</b>
+        </p>
+      )}
       {error && <Alert variant="destructive">{error}</Alert>}
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>

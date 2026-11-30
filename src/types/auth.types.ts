@@ -4,6 +4,8 @@ export interface BusinessSummary {
   phone?: string;
   address?: string | null;
   industryType?: string;
+  /** The tax code of the business. It is printed on the disposal dossier for the tax file. */
+  taxCode?: string | null;
   status: "ACTIVE" | "SUSPENDED";
   membershipStatus: "ACTIVE" | "SUSPENDED" | "INACTIVE";
   createdAt?: string | null;

@@ -24,7 +24,7 @@ import {
 } from "./components/scrap-ui";
 import {
   SCRAP_CAUSE_CODES,
-  disposalMethodLabel,
+  disposalMethodText,
   scrapCauseCodeLabel,
   type ScrapCauseCode,
 } from "@/types/scrap";
@@ -40,10 +40,12 @@ export function ScrapDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [editQty, setEditQty] = useState("");
   const [editCauseCode, setEditCauseCode] = useState<ScrapCauseCode | "">("");
   const [saving, setSaving] = useState(false);
   const [showDossier, setShowDossier] = useState(false);
+  // The tax fields of the dossier: the staff fills them in while the order is still PENDING.
+  const [editingTax, setEditingTax] = useState(false);
+  const [taxProvisionAmount, setTaxProvisionAmount] = useState("0");
   const confirm = useConfirm();
 
   const pending = order?.status === "PENDING";
@@ -54,19 +56,43 @@ export function ScrapDetailPage() {
 
   const startEdit = () => {
     if (!order) return;
-    setEditQty(String(order.scrapQty));
     setEditCauseCode(order.causeCode ?? "");
     setActionError(null);
     setEditing(true);
   };
 
-  const saveEdit = async () => {
+  const startTaxEdit = () => {
     if (!order) return;
-    const qty = Number(editQty);
-    if (!Number.isInteger(qty) || qty <= 0) {
-      setActionError("Số lượng phải là số nguyên lớn hơn 0.");
+    setTaxProvisionAmount(String(order.provisionAmount ?? 0));
+    setActionError(null);
+    setEditingTax(true);
+  };
+
+  const saveTax = async () => {
+    if (!order) return;
+    const provision = Number(taxProvisionAmount);
+    if (!Number.isFinite(provision) || provision < 0) {
+      setActionError("Phần trích lập dự phòng không được nhỏ hơn 0.");
       return;
     }
+    setSaving(true);
+    setActionError(null);
+    try {
+      await scrapApi.updateScrapDossier(order.id, {
+        provisionAmount: provision,
+      });
+      setEditingTax(false);
+      setMessage("Đã cập nhật thông tin thuế của hồ sơ tiêu hủy.");
+      await refetch();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Không thể cập nhật thông tin thuế.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!order) return;
     if (!editCauseCode) {
       setActionError("Vui lòng chọn nguyên nhân hủy hàng.");
       return;
@@ -74,7 +100,7 @@ export function ScrapDetailPage() {
     setSaving(true);
     setActionError(null);
     try {
-      await scrapApi.updateScrapOrder(order.id, { scrapQty: qty, causeCode: editCauseCode });
+      await scrapApi.updateScrapOrder(order.id, { causeCode: editCauseCode });
       setEditing(false);
       setMessage("Đã cập nhật phiếu hủy.");
       await refetch();
@@ -169,10 +195,6 @@ export function ScrapDetailPage() {
                   {editing ? (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="edit-qty">Số lượng hủy</label>
-                        <Input id="edit-qty" min={1} onChange={(e) => setEditQty(e.target.value)} type="number" value={editQty} />
-                      </div>
-                      <div>
                         <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="edit-cause">Nguyên nhân hủy hàng</label>
                         <select
                           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
@@ -236,7 +258,7 @@ export function ScrapDetailPage() {
                       ["Nguyên nhân", order.causeCode ? scrapCauseCodeLabel[order.causeCode] : "Chưa ghi nhận"],
                       [
                         "Phương thức tiêu hủy",
-                        order.disposalMethod ? disposalMethodLabel[order.disposalMethod] : "Chưa ghi nhận",
+                        disposalMethodText(order.disposalMethod),
                       ],
                       ["Địa điểm tiêu hủy", order.disposalLocation ?? "Chưa ghi nhận"],
                       // The council is written when the Owner approves the order.
@@ -248,6 +270,50 @@ export function ScrapDetailPage() {
                       </div>
                     ))}
                   </dl>
+
+                  <div className="mt-5 border-t border-slate-200 pt-4">
+                    <p className="mb-3 text-sm font-semibold text-slate-700">Thông tin thuế</p>
+                    {editingTax ? (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="tax-provision-amount">
+                            Phần trích lập dự phòng
+                          </label>
+                          <Input
+                            id="tax-provision-amount"
+                            min={0}
+                            onChange={(e) => setTaxProvisionAmount(e.target.value)}
+                            type="number"
+                            value={taxProvisionAmount}
+                          />
+                        </div>
+                        <div className="flex items-end gap-2">
+                          <Button disabled={saving} onClick={() => void saveTax()} size="sm">
+                            {saving && <Spinner className="h-4 w-4" />}Lưu
+                          </Button>
+                          <Button disabled={saving} onClick={() => setEditingTax(false)} size="sm" variant="outline">Hủy</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                          {[
+                            ["Phần trích lập dự phòng", formatMoney(Number(order.provisionAmount ?? 0))],
+                          ].map(([label, value]) => (
+                            <div key={label}>
+                              <dt className="text-slate-500">{label}</dt>
+                              <dd className="font-semibold text-slate-900">{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        {canEdit && (
+                          <Button className="mt-4" onClick={startTaxEdit} size="sm" variant="outline">
+                            Sửa thông tin thuế
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
 

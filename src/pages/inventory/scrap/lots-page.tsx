@@ -15,8 +15,12 @@ import {
   type ProductLotGroup,
   type ProductSkuLots,
 } from "@/types/scrap";
-import { CreateScrapDialog, QuarantineDialog, lotStock } from "./components/lot-dialogs";
+import { CreateScrapDialog, lotStock } from "./components/lot-dialogs";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
+import {
+  LotLabelPrintModal,
+  type PrintableLotItem,
+} from "./components/lot-label-print-modal";
 import { LotStatusBadge, formatDate, formatDaysLeft } from "./components/scrap-ui";
 import { shelfLocationText } from "@/types/shelf";
 import { useExpiringLots } from "./hooks/use-expiring-lots";
@@ -25,7 +29,7 @@ const filters: { value: LotStatus | undefined; label: string }[] = [
   { value: "HEALTHY", label: "Bình thường" },
   { value: undefined, label: "Cần xử lý" },
   { value: "WARNING", label: "Sắp hết hạn" },
-  { value: "UNUSABLE", label: "Không dùng được" },
+  { value: "UNUSABLE", label: "Đã hết hạn" },
   { value: "QUARANTINED", label: "Đang cách ly" },
   { value: "SCRAPPED", label: "Đã hủy" },
 ];
@@ -71,11 +75,11 @@ export function LotsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { can, isStaff } = usePermissions();
-  // Links from the assistant arrive with ?q=<SKU> so the product is already searched for.
-  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "");
-  const [quarantineLot, setQuarantineLot] = useState<ExpiringLot | null>(null);
+  const [keyword, setKeyword] = useState("");
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);
+  // The lot items whose label is being printed.
+  const [printLots, setPrintLots] = useState<PrintableLotItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // The tree opens closed: the staff sees the products, then opens the one they need. This
   // records the explicit toggles, per product and per SKU.
@@ -119,10 +123,31 @@ export function LotsPage() {
     setExpanded(next);
   };
 
+  /**
+   * The lot items whose label can be printed: every lot of the products currently shown.
+   *
+   * A lot item without a code is left out, because a label without a QR would point at nothing.
+   */
+  const printableLots = (): PrintableLotItem[] =>
+    visible.flatMap((product) =>
+      product.skus.flatMap((sku) =>
+        sku.lots
+          .filter((lot) => Boolean(lot.barcode))
+          .map((lot) => ({
+            id: lot.id,
+            barcode: lot.barcode ?? null,
+            lotNumber: lot.lotNumber,
+            expirationDate: lot.expirationDate,
+            productName: product.name,
+            sku: sku.sku,
+          })),
+      ),
+    );
+
   const cards = [
     { label: "SKU bình thường", value: summary.healthy, tone: "text-emerald-700" },
     { label: "SKU sắp hết hạn", value: summary.warning, tone: "text-amber-700" },
-    { label: "SKU không dùng được", value: summary.unusable, tone: "text-rose-700" },
+    { label: "SKU đã hết hạn", value: summary.unusable, tone: "text-rose-700" },
     { label: "SKU đang cách ly", value: summary.quarantined, tone: "text-amber-700" },
     { label: "SKU đã hủy", value: summary.scrapped, tone: "text-slate-600" },
   ];
@@ -165,6 +190,14 @@ export function LotsPage() {
             <div className="ml-auto flex gap-2">
               <Button onClick={() => setAllExpanded(true)} size="sm" variant="ghost">Mở rộng tất cả</Button>
               <Button onClick={() => setAllExpanded(false)} size="sm" variant="ghost">Thu gọn tất cả</Button>
+              {/* F07: the label holds the QR of the lot item, so the staff can scan it while counting. */}
+              <Button
+                onClick={() => setPrintLots(printableLots())}
+                size="sm"
+                variant="outline"
+              >
+                In tem lô
+              </Button>
             </div>
           </div>
 
@@ -245,7 +278,7 @@ export function LotsPage() {
                                     const settledOrder =
                                       scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
                                     const canCreateNew =
-                                      settledOrder && canAct && !blocked && lot.effectiveStatus === "QUARANTINED";
+                                      settledOrder && canAct && !blocked && lot.calculatedStatus === "UNUSABLE";
                                     return (
                                       <div
                                         className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
@@ -309,18 +342,12 @@ export function LotsPage() {
                                               </span>
                                             </div>
                                           ) : canAct && !blocked ? (
-                                            lot.effectiveStatus === "QUARANTINED" ? (
+                                            lot.calculatedStatus === "UNUSABLE" ? (
                                               <Button onClick={() => setScrapLot(lot)} size="sm">
                                                 Tạo phiếu hủy hàng
                                               </Button>
                                             ) : (
-                                              <Button
-                                                onClick={() => setQuarantineLot(lot)}
-                                                size="sm"
-                                                variant="outline"
-                                              >
-                                                Cách ly
-                                              </Button>
+                                              <span className="text-xs text-slate-400">Chỉ hàng hết hạn mới được hủy</span>
                                             )
                                           ) : (
                                             <span className="text-slate-400">—</span>
@@ -354,17 +381,6 @@ export function LotsPage() {
         </PermissionGate>
       </main>
 
-      {quarantineLot && (
-        <QuarantineDialog
-          lot={quarantineLot}
-          onClose={() => setQuarantineLot(null)}
-          onDone={() => {
-            setQuarantineLot(null);
-            setMessage("Đã cách ly lô hàng. Bạn có thể tạo phiếu hủy cho lô này.");
-            void refetch();
-          }}
-        />
-      )}
       {scrapLot && (
         <CreateScrapDialog
           lot={scrapLot}
@@ -381,6 +397,12 @@ export function LotsPage() {
             setMessage("Đã gán ô kệ cho lô hàng.");
             void refetch();
           }}
+        />
+      )}
+      {printLots && (
+        <LotLabelPrintModal
+          lots={printLots}
+          onClose={() => setPrintLots(null)}
         />
       )}
     </div>
