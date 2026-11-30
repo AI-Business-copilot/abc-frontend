@@ -983,6 +983,14 @@ body { font-size: 15px; }
   max-width: 760px;
 }
 
+.orders-ops-grid { margin-top: 24px; gap: 20px; }
+.orders-ops-grid .ops-tile { padding: 20px; gap: 16px; }
+.orders-ops-grid .ops-tile-body { gap: 6px; }
+@media (max-width: 600px) {
+  .orders-ops-grid { margin-top: 20px; gap: 16px; }
+  .orders-ops-grid .ops-tile { padding: 18px; }
+}
+
 .ops-tile {
   display: flex;
   align-items: center;

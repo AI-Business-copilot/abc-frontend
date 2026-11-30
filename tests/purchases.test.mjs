@@ -9,12 +9,32 @@ async function loadTs(path, transform = (source) => source) {
   const { outputText } = ts.transpileModule(transform(source), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 }
-const { formatMoneyInput, parseMoneyInput, moneyInputError, validateDeliveryDate, total, validateMoney, validateQty, paymentDelta, paymentTotal, buildReceiptPayload } = await loadTs("../src/pages/purchases/purchase-input.ts");
+const { formatMoneyInput, parseMoneyInput, moneyInputError, validateDeliveryDate, total, validateMoney, validateQty, paymentDelta, paymentTotal, buildReceiptPayload, convertPurchaseLine, receiptLineLimits, receiptDebt } = await loadTs("../src/pages/purchases/purchase-input.ts");
 const order = { purchaseOrderItems: [
   { id: "line-lot", remainingQty: 6, variant: { sku: "SERUM", template: { hasLotTracking: true } } },
   { id: "line-plain", remainingQty: 10, variant: { sku: "SHIRT", template: { hasLotTracking: false } } },
 ] };
 const count = (overrides = {}) => ({ key: "row", poItemId: "line-lot", qty: "3", price: "50000", lot: "LOT-A", expiration: "2027-01-01", manufacturing: "", ...overrides });
+
+test("receiving limits count packages, loose units and every other row of the same order item", () => {
+  const packed = count({ poItemId: "line-plain", qty: "2", purchaseUnit: "Thùng", unitsPerPurchase: "7", extraQty: "3" });
+  const other = count({ key: "other", poItemId: "line-plain", qty: "1", purchaseUnit: "Hộp", unitsPerPurchase: "5" });
+  const unrelated = count({ key: "unrelated", poItemId: "line-lot", qty: "999" });
+  assert.deepEqual(receiptLineLimits(28, [packed, other, unrelated], packed), { availableQty: 23, baseQty: 17, maxQty: 2, maxExtraQty: 9 });
+  const remainder = count({ qty: "0", purchaseUnit: "Thùng", unitsPerPurchase: "20" });
+  assert.deepEqual(receiptLineLimits(3, [remainder], remainder), { availableQty: 3, baseQty: 0, maxQty: 0, maxExtraQty: 3 });
+  const over = count({ ...other, qty: "6" });
+  assert.equal(receiptLineLimits(28, [packed, over], packed).maxQty, 0);
+  assert.equal(receiptLineLimits(28, [packed, over], packed).maxExtraQty, 0);
+});
+
+test("receiving debt retains exact cents while editing the immediate payment", () => {
+  assert.equal(receiptDebt("0.30", "0.20"), "0.10");
+  assert.equal(receiptDebt("100000.10", "100000.09"), "0.01");
+  assert.equal(receiptDebt("100.00", "100"), "0.00");
+  assert.equal(receiptDebt("100.00", "101"), "0.00");
+  assert.equal(receiptDebt("100.00", ""), "100.00");
+});
 
 test("money inputs display Vietnamese grouping and retain plain API values", () => {
   assert.equal(formatMoneyInput("500000000"), "500.000.000");
@@ -42,6 +62,42 @@ test("order delivery date is required and cannot precede order date", () => {
 test("currency arithmetic retains cents across quantities and large totals", () => {
   assert.equal(total([{ qty: "3", price: "0.1" }, { qty: "1", price: "0.2" }]), "0.50");
   assert.equal(total([{ qty: "99", price: "9999999999.99" }]), "989999999999.01");
+  assert.equal(total([{ qty: "2", price: "2700000", extraQty: "3", extraPrice: "135000" }]), "5805000.00");
+});
+
+test("explicit variable purchase units convert stock and round only the base price", () => {
+  for (const factor of [7, 13, 31]) {
+    const line = convertPurchaseLine({ qty: "2", price: "100", purchaseUnit: " Thùng ", unitsPerPurchase: String(factor), purchaseGroup: "Nhóm A" });
+    assert.equal(line.baseQty, 2 * factor);
+    assert.equal(line.basePrice, (Math.round(10000 / factor) / 100).toFixed(2));
+    assert.equal(line.purchasePrice, "100");
+    assert.equal(line.purchaseUnit, "Thùng");
+  }
+  for (const unitsPerPurchase of ["", "0", "1.5", "2147483647"]) assert.throws(() => convertPurchaseLine({ qty: "2", price: "100", purchaseUnit: "Thùng", unitsPerPurchase }));
+  assert.throws(() => convertPurchaseLine({ qty: "2", price: "100", purchaseUnit: "", unitsPerPurchase: "7" }));
+});
+
+test("package receipt checks remaining base units and exact payment total", () => {
+  const packedOrder = { purchaseOrderItems: [{ id: "line-plain", remainingQty: 17, variant: { sku: "SHIRT", template: { hasLotTracking: false } } }] };
+  const packed = count({ poItemId: "line-plain", qty: "2", price: "100", purchaseUnit: "Kiện", unitsPerPurchase: "7" });
+  const result = buildReceiptPayload(packedOrder, "PR", "200", [packed]);
+  assert.equal(result.items[0].receivedQty, 14);
+  assert.equal(result.items[0].actualCost, "14.29");
+  assert.equal(result.items[0].purchasePrice, "100");
+  assert.throws(() => buildReceiptPayload(packedOrder, "PR", "200.01", [packed]));
+  assert.throws(() => buildReceiptPayload(packedOrder, "PR", "0", [{ ...packed, qty: "3" }]));
+});
+
+test("loose-only receiving preserves lot information and validates the combined amount", () => {
+  const mixed = count({ qty: "0", price: "100", purchaseUnit: "Lô", unitsPerPurchase: "7", extraQty: "3", extraPrice: "15" });
+  const payload = buildReceiptPayload(order, "PR-LOOSE", "45", [mixed]);
+  assert.equal(payload.items.length, 1);
+  assert.equal(payload.items[0].receivedQty, 3);
+  assert.equal(payload.items[0].actualCost, "15");
+  assert.equal(payload.items[0].lotNumber, "LOT-A");
+  assert.equal(payload.items[0].purchaseUnit, undefined);
+  assert.throws(() => buildReceiptPayload(order, "PR-LOOSE", "45.01", [mixed]));
+  assert.throws(() => convertPurchaseLine({ ...mixed, extraQty: "1.5" }));
 });
 test("rejects fractional quantities, negative amounts and unsupported precision", () => {
   for (const value of ["1.5", "-1", "2147483648", "", "1e2"]) assert.throws(() => validateQty(value));

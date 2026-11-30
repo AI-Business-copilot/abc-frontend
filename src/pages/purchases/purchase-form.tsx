@@ -18,12 +18,12 @@ function validationMessage(control: Control) {
 }
 
 // Keep HTML constraints while presenting errors in the same language and style as the form.
-export function PurchaseForm({ onSubmit, children, ...props }: ComponentProps<"form">) {
+export function PurchaseForm({ onSubmit, children, validateControl, ...props }: ComponentProps<"form"> & { validateControl?: (control: Control) => boolean }) {
   const errorId = useId();
   const [errors, setErrors] = useState<{ control: Control; message: string }[]>([]);
   const submit: NonNullable<ComponentProps<"form">["onSubmit"]> = (event) => {
     const controls = Array.from(event.currentTarget.elements).filter((element): element is Control => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement);
-    const invalid = controls.filter((control) => control.willValidate && !control.validity.valid);
+    const invalid = controls.filter((control) => control.willValidate && (!validateControl || validateControl(control)) && !control.validity.valid);
     for (const control of controls) {
       if (invalid.includes(control)) {
         control.setAttribute("aria-invalid", "true");
@@ -43,7 +43,7 @@ export function PurchaseForm({ onSubmit, children, ...props }: ComponentProps<"f
   };
   return <form {...props} noValidate onSubmit={submit} onInputCapture={() => {
     setErrors((current) => current.filter(({ control }) => {
-      if (control.isConnected && !control.validity.valid) return true;
+      if (control.isConnected && control.willValidate && (!validateControl || validateControl(control)) && !control.validity.valid) return true;
       control.removeAttribute("aria-invalid");
       control.removeAttribute("aria-errormessage");
       return false;
