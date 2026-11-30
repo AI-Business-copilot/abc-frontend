@@ -57,6 +57,13 @@ const AdminUsersPage = lazy(() => import("@/pages/admin/admin-management-page").
 const AdminAuditPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminAuditPage })));
 const BusinessActivityPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.BusinessActivityPage })));
 const BusinessRolesPage = lazy(() => import("@/pages/business/business-roles-page").then((module) => ({ default: module.BusinessRolesPage })));
+const EmployeesPage = lazy(() => import("@/pages/hr/employees-page").then((module) => ({ default: module.EmployeesPage })));
+const AttendancePage = lazy(() => import("@/pages/hr/attendance-page").then((module) => ({ default: module.AttendancePage })));
+const PayrollSettingsPage = lazy(() => import("@/pages/hr/payroll-settings-page").then((module) => ({ default: module.PayrollSettingsPage })));
+const SalaryTemplatesPage = lazy(() => import("@/pages/hr/salary-templates-page").then((module) => ({ default: module.SalaryTemplatesPage })));
+const SalariesPage = lazy(() => import("@/pages/hr/salaries-page").then((module) => ({ default: module.SalariesPage })));
+const PoliciesPage = lazy(() => import("@/pages/hr/policies-page").then((module) => ({ default: module.PoliciesPage })));
+const PayrollPage = lazy(() => import("@/pages/hr/payroll-page").then((module) => ({ default: module.PayrollPage })));
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -254,6 +261,13 @@ export const router = createBrowserRouter([
       { path: "/app/profit-simulation", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ProfitSimulationPage /></Suspense></RequireBusiness> },
       { path: "/app/inventory-outlook", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><InventoryOutlookPage /></Suspense></RequireBusiness> },
       { path: "/returns/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReturnsPage /></Suspense></RequireBusiness> },
+      { path: "/hr/employees", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><EmployeesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendancePage /></Suspense></RequireBusiness> },
+      { path: "/hr/payroll-settings", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PayrollSettingsPage /></Suspense></RequireBusiness> },
+      { path: "/hr/salary-templates", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalaryTemplatesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/salaries", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalariesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/policies", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PoliciesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/payroll", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PayrollPage /></Suspense></RequireBusiness> },
       {
         path: "/inventory/lots",
         element: (
