@@ -22,6 +22,7 @@ export function AuditCreatePage() {
           message:
             'Đã tạo đợt kiểm kê và sinh dòng từ phạm vi. Hãy gán 2 người kiểm kê cho từng dòng.',
           openAddItems: false,
+          openReassignModal: true,
         },
       });
     } catch (err) {

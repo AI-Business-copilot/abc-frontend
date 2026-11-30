@@ -40,11 +40,11 @@ export function AuditDetailPage() {
   // Right after an audit is created, the create page sends the owner here. The rows are already
   // there, so the dialog that assigns the counters is the one the owner needs.
   const location = useLocation();
-  const navState = location.state as { message?: string; openAddItems?: boolean } | null;
+  const navState = location.state as { message?: string; openAddItems?: boolean; openReassignModal?: boolean } | null;
 
   const [actionMessage, setActionMessage] = useState<string | null>(navState?.message ?? null);
   const [showAssignModal, setShowAssignModal] = useState(Boolean(navState?.openAddItems));
-  const [showReassignModal, setShowReassignModal] = useState(Boolean(navState?.message));
+  const [showReassignModal, setShowReassignModal] = useState(Boolean(navState?.openReassignModal));
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const { startAudit, cancelAudit, deleteAudit, deleteAuditItem } = useAuditActions();
