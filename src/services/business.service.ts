@@ -6,6 +6,8 @@ export interface CreateBusinessInput {
   phone: string;
   industryType: string;
   address?: string;
+  /** The tax code of the business. It is printed on the disposal dossier for the tax file. */
+  taxCode?: string;
 }
 
 export interface BusinessRole {
@@ -38,7 +40,7 @@ export async function createBusiness(input: CreateBusinessInput) {
 }
 
 export async function updateCurrentBusiness(input: CreateBusinessInput) {
-  return apiRequest<{ business: { id: string; name: string; phone: string; industryType: string; address: string | null; status: string } }>(
+  return apiRequest<{ business: { id: string; name: string; phone: string; industryType: string; address: string | null; taxCode: string | null; status: string } }>(
     "/businesses/profile",
     { method: "PATCH", body: JSON.stringify(input) },
   );

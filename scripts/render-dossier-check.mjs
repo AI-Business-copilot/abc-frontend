@@ -45,13 +45,13 @@ const report = {
   },
   step3_decision: {
     causeCode: "EXPIRED",
-    disposalMethod: "CONTRACTOR",
+    disposalMethod: "INCINERATION",
     disposalLocation: "Cong ty CP Xu ly moi truong Tan Phu",
     approvedBy: "Le Thi Cuong",
     approvedDate: "2026-11-21T14:00:00Z",
     witnesses: ["Nguyen Van An", "Tran Thi Bich"],
   },
-  step4_execution: { status: "Da ghi nhan phuong thuc tieu huy: CONTRACTOR" },
+  step4_execution: { status: "Da ghi nhan phuong thuc tieu huy: INCINERATION" },
   step5_disposal: { actualDate: "2026-11-22T10:30:00Z", confirmedBy: "Le Thi Cuong" },
   step6_archive_bangke: {
     bangKeXuatNhapTon: [
@@ -60,10 +60,12 @@ const report = {
     ],
   },
   tax_fields: {
+    businessTaxCode: "0301234567",
     totalLossValue: 5000000,
     compensatedAmount: 1000000,
-    deductibleLoss: 4000000,
-    taxLegislation: "Thong tu 96/2015 sua doi Thong tu 78/2014/TT-BTC",
+    provisionAmount: 500000,
+    deductibleLoss: 3500000,
+    taxLegislation: "Nghi dinh 320/2025/ND-CP Dieu 9 khoan 2 diem i7; Thong tu 20/2026/TT-BTC khoan 9 Dieu 3 diem g; Thong tu 173/2013/TT-BTC Dieu 4",
   },
 };
 
@@ -90,6 +92,7 @@ const clearedReport = {
   },
   step5_disposal: { ...report.step5_disposal, actualDate: null },
   step6_archive_bangke: { bangKeXuatNhapTon: [] },
+  tax_fields: { ...report.tax_fields, businessTaxCode: null },
 };
 
 const clearedBuffer = await renderToBuffer(
@@ -144,6 +147,20 @@ assert.ok(text.includes("Tình trạng hàng hóa"), 'The dossier must print "T�
 assert.ok(
   !text.includes("Nguyên nhân hư hỏng"),
   'The dossier must not print "Nguyên nhân hư hỏng" in step 2.',
+);
+// The tax file has to state what may be written off: the tax code, the compensation, the
+// provision and the loss that may be deducted.
+for (const label of [
+  "Mã số thuế doanh nghiệp",
+  "Phần trích lập dự phòng",
+  "Tổn thất được trừ",
+]) {
+  assert.ok(text.includes(label), `The dossier must print "${label}".`);
+}
+assert.ok(text.includes("Mã số thuế:"), "The header must print the tax code of the business.");
+assert.ok(
+  text.includes("Nghị định 320/2025/NĐ-CP"),
+  "The dossier must state the legal basis it was written under.",
 );
 // The free-text reason said the same thing as the cause code, so it is gone: the dossier states
 // the cause once, and nowhere else repeats it.

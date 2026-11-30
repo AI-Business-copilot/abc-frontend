@@ -15,7 +15,7 @@ import {
   type ProductLotGroup,
   type ProductSkuLots,
 } from "@/types/scrap";
-import { CreateScrapDialog, QuarantineDialog, lotStock } from "./components/lot-dialogs";
+import { CreateScrapDialog, lotStock } from "./components/lot-dialogs";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
 import {
   LotLabelPrintModal,
@@ -29,7 +29,7 @@ const filters: { value: LotStatus | undefined; label: string }[] = [
   { value: "HEALTHY", label: "Bình thường" },
   { value: undefined, label: "Cần xử lý" },
   { value: "WARNING", label: "Sắp hết hạn" },
-  { value: "UNUSABLE", label: "Không dùng được" },
+  { value: "UNUSABLE", label: "Đã hết hạn" },
   { value: "QUARANTINED", label: "Đang cách ly" },
   { value: "SCRAPPED", label: "Đã hủy" },
 ];
@@ -75,7 +75,6 @@ export function LotsPage() {
   const navigate = useNavigate();
   const { can, isStaff } = usePermissions();
   const [keyword, setKeyword] = useState("");
-  const [quarantineLot, setQuarantineLot] = useState<ExpiringLot | null>(null);
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);
   // The lot items whose label is being printed.
@@ -147,7 +146,7 @@ export function LotsPage() {
   const cards = [
     { label: "SKU bình thường", value: summary.healthy, tone: "text-emerald-700" },
     { label: "SKU sắp hết hạn", value: summary.warning, tone: "text-amber-700" },
-    { label: "SKU không dùng được", value: summary.unusable, tone: "text-rose-700" },
+    { label: "SKU đã hết hạn", value: summary.unusable, tone: "text-rose-700" },
     { label: "SKU đang cách ly", value: summary.quarantined, tone: "text-amber-700" },
     { label: "SKU đã hủy", value: summary.scrapped, tone: "text-slate-600" },
   ];
@@ -278,7 +277,7 @@ export function LotsPage() {
                                     const settledOrder =
                                       scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
                                     const canCreateNew =
-                                      settledOrder && canAct && !blocked && lot.effectiveStatus === "QUARANTINED";
+                                      settledOrder && canAct && !blocked && lot.calculatedStatus === "UNUSABLE";
                                     return (
                                       <div
                                         className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
@@ -342,18 +341,12 @@ export function LotsPage() {
                                               </span>
                                             </div>
                                           ) : canAct && !blocked ? (
-                                            lot.effectiveStatus === "QUARANTINED" ? (
+                                            lot.calculatedStatus === "UNUSABLE" ? (
                                               <Button onClick={() => setScrapLot(lot)} size="sm">
                                                 Tạo phiếu hủy hàng
                                               </Button>
                                             ) : (
-                                              <Button
-                                                onClick={() => setQuarantineLot(lot)}
-                                                size="sm"
-                                                variant="outline"
-                                              >
-                                                Cách ly
-                                              </Button>
+                                              <span className="text-xs text-slate-400">Chỉ hàng hết hạn mới được hủy</span>
                                             )
                                           ) : (
                                             <span className="text-slate-400">—</span>
@@ -387,17 +380,6 @@ export function LotsPage() {
         </PermissionGate>
       </main>
 
-      {quarantineLot && (
-        <QuarantineDialog
-          lot={quarantineLot}
-          onClose={() => setQuarantineLot(null)}
-          onDone={() => {
-            setQuarantineLot(null);
-            setMessage("Đã cách ly lô hàng. Bạn có thể tạo phiếu hủy cho lô này.");
-            void refetch();
-          }}
-        />
-      )}
       {scrapLot && (
         <CreateScrapDialog
           lot={scrapLot}

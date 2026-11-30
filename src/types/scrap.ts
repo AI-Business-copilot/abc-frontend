@@ -25,7 +25,7 @@ export function scrapStatusText(status: string | null | undefined): string {
 export const lotStatusLabel: Record<LotStatus, string> = {
   HEALTHY: "Bình thường",
   WARNING: "Sắp hết hạn",
-  UNUSABLE: "Không dùng được",
+  UNUSABLE: "Đã hết hạn",
   QUARANTINED: "Đang cách ly",
   SCRAPPED: "Đã hủy",
 };
@@ -68,23 +68,6 @@ export interface LotVariant {
   id: string;
   sku: string;
   template: { id: string; name: string; imageUrl: string | null };
-}
-
-/**
- * The quarantine state of a product that has no lot item. The quantity pulled off the shelf is
- * recorded on the variant, the same way the lot flow records it on the lot item, so the goods
- * can then be scrapped.
- */
-export interface VariantQuarantine {
-  id: string;
-  variantId: string;
-  sku: string;
-  productName: string;
-  /** Units pulled off the shelf. The scrap order cannot exceed it. */
-  quarantineQty: number;
-  quarantinedAt: string;
-  quarantinedBy: string;
-  quarantineNote: string | null;
 }
 
 export interface ExpiringLot {
@@ -205,14 +188,21 @@ export interface ScrapOrder {
   /** The cause of the loss, as recorded in the disposal dossier. */
   causeCode: ScrapCauseCode | null;
   /** How the goods are destroyed, as recorded in the disposal dossier. */
-  disposalMethod: DisposalMethod | null;
-  /** Where the goods are destroyed. Required by the backend when the method is CONTRACTOR. */
+  disposalMethod: AnyDisposalMethod | null;
+  /** Where the goods are destroyed. */
   disposalLocation: string | null;
+  /**
+   * The code of the lot label the staff scanned when the order was raised, like LI-2026-00001.
+   * Null for an order raised without a scan.
+   */
+  scannedBarcode: string | null;
   /**
    * The members of the disposal council, separated by commas. The server writes them when the
    * Owner approves the order: the approver leads the council and the creator writes the minutes.
    */
   witnessNames: string | null;
+  /** The provision already set aside for this loss. */
+  provisionAmount: string;
   variant: { id: string; sku: string; costPrice: string; template: { name: string } };
   lotItem: {
     id: string;
@@ -267,9 +257,29 @@ export interface ScrapStatistics {
 export const SCRAP_CAUSE_CODES = ["EXPIRED", "DAMAGED_TRANSIT", "QUALITY_FAIL", "OLD_STOCK"] as const;
 export type ScrapCauseCode = (typeof SCRAP_CAUSE_CODES)[number];
 
-/** How the goods are destroyed. */
-export const DISPOSAL_METHODS = ["INCINERATION", "BURIAL", "CHEMICAL", "CONTRACTOR"] as const;
+/**
+ * How the goods are destroyed. These are the methods the shop may pick.
+ *
+ * The list follows Điều 4 Thông tư 173/2013/TT-BTC: hủy đốt, hủy chôn, biện pháp cơ học và
+ * hình thức khác theo quy định pháp luật (vứt rác).
+ */
+export const DISPOSAL_METHODS = [
+  "INCINERATION",
+  "BURIAL",
+  "LANDFILL",
+  "MECHANICAL",
+] as const;
 export type DisposalMethod = (typeof DISPOSAL_METHODS)[number];
+
+/**
+ * The methods an order may still carry although the shop may no longer pick them. An order raised
+ * before a method was taken off the list keeps the method it was written with.
+ */
+export const LEGACY_DISPOSAL_METHODS = ["CHEMICAL", "CONTRACTOR"] as const;
+export type LegacyDisposalMethod = (typeof LEGACY_DISPOSAL_METHODS)[number];
+
+/** Every method an order may carry, the pickable ones and the ones that were taken off the list. */
+export type AnyDisposalMethod = DisposalMethod | LegacyDisposalMethod;
 
 export const scrapCauseCodeLabel: Record<ScrapCauseCode, string> = {
   EXPIRED: "Hết hạn sử dụng",
@@ -278,12 +288,23 @@ export const scrapCauseCodeLabel: Record<ScrapCauseCode, string> = {
   OLD_STOCK: "Tồn kho lâu ngày",
 };
 
-export const disposalMethodLabel: Record<DisposalMethod, string> = {
+export const disposalMethodLabel: Record<AnyDisposalMethod, string> = {
   INCINERATION: "Đốt cháy",
-  BURIAL: "Chôn lập",
-  CHEMICAL: "Hóa chất",
+  BURIAL: "Chôn lấp",
+  LANDFILL: "Vứt rác (chôn lấp rác)",
+  MECHANICAL: "Biện pháp cơ học",
+  CHEMICAL: "Sử dụng hóa chất",
   CONTRACTOR: "Thuê đơn vị tiêu hủy",
 };
+
+/**
+ * The label of the method an order carries. An order raised before a method was taken off the
+ * list keeps the method it was written with, so the raw code is shown instead of nothing.
+ */
+export function disposalMethodText(method: string | null | undefined): string {
+  if (!method) return "Chưa ghi nhận";
+  return disposalMethodLabel[method as AnyDisposalMethod] ?? method;
+}
 
 /** One row of the bảng kê xuất nhập tồn the tax dossier must carry. */
 export interface DossierLedgerLine {
@@ -315,7 +336,7 @@ export interface DisposalDossierReport {
   };
   step3_decision: {
     causeCode: ScrapCauseCode | null;
-    disposalMethod: DisposalMethod | null;
+    disposalMethod: AnyDisposalMethod | null;
     disposalLocation: string | null;
     approvedBy: string | null;
     approvedDate: string | null;
@@ -325,8 +346,13 @@ export interface DisposalDossierReport {
   step5_disposal: { actualDate: string | null; confirmedBy: string | null };
   step6_archive_bangke: { bangKeXuatNhapTon: DossierLedgerLine[] };
   tax_fields: {
+    /** The tax code of the business that owns the order. Null when it was never recorded. */
+    businessTaxCode: string | null;
     totalLossValue: number;
     compensatedAmount: number;
+    /** The provision already set aside for this loss. */
+    provisionAmount: number;
+    /** The loss that may be written off for tax. */
     deductibleLoss: number;
     taxLegislation: string;
   };

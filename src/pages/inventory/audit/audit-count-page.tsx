@@ -7,7 +7,7 @@ import { Spinner } from '../../../components/ui/spinner';
 import { ItemCounter } from './components/item-counter';
 import { DiscrepancyForm } from './components/discrepancy-form';
 import { LotSection, type LotSelection } from './components/lot-section';
-import { LotBarcodeScannerModal } from './components/lot-barcode-scanner-modal';
+import { LotBarcodeScannerModal } from '@/components/barcode/lot-barcode-scanner-modal';
 import { AuditCountPhotoPicker } from './components/audit-count-photo-picker';
 import { CatalogHeader } from '../../products/catalog-header';
 import { Icon } from '../../products/ui-icon';

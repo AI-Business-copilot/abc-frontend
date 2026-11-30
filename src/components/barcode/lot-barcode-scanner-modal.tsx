@@ -4,10 +4,10 @@ import {
   readBarcodesFromImageFile,
   setZXingModuleOverrides,
 } from 'zxing-wasm/reader';
-import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
-import { Spinner } from '../../../../components/ui/spinner';
-import { Icon } from '../../../products/ui-icon';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { Icon } from '@/pages/products/ui-icon';
 
 // The WASM reader is served from the public folder, so the browser does not fetch it from a CDN.
 setZXingModuleOverrides({
