@@ -27,7 +27,7 @@ export function OrdersOperationsPage() {
           </p>
         </div>
       </section>
-      <div className="ops-grid">
+      <div className="ops-grid orders-ops-grid">
         {canReadPurchases ? (
           <Link className="ops-tile" to="/purchases">
             <span className="ops-tile-icon violet">

@@ -8,6 +8,16 @@ Các trang F03: `/purchases`, `/purchases/new`, `/purchases/:id`, `/purchases/:i
 
 Nút **Tạo đơn đặt mua** mở popup ngay trên danh sách. Popup có nút Đóng/Hủy và phím Esc, chặn đóng khi đang lưu. Lưu thành công sẽ đóng popup, tải lại danh sách và hiện liên kết xem đơn vừa tạo. Đường dẫn `/purchases/new` cũng mở popup trên nền danh sách; sửa đơn vẫn dùng trang riêng.
 
+## Quy cách mua mặc định (30/11/2026)
+
+- Trong sản phẩm NCC, chọn mua lẻ hoặc mua theo thùng/hộp/kiện, nhập số sản phẩm chính xác trong mỗi đơn vị mua và giá cho cả đơn vị đó. Đặt tối thiểu/bội số vẫn tính theo đơn vị tồn kho.
+- Excel/CSV chỉ cần thêm cột Số sản phẩm mỗi lô; tên thùng/lô là tùy chọn, mặc định Lô. Chọn rõ giá trong file tính theo 1 sản phẩm (mặc định) hoặc cả thùng/lô; xem trước hiển thị cả hai giá. Ví dụ giá 135000/chai và 20 sản phẩm/lô cho giá 2700000/lô. Đổi cách hiểu giá cần xem trước lại trước khi xác nhận.
+- Cả thêm SKU trong đơn và tạo đơn từ SKU đã chọn ở NCC đều điền cùng quy cách mặc định. Lượng mặc định là số thùng/hộp nguyên nhỏ nhất thỏa mức tối thiểu và bội số của NCC.
+- Cả tạo đơn và nhận hàng có nút **+ Thêm hàng lẻ** ngay dưới số lượng thùng/lô, mở số lượng lẻ và giá mỗi sản phẩm lẻ. Ví dụ `2 Thùng + 3 Chai lẻ → 43 Chai` nếu mỗi thùng 20 chai. Hệ thống cộng cả hai phần vào tổng tiền và cùng một phiếu nhận. Bỏ phần lẻ không xóa thùng/lô; có thể nhập 0 thùng và lượng lẻ dương.
+- Quy cách NCC hiện sẵn thành dòng giải thích, các lựa chọn mua lẻ/quy cách khác nằm trong **Thay đổi quy cách**; không cần đổi qua lại để nhập cả thùng lẫn hàng lẻ. Nhóm kiện trộn nhiều SKU nằm trong phần Nâng cao.
+- Chọn Quy cách khác giữ giá hiện tại. Từ mua lẻ, quy cách ban đầu là 1 sản phẩm; nhập tên đơn vị mua và hệ số thực tế để tự quy đổi giá. Từ thùng/hộp đã có, giữ nguyên quy cách và giá cả thùng, tính quy cách mới từ giá gốc chính xác. Khi người dùng tự sửa đơn giá, đổi hệ số sẽ giữ giá thỏa thuận đó. Mở Nâng cao hay nhập nhóm kiện không thay đổi giá.
+- Nhận hàng và sửa đơn cũ dùng snapshot quy cách trên chứng từ. Thay danh mục NCC không thay đơn đã lưu. Lô sản xuất và hạn sử dụng độc lập với thùng/hộp.
+
 ## Điều kiện
 
 - FE cấu hình `VITE_API_URL` trỏ tới backend có F03, đăng nhập và thuộc cửa hàng.
@@ -51,6 +61,8 @@ Kiểm tra tự động: `node --test tests/purchases.test.mjs`; kiểm tra biê
 - Tạo đơn thành công sẽ mở chi tiết đơn, hiển thị ba bước: đặt mua, nhận hàng, thanh toán.
 - Nút Nhận hàng mở popup kiểm đếm ngay trên trang đơn. Tiền trả ngay bằng 0 nghĩa là nhận hàng và trả sau; chỉ cần mở ca khi có trả tiền.
 - Sau khi kiểm tra phiếu, xác nhận để nhập kho và ghi nhận số tiền trả ngay.
+- Kiểm đếm hiện ngay quy cách thùng/lẻ trước số lượng, lấy quy cách và giá từ đơn đã đặt. Giới hạn số thùng được quy đổi theo số còn thiếu; hàng lẻ và các dòng cùng SKU dùng chung giới hạn còn lại, kể cả nhận nhiều đợt.
+- Dòng để số lượng 0 không gửi nhận và không bắt nhập giá/quy cách/lô cho dòng đó. Dòng có nhận vẫn bắt buộc dữ liệu lô/HSD nếu SKU quản lý lô. Nút kiểm tra/xác nhận và tổng tiền/công nợ nằm cố định dưới popup; bản xem trước hết hạn không thể xác nhận.
 - Mỗi đợt nhận hàng có nút Thanh toán riêng, mở popup thanh toán. Nếu có nhiều phiếu còn nợ, nút Thanh toán trên đơn mở popup chọn phiếu.
 - Nhập số tiền trả lần này hoặc chọn Trả hết. Giao diện tự tính tổng đã trả để gửi API, giữ nguyên hợp đồng thanh toán của backend.
 - Xác nhận nhận hàng hoặc thanh toán xong sẽ đóng popup và cập nhật trang hiện tại. Phiếu đã trả đủ không hiện nút thanh toán.
@@ -64,3 +76,14 @@ Kiểm tra tự động: `node --test tests/purchases.test.mjs`; kiểm tra biê
 - Đơn mới vẫn khóa mã tự sinh và ngày đặt; ngày giao dự kiến bắt buộc nhập, chỉnh được và không trước ngày đặt. Trường có dấu * và hướng dẫn; bỏ trống khi lưu sẽ hiện thông báo yêu cầu chọn ngày. Sau khi lưu sẽ mở chi tiết đơn để nhận hàng theo luồng hiện có.
 - Tài khoản chỉ đọc có thể xem sản phẩm/lịch sử, không thấy thao tác cập nhật hay tạo đơn.
 - Cần áp dụng migration `20261103090000_supplier_products` ở backend trước khi dùng màn hình này.
+
+### Bố cục tạo / sửa đơn đặt mua
+
+- Bước 1 **Chọn sản phẩm**: chọn NCC, tìm và chọn/bỏ chọn SKU trong danh mục. Nút **Tiếp theo: Nhập chi tiết** chỉ bật khi đã có NCC và từ 1 đến 500 SKU; chưa yêu cầu ngày giao hay số lượng ở bước này.
+- Bộ chọn NCC và tìm hàng nằm cùng hàng trên desktop; SKU đã chọn nằm trong mục mở rộng. Danh mục dùng phần chiều cao còn lại, có chiều cao tối thiểu; màn thấp cuộn nội dung thay vì ép khung hàng còn một dòng, nút Tiếp theo vẫn cố định.
+- Bước 2 **Nhập chi tiết**: nhập ngày giao dự kiến, số lượng, đơn giá, hàng lẻ đi kèm, quy cách và nhóm kiện. Vùng trái chỉ chứa SKU đã chọn, vùng phải hiện chi tiết SKU đang chỉnh; danh mục thêm hàng nằm riêng ở bước 1.
+- Ở bước 2, mã đơn, NCC và ngày đặt nằm trên thanh thông tin gọn; ngày giao vẫn nhập trực tiếp tại đây. Khung nhập chi tiết chiếm phần lớn chiều rộng, có chiều cao tối thiểu trên desktop để không bị ép nhỏ khi màn thấp.
+- Hình thức mua / quy cách hiển thị trực tiếp trước số lượng: mua lẻ, quy cách NCC hoặc thùng / hộp / kiện tự khai báo. Chọn quy cách khác hiện ngay tên đơn vị và hệ số quy đổi; công thức quy đổi và nút thêm hàng lẻ vẫn dùng dữ liệu và cách tính ban đầu. Chỉ nhóm kiện trộn SKU nằm trong mục nâng cao.
+- Nút **Quay lại chọn sản phẩm** hoặc **Thêm / đổi sản phẩm** quay về bước 1, giữ nguyên dữ liệu và lịch sử quy đổi giá của các SKU còn trong đơn. Nếu tạo từ SKU đã chọn tại trang NCC hoặc sửa đơn có sẵn, mở thẳng bước 2.
+- Hai vùng ở bước 2 cuộn độc lập trên desktop; nút tiếp theo/lưu cố định dưới popup. Màn hình nhỏ xếp hai vùng theo chiều dọc.
+- Lưu kiểm tra mọi SKU, kể cả dòng đang ẩn; dòng không hợp lệ tự được chọn để sửa. Xóa SKU đang chọn tự chuyển sang dòng kế bên; đổi NCC xóa danh sách hàng của NCC trước.

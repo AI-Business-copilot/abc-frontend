@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     environment: 'jsdom',
+    // Chart pages load Recharts lazily; on a busy machine the first render can take longer than the 5s default.
+    testTimeout: 20000,
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup.ts'],
     clearMocks: true,

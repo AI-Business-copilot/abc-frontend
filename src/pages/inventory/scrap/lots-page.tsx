@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,7 @@ function skuMatches(sku: ProductSkuLots, needle: string): boolean {
 
 export function LotsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { can, isStaff } = usePermissions();
   const [keyword, setKeyword] = useState("");
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);

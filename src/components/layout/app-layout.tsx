@@ -74,12 +74,11 @@ const navigation: NavigationGroup[] = [
   {
     label: "TRỢ LÝ KINH DOANH",
     items: [
-      { to: "/app/insights", label: "Cảnh báo tồn kho", icon: Sparkles, permission: "analytics.read" },
-      { to: "/app/inventory-outlook", label: "Nhận định tồn kho", icon: Boxes, permission: "analytics.read" },
+      { to: "/app/today", label: "Cảnh báo & ưu tiên", icon: Sparkles, permission: "analytics.read" },
       { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
-      { to: "/app/product-performance", label: "Hiệu quả sản phẩm", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
-      { to: "/app/business-movement", label: "Giải thích biến động", icon: Activity, permissionGroups: [["analytics.read", "finance.read"]] },
-      { to: "/app/profit-simulation", label: "Mô phỏng lợi nhuận", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/sales-results", label: "Kết quả bán hàng", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/scenarios", label: "Thử kịch bản", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/assistant", label: "Hỏi đáp dữ liệu", icon: CircleHelp, permissionGroups: [["analytics.read"], ["inventory.read"], ["products.read"]] },
     ],
   },
 ];
