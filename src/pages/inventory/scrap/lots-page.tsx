@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -69,8 +69,10 @@ function skuMatches(sku: ProductSkuLots, needle: string): boolean {
 
 export function LotsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { can, isStaff } = usePermissions();
-  const [keyword, setKeyword] = useState("");
+  // Links from the assistant arrive with ?q=<SKU> so the product is already searched for.
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "");
   const [quarantineLot, setQuarantineLot] = useState<ExpiringLot | null>(null);
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);

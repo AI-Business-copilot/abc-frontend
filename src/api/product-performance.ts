@@ -21,6 +21,7 @@ export type PerformanceComparison = {
 export type PerformanceProduct = PerformanceComparison & {
   id: string;
   name: string;
+  category?: string | null;
   variants: (PerformanceComparison & { id: string; sku: string })[];
 };
 export type ProductPerformance = {
