@@ -1,26 +1,36 @@
 import { apiRequest } from "@/services/api.service";
 
 export type Money = string;
-export type SupplierImportMapping = Partial<Record<"sku" | "name" | "price" | "supplierSku" | "unit", number>>;
-export type SupplierImportPreview = { headers: string[]; mapping: SupplierImportMapping; issues: string[]; digest: string; valid: boolean; items: { row: number; sku: string; name: string; price: string; unit: string; action: string; currentName: string | null; error?: string }[] };
+export type PurchaseUnits = { purchaseUnit?: string | null; purchaseQty?: number | null; unitsPerPurchase?: number | null; purchasePrice?: Money | null; purchaseGroup?: string | null; extraQty?: number | null; extraPrice?: Money | null };
+export type SupplierImportMapping = Partial<Record<"sku" | "name" | "price" | "supplierSku" | "unit" | "purchaseUnit" | "unitsPerPurchase", number>>;
+export type SupplierImportPriceBasis = "base" | "purchase";
+export type SupplierImportPreview = { headers: string[]; mapping: SupplierImportMapping; priceBasis?: SupplierImportPriceBasis; issues: string[]; digest: string; valid: boolean; items: { row: number; sku: string; name: string; price: string; unit: string; basePrice?: string | null; purchaseUnit?: string | null; unitsPerPurchase?: number | null; purchasePrice?: string | null; action: string; currentName: string | null; error?: string }[] };
 export type Page<T> = { items: T[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
 export type Supplier = { id: string; name: string; phone: string | null; contactPerson: string | null; debtAmount: Money; supplierCode: string | null; email: string | null; address: string | null; taxCode: string | null; note: string | null; isActive: boolean };
 export type Variant = { id: string; sku: string; template: { name: string; unitOfMeasure: string | null; hasLotTracking: boolean } };
-export type StockVariant = { id: string; sku: string; productName: string; costPrice: number; onHand: number; hasLotTracking: boolean };
-export type SupplierCatalog = { supplierSku: string | null; supplierProductName: string | null; minOrderQty: number; orderMultiple: number; leadTimeDays: number | null; isPreferred: boolean; isActive: boolean; note: string | null; priceUpdatedAt: string };
+export type StockVariant = { id: string; sku: string; productName: string; costPrice: number; onHand: number; hasLotTracking: boolean; unitOfMeasure?: string | null };
+export type SupplierCatalog = { supplierSku: string | null; supplierProductName: string | null; purchaseUnit?: string | null; unitsPerPurchase?: number | null; purchasePrice?: Money | null; minOrderQty: number; orderMultiple: number; leadTimeDays: number | null; isPreferred: boolean; isActive: boolean; note: string | null; priceUpdatedAt: string };
 export type SupplierPayload = Partial<Pick<Supplier, "name" | "phone" | "contactPerson" | "supplierCode" | "email" | "address" | "taxCode" | "note" | "isActive">>;
 export type SupplierProduct = StockVariant & { catalog: SupplierCatalog | null; unitOfMeasure: string | null; isActive: boolean; supplyPrice: Money | null; lastPurchase: { id: string; receiptCode: string; receivedAt: string; actualCost: Money; receivedQty: number } | null };
 export type OrderStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "COMPLETED" | "CLOSED_SHORT" | "CANCELLED";
-export type OrderItem = { id: string; variantId: string; variant: Variant; orderedQty: number; receivedQty: number; remainingQty: number; unitPrice: Money; subtotal: Money };
+export type OrderItem = PurchaseUnits & { id: string; variantId: string; variant: Variant; orderedQty: number; receivedQty: number; remainingQty: number; unitPrice: Money; subtotal: Money };
 export type Receipt = { id: string; receiptCode: string; poId: string; status: "RECEIVED" | "CANCELLED"; receivedAt: string; totalAmount: Money; paidAmount: Money; debtAmount: Money; supplier: Pick<Supplier, "id" | "name">; po?: { id: string; poCode: string } };
 export type Order = { id: string; poCode: string; supplierId: string; supplier: Pick<Supplier, "id" | "name">; status: OrderStatus; orderDate: string; expectedDeliveryDate: string | null; purchaseOrderItems: OrderItem[]; purchaseReceipts: Receipt[]; totals: { orderedQty: number; receivedQty: number; orderedAmount: Money; receivedAmount: Money; paidAmount: Money; debtAmount: Money } };
-export type ReceiptItem = { id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
-export type ReceiptDetail = Receipt & { purchaseReceiptItems: ReceiptItem[]; inventoryLedger: { id: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number; totalCostValue: Money }[] };
+export type ReceiptItem = PurchaseUnits & { id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
+export type ReceiptDocumentSnapshot = {
+  version: number;
+  business: { name: string; address: string | null; phone: string | null };
+  supplier: Pick<Supplier, "id" | "name" | "supplierCode" | "address" | "phone" | "taxCode" | "contactPerson">;
+  creatorName: string | null;
+  poCode: string | null;
+  items: { receiptItemId: string; sku: string; barcode: string | null; name: string; unit: string | null; lotNumber: string | null; manufacturingDate: string | null; expirationDate: string | null }[];
+};
+export type ReceiptDetail = Receipt & { documentSnapshot?: ReceiptDocumentSnapshot | null; business?: ReceiptDocumentSnapshot["business"]; createdByUser?: { fullName: string | null }; supplier: ReceiptDocumentSnapshot["supplier"]; purchaseReceiptItems: ReceiptItem[]; inventoryLedger: { id: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number; totalCostValue: Money }[] };
 export type PaymentHistory = { paidAmount: Money; recordedPaymentAmount: Money; untrackedPaidAmount: Money; historyComplete: boolean; items: { id: string; amount: Money; createdAt: string; createdByUser: { fullName: string | null } }[] };
 export type Shift = { id: string; status: string; openedAt: string; openingCash: Money };
 export type Reconciliation = { supplierId: string; storedDebtAmount: Money; receiptDebtAmount: Money; vendorReturnCreditAmount: Money; calculatedDebtAmount: Money; difference: Money; applied: boolean };
-export type OrderPayload = { poCode: string; supplierId: string; orderDate: string; expectedDeliveryDate: string; items: { variantId: string; orderedQty: number; unitPrice: Money }[] };
-export type ReceiptPayload = { receiptCode: string; paidAmount: Money; items: { poItemId: string; receivedQty: number; actualCost: Money; lotNumber?: string; expirationDate?: string; manufacturingDate?: string }[] };
+export type OrderPayload = { poCode: string; supplierId: string; orderDate: string; expectedDeliveryDate: string; items: (PurchaseUnits & { variantId: string; orderedQty: number; unitPrice: Money })[] };
+export type ReceiptPayload = { receiptCode: string; paidAmount: Money; items: (PurchaseUnits & { poItemId: string; receivedQty: number; actualCost: Money; lotNumber?: string; expirationDate?: string; manufacturingDate?: string })[] };
 export type Draft = { draftToken: string; expiresAt: string; totalAmount: Money; debtAmount: Money; receipt: ReceiptPayload };
 export type Query = { page?: number; pageSize?: number; search?: string; status?: string; from?: string; to?: string; supplierId?: string; isActive?: "true" | "false" | "all" };
 
@@ -34,13 +44,15 @@ const write = <T>(path: string, body: unknown, method = "POST") => apiRequest<T>
 
 export const purchasesApi = {
   lookupSupplierTax: (taxCode: string) => read<{ taxCode: string; name: string; address: string; source: string }>(`/suppliers/tax-lookup?${new URLSearchParams({ taxCode })}`),
-  previewSupplierImport: (id: string, file: File, mapping?: SupplierImportMapping) => {
+  previewSupplierImport: (id: string, file: File, mapping?: SupplierImportMapping, priceBasis: SupplierImportPriceBasis = "base") => {
     const body = new FormData(); body.append("file", file);
     if (mapping) body.append("mapping", JSON.stringify(mapping));
+    body.append("priceBasis", priceBasis);
     return apiRequest<SupplierImportPreview>(`/purchases/suppliers/${id}/products/import/preview`, { method: "POST", body });
   },
   confirmSupplierImport: (id: string, file: File, preview: SupplierImportPreview) => {
     const body = new FormData(); body.append("file", file); body.append("mapping", JSON.stringify(preview.mapping)); body.append("digest", preview.digest);
+    if (preview.priceBasis) body.append("priceBasis", preview.priceBasis);
     return apiRequest<{ created: number; linked: number; updated: number; total: number }>(`/purchases/suppliers/${id}/products/import/confirm`, { method: "POST", body });
   },
   orders: (params: Query) => read<Page<Order>>(`/orders?${query(params)}`),
@@ -55,7 +67,7 @@ export const purchasesApi = {
   receipt: (id: string) => read<ReceiptDetail>(`/receipts/${id}`),
   pay: (id: string, paidAmount: Money) => write(`/receipts/${id}/payment`, { paidAmount }, "PATCH"),
   payments: (id: string) => read<PaymentHistory>(`/receipts/${id}/payments`),
-  correct: (receipt: ReceiptDetail, items: { id: string; receivedQty: number; actualCost: Money; expectedReceivedQty: number; expectedActualCost: Money }[]) => write(`/receipts/${receipt.id}/items`, { expectedTotalAmount: receipt.totalAmount, items }, "PATCH"),
+  correct: (receipt: ReceiptDetail, items: (PurchaseUnits & { id: string; receivedQty: number; actualCost: Money; expectedReceivedQty: number; expectedActualCost: Money })[]) => write(`/receipts/${receipt.id}/items`, { expectedTotalAmount: receipt.totalAmount, items }, "PATCH"),
   suppliers: (params: Query) => read<Page<Supplier>>(`/suppliers?${query(params)}`),
   createSupplier: (body: SupplierPayload) => write<Supplier>("/suppliers", body),
   updateSupplier: (id: string, body: SupplierPayload) => write<Supplier>(`/suppliers/${id}`, body, "PATCH"),

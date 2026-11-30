@@ -1,10 +1,12 @@
 import { MoneyInput } from "./money-input";
 import { PurchaseForm } from "./purchase-form";
 import { PurchaseDialog } from "./purchase-dialog";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { purchasesApi, type Draft, type Order } from "@/api/purchases";
-import { code, ErrorBox, Field, Heading, money, total, useAction, useLoad, validateMoney } from "./shared";
-import { buildReceiptPayload, type CountLine } from "./purchase-input";
+import { code, ErrorBox, Field, money, total, useAction, useLoad, validateMoney } from "./shared";
+import { buildReceiptPayload, purchaseUnitInput, receiptDebt, receiptLineLimits, type CountLine } from "./purchase-input";
+import { AddExtraUnits, ExtraUnitFields, PurchaseGroupFields, PurchaseUnitFields } from "./purchase-units";
+import { purchaseDefault } from "./supplier-purchase-defaults";
 
 export function ShiftPanel() {
   const shift = useLoad(purchasesApi.shift, []); const action = useAction(); const [opening, setOpening] = useState("0");
@@ -16,22 +18,63 @@ export function ShiftPanel() {
 
 export function ReceiveForm({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: (id: string) => void }) {
   const action = useAction();
-  const [receiptCode, setCode] = useState(() => code("PR")); const [paid, setPaid] = useState("0"); const [draft, setDraft] = useState<Draft | null>(null); const [now, setNow] = useState(Date.now());
-  const [lines, setLines] = useState<CountLine[]>(() => order.purchaseOrderItems.filter((item) => item.remainingQty > 0).map((item) => ({ key: crypto.randomUUID(), poItemId: item.id, qty: "0", price: item.unitPrice, lot: "", expiration: "", manufacturing: "" })));
+  const formId = useId();
+  const [receiptCode, setCode] = useState(() => code("PR"));
+  const [paid, setPaid] = useState("0");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const newLine = (item: Order["purchaseOrderItems"][number]): CountLine => ({ key: crypto.randomUUID(), poItemId: item.id, qty: "0", price: item.purchasePrice ?? item.unitPrice, lot: "", expiration: "", manufacturing: "", ...purchaseUnitInput(item), extraQty: item.extraQty ? "0" : undefined, extraPrice: item.extraQty ? item.extraPrice ?? item.unitPrice : undefined });
+  const remainingItems = order.purchaseOrderItems.filter(item => item.remainingQty > 0);
+  const [lines, setLines] = useState<CountLine[]>(() => remainingItems.map(newLine));
   useEffect(() => { if (!draft) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [draft]);
   const expired = draft ? now >= new Date(draft.expiresAt).getTime() : false;
-  const sum = total(lines); const change = (key: string, patch: Partial<CountLine>) => setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
+  const sum = total(lines);
+  const hasQuantity = (line: CountLine) => Number(line.qty) > 0 || Number(line.extraQty) > 0;
+  const change = (key: string, patch: Partial<CountLine>) => setLines(current => current.map(line => line.key === key ? { ...line, ...patch } : line));
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void action.run(async () => { const body = buildReceiptPayload(order, receiptCode, paid, lines); const preview = await purchasesApi.preview(order.id, body); setNow(Date.now()); setDraft(preview); });
+    void action.run(async () => {
+      const body = buildReceiptPayload(order, receiptCode, paid, lines);
+      const preview = await purchasesApi.preview(order.id, body);
+      setNow(Date.now()); setDraft(preview);
+    });
   };
-  return <PurchaseDialog title="Kiểm đếm & nhận hàng" description={`${order.poCode} · ${order.supplier.name}`} busy={action.busy} onClose={onClose}><section className="purchase-panel"><Heading title="Nhận hàng từ nhà cung cấp" description="Nhập số lượng và giá thực nhận. Để số lượng 0 cho hàng chưa giao. Bạn có thể nhận hàng nhiều đợt." /><p className="purchase-hint">Chưa trả tiền? Giữ số tiền trả ngay là 0. Sau khi nhận hàng, bạn có thể mở phiếu để thanh toán bất cứ lúc nào.</p>{Number(paid) > 0 && <ShiftPanel />}
-    <ErrorBox error={action.error} />{action.error && <p className="purchase-hint">Nếu mất kết nối lúc xác nhận, tra cứu mã phiếu {receiptCode} trong danh sách phiếu nhận trước khi thử lại.</p>}
-    <PurchaseForm onSubmit={submit}><fieldset disabled={action.busy || !!draft}><div className="purchase-grid"><Field label="Mã phiếu nhận *"><input required maxLength={50} value={receiptCode} onChange={(e) => setCode(e.target.value)} /></Field><Field label="Trả ngay NCC (đ)"><MoneyInput required min="0" max={sum} value={paid} onValueChange={(value) => setPaid(value)} /></Field></div>
-      <div className="purchase-counts">{lines.map((line) => { const item = order.purchaseOrderItems.find((item) => item.id === line.poItemId)!; return <div className="purchase-count" key={line.key}><div className="purchase-heading"><div><strong>{item.variant.sku} · {item.variant.template.name}</strong><p>Còn thiếu: {item.remainingQty} {item.variant.template.unitOfMeasure || ""}</p></div><button type="button" onClick={() => setLines((current) => current.filter((row) => row.key !== line.key))}>Bỏ dòng</button></div><div className="purchase-grid"><Field label="Số lượng thực nhận"><input required aria-label={`Thực nhận ${item.variant.sku}`} type="number" min="0" max={item.remainingQty} step="1" value={line.qty} onChange={(e) => change(line.key, { qty: e.target.value })} /></Field><Field label="Giá nhận thực tế (đ)"><MoneyInput required min="0" max="9999999999.99" value={line.price} onValueChange={(value) => change(line.key, { price: value })} /></Field>{item.variant.template.hasLotTracking && <><Field label="Số lô"><input required={Number(line.qty) > 0} maxLength={100} value={line.lot} onChange={(e) => change(line.key, { lot: e.target.value })} /></Field><Field label="Hạn sử dụng"><input required={Number(line.qty) > 0} type="date" value={line.expiration} onChange={(e) => change(line.key, { expiration: e.target.value })} /></Field><Field label="Ngày sản xuất"><input type="date" max={line.expiration || undefined} value={line.manufacturing} onChange={(e) => change(line.key, { manufacturing: e.target.value })} /></Field></>}</div></div>; })}</div>
-      <div className="purchase-actions">{order.purchaseOrderItems.filter((item) => item.remainingQty > 0).map((item) => <button type="button" key={item.id} onClick={() => setLines((current) => [...current, { key: crypto.randomUUID(), poItemId: item.id, qty: "0", price: item.unitPrice, lot: "", expiration: "", manufacturing: "" }])}>+ Dòng {item.variant.sku}</button>)}</div>
-      <div className="purchase-summary"><span>Tiền hàng thực nhận</span><strong>{money(sum)}</strong><span>Còn nợ sau khi nhận: {money(Math.max(0, Number(sum) - Number(paid)))}</span></div><div className="purchase-actions"><button className="purchase-primary" type="submit">Tiếp tục: kiểm tra phiếu nhận</button></div><p className="purchase-hint">Bạn sẽ kiểm tra lại hàng và số tiền trước khi xác nhận nhập kho.</p>
-    </fieldset></PurchaseForm>
-    {draft && <div className="purchase-confirm"><h3>Xác nhận phiếu {draft.receipt.receiptCode}</h3><p>{draft.receipt.items.length} dòng · Tiền hàng {money(draft.totalAmount)} · Trả ngay {money(draft.receipt.paidAmount)} · Còn nợ {money(draft.debtAmount)}</p><p>{expired ? "Bản kiểm đếm đã hết hạn. Quay lại để kiểm tra lại." : `Còn ${Math.ceil((new Date(draft.expiresAt).getTime() - now) / 60000)} phút để xác nhận.`}</p><div className="purchase-actions"><button disabled={action.busy} onClick={() => setDraft(null)}>Quay lại kiểm đếm</button><button disabled={action.busy || expired} className="purchase-primary" onClick={() => void action.run(async () => { const saved = await purchasesApi.confirm(order.id, draft.draftToken); onSaved(saved.id); })}>{action.busy ? "Đang ghi nhận…" : "Xác nhận nhập kho & thanh toán"}</button></div></div>}
-  </section></PurchaseDialog>;
+  const footer = <div className="purchase-receive-footer">
+    <div className="purchase-editor-total"><span>Tiền hàng thực nhận</span><strong>{money(draft?.totalAmount ?? sum)}</strong><small>Còn nợ: {money(draft?.debtAmount ?? receiptDebt(sum, paid))}</small></div>
+    <div className="purchase-actions">{draft ? <><button type="button" disabled={action.busy} onClick={() => setDraft(null)}>Quay lại kiểm đếm</button><button type="button" disabled={action.busy || expired} className="purchase-primary" onClick={() => void action.run(async () => { const saved = await purchasesApi.confirm(order.id, draft.draftToken); onSaved(saved.id); })}>{action.busy ? "Đang ghi nhận…" : "Xác nhận nhập kho & thanh toán"}</button></> : <><button type="button" disabled={action.busy} onClick={onClose}>Hủy</button><button className="purchase-primary" form={formId} type="submit" disabled={action.busy || !lines.some(hasQuantity)}>{action.busy ? "Đang kiểm tra…" : "Tiếp tục: kiểm tra phiếu nhận"}</button></>}</div>
+  </div>;
+  return <PurchaseDialog className="purchase-receive-dialog" title="Kiểm đếm & nhận hàng" description={`${order.poCode} · ${order.supplier.name}`} busy={action.busy} onClose={onClose} footer={footer}>
+    <section className="purchase-panel purchase-editor-panel purchase-receive-panel">
+      <ErrorBox error={action.error} />{action.error && <p className="purchase-hint">Nếu mất kết nối lúc xác nhận, tra cứu mã phiếu {receiptCode} trong danh sách phiếu nhận trước khi thử lại.</p>}
+      {!draft && <><p className="purchase-receive-intro">Nhập số thùng hoặc hàng lẻ thực nhận. Để 0 cho hàng chưa giao; có thể nhận nhiều đợt.</p>{Number(paid) > 0 && <ShiftPanel />}</>}
+      <PurchaseForm id={formId} hidden={!!draft} className="purchase-receive-form" onSubmit={submit} validateControl={control => {
+        const row = control.closest<HTMLElement>("[data-receive-line]");
+        if (!row || control.hasAttribute("data-purchase-quantity")) return true;
+        const line = lines.find(line => line.key === row.dataset.receiveLine);
+        return !!line && hasQuantity(line);
+      }}><fieldset disabled={action.busy || !!draft}>
+        <div className="purchase-grid purchase-receive-document"><Field label="Mã phiếu nhận *"><input required maxLength={50} value={receiptCode} onChange={event => setCode(event.target.value)} /></Field><Field label="Trả ngay NCC (đ)"><MoneyInput aria-label="Trả ngay NCC (đ)" aria-describedby={`${formId}-payment-hint`} required min="0" max={sum} value={paid} onValueChange={setPaid} /><small id={`${formId}-payment-hint`}>Để 0 nếu thanh toán sau khi nhận hàng.</small></Field></div>
+        <div className="purchase-counts">{lines.map((line, index) => {
+          const item = order.purchaseOrderItems.find(item => item.id === line.poItemId)!;
+          const baseUnit = item.variant.template.unitOfMeasure || "sản phẩm";
+          const unit = line.unitsPerPurchase === undefined ? baseUnit : line.purchaseUnit || "thùng/lô";
+          const label = `${item.variant.sku} ${index + 1}`;
+          const multiple = lines.filter(row => row.poItemId === line.poItemId).length > 1;
+          const limits = receiptLineLimits(item.remainingQty, lines, line);
+          return <article className="purchase-count purchase-receive-line" data-receive-line={line.key} key={line.key} aria-label={`Dòng nhận ${label}`}>
+            <div className="purchase-receive-line-heading"><div><strong>{item.variant.sku} · {item.variant.template.name}</strong><p>Còn thiếu: {item.remainingQty} {baseUnit}{multiple ? ` · Dòng này còn nhận tối đa ${limits.availableQty} ${baseUnit}` : ""}</p></div><button type="button" aria-label={`Bỏ dòng ${label}`} onClick={() => setLines(current => current.filter(row => row.key !== line.key))}>Bỏ dòng</button></div>
+            <PurchaseUnitFields expanded receiving defaultPurchase={purchaseDefault(item)} loosePrice={item.unitPrice} looseQty="0" defaultQty="0" label={`${item.variant.sku} dòng ${index + 1}`} baseUnit={baseUnit} value={line} onChange={patch => change(line.key, patch)} />
+            <div className="purchase-grid purchase-receive-quantity"><Field label={`Số lượng thực nhận (${unit})`}><input required data-purchase-quantity aria-label={`Thực nhận ${item.variant.sku}${multiple ? ` dòng ${index + 1}` : ""}`} type="number" min="0" max={limits.maxQty} step="1" value={line.qty} onChange={event => change(line.key, { qty: event.target.value })} /><small>Tối đa {limits.maxQty} {unit} trong dòng này.</small><AddExtraUnits label={label} value={line} basePrice={item.extraPrice ?? item.unitPrice} onChange={patch => change(line.key, patch)} /></Field><Field label={`Giá nhận / ${unit} (đ)`}><MoneyInput required={hasQuantity(line)} min="0" max="9999999999.99" value={line.price} onValueChange={price => change(line.key, { price })} /></Field></div>
+            <ExtraUnitFields label={label} maxQty={limits.maxExtraQty} baseUnit={baseUnit} value={line} onChange={patch => change(line.key, patch)} />
+            {item.variant.template.hasLotTracking && <div className="purchase-grid purchase-receive-lot"><Field label="Mã lô sản xuất"><input required={hasQuantity(line)} maxLength={100} value={line.lot} onChange={event => change(line.key, { lot: event.target.value })} /></Field><Field label="Hạn sử dụng"><input required={hasQuantity(line)} type="date" value={line.expiration} onChange={event => change(line.key, { expiration: event.target.value })} /></Field><Field label="Ngày sản xuất"><input type="date" max={line.expiration || undefined} value={line.manufacturing} onChange={event => change(line.key, { manufacturing: event.target.value })} /></Field></div>}
+            <div className="purchase-receive-line-total"><span>Thực nhận: {limits.baseQty} {baseUnit}</span><strong>{money(total([line]))}</strong></div>
+            <PurchaseGroupFields label={`${item.variant.sku} dòng ${index + 1}`} value={line} onChange={patch => change(line.key, patch)} />
+          </article>;
+        })}</div>
+        <div className="purchase-actions purchase-receive-add-lines">{remainingItems.map(item => <button type="button" key={item.id} onClick={() => setLines(current => [...current, newLine(item)])}>+ Dòng {item.variant.sku}</button>)}</div>
+        <p className="purchase-hint">Nhận chỉ hàng lẻ: để số thùng bằng 0, bấm Thêm hàng lẻ. Thêm dòng cho cùng SKU khi mã lô hoặc hạn dùng khác nhau. Tổng thùng và hàng lẻ của các dòng không được vượt số còn thiếu.</p>
+      </fieldset></PurchaseForm>
+      {draft && <div className="purchase-confirm purchase-receive-review"><h3>Xác nhận phiếu {draft.receipt.receiptCode}</h3><p>{draft.receipt.items.length} dòng · Tiền hàng {money(draft.totalAmount)} · Trả ngay {money(draft.receipt.paidAmount)} · Còn nợ {money(draft.debtAmount)}</p><ul>{draft.receipt.items.map((line, index) => { const item = order.purchaseOrderItems.find(item => item.id === line.poItemId)!; return <li key={index}>{item.variant.sku}: {line.purchaseQty != null ? `${line.purchaseQty} ${line.purchaseUnit} × ${line.unitsPerPurchase} → ` : ""}{line.receivedQty} {item.variant.template.unitOfMeasure}{line.lotNumber ? ` · Lô ${line.lotNumber}` : ""}</li>; })}</ul><p role="status">{expired ? "Bản kiểm đếm đã hết hạn. Quay lại để kiểm tra lại." : `Còn ${Math.ceil((new Date(draft.expiresAt).getTime() - now) / 60000)} phút để xác nhận.`}</p></div>}
+    </section>
+  </PurchaseDialog>;
 }
