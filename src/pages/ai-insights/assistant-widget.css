@@ -6,21 +6,10 @@
 .assistant-widget-header > div { display: flex; align-items: center; gap: .8rem; }
 .assistant-widget-header a { color: white; font-size: .8rem; text-decoration: underline; }
 .assistant-widget-header button { padding: .3rem; border: 0; background: transparent; color: white; cursor: pointer; }
-.assistant-widget-body { flex: 1; min-height: 0; overflow: hidden; padding: .75rem; }
-.assistant-widget-body .assistant-page { display: flex; flex-direction: column; height: 100%; gap: .5rem; margin: 0; padding: 0; }
-.assistant-widget-body .assistant-hero { display: none; }
-.assistant-compact-notice { color: #475569; font-size: .75rem; line-height: 1.4; }
-.assistant-compact-notice p { margin: 0 0 .25rem; }
-.assistant-compact-notice a, .assistant-compact-notice button { color: #1d4ed8; text-decoration: underline; }
-.assistant-compact-notice button { padding: 0; border: 0; background: transparent; cursor: pointer; }
-.assistant-widget-body .assistant-layout { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: .5rem; min-height: 0; }
-.assistant-widget-body .assistant-history-details { flex: 0 1 auto; min-height: 0; max-height: 35%; overflow: auto; }
-.assistant-widget-body .assistant-main { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: .75rem; }
-.assistant-widget-body .assistant-main > .assistant-section-heading { display: none; }
-.assistant-widget-body .assistant-thread { flex: 1; min-height: 0; overflow-y: auto; }
-.assistant-widget-body .assistant-form { flex: 0 0 auto; gap: .4rem; margin-top: .5rem; padding: .75rem; }
-.assistant-widget-body .assistant-form-heading { display: none; }
-.assistant-widget-body .assistant-form textarea { min-height: 3.5rem; max-height: 8rem; }
+.assistant-widget-body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: .75rem; }
+.assistant-widget-body .qa-page { margin: 0; padding: 0; gap: .6rem; }
+.assistant-widget-body .qa-composer { padding: .75rem; }
+.assistant-widget-body .qa-questions { max-height: 16rem; overflow-y: auto; }
 @media (max-width: 460px) {
   .assistant-widget { right: .5rem; bottom: .5rem; }
   .assistant-widget-panel { width: calc(100vw - 1rem); height: calc(100dvh - 5rem); }

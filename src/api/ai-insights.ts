@@ -1,6 +1,7 @@
 import { apiRequest } from "@/services/api.service";
 
 export type InsightType = "STOCKOUT_RISK" | "LOW_STOCK" | "SLOW_MOVING" | "DECLINING_SALES" | "OVERSTOCK" | "EXPIRATION_RISK";
+export type InsightGroup = "out_of_stock" | "expiry" | "excess" | "declining";
 export type InsightSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 export type InsightStatus = "OPEN" | "ACKNOWLEDGED" | "DISMISSED" | "RESOLVED";
 
@@ -9,6 +10,8 @@ export type Insight = {
   type: InsightType;
   severity: InsightSeverity;
   status: InsightStatus;
+  /** False when the finding comes from an older run or relies on a forecast that is no longer fresh. */
+  current: boolean;
   reasonCode: string;
   suggestedAction: string;
   metrics: Record<string, unknown>;
@@ -70,6 +73,7 @@ export type CapitalSummary = {
 export type InsightSummary = {
   byType: Partial<Record<InsightType, number>>;
   bySeverity: Partial<Record<InsightSeverity, number>>;
+  byGroup: Record<InsightGroup, { count: number; valueAtRisk: number; bySeverity: Partial<Record<InsightSeverity, number>> }>;
   totalActive: number;
   valueAtRisk: number;
   stale: boolean;
@@ -129,6 +133,21 @@ export type ReplenishmentList = {
   summary: { pendingCount: number; pendingAmount: number; byUrgency: Record<string, number>; noSupplierCount: number };
 };
 
+export type ReplenishmentSupplierOption = {
+  supplierId: string; supplierName: string; supplyPrice: number; minOrderQty: number; orderMultiple: number;
+  leadTimeDays: number | null; isPreferred: boolean; isSuggested: boolean;
+};
+
+export type DraftIssue = { id: string; sku: string; level: "error" | "warning"; message: string; status: number };
+export type DraftPreview = {
+  orderDate: string; total: number; canCreate: boolean; issues: DraftIssue[];
+  groups: Array<{
+    supplierId: string; supplierName: string | null; expectedDeliveryDate: string; total: number;
+    lines: Array<{ id: string; variantId: string; sku: string; productName: string; qty: number; unitPrice: number; amount: number; leadTimeDays: number }>;
+  }>;
+};
+export type DraftLineInput = { id: string; qty?: number; supplierId?: string };
+
 type ForecastTotals = { d7: number; d14: number; d28: number };
 export type ForecastDetail = {
   asOf: string | null;
@@ -185,7 +204,7 @@ export type ForecastHistory = {
   }>;
 };
 
-export type InsightListQuery = { type?: string; severity?: string; status?: string; page: number; pageSize: number };
+export type InsightListQuery = { type?: string; group?: string; severity?: string; status?: string; search?: string; page: number; pageSize: number };
 
 const request = <T>(path: string, init?: RequestInit) => apiRequest<T>(`/ai-insights${path}`, init);
 const json = (method: string, body: unknown): RequestInit => ({
@@ -196,8 +215,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const aiInsightsApi = {
   summary: () => request<InsightSummary>("/summary"),
-  inventoryOutlook: (query: { search: string; type: string; priority: string; page: number; pageSize: number }) =>
-    request<InventoryOutlook>(`/inventory-outlook?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)])).toString()}`),
+  inventoryOutlook: (query: { search: string; type: string; priority: string; page: number; pageSize: number; variantId?: string }) =>
+    request<InventoryOutlook>(`/inventory-outlook?${new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString()}`),
   list: (query: InsightListQuery) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
@@ -213,7 +232,9 @@ export const aiInsightsApi = {
   forecastHistory: (variantId: string) => request<ForecastHistory>(`/forecasts/${variantId}/history`),
   setReplenishmentStatus: (id: string, body: { status: "PENDING" | "DISMISSED"; snoozeDays?: number }) =>
     request<ReplenishmentItem>(`/replenishment/${id}`, json("PATCH", body)),
-  createDraftOrders: (items: Array<{ id: string; qty?: number; supplierId?: string }>) =>
+  replenishmentSuppliers: (id: string) => request<{ items: ReplenishmentSupplierOption[] }>(`/replenishment/${id}/suppliers`),
+  previewDraftOrders: (items: DraftLineInput[]) => request<DraftPreview>("/replenishment/draft-orders/preview", json("POST", { items })),
+  createDraftOrders: (items: DraftLineInput[]) =>
     request<{ orders: Array<{ id: string; poCode: string; supplierId: string; lines: number }> }>(
       "/replenishment/draft-orders",
       json("POST", { items }),

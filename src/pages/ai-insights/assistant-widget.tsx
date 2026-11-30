@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, X } from "lucide-react";
-import { Workspace } from "./assistant-page";
+import { Workspace } from "./assistant/qa-page";
 import "./assistant-widget.css";
 
 export function AssistantWidget({ isOwner }: { isOwner: boolean }) {
@@ -12,7 +12,7 @@ export function AssistantWidget({ isOwner }: { isOwner: boolean }) {
   return <div className="assistant-widget" hidden={onAssistantPage}>
     <section className="assistant-widget-panel" aria-label="Trợ lý kinh doanh" hidden={!open}>
       <header className="assistant-widget-header">
-        <strong>Hỏi đáp kinh doanh</strong>
+        <strong>Hỏi đáp dữ liệu</strong>
         <div><Link to="/app/assistant">Mở trang đầy đủ</Link>
           <button type="button" aria-label="Đóng trợ lý" onClick={() => setOpen(false)}><X size={19} /></button></div>
       </header>

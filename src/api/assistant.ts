@@ -170,7 +170,7 @@ export type AssistantMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
-  evidence: AssistantEvidence | null;
+  evidence: AssistantEvidence | AnswerV2 | null;
   createdAt: string;
 };
 export type Conversation = { id: string; createdAt: string; updatedAt: string; messages: AssistantMessage[] };
@@ -185,29 +185,41 @@ export const createConversation = () =>
   apiRequest<ConversationSummary>("/assistant/conversations", { method: "POST" });
 export const getConversation = (id: string) => apiRequest<Conversation>(`/assistant/conversations/${id}`);
 export const deleteConversation = (id: string) => apiRequest<void>(`/assistant/conversations/${id}`, { method: "DELETE" });
-export const interpretQuestion = (question: string, conversationId?: string) =>
-  apiRequest<QuestionInterpretation>("/assistant/interpret", {
-    method: "POST", body: JSON.stringify({ question, ...(conversationId ? { conversationId } : {}) }),
-  });
-export const sendSkuQuestion = (id: string, question: string, analysis: Exclude<QuestionKind, "unsupported">, previousMessageId?: string, filters?: ComposedSkuFilters, periodChange?: SkuPeriodChange) =>
-  apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${id}/messages`, {
-    method: "POST", body: JSON.stringify({ question, analysis, ...(previousMessageId ? { previousMessageId } : {}), ...(filters ? { filters } : {}), ...(periodChange ? { periodChange } : {}) }),
-  });
-export const sendQuestion = (id: string, input: {
-  question: string; metric: ComparisonMetric; from: string; to: string; productId?: string; variantId?: string;
-  subjectType?: "store" | "product" | "sku"; subject?: string;
-}) => apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${id}/messages`, {
-  method: "POST", body: JSON.stringify(input),
-});
-export const sendComparisonMetricChange = (id: string, question: string, metric: ComparisonMetric, previousMessageId: string) =>
-  apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${id}/messages`, {
-    method: "POST", body: JSON.stringify({ question, analysis: "change_comparison_metric", metric, previousMessageId }),
-  });
-export const sendComparisonBreakdown = (id: string, question: string, level: ComparisonBreakdownLevel, previousMessageId: string) =>
-  apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${id}/messages`, {
-    method: "POST", body: JSON.stringify({ question, analysis: "comparison_breakdown", level, previousMessageId }),
-  });
-export const sendPreviousItemCover = (id: string, question: string, position: number, previousMessageId: string) =>
-  apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${id}/messages`, {
-    method: "POST", body: JSON.stringify({ question, analysis: "previous_item_cover", position, previousMessageId }),
-  });
+
+export type ColumnKind = "text" | "money" | "number" | "percent" | "date" | "change";
+export type Cell = string | number | null;
+export type AnswerV2 = {
+  version: 2;
+  intent: string;
+  title: string;
+  headline: string;
+  tone: "good" | "warn" | "bad" | "info";
+  kpis?: Array<{ label: string; value: string; sub?: string; tone?: "good" | "bad" | "warn" }>;
+  table?: { columns: Array<{ key: string; label: string; kind?: ColumnKind }>; rows: Array<Record<string, Cell>>; total: number; link?: { label: string; to: string } };
+  chart?: { kind: "line" | "bars"; unit: "money" | "number"; title: string; points: Array<{ label: string; value: number; compare?: number }>; compareLabel?: string };
+  basis: { sources: string[]; period?: string; asOf: string; notes: string[] };
+  actions: Array<{ label: string; to: string }>;
+  followUps: Array<{ label: string; intent: string; slots: Record<string, unknown> }>;
+  empty?: boolean;
+};
+
+export type SlotKey = "period" | "item" | "topN" | "horizon" | "metric" | "discount" | "days";
+export type SlotSpec = { key: SlotKey; label: string; required?: boolean; default?: string; options?: Array<{ value: string; label: string }> };
+export type CatalogIntent = { id: string; group: string; title: string; questions: string[]; slots: SlotSpec[] };
+export type Catalog = { groups: Array<{ id: string; label: string }>; intents: CatalogIntent[] };
+export type ItemOption = { id: string; sku: string; name: string; isActive: boolean | null };
+export type MatchResult =
+  | { status: "matched"; source: "rules" | "ai"; intent: string; slots: Record<string, unknown>; missing: string[] }
+  | { status: "suggest"; candidates: Array<{ intent: string; title: string; slots: Record<string, unknown>; missing: string[] }> }
+  | { status: "none"; aiAvailable: boolean; note?: string };
+
+export const getCatalog = () => apiRequest<Catalog>("/assistant/catalog");
+export const lookupItems = (search: string, page: number) =>
+  apiRequest<{ items: ItemOption[]; page: number; hasMore: boolean }>(`/assistant/lookup/items?${new URLSearchParams({ search, page: String(page) })}`);
+export const matchQuestion = (question: string) =>
+  apiRequest<MatchResult>("/assistant/match", { method: "POST", body: JSON.stringify({ question }) });
+export const askQuestion = (conversationId: string, body: { intent: string; slots: Record<string, unknown>; question?: string }) =>
+  apiRequest<{ messages: AssistantMessage[] }>(`/assistant/conversations/${conversationId}/ask`, { method: "POST", body: JSON.stringify(body) });
+
+export const isAnswerV2 = (evidence: AssistantMessage["evidence"]): evidence is AnswerV2 =>
+  evidence !== null && typeof evidence === "object" && "version" in evidence && evidence.version === 2;

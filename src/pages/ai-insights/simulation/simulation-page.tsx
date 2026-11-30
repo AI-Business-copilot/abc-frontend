@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState } from "react";
+import { FlaskConical } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+
+import {
+  calculateProfitSimulation, getSimulationBasis, type SimulationBasis, type SimulationResult,
+} from "@/api/profit-simulation";
+import { AppLayout } from "@/components/layout/app-layout";
+import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/hooks/use-permissions";
+import { ErrorBox, useLoad } from "@/pages/purchases/shared";
+import { dayOffset } from "../pos-format";
+import { BasisCard } from "./basis-card";
+import { ResultView } from "./result-view";
+import { ScenarioForm } from "./scenario-form";
+import {
+  HORIZONS, PRESETS, SOURCE_TEXT, parseDraft, parseExtraCost, presetActive, systemBaseline, toInputs,
+  type Draft, type FieldKey, type Horizon, type PresetId,
+} from "./scenario";
+import { VariantPicker } from "./variant-picker";
+import "@/pages/purchases/purchases.css";
+import "@/pages/business-data/business-data.css";
+import "../ai-insights.css";
+import "../today/today.css";
+import "../sales/sales.css";
+import "./simulation.css";
+
+const DEBOUNCE_MS = 350;
+const parseDays = (value: string | null): Horizon => HORIZONS.find((days) => String(days) === value) ?? 7;
+
+type Shown = { result: SimulationResult; baseline: Draft; scenario: Draft; days: Horizon };
+
+function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; days: Horizon; onDays: (days: Horizon) => void; onReload: () => void }) {
+  const info = useMemo(() => systemBaseline(basis, days), [basis, days]);
+  const [baselineEdits, setBaselineEdits] = useState<Partial<Draft>>({});
+  const [overrides, setOverrides] = useState<Partial<Draft>>({});
+  const [extraCost, setExtraCost] = useState("");
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [calc, setCalc] = useState({ loading: false, error: "" });
+  const [retry, setRetry] = useState(0);
+
+  const baseline: Draft = { ...info.draft, ...baselineEdits };
+  const scenario: Draft = { ...baseline, ...overrides };
+  const baselineParsed = parseDraft(baseline);
+  const scenarioParsed = parseDraft(scenario);
+  const extra = parseExtraCost(extraCost);
+  const start = dayOffset(basis.today, 1);
+
+  const request = useMemo(() => {
+    if (!baselineParsed.ok || !scenarioParsed.ok || !extra.ok) return null;
+    const body = {
+      variantId: basis.variant.id, days, start,
+      baseline: toInputs(baselineParsed.values, extra.value === null ? null : "0.00"),
+      scenario: toInputs(scenarioParsed.values, extra.value),
+    };
+    return { key: JSON.stringify(body), body, baseline: baselineParsed.values, scenario: scenarioParsed.values };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(baseline), JSON.stringify(scenario), extraCost, days, basis.variant.id, start]);
+
+  useEffect(() => {
+    if (!request) { setShown(null); setCalc({ loading: false, error: "" }); return; }
+    let active = true;
+    setCalc({ loading: true, error: "" });
+    const timer = window.setTimeout(() => {
+      calculateProfitSimulation(request.body)
+        .then((result) => { if (active) { setShown({ result, baseline: request.baseline, scenario: request.scenario, days }); setCalc({ loading: false, error: "" }); } })
+        .catch((error: unknown) => { if (active) { setShown(null); setCalc({ loading: false, error: error instanceof Error ? error.message : "Không thể tính kịch bản." }); } });
+    }, DEBOUNCE_MS);
+    return () => { active = false; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.key, retry]);
+
+  const changeDays = (next: Horizon) => {
+    const withoutQuantity = (draft: Partial<Draft>) => { const { quantity: _ignored, ...rest } = draft; return rest; };
+    setBaselineEdits(withoutQuantity);
+    setOverrides(withoutQuantity);
+    onDays(next);
+  };
+  const changeScenario = (key: FieldKey, value: string) => {
+    // With no starting quantity yet, what the owner types becomes the reference too, so both sides stay comparable.
+    if (key === "quantity" && baseline.quantity.trim() === "") setBaselineEdits((previous) => ({ ...previous, quantity: value }));
+    else setOverrides((previous) => ({ ...previous, [key]: value }));
+  };
+  const applyPreset = (id: PresetId) => {
+    if (!baselineParsed.ok) return;
+    const changes = PRESETS.find((preset) => preset.id === id)!.apply(baselineParsed.values);
+    if (presetActive(id, baselineParsed, scenarioParsed)) {
+      setOverrides((previous) => { const next = { ...previous }; for (const key of Object.keys(changes) as FieldKey[]) delete next[key]; return next; });
+    } else setOverrides((previous) => ({ ...previous, ...changes }));
+  };
+
+  const inputProblem = !baselineParsed.ok ? baselineParsed.message : !scenarioParsed.ok ? scenarioParsed.message : !extra.ok ? extra.message : "";
+  const sourceText = baselineEdits.quantity !== undefined ? "Mốc do bạn nhập" : SOURCE_TEXT[info.source];
+
+  return (
+    <>
+      <BasisCard basis={basis} days={days} info={info} onDays={changeDays} />
+      <ScenarioForm
+        baseline={baseline} baselineEdited={Object.keys(baselineEdits).length > 0} baselineParsed={baselineParsed}
+        extraCost={extraCost} extraError={extra.ok ? "" : extra.message}
+        onBaseline={(key, value) => setBaselineEdits((previous) => ({ ...previous, [key]: value }))}
+        onExtraCost={setExtraCost} onPreset={applyPreset}
+        onResetBaseline={() => setBaselineEdits({})}
+        onResetScenario={() => { setOverrides({}); setExtraCost(""); }}
+        onScenario={changeScenario} scenario={scenario} scenarioParsed={scenarioParsed} sourceText={sourceText}
+      />
+      {calc.error && (
+        <div className="sim-calc-error">
+          <ErrorBox error={calc.error} />
+          <Button onClick={() => setRetry((value) => value + 1)} size="sm" type="button" variant="outline">Thử lại</Button>
+          {/tải lại/i.test(calc.error) && <Button onClick={onReload} size="sm" type="button" variant="outline">Tải lại thông tin mã hàng</Button>}
+        </div>
+      )}
+      {!shown && !calc.error && (
+        <div className="bd-empty-state compact" role="status">
+          <h3>{calc.loading ? "Đang tính kết quả…" : "Chưa có kết quả"}</h3>
+          <p>{inputProblem || "Nhập số lượng dự kiến bán để xem lợi nhuận gộp của kịch bản."}</p>
+        </div>
+      )}
+      {shown && <ResultView basis={basis} baseline={shown.baseline} days={shown.days} result={shown.result} scenario={shown.scenario} updating={calc.loading} />}
+    </>
+  );
+}
+
+function SelectedVariant({ id, days, onDays, onLabel }: { id: string; days: Horizon; onDays: (days: Horizon) => void; onLabel: (label: string) => void }) {
+  const result = useLoad(() => getSimulationBasis(id), [id]);
+  useEffect(() => {
+    if (result.data) onLabel(`${result.data.variant.name} · ${result.data.variant.sku}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result.data]);
+  return (
+    <>
+      {result.loading && <div className="bd-notice" role="status">Đang tải thông tin mã hàng…</div>}
+      <ErrorBox error={result.error} />
+      {result.error && <Button onClick={result.reload} size="sm" type="button" variant="outline">Thử lại</Button>}
+      {result.data && <Scenario basis={result.data} days={days} key={`${id}-${result.data.asOf}`} onDays={onDays} onReload={result.reload} />}
+    </>
+  );
+}
+
+function Workspace() {
+  const [params, setParams] = useSearchParams();
+  const variantId = params.get("variant");
+  const days = parseDays(params.get("days"));
+  const [label, setLabel] = useState<string | null>(null);
+  const update = (changes: Record<string, string | undefined>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === undefined) next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next, { replace: true });
+  };
+  return (
+    <main className="bd-page sim-page">
+      <header className="ai-header">
+        <div className="ai-header-main">
+          <h1><FlaskConical aria-hidden="true" size={22} /> Mô phỏng lợi nhuận</h1>
+          <p>Thử đổi giá, giảm giá hoặc số lượng bán của một mã hàng để xem lợi nhuận gộp thay đổi bao nhiêu. Chỉ là phép thử: không thay đổi giá, tồn kho hay đơn hàng thật.</p>
+        </div>
+      </header>
+      <VariantPicker
+        initialQuery={params.get("q") ?? ""} onSelect={(item) => { setLabel(`${item.name} · ${item.sku}`); update({ variant: item.id, q: undefined }); }}
+        selectedId={variantId} selectedLabel={label}
+      />
+      {variantId
+        ? <SelectedVariant days={days} id={variantId} key={variantId} onDays={(next) => update({ days: String(next) })} onLabel={setLabel} />
+        : <div className="bd-empty-state compact"><h3>Chọn một mã hàng để bắt đầu</h3><p>Sau đó bấm gợi ý nhanh như “Giảm giá 10%” để xem lợi nhuận gộp thay đổi thế nào.</p></div>}
+    </main>
+  );
+}
+
+export function SimulationPage() {
+  const { can } = usePermissions();
+  return (
+    <AppLayout contentClassName="ai-insights-content">
+      {can("analytics.read") && can("finance.read")
+        ? <Workspace />
+        : <main className="bd-page"><div className="bd-notice warning" role="alert">Bạn cần quyền xem phân tích và tài chính để mô phỏng lợi nhuận.</div></main>}
+    </AppLayout>
+  );
+}

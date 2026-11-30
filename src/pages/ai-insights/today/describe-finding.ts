@@ -1,0 +1,274 @@
+import type { InsightType } from "@/api/ai-insights";
+import { ACTION_LABELS, METRIC_LABELS } from "./labels";
+
+/** The fields of a finding that the plain-language description needs; both list rows and outlook signals fit. */
+export interface FindingInput {
+  type: InsightType;
+  reasonCode: string;
+  suggestedAction: string;
+  metrics: Record<string, unknown>;
+  variantId: string;
+  sku?: string | null;
+  lotNumber?: string | null;
+  expirationDate?: string | null;
+}
+
+export interface Fact { label: string; value: string }
+export interface CompareBar {
+  a: { label: string; days: number };
+  b: { label: string; days: number };
+  /** True when the first bar is shorter than the second, i.e. the situation is at risk. */
+  short: boolean;
+  verdict: string;
+}
+export interface FindingAction { label: string; to: string }
+export interface FindingView {
+  title: string;
+  summary: string;
+  notes: string[];
+  todo: string;
+  facts: Fact[];
+  bar: CompareBar | null;
+  primary: FindingAction;
+  valueLabel: string | null;
+}
+
+const num = (metrics: Record<string, unknown>, key: string) => {
+  const value = metrics[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+const qty = (value: number | null) => (value === null ? "—" : fmt(value));
+const dayText = (value: number | null) => (value === null ? "—" : value === 0 ? "Trong ngày" : `${fmt(value)} ngày`);
+
+export function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
+  const parsed = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
+  return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(parsed);
+}
+
+export function valueLabel(type: InsightType): string | null {
+  switch (type) {
+    case "STOCKOUT_RISK": return "Doanh thu có thể bỏ lỡ";
+    case "SLOW_MOVING": return "Giá vốn hàng bán chậm";
+    case "OVERSTOCK": return "Giá vốn hàng ước tính dư";
+    case "EXPIRATION_RISK": return "Giá vốn hàng có nguy cơ";
+    default: return null;
+  }
+}
+
+export function valueNote(type: InsightType) {
+  return type === "STOCKOUT_RISK"
+    ? "Đây là doanh thu ước tính có thể bỏ lỡ, không phải tiền đã mất."
+    : "Giá trị theo giá vốn đang lưu, không phải khoản lỗ đã xảy ra.";
+}
+
+export function formatMetric(key: string, value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (key === "rateSource") return value === "FORECAST" ? "Dự báo" : value === "AVG_30" ? "Trung bình 30 ngày" : "Không rõ";
+  if (key === "restockSource") return value === "OPEN_PO" ? "Đơn hàng đang đặt" : value === "LEAD_TIME" ? "Thời gian nhập ước tính" : "Không rõ";
+  if (key === "lotStatus" && value === "UNUSABLE") return "Không thể bán";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if ((key === "expirationDate" || key === "stockoutDate") && typeof value === "string") return formatDate(value);
+  if (key === "costPrice" && typeof value === "number") return `${fmt(value)} đ`;
+  if (key === "dropPct" && typeof value === "number") return `${fmt(value)}%`;
+  if (typeof value === "number") return fmt(value);
+  return String(value);
+}
+
+export function metricRows(metrics: Record<string, unknown>) {
+  return Object.entries(metrics)
+    .filter(([key, value]) => key in METRIC_LABELS && (value === null || ["string", "number", "boolean"].includes(typeof value)))
+    .map(([key, value]) => ({ key, label: METRIC_LABELS[key], value: formatMetric(key, value) }));
+}
+
+const replenishmentLink = (variantId: string): FindingAction => ({ label: "Xem gợi ý nhập", to: `/app/replenishment?variant=${variantId}` });
+
+export function describeFinding(input: FindingInput): FindingView {
+  const m = input.metrics;
+  const stock = num(m, "stockAvailable");
+  const avg = num(m, "avgDaily30");
+  const cover = num(m, "daysOfCover");
+  const lot = input.lotNumber ? `Lô ${input.lotNumber}` : "Lô hàng";
+  const fallbackTodo = (value: string) => ACTION_LABELS[input.suggestedAction] ?? value;
+
+  switch (input.type) {
+    case "STOCKOUT_RISK": {
+      const rate = num(m, "dailyRate") ?? avg;
+      const out = num(m, "stockoutInDays");
+      const restock = num(m, "restockInDays");
+      const gap = num(m, "gapDays");
+      const high = input.reasonCode === "STOCKOUT_IF_DEMAND_HIGH";
+      const parts = [stock === 0 ? "Tồn có thể bán đã hết."
+        : stock === null ? "Cần kiểm tra lại lượng tồn."
+          : `Còn ${qty(stock)} sản phẩm có thể bán${rate !== null && rate > 0 ? `, dự kiến bán khoảng ${qty(rate)}/ngày` : ""}.`];
+      if (stock !== 0 && out !== null) parts.push(out === 0 ? "Có thể hết hàng ngay trong ngày phân tích." : `Có thể hết hàng sau khoảng ${qty(out)} ngày.`);
+      if (restock !== null) {
+        parts.push(`Hàng bổ sung ${m.restockSource === "OPEN_PO" ? "từ đơn đang đặt" : "ước tính theo thời gian nhập"} về sau khoảng ${qty(restock)} ngày${gap !== null && gap > 0 ? `, nên có thể thiếu hàng khoảng ${qty(gap)} ngày` : ""}.`);
+      }
+      const notes: string[] = [];
+      if (m.restockSource === "OPEN_PO") notes.push("Hãy xác nhận ngày giao với nhà cung cấp.");
+      if (m.restockSource === "LEAD_TIME") notes.push("Thời gian nhập chỉ là ước tính, chưa có nghĩa là đã đặt hàng.");
+      if (m.possibleStockoutBias === true) notes.push("Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán.");
+      return {
+        title: stock === 0 ? "Đã hết hàng khi phân tích" : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
+        summary: parts.join(" "),
+        notes,
+        todo: fallbackTodo("Kiểm tra tồn và cân nhắc nhập thêm"),
+        facts: [
+          { label: "Tồn có thể bán", value: qty(stock) },
+          { label: "Hết hàng sau", value: dayText(out) },
+          { label: "Hàng về sau", value: dayText(restock) },
+        ],
+        bar: out !== null && restock !== null ? {
+          a: { label: "Tồn đủ bán", days: out }, b: { label: "Hàng về sau", days: restock }, short: out < restock,
+          verdict: out < restock ? `Có thể thiếu hàng khoảng ${qty(gap ?? restock - out)} ngày` : "Hàng kịp về trước khi hết",
+        } : null,
+        primary: replenishmentLink(input.variantId),
+        valueLabel: valueLabel(input.type),
+      };
+    }
+    case "LOW_STOCK": {
+      const lead = num(m, "leadTimeDays");
+      const onOrder = num(m, "onOrderQty");
+      const reorder = num(m, "reorderPoint");
+      const parts = [stock === 0 ? "Đã hết hàng nhưng vẫn có nhu cầu."
+        : stock === null ? "Cần kiểm tra lại lượng tồn."
+          : `Còn ${qty(stock)} sản phẩm có thể bán${avg !== null && avg > 0 ? `, bán trung bình ${qty(avg)}/ngày` : ""}${cover !== null && stock !== 0 ? ` → đủ bán khoảng ${qty(cover)} ngày` : ""}.`];
+      if (onOrder !== null && onOrder > 0) parts.push(`Đang đặt ${qty(onOrder)} sản phẩm, chưa về.`);
+      if (reorder !== null) parts.push(`Tồn (cộng hàng đang đặt) đã chạm mức cần đặt thêm: ${qty(reorder)} sản phẩm.`);
+      return {
+        title: stock === 0 ? "Đã hết hàng khi phân tích" : "Sắp hết hàng",
+        summary: parts.join(" "),
+        notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
+        todo: "Kiểm tra tồn và hàng đang đặt trước khi cân nhắc nhập thêm",
+        facts: [
+          { label: "Tồn có thể bán", value: qty(stock) },
+          { label: "Bán TB/ngày (30 ngày)", value: avg === null ? "—" : qty(avg) },
+          { label: "Đang đặt, chưa về", value: qty(onOrder ?? 0) },
+        ],
+        bar: cover !== null && lead !== null && lead > 0 ? {
+          a: { label: "Tồn đủ bán", days: cover }, b: { label: "Thời gian nhập hàng", days: lead }, short: cover < lead,
+          verdict: cover < lead ? "Tồn có thể hết trước khi hàng mới về" : "Tồn còn đủ cho đến khi hàng về",
+        } : null,
+        primary: replenishmentLink(input.variantId),
+        valueLabel: null,
+      };
+    }
+    case "SLOW_MOVING": {
+      const days = num(m, "daysWithoutSale");
+      const sold = num(m, "sold30");
+      const never = m.neverSold === true;
+      const summary = never ? "Chưa ghi nhận lần bán nào." : days === null ? "Sản phẩm đang bán chậm." : `Đã ${qty(days)} ngày chưa bán được.`;
+      return {
+        title: never ? "Chưa ghi nhận lần bán" : "Bán chậm",
+        summary: `${summary}${sold === null ? "" : ` 30 ngày gần nhất bán được ${qty(sold)} sản phẩm (đã trừ hàng trả).`}${stock === null ? "" : ` Còn ${qty(stock)} sản phẩm có thể bán.`}`,
+        notes: [],
+        todo: fallbackTodo("Giảm giá hoặc chạy khuyến mãi"),
+        facts: [
+          never ? { label: "Lần bán", value: "Chưa từng" } : { label: "Số ngày chưa bán", value: days === null ? "—" : qty(days) },
+          { label: "Bán 30 ngày", value: qty(sold) },
+          { label: "Tồn có thể bán", value: qty(stock) },
+        ],
+        bar: null,
+        primary: { label: "Tạo khuyến mãi", to: "/promotions" },
+        valueLabel: valueLabel(input.type),
+      };
+    }
+    case "DECLINING_SALES": {
+      const period = num(m, "periodDays");
+      const recent = num(m, "recentUnits");
+      const previous = num(m, "previousUnits");
+      const drop = num(m, "dropPct");
+      const known = period !== null && recent !== null && previous !== null;
+      return {
+        title: "Số lượng bán giảm",
+        summary: known
+          ? `${qty(period)} ngày gần đây bán ${qty(recent)} sản phẩm, so với ${qty(previous)} ở kỳ trước${drop === null ? "" : ` (giảm ${qty(drop)}%)`}. Số bán đã trừ hàng trả.`
+          : "Lượng bán gần đây giảm so với kỳ trước.",
+        notes: input.reasonCode === "DECLINE_POSSIBLY_STOCKOUT" ? ["Việc hết hàng có thể ảnh hưởng đến kết quả này."] : [],
+        todo: fallbackTodo("Tìm hiểu nguyên nhân"),
+        facts: [
+          { label: "Kỳ này", value: qty(recent) },
+          { label: "Kỳ trước", value: qty(previous) },
+          { label: "Mức giảm", value: drop === null ? "—" : `${qty(drop)}%` },
+        ],
+        bar: null,
+        primary: { label: "Xem phân tích bán hàng", to: "/app/sales-results?tab=products" },
+        valueLabel: null,
+      };
+    }
+    case "OVERSTOCK": {
+      const excess = num(m, "excessQty");
+      return {
+        title: "Tồn kho quá nhiều",
+        summary: `Lượng tồn cao so với tốc độ bán gần đây.${stock === null ? "" : ` Còn ${qty(stock)} sản phẩm.`}${cover === null ? "" : ` Ước tính đủ bán khoảng ${qty(cover)} ngày.`}${excess === null ? "" : ` So với mức tồn mục tiêu, dư khoảng ${qty(excess)} sản phẩm.`}`,
+        notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
+        todo: fallbackTodo("Cân nhắc tạm dừng nhập thêm hoặc khuyến mãi"),
+        facts: [
+          { label: "Tồn có thể bán", value: qty(stock) },
+          { label: "Đủ bán", value: dayText(cover) },
+          { label: "Dư so với mục tiêu", value: qty(excess) },
+        ],
+        bar: null,
+        primary: { label: "Tạo khuyến mãi", to: "/promotions" },
+        valueLabel: valueLabel(input.type),
+      };
+    }
+    case "EXPIRATION_RISK": {
+      const lotQty = num(m, "lotQuantity");
+      const daysLeft = num(m, "daysToExpiry");
+      const risk = num(m, "atRiskQty");
+      const projected = num(m, "projectedSellableQty");
+      const rate = num(m, "avgDaily30");
+      const expiry = formatDate(input.expirationDate ?? (typeof m.expirationDate === "string" ? m.expirationDate : null));
+      const lotsLink: FindingAction = { label: "Xem lô hàng", to: `/inventory/lots${input.sku ? `?q=${encodeURIComponent(input.sku)}` : ""}` };
+      if (input.reasonCode === "EXPIRED_IN_STOCK") {
+        return {
+          title: "Đã hết hạn nhưng còn tồn",
+          summary: `${lot} đã hết hạn (${expiry}). Còn ${qty(lotQty)} sản phẩm trong lô.`,
+          notes: [],
+          todo: "Ngừng bán, kiểm tra và xử lý lô hàng",
+          facts: [
+            { label: "Số lượng trong lô", value: qty(lotQty) },
+            { label: "Hạn dùng", value: expiry },
+            { label: "Tình trạng", value: daysLeft === null ? "Đã quá hạn" : `Quá hạn ${qty(Math.abs(daysLeft))} ngày` },
+          ],
+          bar: null, primary: lotsLink, valueLabel: valueLabel(input.type),
+        };
+      }
+      if (input.reasonCode === "UNSELLABLE_NEAR_EXPIRY") {
+        return {
+          title: "Lô hàng không thể bán",
+          summary: `${lot} được ghi nhận không thể bán. Còn ${qty(lotQty)} sản phẩm trong lô.`,
+          notes: [],
+          todo: "Kiểm tra và xử lý lô hàng",
+          facts: [
+            { label: "Số lượng trong lô", value: qty(lotQty) },
+            { label: "Hạn dùng", value: expiry },
+            { label: "Tình trạng", value: "Không thể bán" },
+          ],
+          bar: null, primary: lotsLink, valueLabel: valueLabel(input.type),
+        };
+      }
+      const needDays = rate !== null && rate > 0 && lotQty !== null ? Math.ceil(lotQty / rate) : null;
+      return {
+        title: "Có thể không bán hết trước hạn",
+        summary: `${lot}${daysLeft === null ? "" : ` còn ${qty(daysLeft)} ngày đến hạn`}${lotQty === null ? "" : `, còn ${qty(lotQty)} sản phẩm`}.${projected === null ? "" : ` Dự kiến bán được khoảng ${qty(projected)} trước hạn.`}${risk === null ? "" : ` Ước tính ${qty(risk)} sản phẩm có nguy cơ không bán kịp.`}`,
+        notes: [],
+        todo: fallbackTodo("Giảm giá để bán trước hạn"),
+        facts: [
+          { label: "Số lượng trong lô", value: qty(lotQty) },
+          { label: "Hạn dùng", value: expiry },
+          { label: "Có nguy cơ còn lại", value: qty(risk) },
+        ],
+        bar: daysLeft !== null && needDays !== null && daysLeft >= 0 ? {
+          a: { label: "Còn đến hạn", days: daysLeft }, b: { label: "Cần để bán hết lô", days: needDays }, short: daysLeft < needDays,
+          verdict: daysLeft < needDays ? "Với tốc độ bán hiện tại, lô này không bán hết kịp" : "Tốc độ bán hiện tại đủ để bán hết lô",
+        } : null,
+        primary: lotsLink,
+        valueLabel: valueLabel(input.type),
+      };
+    }
+  }
+}
