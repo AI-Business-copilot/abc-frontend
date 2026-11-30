@@ -10,11 +10,13 @@ import { getPrimaryImage } from '../../../../lib/image-utils';
 import { Icon } from '../../../products/ui-icon';
 import type {
   AuditProductOption,
+  ScannedLotItem,
   VariantLot,
   VariantOption,
 } from '../../../../types/audit';
 import { scrapStatusText } from '../../../../types/scrap';
 import { emptyRow, type AuditRowDraft } from '../audit-rows';
+import { LotBarcodeScannerModal } from './lot-barcode-scanner-modal';
 
 const selectClass =
   'mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100';
@@ -290,15 +292,17 @@ function RowLotSelect({ variantId, lotItemId, onChange, disabled }: RowLotSelect
           Chọn lô
         </option>
         {lots.map((lot) => {
-          const blocked = lot.hasOpenScrapOrder || lot.isScrapped;
+          const blocked = lot.hasOpenScrapOrder || lot.isScrapped || lot.isQuarantined;
           return (
             <option key={lot.id} value={lot.id} disabled={blocked}>
               {lot.lotNumber} • HSD {formatDate(lot.expirationDate)} • tồn {lot.onHand}
               {lot.isScrapped
                 ? ' — đã bị hủy hàng'
-                : lot.hasOpenScrapOrder
-                  ? ` — đang có phiếu hủy ${lot.scrapOrder?.scrapCode ?? ''} (${scrapStatusText(lot.scrapOrder?.status)})`
-                  : ''}
+                : lot.isQuarantined
+                  ? ' — đang cách ly'
+                  : lot.hasOpenScrapOrder
+                    ? ` — đang có phiếu hủy ${lot.scrapOrder?.scrapCode ?? ''} (${scrapStatusText(lot.scrapOrder?.status)})`
+                    : ''}
             </option>
           );
         })}
@@ -308,6 +312,11 @@ function RowLotSelect({ variantId, lotItemId, onChange, disabled }: RowLotSelect
           Lô {selected.lotNumber} đã bị hủy hàng nên không thể kiểm kê.
         </p>
       )}
+      {selected?.isQuarantined && (
+        <p className="mt-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-xs text-amber-800">
+          Lô {selected.lotNumber} đang cách ly nên không thể kiểm kê.
+        </p>
+      )}
       {selected?.hasOpenScrapOrder && (
         <p className="mt-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-xs text-amber-800">
           Lô {selected.lotNumber} đang có phiếu hủy {selected.scrapOrder?.scrapCode ?? ''} (
@@ -315,7 +324,7 @@ function RowLotSelect({ variantId, lotItemId, onChange, disabled }: RowLotSelect
           thể đưa vào đợt kiểm kê.
         </p>
       )}
-      {selected && !selected.isScrapped && !selected.hasOpenScrapOrder && (
+      {selected && !selected.isScrapped && !selected.isQuarantined && !selected.hasOpenScrapOrder && (
         <p className="mt-1 text-xs text-gray-600">
           Số lô <span className="font-mono">{selected.lotNumber}</span> và hạn sử dụng{' '}
           {formatDate(selected.expirationDate)} được điền tự động.
@@ -333,6 +342,14 @@ interface AuditRowEditorProps {
 }
 
 export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEditorProps) {
+  // The key of the row whose scanner modal is open, and the key of the row whose code is being
+  // looked up right now. They are two moments: opening the modal, then answering the lookup.
+  const [scanningRowKey, setScanningRowKey] = useState<string | null>(null);
+  const [lookupRowKey, setLookupRowKey] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  // True when the scan was started from the lot picker, so only the lot may be filled.
+  const [lotOnlyScan, setLotOnlyScan] = useState(false);
+
   const updateRow = (key: string, patch: Partial<AuditRowDraft>) => {
     onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   };
@@ -344,6 +361,68 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
   // A new row starts with the same employee as the previous one, which speeds up data entry.
   const addRow = () => {
     onChange([...rows, emptyRow(rows[rows.length - 1]?.assignedToUserId ?? '')]);
+  };
+
+  /**
+   * Looks the scanned code up and fills the row from it.
+   *
+   * The label holds the code of one lot item, which is exactly what an audit row points at. So a
+   * scan names the product, the SKU and the lot in one go.
+   *
+   * When `lotOnly` is set the SKU was already picked above, so only the lot may be filled and a
+   * label of another SKU is refused instead of overwriting the pick.
+   */
+  const handleScan = async (rowKey: string, code: string, lotOnly: boolean) => {
+    setLookupRowKey(rowKey);
+    setScanError(null);
+    try {
+      const lot: ScannedLotItem = await auditApi.getLotItemByBarcode(code);
+      if (lot.isScrapped) {
+        setScanError('Lô hàng này đã bị hủy nên không thể kiểm kê.');
+        return;
+      }
+      if (lot.isQuarantined) {
+        setScanError('Lô hàng này đang cách ly nên không thể kiểm kê.');
+        return;
+      }
+      if (lot.hasOpenScrapOrder) {
+        setScanError('Lô hàng này đang có phiếu hủy chờ duyệt nên không thể kiểm kê.');
+        return;
+      }
+
+      const row = rows.find((entry) => entry.key === rowKey);
+      if (!row) return;
+      if (lotOnly && row.variant && row.variant.id !== lot.variantId) {
+        setScanError(`Mã lô này thuộc SKU khác (${lot.sku}).`);
+        return;
+      }
+
+      updateRow(rowKey, {
+        product: {
+          id: lot.productId,
+          name: lot.productName,
+          imageUrl: lot.productImageUrl ?? null,
+          skuCount: 1,
+          hasLotTracking: lot.hasLotTracking,
+        },
+        variant: {
+          id: lot.variantId,
+          sku: lot.sku,
+          productName: lot.productName,
+          attributeText: lot.attributeText,
+          onHand: lot.onHand,
+          imageUrl: lot.productImageUrl ?? undefined,
+          productId: lot.productId,
+        },
+        lotItemId: lot.lotItemId,
+      });
+    } catch (error) {
+      setScanError(
+        error instanceof Error ? error.message : 'Không tìm thấy lô hàng với mã này.',
+      );
+    } finally {
+      setLookupRowKey(null);
+    }
   };
 
   return (
@@ -362,6 +441,28 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
               Xóa
             </Button>
           </div>
+
+          {/* F07: the label of the goods carries the code of one lot item, so a scan fills the
+          product, the SKU and the lot of this row in one go. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || scanningRowKey !== null}
+            onClick={() => {
+              setScanError(null);
+              setLotOnlyScan(false);
+              setScanningRowKey(row.key);
+            }}
+          >
+            <Icon name="qr_code_scanner" className="mr-1 text-[16px]" />
+            {lookupRowKey === row.key ? 'Đang tra cứu mã lô...' : 'Quét mã lô'}
+          </Button>
+          {scanError && lookupRowKey === row.key && (
+            <p className="rounded-md bg-red-50 border border-red-200 px-2 py-1 text-xs text-red-700">
+              {scanError}
+            </p>
+          )}
 
           <div>
             <Label className="text-xs font-medium">
@@ -454,12 +555,31 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
                 </p>
               ) : (
                 <>
-                  <RowLotSelect
-                    variantId={row.variant.id}
-                    lotItemId={row.lotItemId}
-                    disabled={disabled}
-                    onChange={(lotItemId) => updateRow(row.key, { lotItemId })}
-                  />
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <RowLotSelect
+                        variantId={row.variant.id}
+                        lotItemId={row.lotItemId}
+                        disabled={disabled}
+                        onChange={(lotItemId) => updateRow(row.key, { lotItemId })}
+                      />
+                    </div>
+                    {/* Scanning here fills the lot only: the SKU was already picked above. */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled || scanningRowKey !== null}
+                      onClick={() => {
+                        setScanError(null);
+                        setScanningRowKey(row.key);
+                        setLotOnlyScan(true);
+                      }}
+                    >
+                      <Icon name="qr_code_scanner" className="mr-1 text-[16px]" />
+                      Quét
+                    </Button>
+                  </div>
                   <p className="mt-1 text-xs text-gray-600">
                     Nhân viên không thể đổi lô này khi đếm. Họ vẫn có thể sửa ngày của lô và nhập số đếm.
                   </p>
@@ -473,6 +593,22 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
       <Button type="button" variant="outline" disabled={disabled} onClick={addRow}>
         + Thêm dòng
       </Button>
+
+      {scanningRowKey && (
+        <LotBarcodeScannerModal
+          onClose={() => {
+            setScanningRowKey(null);
+            setLotOnlyScan(false);
+          }}
+          onScan={(code) => {
+            const rowKey = scanningRowKey;
+            const lotOnly = lotOnlyScan;
+            setScanningRowKey(null);
+            setLotOnlyScan(false);
+            void handleScan(rowKey, code, lotOnly);
+          }}
+        />
+      )}
     </div>
   );
 }

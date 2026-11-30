@@ -94,6 +94,8 @@ export interface ExpiringLot {
   lotId: string;
   variantId: string;
   lotNumber: string;
+  /** The code printed on the label of the goods, like LI-2026-00001. */
+  barcode?: string | null;
   expirationDate: string;
   dbStatus: string;
   calculatedStatus: string;

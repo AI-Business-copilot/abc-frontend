@@ -9,6 +9,7 @@ import type {
   AuditItemCountImage,
   AuditItemHistory,
   CreateAuditRequest,
+  ScannedLotItem,
   StockAudit,
   StockAuditItem,
   UpdateAuditItemRequest,
@@ -21,6 +22,7 @@ export type {
   AuditItemCountImage,
   AuditItemHistory,
   CreateAuditRequest,
+  ScannedLotItem,
   StockAudit,
   StockAuditItem,
   VariantLot,
@@ -201,7 +203,15 @@ export const auditApi = {
         throw new Error(`Failed to fetch lots (${response.status})`);
       }
 
-      return response.json();
+      const data = await response.json();
+      return {
+        items: (data.items ?? []).map((lot: VariantLot) => ({
+          ...lot,
+          // The server sends the status the lot carries in the database, so the quarantine is
+          // read from it.
+          isQuarantined: lot.status?.toUpperCase() === 'QUARANTINED',
+        })),
+      };
     } catch (error) {
       handleApiError(error);
     }
@@ -634,6 +644,31 @@ export const auditApi = {
         const error = await response.json();
         throw new Error(error.message || `Failed to delete audit (${response.status})`);
       }
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
+
+  /**
+   * The lot item a scanned label points at.
+   *
+   * The label holds the code of one lot item, which is exactly what an audit row points at.
+   * So a scan names the product, the SKU and the lot in one go.
+   */
+  async getLotItemByBarcode(barcode: string): Promise<ScannedLotItem> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(
+        `${apiBaseUrl}/inventory/lot-items/barcode/${encodeURIComponent(barcode)}`,
+        { method: 'GET', headers }
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || `Failed to fetch lot item (${response.status})`);
+      }
+
+      return response.json();
     } catch (error) {
       handleApiError(error);
     }

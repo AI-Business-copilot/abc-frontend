@@ -17,6 +17,10 @@ import {
 } from "@/types/scrap";
 import { CreateScrapDialog, QuarantineDialog, lotStock } from "./components/lot-dialogs";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
+import {
+  LotLabelPrintModal,
+  type PrintableLotItem,
+} from "./components/lot-label-print-modal";
 import { LotStatusBadge, formatDate, formatDaysLeft } from "./components/scrap-ui";
 import { shelfLocationText } from "@/types/shelf";
 import { useExpiringLots } from "./hooks/use-expiring-lots";
@@ -74,6 +78,8 @@ export function LotsPage() {
   const [quarantineLot, setQuarantineLot] = useState<ExpiringLot | null>(null);
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);
+  // The lot items whose label is being printed.
+  const [printLots, setPrintLots] = useState<PrintableLotItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // The tree opens closed: the staff sees the products, then opens the one they need. This
   // records the explicit toggles, per product and per SKU.
@@ -116,6 +122,27 @@ export function LotsPage() {
     }
     setExpanded(next);
   };
+
+  /**
+   * The lot items whose label can be printed: every lot of the products currently shown.
+   *
+   * A lot item without a code is left out, because a label without a QR would point at nothing.
+   */
+  const printableLots = (): PrintableLotItem[] =>
+    visible.flatMap((product) =>
+      product.skus.flatMap((sku) =>
+        sku.lots
+          .filter((lot) => Boolean(lot.barcode))
+          .map((lot) => ({
+            id: lot.id,
+            barcode: lot.barcode ?? null,
+            lotNumber: lot.lotNumber,
+            expirationDate: lot.expirationDate,
+            productName: product.name,
+            sku: sku.sku,
+          })),
+      ),
+    );
 
   const cards = [
     { label: "SKU bình thường", value: summary.healthy, tone: "text-emerald-700" },
@@ -163,6 +190,14 @@ export function LotsPage() {
             <div className="ml-auto flex gap-2">
               <Button onClick={() => setAllExpanded(true)} size="sm" variant="ghost">Mở rộng tất cả</Button>
               <Button onClick={() => setAllExpanded(false)} size="sm" variant="ghost">Thu gọn tất cả</Button>
+              {/* F07: the label holds the QR of the lot item, so the staff can scan it while counting. */}
+              <Button
+                onClick={() => setPrintLots(printableLots())}
+                size="sm"
+                variant="outline"
+              >
+                In tem lô
+              </Button>
             </div>
           </div>
 
@@ -379,6 +414,12 @@ export function LotsPage() {
             setMessage("Đã gán ô kệ cho lô hàng.");
             void refetch();
           }}
+        />
+      )}
+      {printLots && (
+        <LotLabelPrintModal
+          lots={printLots}
+          onClose={() => setPrintLots(null)}
         />
       )}
     </div>

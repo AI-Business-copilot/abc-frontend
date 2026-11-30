@@ -7,11 +7,13 @@ import { Spinner } from '../../../components/ui/spinner';
 import { ItemCounter } from './components/item-counter';
 import { DiscrepancyForm } from './components/discrepancy-form';
 import { LotSection, type LotSelection } from './components/lot-section';
+import { LotBarcodeScannerModal } from './components/lot-barcode-scanner-modal';
 import { AuditCountPhotoPicker } from './components/audit-count-photo-picker';
 import { CatalogHeader } from '../../products/catalog-header';
+import { Icon } from '../../products/ui-icon';
 import { auditApi } from '../../../api/audit';
 import { usePermissions } from '../../../hooks/use-permissions';
-import type { StockAuditItem } from '../../../types/audit';
+import type { ScannedLotItem, StockAuditItem } from '../../../types/audit';
 import { shelfLocationText } from '../../../types/shelf';
 
 /** Counts one audit item. Opened from the "Count" button on an item in the audit detail page. */
@@ -36,6 +38,22 @@ export function AuditCountPage() {
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  /** True while the scanner modal is open. */
+  const [scanning, setScanning] = useState(false);
+  /** True while the scanned code is being looked up. */
+  const [lookuping, setLookuping] = useState(false);
+  /** The message shown after a scan: null when nothing was scanned yet. */
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  /** True when the scanned label does not belong to the row being counted. */
+  const [scanMismatch, setScanMismatch] = useState(false);
+  /**
+   * The lot item the scanned label points at. The count is only sent when this is the lot of the
+   * row, so a label of another lot can never be counted as this one.
+   */
+  const [scannedLotItemId, setScannedLotItemId] = useState<string | null>(null);
+  /** The code of the scanned label, so the employee sees what was read. */
+  const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
 
   const backToAudit = (message?: string) =>
     navigate(`/inventory/audit/${auditId}`, message ? { state: { message } } : undefined);
@@ -93,6 +111,92 @@ export function AuditCountPage() {
     setSystemQty(qty);
   };
 
+  /**
+   * Looks the scanned label up and compares it with the row being counted.
+   *
+   * The label holds the code of one lot item, which is exactly what an audit row points at. So a
+   * scan tells the employee whether the goods in front of them are the goods this row counts.
+   *
+   * A label of another lot does not stop the counting: the employee still counts and corrects the
+   * dates. It only stops the count from being sent, so a wrong label cannot be filed as this row.
+   */
+  const handleScan = async (code: string) => {
+    const current = item;
+    if (!current) return;
+
+    setLookuping(true);
+    setScanNotice(null);
+    try {
+      const lot: ScannedLotItem = await auditApi.getLotItemByBarcode(code);
+      setScannedBarcode(lot.barcode ?? code);
+
+      if (lot.isScrapped) {
+        setScannedLotItemId(null);
+        setScanMismatch(true);
+        setScanNotice('Lô hàng này đã bị hủy nên không thể kiểm kê.');
+        return;
+      }
+      if (lot.isQuarantined) {
+        setScannedLotItemId(null);
+        setScanMismatch(true);
+        setScanNotice('Lô hàng này đang cách ly nên không thể kiểm kê.');
+        return;
+      }
+      if (lot.hasOpenScrapOrder) {
+        setScannedLotItemId(null);
+        setScanMismatch(true);
+        setScanNotice('Lô hàng này đang có phiếu hủy chờ duyệt nên không thể kiểm kê.');
+        return;
+      }
+
+      if (lot.lotItemId === current.lotItemId) {
+        setScannedLotItemId(lot.lotItemId);
+        setScanMismatch(false);
+        setScanNotice(`Đúng tem: ${lot.sku} • Lô ${lot.lotNumber}`);
+        return;
+      }
+
+      // A row without a lot has nothing to compare the label with, so the label is only read for
+      // information and the count is not held back.
+      if (!current.lotItemId) {
+        setScannedLotItemId(null);
+        setScanMismatch(false);
+        setScanNotice(
+          `Tem: ${lot.sku} • Lô ${lot.lotNumber}. Dòng này chưa được gán lô nên không đối chiếu được.`,
+        );
+        return;
+      }
+
+      // The label is a real lot of this shop, but not the lot this row counts. The two kinds of
+      // mismatch are told apart: another SKU is the wrong goods, the same SKU in another batch is
+      // the wrong lot, which is the one that mixes the stock up.
+      setScannedLotItemId(null);
+      setScanMismatch(true);
+      setScanNotice(
+        lot.variantId === current.variantId
+          ? `Cảnh báo: tem thuộc lô khác của cùng SKU này (Lô ${lot.lotNumber}). ` +
+            `Dùng tem của lô ${current.lotNumber}.`
+          : `Tem này thuộc SKU khác (${lot.sku} • Lô ${lot.lotNumber}). ` +
+            `Dùng tem của dòng này: ${current.sku} • Lô ${current.lotNumber}.`,
+      );
+    } catch (err) {
+      setScannedLotItemId(null);
+      setScanMismatch(true);
+      setScannedBarcode(code);
+      setScanNotice(err instanceof Error ? err.message : `Không tìm thấy lô hàng với mã "${code}".`);
+    } finally {
+      setLookuping(false);
+    }
+  };
+
+  /**
+   * True when the count may be sent.
+   *
+   * A row with a lot must have had its label scanned first, so a label of another lot can never
+   * be counted as this one. A row without a lot has nothing to compare, so it is free.
+   */
+  const canSubmit = !item?.lotItemId || scannedLotItemId === item.lotItemId;
+
   /** Save the count and lot choice. Returns false (and shows an error) when validation fails. */
   const saveCurrent = async (): Promise<boolean> => {
     if (!item || !auditId) return false;
@@ -130,6 +234,14 @@ export function AuditCountPage() {
     try {
       setSaving(true);
       setSubmitError(null);
+      // A row with a lot may only be sent once its own label was scanned, so a label of another
+      // lot can never be filed as this row. A row without a lot has nothing to compare.
+      if (!canSubmit) {
+        setSubmitError(
+          'Bạn chưa quét đúng tem của dòng này. Hãy quét tem có mã lô đúng với dòng đang đếm trước khi gửi.',
+        );
+        return;
+      }
       // Save first so the chosen lot and count are what gets submitted
       if (!(await saveCurrent())) return;
       await auditApi.submitAuditItem(auditId, item.id);
@@ -201,6 +313,39 @@ export function AuditCountPage() {
           )}
 
           <div className="space-y-6 bg-gray-50 p-6 rounded-lg">
+            {/* F07: the label of the goods carries the code of one lot item, so a scan tells the
+            employee whether the goods in front of them are the goods this row counts. */}
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving || lookuping || scanning}
+                onClick={() => {
+                  setScanNotice(null);
+                  setScanning(true);
+                }}
+              >
+                <Icon name="qr_code_scanner" className="mr-1 text-[16px]" />
+                {lookuping ? 'Đang tra cứu mã lô...' : 'Quét mã lô'}
+              </Button>
+              {scanNotice && (
+                <p
+                  className={[
+                    'mt-2 rounded-md border px-2 py-1 text-xs',
+                    scanMismatch
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                  ].join(' ')}
+                >
+                  {scanNotice}
+                </p>
+              )}
+              {scannedBarcode && (
+                <p className="mt-1 text-[11px] text-gray-500">Mã lô đã quét: {scannedBarcode}</p>
+              )}
+            </div>
+
             <LotSection
               item={item}
               industryType={item?.industryType}
@@ -241,14 +386,29 @@ export function AuditCountPage() {
               </Button>
               <Button
                 onClick={handleSubmit}
-                disabled={saving}
+                disabled={saving || !canSubmit}
                 className="bg-green-600 hover:bg-green-700 text-white"
               >
                 Gửi duyệt
               </Button>
             </div>
           )}
+          {editable && item.lotItemId && !canSubmit && (
+            <p className="mt-2 text-center text-xs text-amber-700">
+              Phải quét đúng tem của dòng này trước khi gửi số đếm.
+            </p>
+          )}
         </Card>
+      )}
+
+      {scanning && (
+        <LotBarcodeScannerModal
+          onClose={() => setScanning(false)}
+          onScan={(code) => {
+            setScanning(false);
+            void handleScan(code);
+          }}
+        />
       )}
 
       <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
