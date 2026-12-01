@@ -32,6 +32,29 @@ const statusLabel: Record<Employee["status"], string> = {
   INACTIVE: "Ngừng làm việc",
 };
 
+const PHONE_PREFIXES = new Set([
+  "032", "033", "034", "035", "036", "037", "038", "039", "086", "096", "097", "098",
+  "081", "082", "083", "084", "085", "088", "091", "094",
+  "070", "076", "077", "078", "079", "089", "090", "093",
+  "052", "056", "058", "092", "059", "099",
+]);
+
+/** Validate nhanh truoc khi goi API de nguoi dung thay loi ngay tren form. */
+function validateEmployee(fullName: string, phone: string, email: string): string | null {
+  const name = fullName.trim().replace(/\s+/g, " ");
+  if (!name || !/^[\p{L}]+( [\p{L}]+)*$/u.test(name)) {
+    return "Họ tên chỉ được chứa chữ cái và dấu cách.";
+  }
+  const digits = phone.replace(/\D/g, "");
+  if (!/^\d{10}$/.test(digits) || !PHONE_PREFIXES.has(digits.slice(0, 3))) {
+    return "Số điện thoại phải có đúng 10 chữ số và đầu số hợp lệ.";
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    return "Email phải chứa “@” và đúng định dạng.";
+  }
+  return null;
+}
+
 export function EmployeesPage() {
   const { can } = usePermissions();
   const canRead = can("employees.read");
@@ -299,13 +322,25 @@ function EmployeeEditor({
   const [email, setEmail] = useState(employee?.email ?? "");
   const [status, setStatus] = useState<Employee["status"]>(employee?.status ?? "ACTIVE");
 
-  const save = () => void action.run(async () => {
-    const payload = { fullName, phone, email, status };
-    if (employee) await updateEmployee(employee.id, payload);
-    else await createEmployee(payload);
-    toast.success(employee ? "Đã cập nhật nhân viên." : "Đã thêm nhân viên.");
-    onSaved();
-  });
+  const save = () => {
+    const message = validateEmployee(fullName, phone, email);
+    if (message) {
+      toast.error(message);
+      return;
+    }
+    void action.run(async () => {
+      const payload = {
+        fullName: fullName.trim().replace(/\s+/g, " "),
+        phone: phone.replace(/\D/g, ""),
+        email: email.trim().toLowerCase(),
+        status,
+      };
+      if (employee) await updateEmployee(employee.id, payload);
+      else await createEmployee(payload);
+      toast.success(employee ? "Đã cập nhật nhân viên." : "Đã thêm nhân viên.");
+      onSaved();
+    });
+  };
 
   return (
     <form
@@ -332,6 +367,9 @@ function EmployeeEditor({
             id="employee-phone"
             maxLength={20}
             onChange={(event) => setPhone(event.target.value)}
+            pattern="[0-9 ]{10,20}"
+            required
+            title="10 chữ số, đầu số di động Việt Nam hợp lệ"
             type="tel"
             value={phone}
           />
@@ -343,6 +381,7 @@ function EmployeeEditor({
             id="employee-email"
             maxLength={320}
             onChange={(event) => setEmail(event.target.value)}
+            required
             type="email"
             value={email}
           />
