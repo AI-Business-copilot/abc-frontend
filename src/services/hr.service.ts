@@ -50,6 +50,34 @@ export interface WorkSchedule {
   employees: ScheduleEmployee[];
 }
 
+export interface AttendanceWindowSettings {
+  checkInOpensBeforeMinutes: number;
+  checkInClosesAfterMinutes: number;
+  checkOutOpensBeforeMinutes: number;
+  checkOutClosesAfterMinutes: number;
+}
+
+export interface AttendanceOccurrence {
+  id: string | null;
+  employee: { id: string; code: string; fullName: string };
+  scheduleId: string | null;
+  workDate: string;
+  shiftName: string;
+  scheduledStartAt: string;
+  scheduledEndAt: string;
+  plannedMinutes: number;
+  status: "SCHEDULED" | "ABSENT" | "IN_PROGRESS" | "COMPLETE";
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  actualMinutes: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  canCheckIn: boolean;
+  canCheckOut: boolean;
+  checkInPhotoUrl: string | null;
+  checkOutPhotoUrl: string | null;
+}
+
 export interface PayrollSetting {
   startDayOfMonth: number;
   hasCommission: boolean;
@@ -128,6 +156,8 @@ export interface PayrollRow {
   rate: string | null;
   workDays: number;
   workHours: string;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
   paidDays: number;
   baseSalary: string;
   allowance: string;
@@ -196,6 +226,36 @@ export const assignSchedule = (id: string, employeeIds: string[]) =>
   apiRequest<{ schedule: WorkSchedule }>(`/hr/schedules/${id}/assignments`, { method: "POST", body: JSON.stringify({ employeeIds }) });
 export const deleteSchedule = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/schedules/${id}`, { method: "DELETE" });
+export const getAttendanceSettings = () =>
+  apiRequest<{ settings: AttendanceWindowSettings }>("/hr/attendance/settings");
+export const saveAttendanceSettings = (settings: AttendanceWindowSettings) =>
+  apiRequest<{ settings: AttendanceWindowSettings; updatedAt: string }>("/hr/attendance/settings", {
+    method: "PUT", body: JSON.stringify(settings),
+  });
+export const myAttendance = (from = "", to = "") =>
+  apiRequest<{ employee: { id: string; code: string; fullName: string }; period: { from: string; to: string }; occurrences: AttendanceOccurrence[] }>(
+    `/hr/attendance/me${asQuery({ from, to })}`,
+  );
+export const attendanceRecords = (from = "", to = "") =>
+  apiRequest<{ period: { from: string; to: string }; occurrences: AttendanceOccurrence[] }>(
+    `/hr/attendance/records${asQuery({ from, to })}`,
+  );
+export const checkIn = (scheduleId: string, workDate: string, photo: Blob) => {
+  const form = new FormData();
+  form.append("scheduleId", scheduleId);
+  form.append("workDate", workDate);
+  form.append("photo", photo, "check-in.jpg");
+  return apiRequest<{ record: { id: string; checkInAt: string } }>("/hr/attendance/me/check-in", {
+    method: "POST", body: form,
+  });
+};
+export const checkOut = (recordId: string, photo: Blob) => {
+  const form = new FormData();
+  form.append("photo", photo, "check-out.jpg");
+  return apiRequest<{ record: { id: string; checkOutAt: string } }>(`/hr/attendance/me/${recordId}/check-out`, {
+    method: "POST", body: form,
+  });
+};
 
 // Cai dat luong
 export const getPayrollSetting = () => apiRequest<{

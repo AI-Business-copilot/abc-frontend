@@ -303,7 +303,10 @@ export function PayrollPage() {
                           <span className="hr-cell-sub">{row.employee.code} · {row.employee.email ?? "—"}</span>
                         </td>
                         <td><span className={`hr-chip ${row.configured ? "" : "warn"}`}>{row.configured ? paymentTypeLabels[row.paymentType ?? ""] ?? row.paymentType : "Chưa thiết lập"}</span></td>
-                        <td>{row.workDays} ngày / {row.workHours} giờ</td>
+                        <td>
+                          {row.workDays} ca / {row.workHours} giờ
+                          <span className="hr-cell-sub">Đi trễ {row.lateMinutes} phút · về sớm {row.earlyLeaveMinutes} phút</span>
+                        </td>
                         <td className="hr-table-num">{money(row.baseSalary)}</td>
                         <td className="hr-table-num">{money(row.allowance)}</td>
                         <td className="hr-table-num">{money(row.commission)}</td>
