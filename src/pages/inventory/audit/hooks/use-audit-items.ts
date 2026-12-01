@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { auditApi } from '../../../../api/audit';
+import { useRealtimeInvalidate } from '../../../../hooks/use-realtime';
 import type { StockAuditItem, UpdateAuditItemRequest } from '../../../../types/audit';
 
 export interface UseAuditItemsState {
@@ -59,6 +60,16 @@ export function useAuditItems(auditId: string | undefined, options: { mine?: boo
       fetchItems(pageNum);
     },
     [fetchItems]
+  );
+
+  // Chủ cửa hàng gán dòng, phê duyệt hoặc từ chối thì danh sách tự cập nhật, không cần F5.
+  // Sự kiện không mang dữ liệu để ghi vào state: API trả sẵn dòng đã format.
+  useRealtimeInvalidate(
+    auditId ? [{ table: 'stock_audit_items', filter: `audit_id=eq.${auditId}` }] : [],
+    () => {
+      void fetchItems(page);
+    },
+    [auditId]
   );
 
   // Load the first page on mount and whenever the audit or the "mine" filter changes

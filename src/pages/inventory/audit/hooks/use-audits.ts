@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { auditApi } from '../../../../api/audit';
+import { useRealtimeInvalidate } from '../../../../hooks/use-realtime';
+import { useAuth } from '../../../../hooks/use-auth';
 import type { StockAudit, AuditFilter } from '../../../../types/audit';
 
 export interface UseAuditsState {
@@ -58,6 +60,18 @@ export function useAudits(initialFilter?: AuditFilter) {
   useEffect(() => {
     fetchAudits();
   }, [fetchAudits]);
+
+  // Một đợt kiểm kê mới hoặc trạng thái đổi thì danh sách tự cập nhật, không cần F5.
+  const { profile } = useAuth();
+  const businessId = profile?.business?.id;
+
+  useRealtimeInvalidate(
+    businessId ? [{ table: 'stock_audits', filter: `business_id=eq.${businessId}` }] : [],
+    () => {
+      void fetchAudits();
+    },
+    [businessId]
+  );
 
   const updateFilter = useCallback(
     (newFilter: Partial<AuditFilter>) => {

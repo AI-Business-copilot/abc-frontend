@@ -16,13 +16,12 @@ export function AuditCreatePage() {
     try {
       const newAudit = await createAudit(data);
       // Every scope gets its rows from the stock, so the owner assigns the counters instead of
-      // adding rows by hand.
+      // adding rows by hand. The detail page opens on its own: the assignment dialog is opened
+      // from the "Gán nhân viên cho dòng" button, not forced on top of the page.
       navigate(`/inventory/audit/${newAudit.id}`, {
         state: {
           message:
             'Đã tạo đợt kiểm kê và sinh dòng từ phạm vi. Hãy gán 2 người kiểm kê cho từng dòng.',
-          openAddItems: false,
-          openReassignModal: true,
         },
       });
     } catch (err) {

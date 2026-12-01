@@ -5,8 +5,8 @@ import {
   setZXingModuleOverrides,
 } from 'zxing-wasm/reader';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { useFilePreviews } from '@/hooks/use-file-previews';
 import { Icon } from '@/pages/products/ui-icon';
 
 // The WASM reader is served from the public folder, so the browser does not fetch it from a CDN.
@@ -43,7 +43,6 @@ interface LotBarcodeScannerModalProps {
  * scan names the product, the SKU and the lot in one go, with nothing to pick by hand.
  */
 export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerModalProps) {
-  const [manualCode, setManualCode] = useState('');
   const [cameraError, setCameraError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isDetected, setIsDetected] = useState(false);
@@ -51,6 +50,9 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
   const [isUploading, setIsUploading] = useState(false);
   /** The message shown when the uploaded photo carries no readable code. */
   const [uploadError, setUploadError] = useState('');
+  /** The photo the staff uploaded, so it can be shown next to the message. */
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const uploadedPreview = useFilePreviews(uploadedFile ? [uploadedFile] : []);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -106,6 +108,7 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
     if (!files || files.length === 0) return;
     const file = files[0];
     setUploadError('');
+    setUploadedFile(file);
     setIsUploading(true);
     stopCamera();
 
@@ -122,11 +125,11 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
         handleCode(results[0].text.trim());
       } else {
         setUploadError(
-          'Không nhận diện được mã lô trong ảnh này. Hãy chụp ảnh rõ hơn hoặc nhập mã bên dưới.',
+          'Không nhận diện được mã lô trong ảnh này. Hãy chụp ảnh rõ hơn hoặc quét trực tiếp bằng camera.',
         );
       }
     } catch {
-      setUploadError('Không thể đọc mã từ file ảnh này. Hãy thử ảnh khác hoặc nhập mã bên dưới.');
+      setUploadError('Không thể đọc mã từ file ảnh này. Hãy thử ảnh khác hoặc quét trực tiếp bằng camera.');
     } finally {
       setIsUploading(false);
     }
@@ -190,7 +193,7 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
       } catch {
         if (!cancelled) {
           setCameraError(
-            'Không thể truy cập camera. Vui lòng cấp quyền camera trong trình duyệt hoặc nhập mã bên dưới.',
+            'Không thể truy cập camera. Vui lòng cấp quyền camera trong trình duyệt hoặc tải lên ảnh tem lô.',
           );
         }
       } finally {
@@ -274,32 +277,6 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
             )}
           </div>
 
-          <div className="flex gap-2">
-            <Input
-              type="text"
-              value={manualCode}
-              onChange={(event) => setManualCode(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && manualCode.trim()) {
-                  handleCode(manualCode);
-                  setManualCode('');
-                }
-              }}
-              placeholder="Hoặc nhập mã lô (VD: LI-2026-00001)"
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              disabled={!manualCode.trim()}
-              onClick={() => {
-                handleCode(manualCode);
-                setManualCode('');
-              }}
-            >
-              Tra cứu
-            </Button>
-          </div>
-
           {/* A photo of the label: the code is read in the browser and looked up right away. */}
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
             <p className="text-[11.5px] text-gray-600">
@@ -326,6 +303,13 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
               <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-[11.5px] text-amber-800">
                 {uploadError}
               </p>
+            )}
+            {uploadedPreview[0] && (
+              <img
+                alt="Ảnh tem lô đã tải lên"
+                className="mt-2 max-h-40 w-full rounded-lg border border-gray-200 object-contain"
+                src={uploadedPreview[0]}
+              />
             )}
           </div>
 
