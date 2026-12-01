@@ -60,6 +60,7 @@ const BusinessRolesPage = lazy(() => import("@/pages/business/business-roles-pag
 const EmployeesPage = lazy(() => import("@/pages/hr/employees-page").then((module) => ({ default: module.EmployeesPage })));
 const AttendancePage = lazy(() => import("@/pages/hr/attendance-page").then((module) => ({ default: module.AttendancePage })));
 const MyAttendancePage = lazy(() => import("@/pages/hr/my-attendance-page").then((module) => ({ default: module.MyAttendancePage })));
+const MyEmployeeProfilePage = lazy(() => import("@/pages/hr/my-employee-profile-page").then((module) => ({ default: module.MyEmployeeProfilePage })));
 const AttendanceRecordsPage = lazy(() => import("@/pages/hr/attendance-records-page").then((module) => ({ default: module.AttendanceRecordsPage })));
 const PayrollSettingsPage = lazy(() => import("@/pages/hr/payroll-settings-page").then((module) => ({ default: module.PayrollSettingsPage })));
 const SalaryTemplatesPage = lazy(() => import("@/pages/hr/salary-templates-page").then((module) => ({ default: module.SalaryTemplatesPage })));
@@ -265,6 +266,7 @@ export const router = createBrowserRouter([
       { path: "/returns/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReturnsPage /></Suspense></RequireBusiness> },
       { path: "/hr/employees", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><EmployeesPage /></Suspense></RequireBusiness> },
       { path: "/hr/attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendancePage /></Suspense></RequireBusiness> },
+      { path: "/hr/my-profile", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><MyEmployeeProfilePage /></Suspense></RequireBusiness> },
       { path: "/hr/my-attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><MyAttendancePage /></Suspense></RequireBusiness> },
       { path: "/hr/attendance-records", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendanceRecordsPage /></Suspense></RequireBusiness> },
       { path: "/hr/payroll-settings", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PayrollSettingsPage /></Suspense></RequireBusiness> },

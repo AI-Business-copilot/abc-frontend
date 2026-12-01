@@ -50,6 +50,28 @@ function weekdayLabels(values: number[]) {
     .join(", ");
 }
 
+function calculatedShiftDuration(startTime: string, endTime: string) {
+  const validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!validTime.test(startTime) || !validTime.test(endTime)) return "—";
+  const minutes = (time: string) => {
+    const [hour, minute] = time.split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  let durationMinutes = minutes(endTime) - minutes(startTime);
+  if (durationMinutes <= 0) durationMinutes += 24 * 60;
+  return `${Math.floor(durationMinutes / 60)} giờ ${durationMinutes % 60} phút`;
+}
+
+function endDateForCycles(startDate: string, repeatUnit: "DAY" | "WEEK", interval: number, cycles: number) {
+  if (!startDate || !Number.isInteger(interval) || interval < 1 || !Number.isInteger(cycles) || cycles < 1) return "";
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const days = repeatUnit === "WEEK"
+    ? ((cycles - 1) * interval + 1) * 7 - 1
+    : (cycles - 1) * interval;
+  start.setUTCDate(start.getUTCDate() + days);
+  return start.toISOString().slice(0, 10);
+}
+
 export function AttendancePage() {
   const { can } = usePermissions();
   const canManage = can("attendance.manage");
@@ -310,8 +332,9 @@ export function AttendancePage() {
                       </td>
                       <td>
                         {schedule.repeatUnit === "DAY"
-                          ? `${schedule.repeatCount} × 1 ngày · ${schedule.monthDays.join(", ")}`
-                          : `${schedule.repeatCount} × 7 ngày · ${weekdayLabels(schedule.weekdays)}`}
+                          ? `Mỗi ${schedule.repeatCount} ngày · ${schedule.monthDays.join(", ")}`
+                          : `Mỗi ${schedule.repeatCount} tuần · ${weekdayLabels(schedule.weekdays)}`}
+                        {schedule.repeatCycles ? ` · ${schedule.repeatCycles} chu kỳ` : ""}
                       </td>
                       <td>
                         <span className="hr-chip">
@@ -439,11 +462,10 @@ function ShiftEditor({
   const [name, setName] = useState(shift?.name ?? "");
   const [startTime, setStartTime] = useState(shift?.startTime ?? "08:00");
   const [endTime, setEndTime] = useState(shift?.endTime ?? "17:00");
-  const [totalHours, setTotalHours] = useState(shift?.totalHours ?? "8");
   const [isActive, setIsActive] = useState(shift?.isActive ?? true);
 
   const save = () => void action.run(async () => {
-    const payload = { name, startTime, endTime, totalHours, isActive };
+    const payload = { name, startTime, endTime, isActive };
     if (shift) await updateShift(shift.id, payload);
     else await createShift(payload);
     toast.success(shift ? "Đã cập nhật ca làm việc." : "Đã thêm ca làm việc.");
@@ -462,26 +484,22 @@ function ShiftEditor({
         </div>
         <div className="hr-field">
           <label htmlFor="shift-start">Giờ bắt đầu</label>
-          <input className="hr-input" id="shift-start" onChange={(event) => setStartTime(event.target.value)} required type="time" value={startTime} />
+          <input className="hr-input" id="shift-start" lang="en-GB" onChange={(event) => setStartTime(event.target.value)} required step={60} type="time" value={startTime} />
         </div>
         <div className="hr-field">
           <label htmlFor="shift-end">Giờ kết thúc</label>
-          <input className="hr-input" id="shift-end" onChange={(event) => setEndTime(event.target.value)} required type="time" value={endTime} />
+          <input className="hr-input" id="shift-end" lang="en-GB" onChange={(event) => setEndTime(event.target.value)} required step={60} type="time" value={endTime} />
         </div>
         <div className="hr-field">
           <label htmlFor="shift-hours">Tổng giờ làm</label>
           <input
             className="hr-input"
             id="shift-hours"
-            max={24}
-            min={0.25}
-            onChange={(event) => setTotalHours(event.target.value)}
-            required
-            step="0.25"
-            type="number"
-            value={totalHours}
+            readOnly
+            type="text"
+            value={calculatedShiftDuration(startTime, endTime)}
           />
-          <span className="hr-hint">Giá trị từ 0,25 đến 24 giờ, tối đa 2 chữ số thập phân.</span>
+          <span className="hr-hint">Tự tính từ giờ bắt đầu và kết thúc; giờ kết thúc sớm hơn được hiểu là qua nửa đêm.</span>
         </div>
         <div className="hr-field">
           <span className="hr-label">Trạng thái</span>
@@ -564,15 +582,21 @@ function ScheduleEditor({
   const [name, setName] = useState(schedule?.name ?? "");
   const [startDate, setStartDate] = useState(schedule?.startDate ?? today());
   const [endDate, setEndDate] = useState(schedule?.endDate ?? "");
+  const [endMode, setEndMode] = useState<"DATE" | "CYCLES" | "OPEN">(
+    schedule?.repeatCycles ? "CYCLES" : schedule?.endDate ? "DATE" : "OPEN",
+  );
   const [repeatUnit, setRepeatUnit] = useState<"DAY" | "WEEK">(schedule?.repeatUnit ?? "WEEK");
   const [repeatCount, setRepeatCount] = useState(String(schedule?.repeatCount ?? 1));
+  const [repeatCycles, setRepeatCycles] = useState(String(schedule?.repeatCycles ?? ""));
   const [weekdays, setWeekdays] = useState<number[]>(() => schedule?.weekdays ?? [1]);
   const [monthDaysText, setMonthDaysText] = useState(() => (schedule?.monthDays ?? []).join(", "));
   const [workingHolidayIds, setWorkingHolidayIds] = useState<string[]>(() => schedule?.workingHolidayIds ?? []);
   const [shiftId, setShiftId] = useState(() => schedule?.shiftId ?? shifts[0]?.id ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">(schedule?.status ?? "ACTIVE");
 
-  const count = Number(repeatCount);
+  const interval = repeatCount.trim() ? Number(repeatCount) : 1;
+  const cycles = Number(repeatCycles);
+  const calculatedEndDate = endDateForCycles(startDate, repeatUnit, interval, cycles);
   // Nguoi dung nhap danh sach ngay cach nhau bang dau phay; backend chi nhan so nguyen 1..31.
   const monthDays = monthDaysText
     .split(",")
@@ -589,8 +613,12 @@ function ScheduleEditor({
 
   const save = () => {
     if (!name.trim()) { toast.error("Nhập tên lịch làm việc."); return; }
-    if (!Number.isInteger(count) || count < 1 || count > 31) { toast.error("Số lần lặp phải từ 1 đến 31."); return; }
-    if (endDate && endDate < startDate) { toast.error("Ngày kết thúc phải sau ngày bắt đầu."); return; }
+    if (!Number.isInteger(interval) || interval < 1 || interval > 31) { toast.error("Chu kỳ lặp phải từ 1 đến 31."); return; }
+    if (endMode === "DATE" && (!endDate || endDate < startDate)) { toast.error("Ngày kết thúc phải từ ngày bắt đầu trở đi."); return; }
+    if (endMode === "CYCLES" && (!Number.isInteger(cycles) || cycles < 1 || cycles > 5200 || !calculatedEndDate)) {
+      toast.error("Số chu kỳ phải từ 1 đến 5.200.");
+      return;
+    }
     if (repeatUnit === "WEEK" && !weekdays.length) { toast.error("Chọn ít nhất một thứ trong tuần."); return; }
     if (repeatUnit === "DAY" && !monthDays.length) { toast.error("Chọn ít nhất một ngày trong tháng."); return; }
     if (!shiftId) { toast.error("Chọn ca làm việc."); return; }
@@ -599,9 +627,10 @@ function ScheduleEditor({
       const payload = {
         name,
         startDate,
-        endDate: endDate || null,
+        endDate: endMode === "DATE" ? endDate : null,
         repeatUnit,
-        repeatCount: count,
+        repeatCount: interval,
+        repeatCycles: endMode === "CYCLES" ? cycles : null,
         weekdays: repeatUnit === "WEEK" ? weekdays : [],
         monthDays: repeatUnit === "DAY" ? monthDays : [],
         workingHolidayIds,
@@ -630,10 +659,19 @@ function ScheduleEditor({
           <input className="hr-input" id="schedule-start" onChange={(event) => setStartDate(event.target.value)} required type="date" value={startDate} />
         </div>
         <div className="hr-field">
-          <label htmlFor="schedule-end">Ngày kết thúc</label>
-          <input className="hr-input" id="schedule-end" onChange={(event) => setEndDate(event.target.value)} type="date" value={endDate} />
-          <span className="hr-hint">Để trống nếu lịch áp dụng vô thời hạn.</span>
+          <label htmlFor="schedule-end-mode">Giới hạn lịch</label>
+          <select className="hr-select" id="schedule-end-mode" onChange={(event) => setEndMode(event.target.value as "DATE" | "CYCLES" | "OPEN")} value={endMode}>
+            <option value="DATE">Đến ngày kết thúc</option>
+            <option value="CYCLES">Theo số chu kỳ</option>
+            <option value="OPEN">Không giới hạn</option>
+          </select>
         </div>
+        {endMode === "DATE" && (
+          <div className="hr-field">
+            <label htmlFor="schedule-end">Ngày kết thúc</label>
+            <input className="hr-input" id="schedule-end" min={startDate} onChange={(event) => setEndDate(event.target.value)} required type="date" value={endDate} />
+          </div>
+        )}
         <div className="hr-field">
           <label htmlFor="schedule-unit">Lặp theo</label>
           <select
@@ -647,18 +685,34 @@ function ScheduleEditor({
           </select>
         </div>
         <div className="hr-field">
-          <label htmlFor="schedule-count">Số lần lặp</label>
+          <label htmlFor="schedule-count">Lặp lại mỗi (ngày/tuần)</label>
           <input
             className="hr-input"
             id="schedule-count"
             max={31}
             min={1}
             onChange={(event) => setRepeatCount(event.target.value)}
-            required
             type="number"
             value={repeatCount}
           />
+          <span className="hr-hint">Để trống tương đương mỗi 1 {repeatUnit === "WEEK" ? "tuần" : "ngày"}.</span>
         </div>
+        {endMode === "CYCLES" && (
+          <div className="hr-field">
+            <label htmlFor="schedule-cycles">Số chu kỳ</label>
+            <input
+              className="hr-input"
+              id="schedule-cycles"
+              max={5200}
+              min={1}
+              onChange={(event) => setRepeatCycles(event.target.value)}
+              required
+              type="number"
+              value={repeatCycles}
+            />
+            <span className="hr-hint">Ngày kết thúc tự tính: {calculatedEndDate || "nhập ngày bắt đầu và số chu kỳ"}.</span>
+          </div>
+        )}
 
         {repeatUnit === "WEEK" ? (
           <div className="hr-field hr-field-full">
@@ -731,8 +785,8 @@ function ScheduleEditor({
         <div className="hr-field hr-field-full">
           <span className="hr-hint">
             {repeatUnit === "DAY"
-              ? `Chu kỳ lặp: ${count} × 1 ngày = ${count} ngày. Lịch áp dụng vào các ngày ${monthDays.length ? monthDays.join(", ") : "chưa chọn"}.`
-              : `Chu kỳ lặp: ${count} × 7 ngày = ${count * 7} ngày. Lịch áp dụng vào ${weekdays.length ? weekdayLabels(weekdays) : "chưa chọn thứ"}.`}
+              ? `Lịch lặp mỗi ${interval} ngày vào các ngày ${monthDays.length ? monthDays.join(", ") : "chưa chọn"}.`
+              : `Lịch lặp mỗi ${interval} tuần vào ${weekdays.length ? weekdayLabels(weekdays) : "chưa chọn thứ"}.`}
           </span>
         </div>
       </div>

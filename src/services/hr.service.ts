@@ -11,6 +11,8 @@ export interface Employee {
   createdAt: string;
 }
 
+export type EmployeeProfile = Pick<Employee, "id" | "code" | "fullName" | "phone" | "email" | "status" | "createdAt">;
+
 export interface Shift {
   id: string;
   name: string;
@@ -41,6 +43,7 @@ export interface WorkSchedule {
   endDate: string | null;
   repeatUnit: "DAY" | "WEEK";
   repeatCount: number;
+  repeatCycles: number | null;
   weekdays: number[];
   monthDays: number[];
   workingHolidayIds: string[];
@@ -94,6 +97,7 @@ export interface CommissionTier {
   fromAmount: string;
   ratePercent: string;
   amount: string;
+  bonusType?: "FIXED" | "SALARY_PERCENT" | "EXCESS_REVENUE_PERCENT";
 }
 
 export interface SalaryTemplate {
@@ -184,6 +188,8 @@ function asQuery(params: Record<string, string | undefined>) {
 // Nhan vien
 export const listEmployees = (search = "", status = "") =>
   apiRequest<{ employees: Employee[] }>(`/hr/employees${asQuery({ search, status })}`);
+export const getMyEmployeeProfile = () =>
+  apiRequest<{ employee: EmployeeProfile }>("/hr/employees/me");
 export const syncEmployees = () =>
   apiRequest<{ created: number; employees: Employee[] }>("/hr/employees/sync-members", { method: "POST" });
 export const createEmployee = (data: Partial<Employee>) =>
@@ -206,9 +212,10 @@ export const importEmployees = async (file: File) => {
 
 // Cham cong
 export const listShifts = () => apiRequest<{ shifts: Shift[] }>("/hr/shifts");
-export const createShift = (data: Omit<Shift, "id">) =>
+export type ShiftInput = Pick<Shift, "name" | "startTime" | "endTime" | "isActive">;
+export const createShift = (data: ShiftInput) =>
   apiRequest<{ shift: Shift }>("/hr/shifts", { method: "POST", body: JSON.stringify(data) });
-export const updateShift = (id: string, data: Partial<Shift>) =>
+export const updateShift = (id: string, data: Partial<ShiftInput>) =>
   apiRequest<{ shift: Shift }>(`/hr/shifts/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteShift = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/shifts/${id}`, { method: "DELETE" });

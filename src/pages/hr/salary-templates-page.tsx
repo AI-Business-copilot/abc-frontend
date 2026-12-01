@@ -14,6 +14,7 @@ import {
   createSalaryTemplate,
   deleteSalaryTemplate,
   downloadCommissionTemplate,
+  getPayrollSetting,
   importCommissionTiers,
   listSalaryTemplates,
   updateSalaryTemplate,
@@ -24,18 +25,22 @@ import {
 type PeriodType = SalaryTemplate["periodType"];
 type CommissionType = NonNullable<SalaryTemplate["commissionType"]>;
 type RevenueMode = NonNullable<SalaryTemplate["revenueMode"]>;
+type AboveMinimumBonusType = "FIXED" | "SALARY_PERCENT" | "EXCESS_REVENUE_PERCENT" | "LEGACY_COMBINED";
 
 interface TemplateForm {
   name: string;
   periodType: PeriodType;
-  periodStartDay: number;
-  periodEndDay: number;
   customFrom: string;
   customTo: string;
   commissionEnabled: boolean;
   commissionType: CommissionType;
   revenueMode: RevenueMode;
   minRevenue: string;
+  totalRevenueRatePercent: string;
+  aboveMinimumBonusType: AboveMinimumBonusType;
+  aboveMinimumBonusValue: string;
+  legacyAboveMinimumRate: string;
+  legacyAboveMinimumAmount: string;
   note: string;
   commissionTiers: CommissionTier[];
 }
@@ -45,40 +50,73 @@ function emptyForm(): TemplateForm {
   return {
     name: "",
     periodType: "MONTH",
-    periodStartDay: 1,
-    periodEndDay: 28,
     customFrom: "",
     customTo: "",
     commissionEnabled: false,
     commissionType: "PERSONAL_REVENUE",
     revenueMode: "TOTAL",
     minRevenue: "0",
+    totalRevenueRatePercent: "0",
+    aboveMinimumBonusType: "EXCESS_REVENUE_PERCENT",
+    aboveMinimumBonusValue: "0",
+    legacyAboveMinimumRate: "0",
+    legacyAboveMinimumAmount: "0",
     note: "",
     commissionTiers: [],
   };
 }
 
 function formFromTemplate(template: SalaryTemplate): TemplateForm {
+  const firstTier = template.commissionTiers[0];
+  const hasLegacyCombinedBonus = Boolean(
+    firstTier
+    && !firstTier.bonusType
+    && Number(firstTier.ratePercent) > 0
+    && Number(firstTier.amount) > 0,
+  );
+  const aboveMinimumBonusType = firstTier?.bonusType
+    ?? (hasLegacyCombinedBonus
+      ? "LEGACY_COMBINED"
+      : Number(firstTier?.amount ?? 0) > 0 ? "FIXED" : "EXCESS_REVENUE_PERCENT");
   return {
     name: template.name,
     periodType: template.periodType,
-    periodStartDay: template.periodStartDay ?? 1,
-    periodEndDay: template.periodEndDay ?? 28,
     customFrom: template.customFrom ?? "",
     customTo: template.customTo ?? "",
     commissionEnabled: template.commissionEnabled,
     commissionType: template.commissionType ?? "PERSONAL_REVENUE",
     revenueMode: template.revenueMode ?? "TOTAL",
     minRevenue: template.minRevenue ?? "0",
+    totalRevenueRatePercent: firstTier?.ratePercent ?? "0",
+    aboveMinimumBonusType,
+    aboveMinimumBonusValue: aboveMinimumBonusType === "FIXED"
+      ? firstTier?.amount ?? "0"
+      : firstTier?.ratePercent ?? "0",
+    legacyAboveMinimumRate: firstTier?.ratePercent ?? "0",
+    legacyAboveMinimumAmount: firstTier?.amount ?? "0",
     note: template.note ?? "",
     commissionTiers: template.commissionTiers.map((tier) => ({ ...tier })),
   };
 }
 
-function periodLabel(template: SalaryTemplate): string {
+function periodLabel(template: SalaryTemplate, startDayOfMonth: number): string {
   return template.periodType === "MONTH"
-    ? `Hằng tháng ${template.periodStartDay ?? "?"} – ${template.periodEndDay ?? "?"}`
+    ? `Theo kỳ chung · ngày ${startDayOfMonth}`
     : `${template.customFrom ?? "…"} – ${template.customTo ?? "…"}`;
+}
+
+function monthlyPeriodPreview(startDay: number) {
+  const today = new Date();
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), startDay));
+  if (today.getUTCDate() < startDay) start.setUTCMonth(start.getUTCMonth() - 1);
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, startDay - 1));
+  const format = (value: Date) => new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(value);
+  return `${format(start)} – ${format(end)}`;
 }
 
 function commissionLabel(template: SalaryTemplate): string {
@@ -111,10 +149,14 @@ export function SalaryTemplatesPage() {
   const canManage = can("payroll.manage");
   const action = useAction((message) => toast.error(message));
   const templates = useLoad(() => listSalaryTemplates(), []);
+  const payrollSetting = useLoad(() => getPayrollSetting(), []);
   const fileInput = useRef<HTMLInputElement>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<SalaryTemplate | null>(null);
   const [form, setForm] = useState<TemplateForm>(emptyForm);
+  const isTiered = form.commissionEnabled
+    && form.commissionType === "PERSONAL_REVENUE"
+    && form.revenueMode === "TIER";
 
   const openCreate = () => {
     setEditing(null);
@@ -167,10 +209,22 @@ export function SalaryTemplatesPage() {
     void action.run(async () => {
       const imported = await importCommissionTiers(file);
       if (editorOpen) {
-        setForm((current) => ({ ...current, commissionTiers: imported.tiers }));
+        setForm((current) => ({
+          ...current,
+          commissionEnabled: true,
+          commissionType: "PERSONAL_REVENUE",
+          revenueMode: "TIER",
+          commissionTiers: imported.tiers,
+        }));
       } else {
         setEditing(null);
-        setForm({ ...emptyForm(), commissionTiers: imported.tiers });
+        setForm({
+          ...emptyForm(),
+          commissionEnabled: true,
+          commissionType: "PERSONAL_REVENUE",
+          revenueMode: "TIER",
+          commissionTiers: imported.tiers,
+        });
       }
       setEditorOpen(true);
       toast.success(`Đã đọc ${imported.tiers.length} bậc hoa hồng. Kiểm tra trước khi lưu vào mẫu.`);
@@ -192,23 +246,46 @@ export function SalaryTemplatesPage() {
       toast.error("Vui lòng nhập tên mẫu lương.");
       return;
     }
-    if (
-      form.periodType === "MONTH"
-      && (form.periodStartDay < 1 || form.periodStartDay > 28 || form.periodEndDay < 1 || form.periodEndDay > 28)
-    ) {
-      toast.error("Ngày bắt đầu và kết thúc kỳ phải nằm trong khoảng 1 đến 28.");
-      return;
-    }
     if (form.periodType === "CUSTOM" && (!form.customFrom || !form.customTo)) {
       toast.error("Vui lòng chọn đầy đủ từ ngày và đến ngày cho kỳ tùy chỉnh.");
       return;
     }
+    if (form.periodType === "CUSTOM" && form.customTo < form.customFrom) {
+      toast.error("Đến ngày phải sau từ ngày.");
+      return;
+    }
 
+    let commissionTiers = form.commissionTiers;
+    if (form.commissionEnabled) {
+      if (form.commissionType === "PERSONAL_REVENUE" && form.revenueMode === "TIER") {
+        commissionTiers = form.commissionTiers;
+      } else if (form.commissionType === "PERSONAL_REVENUE" && form.revenueMode === "ABOVE_MIN") {
+        commissionTiers = [{
+          name: "Vượt doanh thu tối thiểu",
+          fromAmount: "0",
+          ratePercent: form.aboveMinimumBonusType === "FIXED" ? "0"
+            : form.aboveMinimumBonusType === "LEGACY_COMBINED" ? form.legacyAboveMinimumRate
+              : form.aboveMinimumBonusValue,
+          amount: form.aboveMinimumBonusType === "FIXED" ? form.aboveMinimumBonusValue
+            : form.aboveMinimumBonusType === "LEGACY_COMBINED" ? form.legacyAboveMinimumAmount : "0",
+          ...(form.aboveMinimumBonusType === "LEGACY_COMBINED"
+            ? {}
+            : { bonusType: form.aboveMinimumBonusType }),
+        }];
+      } else {
+        commissionTiers = [{
+          name: "Tổng doanh thu",
+          fromAmount: "0",
+          ratePercent: form.totalRevenueRatePercent,
+          amount: "0",
+        }];
+      }
+    }
     const payload = {
       name: form.name,
       periodType: form.periodType,
-      periodStartDay: form.periodType === "MONTH" ? form.periodStartDay : null,
-      periodEndDay: form.periodType === "MONTH" ? form.periodEndDay : null,
+      periodStartDay: form.periodType === "MONTH" ? payrollSetting.data?.setting.startDayOfMonth ?? 1 : null,
+      periodEndDay: null,
       customFrom: form.periodType === "CUSTOM" ? form.customFrom : null,
       customTo: form.periodType === "CUSTOM" ? form.customTo : null,
       commissionEnabled: form.commissionEnabled,
@@ -220,7 +297,7 @@ export function SalaryTemplatesPage() {
         && form.revenueMode === "ABOVE_MIN"
         ? form.minRevenue
         : null,
-      commissionTiers: form.commissionTiers,
+      commissionTiers,
       note: form.note.trim() || null,
     };
 
@@ -288,8 +365,8 @@ export function SalaryTemplatesPage() {
           type="file"
         />
 
-        {(templates.error || action.error) && (
-          <Alert variant="destructive">{templates.error || action.error}</Alert>
+        {(templates.error || payrollSetting.error || action.error) && (
+          <Alert variant="destructive">{templates.error || payrollSetting.error || action.error}</Alert>
         )}
 
         <section className="hr-panel">
@@ -321,13 +398,17 @@ export function SalaryTemplatesPage() {
                         <span className="hr-cell-main">{template.name}</span>
                         {template.note && <span className="hr-cell-sub">{template.note}</span>}
                       </td>
-                      <td>{periodLabel(template)}</td>
+                      <td>{periodLabel(template, payrollSetting.data?.setting.startDayOfMonth ?? 1)}</td>
                       <td>
                         <span className={`hr-chip ${template.commissionEnabled ? "active" : ""}`}>
                           {commissionLabel(template)}
                         </span>
                       </td>
-                      <td className="hr-table-num">{template.commissionTiers.length}</td>
+                      <td className="hr-table-num">
+                        {template.commissionType === "PERSONAL_REVENUE" && template.revenueMode === "TIER"
+                          ? template.commissionTiers.length
+                          : "—"}
+                      </td>
                       <td className="hr-table-num">
                         {canManage && (
                           <div className="hr-actions-row">
@@ -403,44 +484,21 @@ export function SalaryTemplatesPage() {
               </div>
 
               {form.periodType === "MONTH" ? (
-                <>
-                  <div className="hr-field">
-                    <label htmlFor="template-period-start">Từ ngày của tháng (1-28)</label>
-                    <input
-                      className="hr-input"
-                      disabled={action.busy}
-                      id="template-period-start"
-                      max={28}
-                      min={1}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          periodStartDay: Number(event.target.value),
-                        }))
-                      }
-                      type="number"
-                      value={form.periodStartDay}
-                    />
-                  </div>
-                  <div className="hr-field">
-                    <label htmlFor="template-period-end">Đến ngày của tháng (1-28)</label>
-                    <input
-                      className="hr-input"
-                      disabled={action.busy}
-                      id="template-period-end"
-                      max={28}
-                      min={1}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          periodEndDay: Number(event.target.value),
-                        }))
-                      }
-                      type="number"
-                      value={form.periodEndDay}
-                    />
-                  </div>
-                </>
+                <div className="hr-field hr-field-full">
+                  <span className="hr-label">Kỳ lương tháng</span>
+                  {payrollSetting.data ? (
+                    <>
+                      <output className="hr-input">{monthlyPeriodPreview(payrollSetting.data.setting.startDayOfMonth)}</output>
+                      <span className="hr-hint">
+                        Dùng ngày bắt đầu kỳ chung (ngày {payrollSetting.data.setting.startDayOfMonth}) đến ngày trước kỳ kế tiếp.
+                      </span>
+                    </>
+                  ) : (
+                    <span className="hr-hint">
+                      {payrollSetting.loading ? "Đang tải thiết lập kỳ lương…" : payrollSetting.error}
+                    </span>
+                  )}
+                </div>
               ) : (
                 <>
                   <div className="hr-field">
@@ -535,26 +593,131 @@ export function SalaryTemplatesPage() {
                           ))}
                         </select>
                       </div>
-                      {form.revenueMode === "ABOVE_MIN" && (
-                        <div className="hr-field hr-field-full">
-                          <label htmlFor="template-min-revenue">Doanh thu tối thiểu (VND)</label>
-                          <input
-                            className="hr-input"
-                            disabled={action.busy}
-                            id="template-min-revenue"
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              setForm((current) => ({ ...current, minRevenue: event.target.value }))
-                            }
-                            type="text"
-                            value={form.minRevenue}
-                          />
-                          <p className="hr-hint">Chỉ phần doanh thu vượt mức này mới được tính hoa hồng.</p>
-                        </div>
-                      )}
                     </>
                   )}
 
+                  {form.commissionType === "PERSONAL_REVENUE" && form.revenueMode === "ABOVE_MIN" ? (
+                    <>
+                      <div className="hr-field">
+                        <label htmlFor="template-min-revenue">Doanh thu tối thiểu (VND)</label>
+                        <input
+                          className="hr-input"
+                          disabled={action.busy}
+                          id="template-min-revenue"
+                          inputMode="decimal"
+                          onChange={(event) =>
+                            setForm((current) => ({ ...current, minRevenue: event.target.value }))
+                          }
+                          required
+                          type="text"
+                          value={form.minRevenue}
+                        />
+                      </div>
+                      <div className="hr-field">
+                        <label htmlFor="template-above-min-type">Cách tính phần vượt</label>
+                        <select
+                          className="hr-select"
+                          disabled={action.busy}
+                          id="template-above-min-type"
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              aboveMinimumBonusType: event.target.value as AboveMinimumBonusType,
+                            }))
+                          }
+                          value={form.aboveMinimumBonusType}
+                        >
+                          <option value="FIXED">Tiền cố định</option>
+                          <option value="SALARY_PERCENT">% lương cơ bản</option>
+                          <option value="EXCESS_REVENUE_PERCENT">% doanh thu vượt</option>
+                          {form.aboveMinimumBonusType === "LEGACY_COMBINED" && (
+                            <option value="LEGACY_COMBINED">Giữ cấu hình cũ: cộng cả tiền và %</option>
+                          )}
+                        </select>
+                      </div>
+                      {form.aboveMinimumBonusType === "LEGACY_COMBINED" ? (
+                        <>
+                          <div className="hr-field">
+                            <label htmlFor="template-legacy-above-rate">Tỷ lệ trên phần vượt (%)</label>
+                            <input
+                              className="hr-input"
+                              disabled={action.busy}
+                              id="template-legacy-above-rate"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                setForm((current) => ({ ...current, legacyAboveMinimumRate: event.target.value }))
+                              }
+                              required
+                              type="text"
+                              value={form.legacyAboveMinimumRate}
+                            />
+                          </div>
+                          <div className="hr-field">
+                            <label htmlFor="template-legacy-above-amount">Tiền cố định (VND)</label>
+                            <input
+                              className="hr-input"
+                              disabled={action.busy}
+                              id="template-legacy-above-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                setForm((current) => ({ ...current, legacyAboveMinimumAmount: event.target.value }))
+                              }
+                              required
+                              type="text"
+                              value={form.legacyAboveMinimumAmount}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="hr-field hr-field-full">
+                          <label htmlFor="template-above-min-value">
+                            {form.aboveMinimumBonusType === "FIXED"
+                              ? "Tiền thưởng (VND)"
+                              : form.aboveMinimumBonusType === "SALARY_PERCENT"
+                                ? "Tỷ lệ lương cơ bản (%)"
+                                : "Tỷ lệ trên doanh thu vượt (%)"}
+                          </label>
+                          <input
+                            className="hr-input"
+                            disabled={action.busy}
+                            id="template-above-min-value"
+                            inputMode="decimal"
+                            onChange={(event) =>
+                              setForm((current) => ({ ...current, aboveMinimumBonusValue: event.target.value }))
+                            }
+                            required
+                            type="text"
+                            value={form.aboveMinimumBonusValue}
+                          />
+                          <p className="hr-hint">
+                            Phần trăm lương tính trên lương cơ bản trong kỳ; phần trăm doanh thu chỉ tính trên phần vượt ngưỡng.
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  ) : !isTiered ? (
+                    <div className="hr-field hr-field-full">
+                      <label htmlFor="template-total-revenue-rate">
+                        Tỷ lệ hoa hồng trên {form.commissionType === "PERSONAL_REVENUE"
+                          ? "doanh thu cá nhân"
+                          : form.commissionType === "GROSS_PROFIT" ? "lợi nhuận gộp cửa hàng" : "doanh thu cửa hàng"} (%)
+                      </label>
+                      <input
+                        className="hr-input"
+                        disabled={action.busy}
+                        id="template-total-revenue-rate"
+                        inputMode="decimal"
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, totalRevenueRatePercent: event.target.value }))
+                        }
+                        required
+                        type="text"
+                        value={form.totalRevenueRatePercent}
+                      />
+                    </div>
+                  ) : null}
+
+                  {isTiered && (
                   <div className="hr-field hr-field-full">
                     <span className="hr-label">Bậc hoa hồng</span>
                     <p className="hr-hint">
@@ -656,6 +819,7 @@ export function SalaryTemplatesPage() {
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
               </>
             )}
