@@ -1,9 +1,10 @@
 import "@/styles/hr.css";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ export function EmployeesPage() {
   const canRead = can("employees.read");
   const canManage = can("employees.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("ALL");
@@ -71,8 +73,17 @@ export function EmployeesPage() {
     () => listEmployees(search, status === "ALL" ? "" : status),
     [search, status],
   );
+  // Thong ke luon tinh tren toan bo ho so, khong phu thuoc vao tim kiem/trang thai dang loc.
+  const allResult = useLoad(() => listEmployees("", ""), []);
   const employees = result.data?.employees ?? [];
-  const activeCount = employees.filter((item) => item.status === "ACTIVE").length;
+  const allEmployees = allResult.data?.employees ?? [];
+  const activeCount = allEmployees.filter((item) => item.status === "ACTIVE").length;
+
+  useEffect(() => {
+    if (!summary) return;
+    const timer = window.setTimeout(() => setSummary(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [summary]);
 
   const closeEditor = () => {
     setCreating(false);
@@ -92,6 +103,7 @@ export function EmployeesPage() {
       setSummary({ created: data.created, skipped: data.skipped, errors: data.errors });
       toast.success(`Đã nhập ${data.created} nhân viên từ ${file.name}.`);
       result.reload();
+      allResult.reload();
     });
   };
 
@@ -102,15 +114,24 @@ export function EmployeesPage() {
       await updateEmployee(employee.id, { status: nextStatus });
       toast.success("Đã cập nhật trạng thái nhân viên.");
       result.reload();
+      allResult.reload();
     });
   };
 
   const removeEmployee = (employee: Employee) => {
-    if (!window.confirm(`Xóa nhân viên "${employee.fullName}"?`)) return;
-    void action.run(async () => {
-      await deleteEmployee(employee.id);
-      toast.success("Đã xóa nhân viên.");
-      result.reload();
+    void confirm({
+      title: "Xóa nhân viên",
+      message: `Bạn có chắc muốn xóa hồ sơ của "${employee.fullName}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa nhân viên",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteEmployee(employee.id);
+        toast.success("Đã xóa nhân viên.");
+        result.reload();
+        allResult.reload();
+      });
     });
   };
 
@@ -124,7 +145,7 @@ export function EmployeesPage() {
             <p className="hr-subtitle">Quản lý hồ sơ nhân viên, trạng thái làm việc và nhập danh sách từ file Excel.</p>
           </div>
           <div className="hr-head-actions">
-            <Button disabled={action.busy} onClick={() => result.reload()} type="button" variant="outline">
+            <Button disabled={action.busy} onClick={() => { result.reload(); allResult.reload(); }} type="button" variant="outline">
               <RefreshCw size={15} /> Làm mới
             </Button>
             {canRead && (
@@ -159,7 +180,7 @@ export function EmployeesPage() {
         <div className="hr-stats">
           <div className="hr-stat">
             <span className="hr-stat-label">Tổng nhân viên</span>
-            <div className="hr-stat-value">{employees.length}</div>
+            <div className="hr-stat-value">{allEmployees.length}</div>
           </div>
           <div className="hr-stat">
             <span className="hr-stat-label">Đang làm việc</span>
@@ -167,7 +188,7 @@ export function EmployeesPage() {
           </div>
           <div className="hr-stat">
             <span className="hr-stat-label">Ngừng làm việc</span>
-            <div className="hr-stat-value">{employees.length - activeCount}</div>
+            <div className="hr-stat-value">{allEmployees.length - activeCount}</div>
           </div>
         </div>
 
@@ -300,7 +321,11 @@ export function EmployeesPage() {
 
       <Modal onClose={closeEditor} open={creating || editing !== null} title={editing ? "Cập nhật nhân viên" : "Thêm nhân viên"}>
         {(creating || editing) && (
-          <EmployeeEditor employee={editing ?? undefined} onClose={closeEditor} onSaved={() => { closeEditor(); result.reload(); }} />
+          <EmployeeEditor
+            employee={editing ?? undefined}
+            onClose={closeEditor}
+            onSaved={() => { closeEditor(); result.reload(); allResult.reload(); }}
+          />
         )}
       </Modal>
     </AppLayout>
