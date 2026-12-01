@@ -154,6 +154,8 @@ function asQuery(params: Record<string, string | undefined>) {
 // Nhan vien
 export const listEmployees = (search = "", status = "") =>
   apiRequest<{ employees: Employee[] }>(`/hr/employees${asQuery({ search, status })}`);
+export const syncEmployees = () =>
+  apiRequest<{ created: number; employees: Employee[] }>("/hr/employees/sync-members", { method: "POST" });
 export const createEmployee = (data: Partial<Employee>) =>
   apiRequest<{ employee: Employee }>("/hr/employees", { method: "POST", body: JSON.stringify(data) });
 export const updateEmployee = (id: string, data: Partial<Employee>) =>

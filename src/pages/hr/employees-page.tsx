@@ -17,6 +17,7 @@ import {
   downloadEmployeeTemplate,
   importEmployees,
   listEmployees,
+  syncEmployees,
   updateEmployee,
   type Employee,
 } from "@/services/hr.service";
@@ -84,6 +85,15 @@ export function EmployeesPage() {
     const timer = window.setTimeout(() => setSummary(null), 6000);
     return () => window.clearTimeout(timer);
   }, [summary]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    // Dong bo thanh vien da duoc moi thanh ho so nhan vien ngay khi mo trang.
+    void syncEmployees()
+      .then(() => { result.reload(); allResult.reload(); })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const closeEditor = () => {
     setCreating(false);
