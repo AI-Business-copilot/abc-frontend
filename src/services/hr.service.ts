@@ -25,8 +25,15 @@ export interface Shift {
 export interface Holiday {
   id: string;
   name: string;
+  month: number;
+  day: number;
   date: string;
   isPaid: boolean;
+}
+
+/** Ngay le lap lai hang nam nen chi hien thi ngay/thang, khong hien thi nam luu. */
+export function holidayDateLabel(holiday: Pick<Holiday, "month" | "day">) {
+  return `${String(holiday.day).padStart(2, "0")}/${String(holiday.month).padStart(2, "0")} hằng năm`;
 }
 
 export interface ScheduleEmployee {
@@ -41,7 +48,7 @@ export interface WorkSchedule {
   name: string;
   startDate: string;
   endDate: string | null;
-  repeatUnit: "DAY" | "WEEK";
+  repeatUnit: "DAY" | "WEEK" | "MONTH" | "ONCE";
   repeatCount: number;
   repeatCycles: number | null;
   weekdays: number[];
@@ -77,6 +84,7 @@ export interface AttendanceOccurrence {
   earlyLeaveMinutes: number;
   canCheckIn: boolean;
   canCheckOut: boolean;
+  overlapBlocked: boolean;
   checkInPhotoUrl: string | null;
   checkOutPhotoUrl: string | null;
 }
@@ -220,7 +228,7 @@ export const updateShift = (id: string, data: Partial<ShiftInput>) =>
 export const deleteShift = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/shifts/${id}`, { method: "DELETE" });
 export const listHolidays = () => apiRequest<{ holidays: Holiday[] }>("/hr/holidays");
-export const createHoliday = (data: { name: string; date: string; isPaid?: boolean }) =>
+export const createHoliday = (data: { name: string; month: number; day: number; isPaid?: boolean }) =>
   apiRequest<{ holiday: Holiday }>("/hr/holidays", { method: "POST", body: JSON.stringify(data) });
 export const deleteHoliday = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/holidays/${id}`, { method: "DELETE" });

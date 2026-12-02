@@ -10,6 +10,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useAction, useLoad } from "@/pages/purchases/shared";
 import {
   getPayrollSetting,
+  holidayDateLabel,
   savePayrollSetting,
   type PayrollSetting,
 } from "@/services/hr.service";
@@ -276,7 +277,7 @@ export function PayrollSettingsPage() {
                               type="checkbox"
                             />
                             <span>
-                              {holiday.name} · {holiday.date}
+                              {holiday.name} · {holidayDateLabel(holiday)}
                             </span>
                           </label>
                         ))}
