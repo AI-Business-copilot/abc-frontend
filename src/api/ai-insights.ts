@@ -90,12 +90,14 @@ export type InsightSummary = {
   warnings: InsightWarning[];
 };
 
+export type ClosedRange = { from: string; to: string; note?: string };
+
 export type InsightSettings = {
   minHistoryDays: number;
   slowMoving: { noSaleDays: number; maxUnitsInWindow: number };
   declining: { periodDays: number; minBaseUnits: number; mediumPct: number; highPct: number };
   overstock: { thresholdDays: number; targetDays: number };
-  forecast: { minSeriesDays: number; serviceLevelPct: number };
+  forecast: { minSeriesDays: number; serviceLevelPct: number; closedRanges: ClosedRange[] };
   stockout: { highSlackDays: number; mediumSlackDays: number };
 };
 
@@ -149,6 +151,16 @@ export type DraftPreview = {
 export type DraftLineInput = { id: string; qty?: number; supplierId?: string };
 
 type ForecastTotals = { d7: number; d14: number; d28: number };
+export type QuantileBand = { p05: number; p10: number; p25: number; p50: number; p75: number; p90: number; p95: number };
+export type ForecastDriver = { key: string; effect: number; maxDiscount?: number; daysIn14?: number };
+export type ForecastDetails = {
+  quantiles: Record<"d7" | "d14" | "d28", QuantileBand> | null;
+  drivers: ForecastDriver[];
+  events: Array<{ id: string; date: string; daysFromOrigin: number }>;
+  selectionReason: "MODEL" | "FEW_CLEAN_DAYS" | "LOW_VOLUME" | "CALENDAR_UNSUPPORTED" | "BACKTEST_WORSE";
+  backtest: { count: number; model: { wape: number | null } | null; mean28: { wape: number | null } | null } | null;
+  warnings: string[];
+};
 export type ForecastDetail = {
   asOf: string | null;
   stale: boolean;
@@ -158,6 +170,7 @@ export type ForecastDetail = {
     dailyRate: number;
     totals: ForecastTotals;
     dailyRates?: number[];
+    details?: ForecastDetails;
     modelVersion?: string;
     datasetKind?: string;
     comparison?: Array<{
@@ -226,7 +239,10 @@ export const aiInsightsApi = {
   update: (id: string, body: { status: "OPEN" | "ACKNOWLEDGED" | "DISMISSED"; snoozeDays?: number }) =>
     request<Insight>(`/${id}`, json("PATCH", body)),
   settings: () => request<InsightSettings>("/settings"),
-  saveSettings: (settings: InsightSettings) => request<InsightSettings>("/settings", json("PUT", settings)),
+  saveSettings: (settings: InsightSettings) => request<InsightSettings>("/settings", json("PUT", {
+    ...settings,
+    forecast: { ...settings.forecast, closedRanges: (settings.forecast.closedRanges ?? []).filter((range) => range.from && range.to) },
+  })),
   replenishment: (status?: string) => request<ReplenishmentList>(`/replenishment${status ? `?status=${status}` : ""}`),
   forecast: (variantId: string) => request<ForecastDetail>(`/forecasts/${variantId}`),
   forecastHistory: (variantId: string) => request<ForecastHistory>(`/forecasts/${variantId}/history`),

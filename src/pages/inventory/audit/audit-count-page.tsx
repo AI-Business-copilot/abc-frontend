@@ -88,12 +88,17 @@ export function AuditCountPage() {
         const ownQty = ownCount?.countedQty ?? loaded.countedQty;
         const ownDamagedQty = ownCount?.countedDamagedQty ?? loaded.countedDamagedQty ?? 0;
         const ownReason = ownCount?.discrepancyReason ?? loaded.discrepancyReason;
+        // Dòng bị trả lại thì phải đếm lại từ đầu: số cũ đã bị chủ từ chối nên không được
+        // điền vào ô. Ô đếm phải về đúng tồn của lô trong hệ thống.
+        const wasRejected = Boolean(loaded.rejectionReason);
         const isFreshRow = !ownReason && ownQty === 0;
-        setCountedQty(isFreshRow ? loaded.snapshotQty : ownQty);
-        setCountedDamagedQty(ownDamagedQty);
+        setCountedQty(wasRejected || isFreshRow ? loaded.snapshotQty : ownQty);
+        setCountedDamagedQty(wasRejected ? 0 : ownDamagedQty);
         setSystemQty(loaded.snapshotQty);
         setLotSelection(undefined);
-        setDiscrepancyReason(ownReason || null);
+        // Lý do cũ mô tả lần đếm đã bị trả lại, nên nó không còn đúng với số trên màn hình.
+        // Dòng mới phải nhập lại lý do của lần đếm này.
+        setDiscrepancyReason(wasRejected ? null : ownReason || null);
       } catch (err) {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Không tải được dòng kiểm kê');
       } finally {
