@@ -233,6 +233,24 @@ export const assignSchedule = (id: string, employeeIds: string[]) =>
   apiRequest<{ schedule: WorkSchedule }>(`/hr/schedules/${id}/assignments`, { method: "POST", body: JSON.stringify({ employeeIds }) });
 export const deleteSchedule = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/schedules/${id}`, { method: "DELETE" });
+
+export type AttendanceImportKind = "shifts" | "holidays" | "schedules";
+export interface AttendanceImportSummary {
+  created: number;
+  skipped: number;
+  errors: Array<{ row: number; message: string }>;
+}
+export async function downloadAttendanceTemplate(kind: AttendanceImportKind) {
+  const response = await fetchWithAuth(`/hr/attendance/import-template/${kind}`);
+  return downloadWorkbook(response, `hr-attendance-${kind}-template.xlsx`);
+}
+export const importAttendance = async (kind: AttendanceImportKind, file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<AttendanceImportSummary>(
+    `/hr/attendance/import/${kind}`, { method: "POST", body: form },
+  );
+};
 export const getAttendanceSettings = () =>
   apiRequest<{ settings: AttendanceWindowSettings }>("/hr/attendance/settings");
 export const saveAttendanceSettings = (settings: AttendanceWindowSettings) =>

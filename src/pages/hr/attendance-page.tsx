@@ -1,9 +1,10 @@
 import "@/styles/hr.css";
 
-import { useState } from "react";
-import { CalendarClock, Clock, Pencil, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarClock, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,15 @@ import {
   deleteHoliday,
   deleteSchedule,
   deleteShift,
+  downloadAttendanceTemplate,
+  importAttendance,
   listEmployees,
   listHolidays,
   listSchedules,
   listShifts,
   updateSchedule,
   updateShift,
+  type AttendanceImportSummary,
   type Employee,
   type Holiday,
   type Shift,
@@ -76,6 +80,8 @@ export function AttendancePage() {
   const { can } = usePermissions();
   const canManage = can("attendance.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("shifts");
   const [creatingShift, setCreatingShift] = useState(false);
   const [editingShift, setEditingShift] = useState<Shift | null>(null);
@@ -83,6 +89,7 @@ export function AttendancePage() {
   const [creatingSchedule, setCreatingSchedule] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<WorkSchedule | null>(null);
   const [assignmentTarget, setAssignmentTarget] = useState<WorkSchedule | null>(null);
+  const [summary, setSummary] = useState<AttendanceImportSummary | null>(null);
 
   const result = useLoad(async () => {
     const [shiftData, holidayData, scheduleData, employeeData] = await Promise.all([
@@ -104,6 +111,28 @@ export function AttendancePage() {
   const schedules = result.data?.schedules ?? [];
   const employees = result.data?.employees ?? [];
 
+  useEffect(() => {
+    if (!summary) return;
+    const timer = window.setTimeout(() => setSummary(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [summary]);
+
+  const downloadTemplate = () => void action.run(async () => {
+    await downloadAttendanceTemplate(tab);
+    toast.success("Đã tải file mẫu Excel.");
+  });
+
+  const handleImport = (file: File | undefined) => {
+    if (!file) return;
+    setSummary(null);
+    void action.run(async () => {
+      const data = await importAttendance(tab, file);
+      setSummary(data);
+      toast.success(`Đã nhập ${data.created} dòng từ ${file.name}.`);
+      result.reload();
+    });
+  };
+
   const closeShiftEditor = () => {
     setCreatingShift(false);
     setEditingShift(null);
@@ -115,29 +144,50 @@ export function AttendancePage() {
   };
 
   const removeShift = (shift: Shift) => {
-    if (!window.confirm(`Xóa ca làm việc "${shift.name}"?`)) return;
-    void action.run(async () => {
-      await deleteShift(shift.id);
-      toast.success("Đã xóa ca làm việc.");
-      result.reload();
+    void confirm({
+      title: "Xóa ca làm việc",
+      message: `Bạn có chắc muốn xóa ca "${shift.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa ca làm việc",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteShift(shift.id);
+        toast.success("Đã xóa ca làm việc.");
+        result.reload();
+      });
     });
   };
 
   const removeHoliday = (holiday: Holiday) => {
-    if (!window.confirm(`Xóa ngày lễ "${holiday.name}"?`)) return;
-    void action.run(async () => {
-      await deleteHoliday(holiday.id);
-      toast.success("Đã xóa ngày lễ.");
-      result.reload();
+    void confirm({
+      title: "Xóa ngày lễ",
+      message: `Bạn có chắc muốn xóa ngày lễ "${holiday.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa ngày lễ",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteHoliday(holiday.id);
+        toast.success("Đã xóa ngày lễ.");
+        result.reload();
+      });
     });
   };
 
   const removeSchedule = (schedule: WorkSchedule) => {
-    if (!window.confirm(`Xóa lịch làm việc "${schedule.name}"?`)) return;
-    void action.run(async () => {
-      await deleteSchedule(schedule.id);
-      toast.success("Đã xóa lịch làm việc.");
-      result.reload();
+    void confirm({
+      title: "Xóa lịch làm việc",
+      message: `Bạn có chắc muốn xóa lịch "${schedule.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa lịch làm việc",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteSchedule(schedule.id);
+        toast.success("Đã xóa lịch làm việc.");
+        result.reload();
+      });
     });
   };
 
@@ -157,7 +207,32 @@ export function AttendancePage() {
           </div>
         </header>
 
+        {summary && (
+          <Alert variant={summary.errors.length ? "destructive" : "success"}>
+            <span>
+              Nhập xong: tạo mới <strong>{summary.created}</strong>, bỏ qua <strong>{summary.skipped}</strong>, lỗi <strong>{summary.errors.length}</strong>.
+            </span>
+            {summary.errors.length > 0 && (
+              <div className="hr-hint">
+                {summary.errors.slice(0, 20).map((error) => (
+                  <div key={`${error.row}-${error.message}`}>Dòng {error.row}: {error.message}</div>
+                ))}
+              </div>
+            )}
+          </Alert>
+        )}
         {result.error && <Alert variant="destructive">{result.error}</Alert>}
+
+        <input
+          accept=".xlsx"
+          onChange={(event) => {
+            handleImport(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+          ref={fileRef}
+          style={{ display: "none" }}
+          type="file"
+        />
 
         <div aria-label="Phân mục chấm công" className="hr-tabs" role="tablist">
           <button aria-current={tab === "shifts" ? "page" : undefined} className="hr-tab" onClick={() => setTab("shifts")} type="button">Ca làm việc</button>
@@ -176,11 +251,21 @@ export function AttendancePage() {
                 <span className="hr-toolbar-label">Danh sách ca làm việc</span>
                 <span className="hr-chip">{shifts.length} ca</span>
               </div>
-              {canManage && (
-                <Button onClick={() => { setEditingShift(null); setCreatingShift(true); }} type="button">
-                  <Plus size={15} /> Thêm ca làm việc
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => { setEditingShift(null); setCreatingShift(true); }} type="button">
+                      <Plus size={15} /> Thêm ca làm việc
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="hr-table-wrap">
               <table className="hr-table">
@@ -251,11 +336,21 @@ export function AttendancePage() {
                 <span className="hr-toolbar-label">Danh sách ngày lễ</span>
                 <span className="hr-chip">{holidays.length} ngày</span>
               </div>
-              {canManage && (
-                <Button onClick={() => setCreatingHoliday(true)} type="button">
-                  <Plus size={15} /> Thêm ngày lễ
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => setCreatingHoliday(true)} type="button">
+                      <Plus size={15} /> Thêm ngày lễ
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="hr-panel">
               <h2 className="hr-panel-title">Ngày lễ trong kỳ</h2>
@@ -304,11 +399,21 @@ export function AttendancePage() {
                 <span className="hr-toolbar-label">Danh sách lịch làm việc</span>
                 <span className="hr-chip">{schedules.length} lịch</span>
               </div>
-              {canManage && (
-                <Button onClick={() => { setEditingSchedule(null); setCreatingSchedule(true); }} type="button">
-                  <Plus size={15} /> Thêm lịch làm việc
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => { setEditingSchedule(null); setCreatingSchedule(true); }} type="button">
+                      <Plus size={15} /> Thêm lịch làm việc
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="hr-table-wrap">
               <table className="hr-table">
@@ -484,11 +589,38 @@ function ShiftEditor({
         </div>
         <div className="hr-field">
           <label htmlFor="shift-start">Giờ bắt đầu</label>
-          <input className="hr-input" id="shift-start" lang="en-GB" onChange={(event) => setStartTime(event.target.value)} required step={60} type="time" value={startTime} />
+          <input
+            autoComplete="off"
+            className="hr-input"
+            id="shift-start"
+            inputMode="numeric"
+            maxLength={5}
+            onChange={(event) => setStartTime(event.target.value)}
+            pattern="^([01]\d|2[0-3]):[0-5]\d$"
+            placeholder="HH:mm"
+            required
+            title="Định dạng 24 giờ, ví dụ 08:00 hoặc 17:30"
+            type="text"
+            value={startTime}
+          />
         </div>
         <div className="hr-field">
           <label htmlFor="shift-end">Giờ kết thúc</label>
-          <input className="hr-input" id="shift-end" lang="en-GB" onChange={(event) => setEndTime(event.target.value)} required step={60} type="time" value={endTime} />
+          <input
+            autoComplete="off"
+            className="hr-input"
+            id="shift-end"
+            inputMode="numeric"
+            maxLength={5}
+            onChange={(event) => setEndTime(event.target.value)}
+            pattern="^([01]\d|2[0-3]):[0-5]\d$"
+            placeholder="HH:mm"
+            required
+            title="Định dạng 24 giờ, ví dụ 08:00 hoặc 17:30"
+            type="text"
+            value={endTime}
+          />
+          <span className="hr-hint">Dùng đồng hồ 24 giờ (00:00–23:59), không dùng AM/PM.</span>
         </div>
         <div className="hr-field">
           <label htmlFor="shift-hours">Tổng giờ làm</label>
@@ -589,7 +721,7 @@ function ScheduleEditor({
   const [repeatCount, setRepeatCount] = useState(String(schedule?.repeatCount ?? 1));
   const [repeatCycles, setRepeatCycles] = useState(String(schedule?.repeatCycles ?? ""));
   const [weekdays, setWeekdays] = useState<number[]>(() => schedule?.weekdays ?? [1]);
-  const [monthDaysText, setMonthDaysText] = useState(() => (schedule?.monthDays ?? []).join(", "));
+  const [monthDays, setMonthDays] = useState<number[]>(() => schedule?.monthDays ?? []);
   const [workingHolidayIds, setWorkingHolidayIds] = useState<string[]>(() => schedule?.workingHolidayIds ?? []);
   const [shiftId, setShiftId] = useState(() => schedule?.shiftId ?? shifts[0]?.id ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">(schedule?.status ?? "ACTIVE");
@@ -597,14 +729,12 @@ function ScheduleEditor({
   const interval = repeatCount.trim() ? Number(repeatCount) : 1;
   const cycles = Number(repeatCycles);
   const calculatedEndDate = endDateForCycles(startDate, repeatUnit, interval, cycles);
-  // Nguoi dung nhap danh sach ngay cach nhau bang dau phay; backend chi nhan so nguyen 1..31.
-  const monthDays = monthDaysText
-    .split(",")
-    .map((part) => Number(part.trim()))
-    .filter((value) => Number.isInteger(value) && value >= 1 && value <= 31);
-
   const toggleWeekday = (value: number) => setWeekdays((current) =>
     current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+  );
+
+  const toggleMonthDay = (value: number) => setMonthDays((current) =>
+    current.includes(value) ? current.filter((item) => item !== value) : [...current, value].sort((a, b) => a - b),
   );
 
   const toggleHoliday = (id: string) => setWorkingHolidayIds((current) =>
@@ -733,16 +863,21 @@ function ScheduleEditor({
           </div>
         ) : (
           <div className="hr-field hr-field-full">
-            <label htmlFor="schedule-month-days">Ngày trong tháng</label>
-            <input
-              className="hr-input"
-              id="schedule-month-days"
-              onChange={(event) => setMonthDaysText(event.target.value)}
-              placeholder="Ví dụ: 1, 5, 15, 25"
-              type="text"
-              value={monthDaysText}
-            />
-            <span className="hr-hint">Nhập các ngày từ 1 đến 31, cách nhau bằng dấu phay.</span>
+            <span className="hr-label">Ngày trong tháng</span>
+            <div aria-label="Chọn ngày trong tháng" className="hr-day-grid" role="group">
+              {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
+                <button
+                  aria-pressed={monthDays.includes(day)}
+                  className="hr-pill"
+                  key={day}
+                  onClick={() => toggleMonthDay(day)}
+                  type="button"
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+            <span className="hr-hint">Bấm chọn ngày 1–31; lịch cập nhật ngay, không cần nhập tay.</span>
           </div>
         )}
 
