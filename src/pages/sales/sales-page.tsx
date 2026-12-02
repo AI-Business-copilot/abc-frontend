@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ShoppingBag } from "lucide-react";
+import { Eye, Info, RotateCcw, ShoppingBag } from "lucide-react";
 import { salesApi, type Sale } from "@/api/sales";
+import { formatDateTimeVi, formatVnd } from "@/lib/format";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAuth } from "@/hooks/use-auth";
 import { CatalogHeader } from "@/pages/products/catalog-header";
-import { Empty, ErrorBox, Field, Heading, Pager, date, money, total, useAction, useLoad } from "@/pages/purchases/shared";
+import { Empty, ErrorBox, Field, Heading, Pager, total, useAction, useLoad } from "@/pages/purchases/shared";
 import "@/pages/purchases/purchases.css";
 import "./sales.css";
 import { SaleEditor } from "./sale-editor";
@@ -70,15 +71,82 @@ function SaleList() {
   const paymentLabel = (method: string) => method === "CASH" ? "Tiền mặt" : method === "PROMOTION" ? "Khuyến mãi 100%" : "Chuyển khoản";
 
   return <>
+    <div style={{ display: "flex", gap: "20px", borderBottom: "1px solid #eaecf0", marginBottom: "16px" }}>
+      <Link
+        to="/sales"
+        style={{
+          padding: "10px 2px",
+          fontSize: "14px",
+          fontWeight: 600,
+          color: "#0f4c3a",
+          borderBottom: "2px solid #0f4c3a",
+          textDecoration: "none",
+        }}
+      >
+        Đơn bán hàng
+      </Link>
+      <Link
+        to="/sales/returns"
+        style={{
+          padding: "10px 2px",
+          fontSize: "14px",
+          fontWeight: 500,
+          color: "#667085",
+          borderBottom: "2px solid transparent",
+          textDecoration: "none",
+        }}
+      >
+        Đổi / Trả hàng &amp; Hoàn tiền
+      </Link>
+    </div>
     <Heading title="Đơn bán hàng" description="Theo dõi đơn tại quầy, đơn chờ thanh toán và lịch sử thu tiền.">
       {can("orders.create") && <Link className="purchase-primary" to="/sales/new">+ Bán tại quầy</Link>}
     </Heading>
-    {result.data && <div className="sales-stats">
-      <div className="sales-stat"><span>Đơn phù hợp bộ lọc</span><strong>{result.data.pagination.total}</strong></div>
-      <div className="sales-stat"><span>Chờ thu · trang hiện tại</span><strong>{money(total(result.data.items.filter(o => o.status === "DRAFT").map(o => ({ qty: "1", price: o.totalNetAmount }))))}</strong></div>
-      <div className="sales-stat"><span>Đã thu · trang hiện tại</span><strong>{money(total(result.data.items.filter(o => o.status === "COMPLETED").map(o => ({ qty: "1", price: o.totalNetAmount }))))}</strong></div>
-    </div>}
-    <p className="purchase-hint">Tổng thanh toán bao gồm tiền mặt, chuyển khoản và đơn được khuyến mãi thanh toán toàn bộ; đây không phải số dư tiền mặt trong ca. Nhấn mã đơn để xem chi tiết.</p>
+    {result.data && (() => {
+      const s = result.data.summary;
+      const totalOrders = s?.totalOrders ?? result.data.pagination.total;
+      const draftAmount = s
+        ? s.draftAmount
+        : Number(total(result.data.items.filter(o => o.status === "DRAFT").map(o => ({ qty: "1", price: o.totalNetAmount }))));
+      const draftCount = s?.draftCount ?? result.data.items.filter(o => o.status === "DRAFT").length;
+      const completedAmount = s
+        ? s.completedAmount
+        : Number(total(result.data.items.filter(o => o.status === "COMPLETED").map(o => ({ qty: "1", price: o.totalNetAmount }))));
+      const completedCount = s?.completedCount ?? result.data.items.filter(o => o.status === "COMPLETED").length;
+      const returnedAmount = s?.returnedAmount ?? 0;
+      const netCompletedAmount = s?.netCompletedAmount ?? Math.max(0, completedAmount - returnedAmount);
+
+      return <div className="sales-stats">
+        <div className="sales-stat">
+          <span>Đơn phù hợp bộ lọc</span>
+          <strong>{totalOrders}</strong>
+          <small style={{ color: "#667085", fontSize: "12px" }}>Toàn bộ kết quả lọc</small>
+        </div>
+        <div className="sales-stat">
+          <span>Chờ thu · theo bộ lọc</span>
+          <strong>{formatVnd(draftAmount)}</strong>
+          <small style={{ color: "#667085", fontSize: "12px" }}>{draftCount} đơn chưa thanh toán</small>
+        </div>
+        <div className="sales-stat">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            Đã thu · theo bộ lọc
+            <span
+              title="Tổng thanh toán gồm Tiền mặt, Chuyển khoản và Khuyến mãi 100% trên toàn bộ đơn phù hợp bộ lọc (không phải số dư két tiền mặt trong ca)."
+              aria-label="Giải thích cách tính doanh thu đã thu"
+              style={{ display: "inline-flex", color: "#667085", cursor: "help" }}
+            >
+              <Info size={14} />
+            </span>
+          </span>
+          <strong>{formatVnd(completedAmount)}</strong>
+          <small style={{ color: returnedAmount > 0 ? "#b54708" : "#667085", fontSize: "12px" }}>
+            {returnedAmount > 0
+              ? `Sau hoàn (${completedCount} đơn): ${formatVnd(netCompletedAmount)}`
+              : `${completedCount} đơn đã hoàn tất`}
+          </small>
+        </div>
+      </div>;
+    })()}
     <form className="purchase-filters" onSubmit={e => { e.preventDefault(); filter("search", search); }}>
       <Field label="Tìm đơn bán"><input value={search} maxLength={255} onChange={e => setSearch(e.target.value)} placeholder="Nhập mã đơn bán…" /></Field>
       <Field label="Trạng thái"><select value={params.get("status") || ""} onChange={e => filter("status", e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
@@ -90,15 +158,56 @@ function SaleList() {
     {result.error && <button onClick={result.reload}>Thử lại</button>}
     {result.loading ? <Empty>Đang tải đơn bán…</Empty> : result.data && <>
       <div className="purchase-table"><table>
-        <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th>Tổng tiền</th><th>Thanh toán</th></tr></thead>
-        <tbody>{result.data.items.map(order => <tr key={order.id}>
-          <td><Link to={`/sales/${order.id}`}>{order.orderCode}</Link></td>
-          <td>{order.customer?.name || "Khách vãng lai"}</td>
-          <td>{date(order.createdAt)}</td>
-          <td><SaleStatus value={order.status} /></td>
-          <td>{money(order.totalNetAmount)}</td>
-          <td>{order.orderPayments.map(p => paymentLabel(p.paymentMethod)).join(", ") || "—"}</td>
-        </tr>)}</tbody>
+        <thead><tr><th>Mã đơn / Sản phẩm</th><th>Khách hàng</th><th>Ngày giờ tạo</th><th>Trạng thái</th><th>Tổng tiền</th><th>Thanh toán</th><th>Thao tác</th></tr></thead>
+        <tbody>{result.data.items.map(order => {
+          const returned = order.returnedAmount ?? 0;
+          const netAfterReturn = Math.max(0, Math.round(Number(order.totalNetAmount)) - returned);
+          return <tr key={order.id}>
+            <td>
+              <Link to={`/sales/${order.id}`} style={{ textDecoration: "underline", textUnderlineOffset: "2px" }}>
+                {order.orderCode}
+              </Link>
+              {order.itemsSummary && (
+                <small style={{ color: "#475467", display: "block" }}>{order.itemsSummary}</small>
+              )}
+              {(order.returnCount ?? 0) > 0 && (
+                <small style={{ color: "#b54708", fontWeight: 600 }}>Có đổi/trả ({order.returnCount})</small>
+              )}
+            </td>
+            <td>{order.customer?.name || "Khách vãng lai"}</td>
+            <td>
+              <span>{formatDateTimeVi(order.createdAt)}</span>
+              {order.cashier?.fullName && (
+                <small style={{ color: "#667085", display: "block" }}>TN: {order.cashier.fullName}</small>
+              )}
+            </td>
+            <td><SaleStatus value={order.status} /></td>
+            <td>
+              <strong>{formatVnd(order.totalNetAmount)}</strong>
+              {returned > 0 && (
+                <small style={{ color: "#b54708", fontWeight: 600, display: "block" }}>
+                  Sau hoàn: {formatVnd(netAfterReturn)}
+                </small>
+              )}
+            </td>
+            <td>{order.orderPayments.map(p => paymentLabel(p.paymentMethod)).join(", ") || "—"}</td>
+            <td>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", whiteSpace: "nowrap" }}>
+                <Link to={`/sales/${order.id}`} title="Xem chi tiết đơn" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  <Eye size={14} /> Xem
+                </Link>
+                {order.status === "COMPLETED" && can("orders.create") && (
+                  <Link
+                    to={`/sales/returns?orderCode=${encodeURIComponent(order.orderCode)}`}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#b54708", fontWeight: 600 }}
+                  >
+                    <RotateCcw size={14} /> Đổi / Trả
+                  </Link>
+                )}
+              </div>
+            </td>
+          </tr>;
+        })}</tbody>
       </table>
       {!result.data.items.length && <Empty><ShoppingBag size={30} className="sales-empty-icon" />Chưa có đơn bán phù hợp.</Empty>}
       </div>

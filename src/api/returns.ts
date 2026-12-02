@@ -11,6 +11,9 @@ export interface ReturnableOrderItem {
   unitCost?: number;
   discountAmount: number;
   subtotal: number;
+  netLineTotal?: number;
+  defaultRefundUnitPrice?: number;
+  remainingRefundAmount?: number;
   previouslyReturnedQty: number;
   returnableQty: number;
   variant: {
@@ -39,6 +42,19 @@ export interface LookupOrderResult {
     discountAmount: number;
     totalNetAmount: number;
     shiftId: string;
+    orderPayments?: Array<{
+      id: string;
+      paymentMethod: string;
+      amount: number;
+      createdAt: string;
+    }>;
+    previousReturns?: Array<{
+      id: string;
+      returnCode: string;
+      createdAt: string;
+      totalRefundAmount: number;
+      refundMethod: string;
+    }>;
     customer: {
       id: string;
       name: string;
@@ -68,6 +84,7 @@ export interface CustomerReturnRecord {
     customer: { id: string; name: string; phone: string } | null;
   } | null;
   cashier: { id: string; fullName: string; email: string } | null;
+  orders?: Array<{ id: string; orderCode: string; totalNetAmount: string | number }>;
   customerReturnItems: {
     id: string;
     returnQty: number;
@@ -101,6 +118,11 @@ export interface VendorReturnRecord {
   totalReturnValue?: number;
   supplierId: string;
   receiptId: string | null;
+  receipt?: {
+    id: string;
+    receiptCode: string;
+    receivedAt: string;
+  } | null;
   supplier: {
     id: string;
     name: string;
@@ -138,8 +160,29 @@ const query = (params: Query) =>
       .map(([k, v]) => [k, String(v)]),
   );
 
+export interface OrderSearchItem {
+  id: string;
+  orderCode: string;
+  createdAt: string;
+  totalNetAmount: number;
+  itemCount: number;
+  itemsSummary?: string;
+  returnCount?: number;
+  returnedAmount?: number;
+  cashierName?: string | null;
+  paymentMethods?: string[];
+  customer: {
+    id: string;
+    name: string;
+    phone: string;
+  } | null;
+}
+
 export const returnsApi = {
   // F05 Customer Returns
+  searchOrders: (q: string) =>
+    apiRequest<{ items: OrderSearchItem[] }>(`/customer-returns/search-orders?q=${encodeURIComponent(q)}`),
+
   lookupOrder: (orderCode: string) =>
     apiRequest<LookupOrderResult>(`/customer-returns/lookup/${encodeURIComponent(orderCode)}`),
 
@@ -150,6 +193,7 @@ export const returnsApi = {
     orderCode?: string;
     originalOrderId?: string;
     refundMethod?: "CASH" | "BANK_TRANSFER" | "EXCHANGE_OFFSET" | "NONE";
+    exchangePaymentMethod?: "CASH" | "BANK_TRANSFER";
     isUnverifiedOrigin?: boolean;
     items: {
       orderItemId?: string;
@@ -173,6 +217,9 @@ export const returnsApi = {
   // F06 Vendor Returns
   listVendorReturns: (params: Query) =>
     apiRequest<Page<VendorReturnRecord>>(`/vendor-returns?${query(params)}`),
+
+  getVendorReturn: (id: string) =>
+    apiRequest<VendorReturnRecord>(`/vendor-returns/${encodeURIComponent(id)}`),
 
   getSuppliers: () => apiRequest<SupplierItem[]>("/vendor-returns/suppliers"),
 
