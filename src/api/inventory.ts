@@ -110,6 +110,7 @@ export type SearchVariantItem = {
   costPrice: number;
   basePrice: number;
   onHand: number;
+  damagedQuantity?: number;
   attributeText: string;
 };
 
@@ -201,6 +202,7 @@ export const inventoryApi = {
         manufacturingDate: string | null;
         expirationDate: string | null;
         quantityOnHand: number;
+        damagedQuantity?: number;
         status: string;
       }>;
     }>(`/inventory/variants/${variantId}/lots`);

@@ -16,7 +16,7 @@ export type OrderStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "COMPLETE
 export type OrderItem = PurchaseUnits & { id: string; variantId: string; variant: Variant; orderedQty: number; receivedQty: number; remainingQty: number; unitPrice: Money; subtotal: Money };
 export type Receipt = { id: string; receiptCode: string; poId: string; status: "RECEIVED" | "CANCELLED"; receivedAt: string; totalAmount: Money; paidAmount: Money; debtAmount: Money; supplier: Pick<Supplier, "id" | "name">; po?: { id: string; poCode: string } };
 export type Order = { id: string; poCode: string; supplierId: string; supplier: Pick<Supplier, "id" | "name">; status: OrderStatus; orderDate: string; expectedDeliveryDate: string | null; purchaseOrderItems: OrderItem[]; purchaseReceipts: Receipt[]; totals: { orderedQty: number; receivedQty: number; orderedAmount: Money; receivedAmount: Money; paidAmount: Money; debtAmount: Money } };
-export type ReceiptItem = PurchaseUnits & { id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
+export type ReceiptItem = PurchaseUnits & { id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { id?: string; lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
 export type ReceiptDocumentSnapshot = {
   version: number;
   business: { name: string; address: string | null; phone: string | null };
@@ -25,7 +25,30 @@ export type ReceiptDocumentSnapshot = {
   poCode: string | null;
   items: { receiptItemId: string; sku: string; barcode: string | null; name: string; unit: string | null; lotNumber: string | null; manufacturingDate: string | null; expirationDate: string | null }[];
 };
-export type ReceiptDetail = Receipt & { documentSnapshot?: ReceiptDocumentSnapshot | null; business?: ReceiptDocumentSnapshot["business"]; createdByUser?: { fullName: string | null }; supplier: ReceiptDocumentSnapshot["supplier"]; purchaseReceiptItems: ReceiptItem[]; inventoryLedger: { id: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number; totalCostValue: Money }[] };
+export type ReceiptDetail = Receipt & {
+  documentSnapshot?: ReceiptDocumentSnapshot | null;
+  business?: ReceiptDocumentSnapshot["business"];
+  createdByUser?: { fullName: string | null };
+  supplier: ReceiptDocumentSnapshot["supplier"];
+  purchaseReceiptItems: ReceiptItem[];
+  inventoryLedger: { id: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number; totalCostValue: Money }[];
+  vendorReturns?: Array<{
+    id: string;
+    returnCode: string;
+    createdAt: string;
+    status: string;
+    totalReturnValue: number;
+    createdByUser: { id: string; fullName: string | null } | null;
+    items: Array<{
+      id: string;
+      returnQty: number;
+      returnUnitPrice: number;
+      sku: string;
+      productName: string;
+      lotNumber: string | null;
+    }>;
+  }>;
+};
 export type PaymentHistory = { paidAmount: Money; recordedPaymentAmount: Money; untrackedPaidAmount: Money; historyComplete: boolean; items: { id: string; amount: Money; createdAt: string; createdByUser: { fullName: string | null } }[] };
 export type Shift = { id: string; status: string; openedAt: string; openingCash: Money };
 export type Reconciliation = { supplierId: string; storedDebtAmount: Money; receiptDebtAmount: Money; vendorReturnCreditAmount: Money; calculatedDebtAmount: Money; difference: Money; applied: boolean };
