@@ -1,4 +1,4 @@
-import { ArrowRight, Banknote, LockKeyhole, RotateCcw, ShoppingCart, Store } from "lucide-react";
+import { ArrowRight, LockKeyhole, RotateCcw, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/layout/app-layout";
 import { useAuth } from "@/hooks/use-auth";
@@ -26,47 +26,7 @@ export function OrdersOperationsPage() {
           </p>
         </div>
       </section>
-      <div className="ops-grid">
-        {can("orders.read") ? (
-          <Link className="ops-tile" to={can("orders.create") ? "/sales/new" : "/sales"}>
-            <span className="ops-tile-icon violet">
-              <Store size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Bán lẻ &amp; thu ngân tại quầy</strong>
-              <small>Bán hàng tại quầy POS, quét mã vạch và chốt đơn thu tiền nhanh.</small>
-            </span>
-            <span className="ops-tile-arrow">
-              <ArrowRight size={17} />
-            </span>
-          </Link>
-        ) : (
-          <span className="ops-tile disabled">
-            <span className="ops-tile-icon slate">
-              <LockKeyhole size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Bán lẻ &amp; thu ngân tại quầy</strong>
-              <small>Bạn cần quyền xem đơn bán để sử dụng chức năng này.</small>
-            </span>
-          </span>
-        )}
-
-        {can("cash.shift.read") && (
-          <Link className="ops-tile" to="/app/cash-shifts">
-            <span className="ops-tile-icon violet">
-              <Banknote size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Quản lý ca &amp; két tiền mặt</strong>
-              <small>Mở ca, ghi nhận thu chi phát sinh trong ca và bàn giao két tiền.</small>
-            </span>
-            <span className="ops-tile-arrow">
-              <ArrowRight size={17} />
-            </span>
-          </Link>
-        )}
-
+      <div className="ops-grid orders-ops-grid">
         {canReadPurchases ? (
           <Link className="ops-tile" to="/purchases">
             <span className="ops-tile-icon violet">

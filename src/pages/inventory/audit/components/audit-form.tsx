@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { Card } from '../../../../components/ui/card';
@@ -33,17 +33,17 @@ function flattenCategories(
 const SCOPE_OPTIONS: { value: AuditScopeType; label: string; hint: string }[] = [  {
     value: 'FULL_STORE',
     label: 'Toàn cửa hàng',
-    hint: 'Chủ tự thêm từng dòng kiểm kê.',
+    hint: 'Tự sinh dòng cho mọi lô hàng còn tồn kho (bỏ qua lô đã hủy hàng và lô đang cách ly).',
   },
   {
     value: 'CATEGORY',
     label: 'Theo danh mục',
-    hint: 'Tự sinh dòng cho mọi lô hàng của danh mục (kèm danh mục con).',
+    hint: 'Tự sinh dòng cho mọi lô hàng của danh mục (kèm danh mục con), bỏ qua lô đã hủy hàng và lô đang cách ly.',
   },
   {
     value: 'SHELF',
     label: 'Theo kệ',
-    hint: 'Tự sinh dòng cho mọi lô hàng đang nằm trong ô kệ đã chọn.',
+    hint: 'Tự sinh dòng cho mọi lô hàng đang nằm trong ô kệ đã chọn, bỏ qua lô đã hủy hàng và lô đang cách ly.',
   },
 ];
 
@@ -84,6 +84,22 @@ export function AuditForm({
         .catch(() => setShelves([]));
     }
   }, [scopeType]);
+
+  /**
+   * The positions that really hold goods.
+   *
+   * An empty position has nothing to count, so it is left out: the owner only picks a position
+   * that has lot items on it.
+   */
+  const stockedPositions = useMemo(
+    () =>
+      shelves.flatMap((shelf) =>
+        shelf.cells
+          .filter((cell) => cell.isActive && cell.itemCount > 0)
+          .map((cell) => ({ cell, shelf })),
+      ),
+    [shelves],
+  );
 
   useEffect(() => {
     if (scopeType === 'CATEGORY') {
@@ -185,20 +201,15 @@ export function AuditForm({
               value={shelfCellId}
             >
               <option value="">-- Chọn ô kệ --</option>
-              {shelves.flatMap((shelf) =>
-                shelf.cells
-                  // A deleted position holds no goods, so it cannot be audited.
-                  .filter((cell) => cell.isActive)
-                  .map((cell) => (
-                    <option key={cell.id} value={cell.id}>
-                      Kệ {shelf.code} - Tầng {cell.level} - Ô {cell.slot}
-                    </option>
-                  )),
-              )}
+              {stockedPositions.map(({ cell, shelf }) => (
+                <option key={cell.id} value={cell.id}>
+                  Kệ {shelf.code} - Tầng {cell.level} - Ô {cell.slot} ({cell.itemCount} lô)
+                </option>
+              ))}
             </select>
-            {shelves.length > 0 && shelves.every((shelf) => shelf.cells.length === 0) && (
+            {shelves.length > 0 && stockedPositions.length === 0 && (
               <p className="mt-1 text-xs text-gray-500">
-                Chưa có ô kệ nào. Ô kệ được tạo tự động khi bạn gán hàng vào kệ.
+                Chưa có ô kệ nào đang chứa lô hàng. Ô kệ được tạo tự động khi bạn gán hàng vào kệ.
               </p>
             )}
           </div>

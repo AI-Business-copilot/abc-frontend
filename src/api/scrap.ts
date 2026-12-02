@@ -1,4 +1,5 @@
 import { apiRequest } from "@/services/api.service";
+import type { ScannedLotItem } from "@/types/audit";
 import type {
   ApproveScrapResult,
   DisposalDossierReport,
@@ -12,10 +13,8 @@ import type {
   ScrapOrder,
   ScrapOrderDetail,
   ScrapOrdersResponse,
-  ScrapSource,
   ScrapStatistics,
   ScrapStatus,
-  VariantQuarantine,
 } from "@/types/scrap";
 
 const base = "/inventory";
@@ -48,27 +47,6 @@ export const scrapApi = {
     );
   },
 
-  /** Quarantine a quantity of one lot item. The route keeps the batch id in the path for readability. */
-  quarantineLot(lotId: string, lotItemId: string, body: { quantity: number; note?: string }) {
-    return apiRequest<unknown>(`${base}/lots/${lotId}/items/${lotItemId}/quarantine`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-  },
-
-  /** Quarantine a quantity of one product that has no lot item. */
-  quarantineVariant(variantId: string, body: { quantity: number; note?: string }) {
-    return apiRequest<VariantQuarantine>(`${base}/variants/${variantId}/quarantine`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-  },
-
-  /** The variant-level quarantine of a SKU, or null when it is not quarantined. */
-  getVariantQuarantine(variantId: string) {
-    return apiRequest<VariantQuarantine | null>(`${base}/variants/${variantId}/quarantine`);
-  },
-
   listScrapOrders(params: { status?: ScrapStatus; skip?: number; take?: number } = {}) {
     return apiRequest<ScrapOrdersResponse>(`${base}/scrap-orders${query(params)}`);
   },
@@ -80,31 +58,33 @@ export const scrapApi = {
   /**
    * Creates the order and its evidence photos in one request. Photos cannot be added or removed afterward.
    * The cause, the disposal method and the disposal location are required: the tax dossier asks for
-   * them, and the server refuses an order that leaves one of them out.
+   * them, and the server refuses an order that leaves one of them out. The server quarantines the
+   * whole lot as soon as the order exists.
+   * No quantity is sent: the order always covers the whole stock of the lot item, and the server
+   * reads the balance to know how much that is.
    */
   createScrapOrder(body: {
-    /** The lot item the scrap is taken from. Omit it for a product that has no lot. */
-    lotItemId?: string;
-    /** The product the scrap is taken from, required when there is no lot item. */
-    variantId?: string;
-    scrapQty?: number;
-    scrapSource?: ScrapSource;
+    /** The expired lot item the scrap is taken from. */
+    lotItemId: string;
     /** Why the goods are lost, as the disposal dossier states it. */
     causeCode: ScrapCauseCode;
     /** How the goods are destroyed. */
     disposalMethod: DisposalMethod;
     /** Where the goods are destroyed. */
     disposalLocation: string;
+    /**
+     * The code of the lot label the staff scanned. The server checks that it points at the lot
+     * item of the order.
+     */
+    scannedBarcode?: string;
     images: File[];
   }) {
     const form = new FormData();
-    if (body.lotItemId) form.append("lotItemId", body.lotItemId);
-    if (body.variantId) form.append("variantId", body.variantId);
-    if (body.scrapQty !== undefined) form.append("scrapQty", String(body.scrapQty));
-    if (body.scrapSource) form.append("scrapSource", body.scrapSource);
+    form.append("lotItemId", body.lotItemId);
     form.append("causeCode", body.causeCode);
     form.append("disposalMethod", body.disposalMethod);
     form.append("disposalLocation", body.disposalLocation);
+    if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
     for (const image of body.images) form.append("files", image);
     return apiRequest<ScrapOrder>(`${base}/scrap-orders`, {
       method: "POST",
@@ -112,7 +92,7 @@ export const scrapApi = {
     });
   },
 
-  updateScrapOrder(id: string, body: { scrapQty?: number; causeCode?: ScrapCauseCode }) {
+  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode }) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -165,4 +145,37 @@ export const scrapApi = {
     return apiRequest<DisposalDossierReport>(`${base}/scrap-orders/${id}/dossier-report`);
   },
 
+  /**
+   * Records the parts of the disposal dossier: the cause, how and where the goods are destroyed,
+   * the council members, the amount recovered from an insurer and the tax fields that decide what
+   * may be written off. Every field is optional, so the dossier can be filled in over several steps.
+   */
+  updateScrapDossier(
+    id: string,
+    body: {
+      causeCode?: ScrapCauseCode;
+      disposalMethod?: DisposalMethod;
+      disposalLocation?: string;
+      disposalDate?: string;
+      compensatedAmount?: number;
+      witnessNames?: string;
+      /** The provision already set aside for this loss. */
+      provisionAmount?: number;
+    },
+  ) {
+    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/dossier`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  },
+
+  /**
+   * The lot item a scanned label points at. F07 uses it to check the row being counted and F08
+   * uses it to check the lot item the scrap order is about.
+   */
+  getLotItemByBarcode(barcode: string) {
+    return apiRequest<ScannedLotItem>(
+      `${base}/lot-items/barcode/${encodeURIComponent(barcode.trim())}`,
+    );
+  },
 };

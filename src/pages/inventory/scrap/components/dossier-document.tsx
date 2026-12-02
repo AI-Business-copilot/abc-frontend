@@ -15,12 +15,11 @@ import {
 } from "@react-pdf/renderer";
 
 import {
-  disposalMethodLabel,
+  disposalMethodText,
   lotStatusText,
   scrapCauseCodeLabel,
   type DisposalDossierReport,
   type ScrapCauseCode,
-  type DisposalMethod,
 } from "@/types/scrap";
 
 // Noto Sans covers the Vietnamese diacritics. Without it they print as empty boxes.
@@ -141,7 +140,7 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
     ? scrapCauseCodeLabel[report.step3_decision.causeCode as ScrapCauseCode]
     : null;
   const methodLabel = report.step3_decision.disposalMethod
-    ? disposalMethodLabel[report.step3_decision.disposalMethod as DisposalMethod]
+    ? disposalMethodText(report.step3_decision.disposalMethod)
     : null;
 
   return (
@@ -154,6 +153,9 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
           <Text style={styles.business}>
             Doanh nghiệp: {report.businessName}
             {report.businessAddress ? ` — ${report.businessAddress}` : ""}
+          </Text>
+          <Text style={styles.business}>
+            Mã số thuế: {report.tax_fields.businessTaxCode ?? "Chưa ghi nhận"}
           </Text>
           <Text style={styles.business}>Số phiếu: {report.scrapCode}</Text>
         </View>
@@ -233,16 +235,24 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
 
         <Text style={styles.sectionTitle}>Thông tin thuế</Text>
         <View style={styles.table}>
+          <Field label="Mã số thuế doanh nghiệp" value={report.tax_fields.businessTaxCode} />
           <Field label="Tổng giá trị tổn thất" value={formatMoney(report.tax_fields.totalLossValue)} />
           <Field label="Số đã được bồi thường" value={formatMoney(report.tax_fields.compensatedAmount)} />
+          <Field label="Phần trích lập dự phòng" value={formatMoney(report.tax_fields.provisionAmount)} />
           <Field label="Tổn thất được trừ" value={formatMoney(report.tax_fields.deductibleLoss)} />
           <Field label="Căn cứ" value={report.tax_fields.taxLegislation} />
         </View>
 
         <Text style={styles.note}>
-          Hồ sơ này được lập theo Thông tư 78/2014/TT-BTC ngày 02/09/2014 của Bộ Tài chính, được sửa đổi,
-          bổ sung bởi Thông tư 96/2015/TT-BTC ngày 25/12/2015. Bảng kê xuất nhập tồn phải được người
-          đại diện theo pháp luật của doanh nghiệp ký.
+          Bản biên bản này là một phần của hồ sơ thuế theo Nghị định 320/2025/NĐ-CP Điều 9 khoản 2
+          điểm i7 (chi phí hủy hàng tồn kho hư hỏng, hết hạn sử dụng, không còn giá trị sử dụng được
+          tính vào chi phí được trừ theo giá vốn, trừ phần đã trích lập dự phòng và số đã được bồi
+          thường), Thông tư 20/2026/TT-BTC khoản 9 Điều 3 điểm g (hồ sơ gồm quyết định của người có
+          thẩm quyền về việc hủy hàng, biên bản kiểm kê giá trị hàng hóa do đại diện hợp pháp xác
+          nhận, quyết định thành lập Hội đồng xử lý việc tiêu hủy và quyết định xử lý của Hội đồng)
+          và Thông tư 173/2013/TT-BTC Điều 4 (hình thức tiêu hủy hàng hóa). Doanh nghiệp phải lưu giữ
+          và xuất trình hồ sơ này với cơ quan thuế khi được yêu cầu. Bảng kê xuất nhập tồn phải được
+          người đại diện theo pháp luật của doanh nghiệp ký.
         </Text>
 
         {/* The signature block is not fixed: a fixed block is repeated on every page, and the

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { promotionsApi, type Promotion, type PromotionPayload, type PromotionScope, type PromotionDiscountType } from "@/api/promotions";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Empty, ErrorBox, Field, Heading, money, Pager, useAction, useLoad } from "@/pages/purchases/shared";
 import "@/pages/purchases/purchases.css";
+import { promotionPrefill } from "./prefill";
 
 type FormState = {
   name: string;
@@ -111,6 +112,18 @@ export function PromotionsPage() {
   const [sort, setSort] = useState<SortOption>("newest");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
+  const [params, setParams] = useSearchParams();
+
+  // A link from the scenario page opens the create form once, already filled in; the query is dropped so a refresh does not reopen it.
+  useEffect(() => {
+    const prefill = promotionPrefill(params);
+    if (!prefill || !can("promotions.manage")) return;
+    setEditing(null);
+    setForm({ ...blankForm(), ...prefill });
+    setModalOpen(true);
+    setParams(new URLSearchParams(), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const refresh = () => promotions.reload();
   const closeForm = () => {

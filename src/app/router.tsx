@@ -5,6 +5,7 @@ import { LoadingScreen } from "@/components/common/loading-screen";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions } from "@/hooks/use-permissions";
 import { AdminPage } from "@/pages/admin/admin-page";
 import { BusinessPage } from "@/pages/business/business-page";
 import { TeamPage } from "@/pages/business/team-page";
@@ -45,12 +46,12 @@ const PurchasesPage = lazy(() => import("@/pages/purchases/purchases-page").then
 const SalesPage = lazy(() => import("@/pages/sales/sales-page").then((module) => ({ default: module.SalesPage })));
 const PromotionsPage = lazy(() => import("@/pages/promotions/promotions-page").then((module) => ({ default: module.PromotionsPage })));
 const BusinessDataPage = lazy(() => import("@/pages/business-data/business-data-page").then((module) => ({ default: module.BusinessDataPage })));
-const AiInsightsPage = lazy(() => import("@/pages/ai-insights/ai-insights-page").then((module) => ({ default: module.AiInsightsPage })));
-const ReplenishmentPage = lazy(() => import("@/pages/ai-insights/replenishment-page").then((module) => ({ default: module.ReplenishmentPage })));
-const ProductPerformancePage = lazy(() => import("@/pages/ai-insights/product-performance-page").then((module) => ({ default: module.ProductPerformancePage })));
-const BusinessMovementPage = lazy(() => import("@/pages/ai-insights/business-movement-page").then((module) => ({ default: module.BusinessMovementPage })));
-const ProfitSimulationPage = lazy(() => import("@/pages/ai-insights/profit-simulation-page").then((module) => ({ default: module.ProfitSimulationPage })));
-const InventoryOutlookPage = lazy(() => import("@/pages/ai-insights/inventory-outlook-page").then((module) => ({ default: module.InventoryOutlookPage })));
+const TodayPage = lazy(() => import("@/pages/ai-insights/today/today-page").then((module) => ({ default: module.TodayPage })));
+const ReplenishmentPage = lazy(() => import("@/pages/ai-insights/replenishment/replenishment-page").then((module) => ({ default: module.ReplenishmentPage })));
+const SalesResultsPage = lazy(() => import("@/pages/ai-insights/sales/sales-results-page").then((module) => ({ default: module.SalesResultsPage })));
+const AssistantPage = lazy(() => import("@/pages/ai-insights/assistant/qa-page").then((module) => ({ default: module.AssistantPage })));
+const AssistantWidget = lazy(() => import("@/pages/ai-insights/assistant-widget").then((module) => ({ default: module.AssistantWidget })));
+const SimulationPage = lazy(() => import("@/pages/ai-insights/simulation/simulation-page").then((module) => ({ default: module.SimulationPage })));
 const ReturnsPage = lazy(() => import("@/pages/returns/returns-page").then((module) => ({ default: module.ReturnsPage })));
 const AdminBusinessesPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminBusinessesPage })));
 const AdminUsersPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminUsersPage })));
@@ -81,8 +82,29 @@ function LegacyPurchaseRedirect() {
   return <Navigate replace to={`${location.pathname.replace(/^\/app\/orders/, "/purchases")}${location.search}${location.hash}`} />;
 }
 
+// The old performance and movement pages were merged into "Phân tích bán hàng"; period and metric links keep working.
+function LegacySalesRedirect({ tab }: { tab: "products" | "why" }) {
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  query.set("tab", tab);
+  return <Navigate replace to={`/app/sales-results?${query}${location.hash}`} />;
+}
+
+// The old alert and outlook pages were merged into "Cảnh báo & ưu tiên".
+function LegacyTodayRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={`/app/today${location.search}${location.hash}`} />;
+}
+
+// The profit simulation became "Mô phỏng lợi nhuận".
+function LegacyScenarioRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={`/app/scenarios${location.search}${location.hash}`} />;
+}
+
 function RequireProfile() {
   const { session, profile, loading, profileError, refreshProfile, logout } = useAuth();
+  const { can, isOwner } = usePermissions();
   const location = useLocation();
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate replace state={{ from: location.pathname }} to="/login" />;
@@ -100,7 +122,10 @@ function RequireProfile() {
     );
   }
   if (!profile) return <LoadingScreen label="Đang đồng bộ hồ sơ tài khoản…" />;
-  return <Outlet />;
+  const business = profile.business;
+  const canUseAssistant = !profile.onboardingRequired && business?.status === "ACTIVE" && business.membershipStatus === "ACTIVE"
+    && can("analytics.read") && can("finance.read");
+  return <><Outlet />{canUseAssistant && <Suspense fallback={null}><AssistantWidget key={`${profile.user.id}:${business.id}`} isOwner={isOwner} /></Suspense>}</>;
 }
 
 function RequireOnboarding() {
@@ -257,12 +282,16 @@ export const router = createBrowserRouter([
       { path: "/sales/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesPage /></Suspense></RequireBusiness> },
       { path: "/promotions", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PromotionsPage /></Suspense></RequireBusiness> },
       { path: "/business-data", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessDataPage /></Suspense></RequireBusiness> },
-      { path: "/app/insights", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AiInsightsPage /></Suspense></RequireBusiness> },
+      { path: "/app/today", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><TodayPage /></Suspense></RequireBusiness> },
+      { path: "/app/insights", element: <LegacyTodayRedirect /> },
       { path: "/app/replenishment", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReplenishmentPage /></Suspense></RequireBusiness> },
-      { path: "/app/product-performance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ProductPerformancePage /></Suspense></RequireBusiness> },
-      { path: "/app/business-movement", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessMovementPage /></Suspense></RequireBusiness> },
-      { path: "/app/profit-simulation", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ProfitSimulationPage /></Suspense></RequireBusiness> },
-      { path: "/app/inventory-outlook", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><InventoryOutlookPage /></Suspense></RequireBusiness> },
+      { path: "/app/sales-results", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesResultsPage /></Suspense></RequireBusiness> },
+      { path: "/app/product-performance", element: <LegacySalesRedirect tab="products" /> },
+      { path: "/app/business-movement", element: <LegacySalesRedirect tab="why" /> },
+      { path: "/app/assistant", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AssistantPage /></Suspense></RequireBusiness> },
+      { path: "/app/scenarios", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SimulationPage /></Suspense></RequireBusiness> },
+      { path: "/app/profit-simulation", element: <LegacyScenarioRedirect /> },
+      { path: "/app/inventory-outlook", element: <LegacyTodayRedirect /> },
       { path: "/returns/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReturnsPage /></Suspense></RequireBusiness> },
       { path: "/hr/employees", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><EmployeesPage /></Suspense></RequireBusiness> },
       { path: "/hr/attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendancePage /></Suspense></RequireBusiness> },

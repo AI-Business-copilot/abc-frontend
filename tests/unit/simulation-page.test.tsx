@@ -1,0 +1,217 @@
+import type { ReactNode } from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import type { SimulationBasis, SimulationResult } from "@/api/profit-simulation";
+import { SimulationPage } from "@/pages/ai-insights/simulation/simulation-page";
+
+const mocks = vi.hoisted(() => ({ search: vi.fn(), basis: vi.fn(), calculate: vi.fn(), permissions: new Set<string>() }));
+vi.mock("@/api/profit-simulation", () => ({ searchSimulationVariants: mocks.search, getSimulationBasis: mocks.basis, calculateProfitSimulation: mocks.calculate }));
+vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code: string) => mocks.permissions.has(code) }) }));
+
+const norm = (text: string | null | undefined) => (text ?? "").replace(/\u00a0/g, " ");
+const variant = { id: "v1", sku: "AT-1", name: "Áo thun", isActive: true };
+const basis = (overrides: Partial<SimulationBasis> = {}): SimulationBasis => ({
+  variant: { ...variant, templateId: "tpl-1", basePrice: "100000.00", costPrice: "60000.00" },
+  today: "2026-11-30", asOf: "2026-11-30T05:00:00Z",
+  forecast: { status: "READY", start: "2026-12-01", dataAsOf: "2026-11-29", finishedAt: "2026-11-30T02:00:00Z", model: "SES", confidence: "LOW", modelVersion: "v1", datasetKind: "synthetic", totals: { d7: "44.60", d14: "90.40", d28: "180.00" } },
+  recent: { days: 28, from: "2026-11-02", to: "2026-11-29", unitsSold: 56, netRevenue: "5600000.00", cogs: "3360000.00", avgNetPrice: "100000.00", discountPercent: "0.00", marginPercent: "40.00" },
+  stock: { sellable: 50, incoming: 10 },
+  ...overrides,
+});
+const amounts = (quantity: string, discount: string, profit: string, revenue: string) => ({
+  inputs: { quantity, price: "100000.00", unitCost: "60000.00", discountPercent: discount, operatingExpense: null },
+  grossSales: "0.00", discountAmount: "0.00", revenue, cogs: "0.00", grossProfit: profit, afterExpense: null,
+});
+const result: SimulationResult = {
+  variant: { id: "v1", name: "Áo thun", sku: "AT-1" },
+  period: { start: "2026-12-01", end: "2026-12-07", days: 7 }, calculatedAt: "2026-11-30T05:00:00Z",
+  baseline: amounts("45.00", "0.00", "1800000.00", "4500000.00"), scenario: amounts("54.00", "10.00", "1620000.00", "4860000.00"),
+  changes: { revenue: { difference: "360000.00", percent: "8.00" }, cogs: { difference: "540000.00", percent: "20.00" }, grossProfit: { difference: "-180000.00", percent: "-10.00" }, afterExpense: null },
+  analysis: {
+    baseline: { unitNetPrice: "100000.00", unitProfit: "40000.00", marginPercent: "40.00" },
+    scenario: { unitNetPrice: "90000.00", unitProfit: "30000.00", marginPercent: "33.33" },
+    bridge: { quantityEffect: "360000.00", priceEffect: "-540000.00", costEffect: "0.00" },
+    breakeven: { status: "REACHABLE", quantity: "60", increasePercent: "33.33" },
+    curve: Array.from({ length: 21 }, (_, index) => ({ quantity: String(index * 4), scenario: String(index * 4 * 30000) })),
+    floorPrice: "66666.67",
+  },
+};
+
+function Where() { const location = useLocation(); return <output data-testid="where">{location.pathname}{location.search}</output>; }
+const renderPage = (url = "/app/scenarios?variant=v1") => render(<MemoryRouter initialEntries={[url]}><SimulationPage /><Where /></MemoryRouter>);
+const lastCall = () => mocks.calculate.mock.calls[mocks.calculate.mock.calls.length - 1][0];
+const waitCalls = (count: number) => waitFor(() => expect(mocks.calculate.mock.calls.length).toBeGreaterThanOrEqual(count), { timeout: 3000 });
+
+beforeEach(() => {
+  mocks.permissions = new Set(["analytics.read", "finance.read", "promotions.manage"]);
+  mocks.search.mockReset().mockResolvedValue({ items: [variant, { id: "v2", sku: "QJ-1", name: "Quần jeans", isActive: false }], page: 1, pageSize: 8, hasMore: false });
+  mocks.basis.mockReset().mockResolvedValue(basis());
+  mocks.calculate.mockReset().mockResolvedValue(result);
+});
+
+it("explains where the starting point comes from and calculates it right away", async () => {
+  renderPage();
+  expect(await screen.findByText("Áo thun · AT-1")).toBeInTheDocument();
+  expect(norm(screen.getByText("100.000 ₫").textContent)).toBe("100.000 ₫");
+  expect(screen.getByText("45 cái")).toBeInTheDocument();
+  expect(screen.getByText(/Dự kiến bán trong 7 ngày tới, tính từ dữ liệu bán đến hết 29\/11\/26/)).toBeInTheDocument();
+  expect(screen.getByText("56 cái")).toBeInTheDocument();
+  expect(screen.getByText("50 cái có thể bán")).toBeInTheDocument();
+  expect(screen.getByText(/Đang về thêm 10 cái/)).toBeInTheDocument();
+  expect(screen.queryByText(/giả lập|synthetic/i)).not.toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: /Biểu đồ/ })).not.toBeInTheDocument();
+  expect(mocks.calculate).toHaveBeenCalledTimes(1);
+  expect(lastCall()).toMatchObject({
+    variantId: "v1", days: 7, start: "2026-12-01",
+    baseline: { quantity: "45.00", price: "100000.00", discountPercent: "0.00", unitCost: "60000.00", operatingExpense: null },
+    scenario: { quantity: "45.00", price: "100000.00", discountPercent: "0.00", unitCost: "60000.00", operatingExpense: null },
+  });
+});
+
+it("turns a quick suggestion into a scenario, explains the result and can switch it off again", async () => {
+  renderPage();
+  const preset = await screen.findByRole("button", { name: "Giảm giá 10%" });
+  fireEvent.click(preset);
+  expect(preset).toHaveAttribute("aria-pressed", "true");
+  const headline = await screen.findByRole("heading", { name: /giảm giá 10%/ }, { timeout: 3000 });
+  expect(norm(headline.textContent).trim()).toBe("Với giảm giá 10%, lợi nhuận gộp giảm 180.000 ₫ (10%) trong 7 ngày tới.");
+  expect(lastCall().scenario).toMatchObject({ discountPercent: "10.00", quantity: "45.00" });
+  expect(lastCall().baseline.discountPercent).toBe("0.00");
+  expect(screen.getByText(/cần bán ít nhất 60 cái \(nhiều hơn 33,3% so với mốc 45\)/)).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: /Biểu đồ vì sao lợi nhuận gộp thay đổi/ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: /Biểu đồ lợi nhuận gộp của kịch bản theo số lượng bán/ }, { timeout: 5000 })).toBeInTheDocument();
+  fireEvent.click(preset);
+  await waitFor(() => expect(lastCall().scenario.discountPercent).toBe("0.00"), { timeout: 3000 });
+  expect(preset).toHaveAttribute("aria-pressed", "false");
+});
+
+it("reads Vietnamese number formats and shows what was understood", async () => {
+  renderPage();
+  const price = await screen.findByLabelText("Giá bán");
+  fireEvent.change(price, { target: { value: "103.500" } });
+  expect(screen.getByText(/Đang nhập: 103\.500 ₫/)).toBeInTheDocument();
+  await waitFor(() => expect(lastCall().scenario.price).toBe("103500.00"), { timeout: 3000 });
+  expect(lastCall().baseline.price).toBe("100000.00");
+  fireEvent.change(screen.getByLabelText("Giảm giá"), { target: { value: "7,5" } });
+  await waitFor(() => expect(lastCall().scenario.discountPercent).toBe("7.50"), { timeout: 3000 });
+});
+
+it("does not calculate while an input is invalid and says which one", async () => {
+  renderPage();
+  const quantity = await screen.findByLabelText("Số lượng dự kiến bán");
+  await waitCalls(1);
+  const before = mocks.calculate.mock.calls.length;
+  fireEvent.change(quantity, { target: { value: "abc" } });
+  expect(await screen.findByText("Số lượng dự kiến bán phải là số không âm, tối đa 2 chữ số thập phân.", { selector: ".sim-error" })).toBeInTheDocument();
+  expect(await screen.findByText("Chưa có kết quả")).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(mocks.calculate.mock.calls.length).toBe(before);
+});
+
+it("sends an extra cost only for the scenario, with zero for the reference", async () => {
+  renderPage();
+  await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
+  fireEvent.click(screen.getByText(/Thêm chi phí phát sinh/));
+  fireEvent.change(screen.getByLabelText("Chi phí phát sinh thêm trong kỳ"), { target: { value: "500.000" } });
+  await waitFor(() => expect(lastCall().scenario.operatingExpense).toBe("500000.00"), { timeout: 3000 });
+  expect(lastCall().baseline.operatingExpense).toBe("0.00");
+});
+
+it("warns when the planned quantity is more than the stock and links to replenishment", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Bán thêm 20%" }));
+  expect(await screen.findByText(/vượt tồn có thể bán \(50, đang về thêm 10\)/, undefined, { timeout: 3000 })).toBeInTheDocument();
+  expect(lastCall().scenario.quantity).toBe("54.00");
+  for (const link of screen.getAllByRole("link", { name: "Xem gợi ý nhập hàng" })) expect(link).toHaveAttribute("href", "/app/replenishment?variant=v1");
+});
+
+it("switches the period, recomputing the quantity and keeping the URL in sync", async () => {
+  renderPage();
+  await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
+  fireEvent.click(screen.getByRole("button", { name: "14 ngày" }));
+  await waitFor(() => expect(lastCall()).toMatchObject({ days: 14, baseline: { quantity: "90.00" }, scenario: { quantity: "90.00" } }), { timeout: 3000 });
+  expect(screen.getByTestId("where").textContent).toContain("days=14");
+  expect(mocks.basis).toHaveBeenCalledTimes(1);
+});
+
+it("uses real sales when there is no forecast, and lets the owner give the quantity when there is nothing", async () => {
+  mocks.basis.mockResolvedValue(basis({ forecast: { status: "UNAVAILABLE", reason: "SKU chưa đủ dữ liệu để dự báo." } }));
+  const first = renderPage();
+  expect(await screen.findByText("Chưa có dự báo phù hợp")).toBeInTheDocument();
+  await waitFor(() => expect(lastCall().baseline.quantity).toBe("14.00"), { timeout: 3000 });
+  expect(screen.getAllByText(/Theo mức bán thực tế 28 ngày qua/).length).toBeGreaterThan(0);
+  first.unmount();
+
+  mocks.calculate.mockClear();
+  mocks.basis.mockResolvedValue(basis({ forecast: { status: "UNAVAILABLE", reason: "x" }, recent: { ...basis().recent, unitsSold: 0, avgNetPrice: null, discountPercent: null, marginPercent: null } }));
+  renderPage();
+  expect(await screen.findByText("Chưa bán được cái nào")).toBeInTheDocument();
+  expect(await screen.findByText("Chưa có kết quả")).toBeInTheDocument();
+  expect(screen.getAllByText("Hãy nhập số lượng dự kiến bán.").length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText("Số lượng dự kiến bán"), { target: { value: "20" } });
+  await waitFor(() => expect(lastCall()).toMatchObject({ baseline: { quantity: "20.00" }, scenario: { quantity: "20.00" } }), { timeout: 3000 });
+});
+
+it("shows a calculation error and retries on request", async () => {
+  mocks.calculate.mockRejectedValueOnce(new Error("Máy chủ đang bận."));
+  renderPage();
+  expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("Máy chủ đang bận.");
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 })).toBeInTheDocument();
+  expect(mocks.calculate).toHaveBeenCalledTimes(2);
+});
+
+it("finds a product by name or SKU and opens it from the list", async () => {
+  renderPage("/app/scenarios?q=%C3%81o");
+  expect(await screen.findByText("Chọn một mã hàng để bắt đầu")).toBeInTheDocument();
+  expect(mocks.search).toHaveBeenCalledWith("Áo", 1);
+  expect(screen.getByLabelText("Tìm sản phẩm hoặc SKU")).toHaveValue("Áo");
+  fireEvent.click(await screen.findByRole("button", { name: /Quần jeans/ }));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/app/scenarios?variant=v2"));
+  expect(mocks.basis).toHaveBeenCalledWith("v2");
+  expect(await screen.findByRole("button", { name: "Đổi mã hàng" })).toBeInTheDocument();
+});
+
+it("does not read any data without both permissions", () => {
+  mocks.permissions = new Set(["analytics.read"]);
+  renderPage();
+  expect(screen.getByRole("alert")).toHaveTextContent("Bạn cần quyền xem phân tích và tài chính để mô phỏng lợi nhuận.");
+  expect(mocks.basis).not.toHaveBeenCalled();
+  expect(mocks.search).not.toHaveBeenCalled();
+});
+
+it("starts from the discount really given lately and only offers bigger discounts as quick suggestions", async () => {
+  mocks.basis.mockResolvedValue(basis({ recent: { ...basis().recent, discountPercent: "7.50" } }));
+  renderPage();
+  await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
+  expect(screen.getByLabelText("Giảm giá")).toHaveValue("7,5");
+  expect(lastCall().baseline.discountPercent).toBe("7.50");
+  expect(screen.getByRole("button", { name: "Giảm giá 5%" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Giảm giá 10%" })).toBeEnabled();
+});
+
+it("offers to create the promotion for the whole product with the scenario's discount and period", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Giảm giá 10%" }));
+  const link = await screen.findByRole("link", { name: "Tạo khuyến mãi giảm 10%" }, { timeout: 3000 });
+  const url = new URL(link.getAttribute("href")!, "http://x");
+  expect(url.pathname).toBe("/promotions");
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    new: "1", type: "PERCENTAGE", value: "10", scope: "PRODUCT", product: "tpl-1", name: "Giảm 10% Áo thun", from: "2026-12-01", to: "2026-12-07",
+  });
+  expect(screen.getByText(/áp dụng cho cả sản phẩm \(mọi mã hàng\)/)).toBeInTheDocument();
+});
+
+it("does not offer a promotion without the permission or without a new discount", async () => {
+  renderPage();
+  await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
+  expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
+  mocks.permissions = new Set(["analytics.read", "finance.read"]);
+  fireEvent.click(screen.getByRole("button", { name: "Giảm giá 10%" }));
+  await screen.findByRole("heading", { name: /giảm giá 10%/ }, { timeout: 3000 });
+  expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
+});

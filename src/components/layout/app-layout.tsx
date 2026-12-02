@@ -83,25 +83,13 @@ const navigation: NavigationGroup[] = [
     ],
   },
   {
-    label: "Báo cáo bổ sung",
-    items: [
-      {
-        to: "/online-reports/shopee",
-        label: "Báo cáo Shopee",
-        icon: FileSpreadsheet,
-        permissionGroups: [["business_data.manage", "finance.read"], ["analytics.read", "finance.read"]],
-      },
-    ],
-  },
-  {
     label: "Trợ lý kho & kinh doanh",
     items: [
-      { to: "/app/insights", label: "Cảnh báo tồn kho", icon: Activity, permission: "analytics.read" },
-      { to: "/app/inventory-outlook", label: "Nhận định tồn kho", icon: Boxes, permission: "analytics.read" },
+      { to: "/app/today", label: "Cảnh báo & ưu tiên", icon: Activity, permission: "analytics.read" },
       { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
-      { to: "/app/product-performance", label: "Hiệu quả sản phẩm", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
-      { to: "/app/business-movement", label: "Giải thích biến động", icon: Activity, permissionGroups: [["analytics.read", "finance.read"]] },
-      { to: "/app/profit-simulation", label: "Mô phỏng lợi nhuận", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/sales-results", label: "Kết quả bán hàng", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/scenarios", label: "Thử kịch bản", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/assistant", label: "Hỏi đáp dữ liệu", icon: CircleHelp, permissionGroups: [["analytics.read"], ["inventory.read"], ["products.read"]] },
     ],
   },
   {
