@@ -52,7 +52,7 @@ export function incomingOrders(details: Record<string, unknown>): IncomingOrder[
 function safetyLabel(details: Record<string, unknown>) {
   const source = details.safetyStockSource;
   if (source === "PRODUCT_SETTING") return "đặt riêng cho sản phẩm";
-  if (typeof source === "string" && source.startsWith("AUTO_")) return `tự tính theo mức đảm bảo có hàng ${source.replace("AUTO_", "").replace("PCT", "")}%`;
+  if (typeof source === "string" && source.startsWith("AUTO_")) return `tự tính theo mức đảm bảo có hàng ${source.replace("AUTO_", "").replace("QUANTILE_", "").replace("PCT", "")}%`;
   return null;
 }
 

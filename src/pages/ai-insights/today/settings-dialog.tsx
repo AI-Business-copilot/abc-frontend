@@ -1,4 +1,4 @@
-import type { InsightSettings } from "@/api/ai-insights";
+import type { ClosedRange, InsightSettings } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ErrorBox } from "@/pages/purchases/shared";
@@ -51,6 +51,33 @@ const SETTING_GROUPS: Array<{ title: string; description: string; fields: Settin
   },
 ];
 
+const emptyRange = (): ClosedRange => ({ from: "", to: "" });
+
+function ClosedRangesEditor({ settings, onChange }: { settings: InsightSettings; onChange: (settings: InsightSettings) => void }) {
+  const ranges = settings.forecast.closedRanges ?? [];
+  const update = (next: ClosedRange[]) => onChange({ ...settings, forecast: { ...settings.forecast, closedRanges: next } });
+  return (
+    <section className="ai-setting-group">
+      <h4>Ngày cửa hàng nghỉ</h4>
+      <p className="ai-setting-description">Khai báo các đợt nghỉ lễ, nghỉ Tết hoặc sửa chữa sắp tới để dự báo không tính doanh số cho những ngày này.</p>
+      {ranges.map((range, index) => (
+        <div className="ai-setting-row" key={index}>
+          <span className="ai-setting-label">
+            Đợt nghỉ {index + 1}
+            <small>Tính cả ngày đầu và ngày cuối; mỗi đợt tối đa 45 ngày.</small>
+          </span>
+          <span className="ai-setting-input">
+            <input aria-label={`Từ ngày (đợt ${index + 1})`} onChange={(event) => update(ranges.map((item, i) => (i === index ? { ...item, from: event.target.value } : item)))} type="date" value={range.from} />
+            <input aria-label={`Đến ngày (đợt ${index + 1})`} onChange={(event) => update(ranges.map((item, i) => (i === index ? { ...item, to: event.target.value } : item)))} type="date" value={range.to} />
+            <Button onClick={() => update(ranges.filter((_, i) => i !== index))} size="sm" type="button" variant="outline">Xóa</Button>
+          </span>
+        </div>
+      ))}
+      <Button disabled={ranges.length >= 40} onClick={() => update([...ranges, emptyRange()])} size="sm" type="button" variant="outline">Thêm đợt nghỉ</Button>
+    </section>
+  );
+}
+
 export function SettingsDialog({ settings, busy, error, onChange, onSave, onClose }: {
   settings: InsightSettings | null; busy: boolean; error: string;
   onChange: (settings: InsightSettings) => void; onSave: () => void; onClose: () => void;
@@ -76,6 +103,7 @@ export function SettingsDialog({ settings, busy, error, onChange, onSave, onClos
                 ))}
               </section>
             ))}
+            <ClosedRangesEditor onChange={onChange} settings={settings} />
           </div>
           <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và tồn an toàn của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>
           <ErrorBox error={error} />

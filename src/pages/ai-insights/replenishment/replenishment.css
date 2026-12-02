@@ -42,8 +42,10 @@
 .rp-suppliers label { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.82rem; cursor: pointer; }
 .rp-suppliers small { display: block; color: #64748b; font-size: 0.72rem; }
 
-/* Sticky cart */
-.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
+/* Sticky cart: stays at the bottom-left; its right edge stops before the floating "Hỏi trợ lý" button (fixed, bottom-right, about 6.5rem wide) */
+.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
+/* On phones there is no room beside the button, so the cart goes above it */
+@media (max-width: 640px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
 .rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: #0f4c3a; }
 .rp-cart-summary strong { display: block; color: #0f172a; font-size: 0.88rem; }
 .rp-cart-summary small { color: #64748b; font-size: 0.74rem; }
