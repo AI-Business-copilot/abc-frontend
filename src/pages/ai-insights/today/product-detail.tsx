@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { DetailLine } from "@/pages/business-data/shared";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { demandSummary, findingMarkers } from "../charts/chart-utils";
+import { ForecastExplain } from "../charts/forecast-explain";
 import { describeFinding, formatDate, metricRows, valueNote } from "./describe-finding";
 import { CompareBars, SeverityBadge } from "./finding-card";
 import { STATUS_LABELS, TYPE_LABELS } from "./labels";
@@ -27,7 +28,7 @@ function ForecastSection({ finding }: { finding: Insight }) {
   const detail = result.data;
   if (!detail) return <p className="bd-modal-note">Chưa có dữ liệu dự báo cho mặt hàng này. Hệ thống cần đủ lịch sử bán để dự báo.</p>;
   const ready = detail.status === "OK";
-  const forecast = ready ? { d7: detail.forecast.totals.d7, d14: detail.forecast.totals.d14, d28: detail.forecast.totals.d28 } : null;
+  const forecast = ready ? { d7: detail.forecast.totals.d7, d14: detail.forecast.totals.d14, d28: detail.forecast.totals.d28, daily: detail.forecast.dailyRates } : null;
   const summary = demandSummary(detail.history, forecast);
   return (
     <>
@@ -41,6 +42,7 @@ function ForecastSection({ finding }: { finding: Insight }) {
         <DemandChart asOf={detail.asOf} forecast={forecast} history={detail.history} markers={findingMarkers(finding, detail.asOf)} />
       </Suspense>
       {!ready && <p className="bd-modal-note">Chưa đủ dữ liệu bán để dự báo mặt hàng này; biểu đồ chỉ hiển thị số đã bán.</p>}
+      {ready && <ForecastExplain forecast={detail.forecast} />}
       {detail.stale && ready && <p className="inventory-stale">Dự báo này đã cũ hoặc chưa được cập nhật; không nên dùng riêng để quyết định. Hãy phân tích lại.</p>}
       <p className="bd-modal-note">Dự báo chỉ để tham khảo; lượng bán thực tế có thể khác do khuyến mãi hoặc thay đổi nhu cầu.</p>
     </>

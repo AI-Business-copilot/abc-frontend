@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { DetailLine } from "@/pages/business-data/shared";
 import { ErrorBox, money, useLoad } from "@/pages/purchases/shared";
 import { demandSummary } from "../charts/chart-utils";
+import { ForecastExplain } from "../charts/forecast-explain";
 import { formatDate } from "../today/describe-finding";
 import { SeverityBadge } from "../today/finding-card";
 import { accuracySentence, summarizeAccuracy } from "./accuracy";
@@ -55,7 +56,7 @@ function EvaluationTable({ rows, label }: { rows: Evaluation[]; label: string })
 function Chart({ item, forecast }: { item: ReplenishmentItem; forecast: ForecastDetail | null }) {
   if (!forecast) return <p className="bd-modal-note">Chưa có dữ liệu dự báo cho mặt hàng này.</p>;
   const ready = forecast.status === "OK";
-  const totals = ready ? { d7: forecast.forecast.totals.d7, d14: forecast.forecast.totals.d14, d28: forecast.forecast.totals.d28 } : null;
+  const totals = ready ? { d7: forecast.forecast.totals.d7, d14: forecast.forecast.totals.d14, d28: forecast.forecast.totals.d28, daily: forecast.forecast.dailyRates } : null;
   const summary = demandSummary(forecast.history, totals);
   return (
     <>
@@ -69,6 +70,7 @@ function Chart({ item, forecast }: { item: ReplenishmentItem; forecast: Forecast
         <DemandChart asOf={forecast.asOf} forecast={totals} history={forecast.history} markers={replenishmentMarkers(item)} />
       </Suspense>
       {!ready && <p className="bd-modal-note">Chưa có đủ dữ liệu bán để dự báo mặt hàng này.</p>}
+      {ready && <ForecastExplain forecast={forecast.forecast} />}
       {forecast.stale && ready && <p className="inventory-stale">Dự báo này đã cũ hoặc chưa được cập nhật; không nên dùng riêng để quyết định nhập hàng.</p>}
     </>
   );

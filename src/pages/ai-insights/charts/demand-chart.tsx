@@ -49,7 +49,7 @@ function ChartTooltip({ active, payload, markers }: { active?: boolean; payload?
       {row.actual !== null && <p><i className="td-swatch actual" /> Đã bán: <b>{fmt(row.actual)}</b></p>}
       {row.average !== null && <p><i className="td-swatch line" /> Trung bình 7 ngày: <b>{fmt(row.average)}</b>/ngày</p>}
       {row.forecast !== null && <>
-        <p><i className="td-swatch forecast" /> Dự báo trung bình: <b>{fmt(row.forecast)}</b>/ngày</p>
+        <p><i className="td-swatch forecast" /> Dự báo: <b>{fmt(row.forecast)}</b>/ngày</p>
         <p className="td-tooltip-note">{row.segment}: tổng dự kiến {fmt(row.segmentTotal ?? 0)}</p>
       </>}
       {here.map((marker) => <p className="td-tooltip-marker" key={marker.label} style={{ color: TONES[marker.tone] }}>● {marker.label}</p>)}
@@ -104,7 +104,7 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
         <ul aria-label="Dự kiến bán theo khoảng ngày" className="td-chart-segments">
           {SEGMENTS.map((segment, index) => {
             const row = forecastRows[segment.from];
-            return row && <li className={index % 2 === 0 ? "even" : "odd"} key={segment.label}><span>{segment.label}</span><strong>~{fmt(row.segmentTotal ?? 0)}</strong><small>≈ {fmt(row.forecast ?? 0)}/ngày</small></li>;
+            return row && <li className={index % 2 === 0 ? "even" : "odd"} key={segment.label}><span>{segment.label}</span><strong>~{fmt(row.segmentTotal ?? 0)}</strong><small>≈ {fmt((row.segmentTotal ?? 0) / (segment.to - segment.from + 1))}/ngày</small></li>;
           })}
           <li className="total"><span>28 ngày tới</span><strong>~{fmt(forecast.d28)}</strong><small>tổng dự kiến</small></li>
         </ul>
@@ -112,7 +112,7 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
       <figcaption className="td-chart-legend">
         <span><i className="td-swatch actual" /> Đã bán (số liệu POS, chưa trừ hàng trả)</span>
         {hasAverage && <span><i className="td-swatch line" /> Trung bình 7 ngày</span>}
-        {forecastRows.length > 0 && <span><i className="td-swatch forecast" /> Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày</span>}
+        {forecastRows.length > 0 && <span><i className="td-swatch forecast" /> {forecast?.daily?.length === 28 ? "Dự báo từng ngày, đã tính khuyến mãi, ngày lễ và ngày nghỉ" : "Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày"}</span>}
       </figcaption>
     </figure>
   );
