@@ -1,4 +1,4 @@
-import { ArrowRight, LockKeyhole, RotateCcw, ShoppingCart, Store } from "lucide-react";
+import { ArrowRight, LockKeyhole, RotateCcw, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/layout/app-layout";
 import { useAuth } from "@/hooks/use-auth";
@@ -19,10 +19,9 @@ export function OrdersOperationsPage() {
       </div>
       <section className="dashboard-welcome">
         <div>
-          <span className="eyebrow">VẬN HÀNH CỬA HÀNG</span>
           <h1>Đơn hàng &amp; thanh toán</h1>
           <p>
-            Chọn nghiệp vụ mua hàng, bán lẻ hoặc đổi trả hàng
+            Chọn nghiệp vụ mua hàng, bán lẻ tại quầy, quản lý ca hoặc đổi trả hàng
             {profile?.business ? ` tại ${profile.business.name}` : " của cửa hàng"}.
           </p>
         </div>
@@ -53,37 +52,12 @@ export function OrdersOperationsPage() {
           </span>
         )}
 
-        {can("orders.read") ? (
-          <Link className="ops-tile" to={can("orders.create") ? "/sales/new" : "/sales"}>
-            <span className="ops-tile-icon violet">
-              <Store size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Bán lẻ &amp; thanh toán</strong>
-              <small>Bán hàng tại quầy, quản lý đơn bán và thanh toán khách hàng.</small>
-            </span>
-            <span className="ops-tile-arrow">
-              <ArrowRight size={17} />
-            </span>
-          </Link>
-        ) : (
-          <span className="ops-tile disabled">
-            <span className="ops-tile-icon slate">
-              <LockKeyhole size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Bán lẻ &amp; thanh toán</strong>
-              <small>Bạn cần quyền xem đơn bán để sử dụng chức năng này.</small>
-            </span>
-          </span>
-        )}
-
         <Link className="ops-tile" to="/returns">
           <span className="ops-tile-icon violet">
             <RotateCcw size={22} />
           </span>
           <span className="ops-tile-body">
-            <strong>Đổi &amp; Trả hàng (F05 &amp; F06)</strong>
+            <strong>Đổi &amp; trả hàng</strong>
             <small>Khách trả &amp; đổi hàng tại quầy, xuất trả hàng lỗi/hỏng cho Nhà cung cấp.</small>
           </span>
           <span className="ops-tile-arrow">

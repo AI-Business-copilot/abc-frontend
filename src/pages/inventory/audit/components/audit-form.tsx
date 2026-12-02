@@ -5,7 +5,7 @@ import { Card } from '../../../../components/ui/card';
 import { Spinner } from '../../../../components/ui/spinner';
 import { shelfApi } from '../../../../api/shelves';
 import { categoriesApi } from '../../../../api/categories';
-import type { Shelf, ShelfCell } from '../../../../types/shelf';
+import type { Shelf } from '../../../../types/shelf';
 import type { AuditScopeType, CreateAuditRequest } from '../../../../types/audit';
 
 /** The limit the server enforces on the audit note. */

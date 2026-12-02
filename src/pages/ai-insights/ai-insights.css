@@ -80,10 +80,10 @@
   padding: 0.7rem 0.9rem 0.9rem;
 }
 
-.ai-capital-tile span { color: #475569; font-size: 0.85rem; font-weight: 650; }
+.ai-capital-tile span { color: #475569; font-size: 0.85rem; font-weight: 600; }
 .ai-capital-tile strong { color: #0f172a; font-size: 1.3rem; line-height: 1.3; }
 .ai-capital-tile em { color: #64748b; font-size: 0.8rem; font-style: normal; }
-.ai-capital-tile i { position: absolute; bottom: 0; left: 0; height: 0.3rem; background: #2563eb; }
+.ai-capital-tile i { position: absolute; bottom: 0; left: 0; height: 0.25rem; background: #0f4c3a; }
 .ai-capital p { margin: 0.75rem 0 0; color: #475569; font-size: 0.9rem; }
 .ai-capital p strong { color: #0f172a; }
 
@@ -95,11 +95,11 @@
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;
   background: #fff;
-  color: #2563eb;
+  color: #0f4c3a;
   cursor: pointer;
 }
 
-.ai-icon-btn:hover { background: #eff6ff; border-color: #bfdbfe; }
+.ai-icon-btn:hover { background: #f0fdf4; border-color: #a7f3d0; }
 
 .ai-list-panel {
   border: 1px solid #e2e8f0;
@@ -164,7 +164,7 @@
 .ai-sev-card strong { font-size: 1.15rem; line-height: 1.3; color: #0f172a; }
 .ai-sev-card span { font-size: 0.72rem; font-weight: 700; }
 .ai-sev-card small { color: #94a3b8; font-size: 0.66rem; line-height: 1.3; }
-.ai-sev-card.active { box-shadow: 0 0 0 2px #2563eb; }
+.ai-sev-card.active { box-shadow: 0 0 0 2px #0f4c3a; }
 .ai-sev-card.critical { border-left-color: #dc2626; }
 .ai-sev-card.critical span { color: #b91c1c; }
 .ai-sev-card.high { border-left-color: #f97316; }
@@ -188,11 +188,11 @@
   padding: 0.4rem 0.85rem;
   color: #334155;
   font-size: 0.8rem;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.ai-chip.active { border-color: #2563eb; background: #2563eb; color: #fff; }
+.ai-chip.active { border-color: #0f4c3a; background: #0f4c3a; color: #fff; }
 .ai-chip em { margin-left: 0.35rem; font-style: normal; opacity: 0.8; }
 
 .ai-table td { vertical-align: top; }
@@ -204,8 +204,8 @@
 .ai-problem strong { display: block; color: #0f172a; font-size: 0.85rem; }
 .ai-problem p { margin: 0.2rem 0 0; color: #475569; font-size: 0.8rem; line-height: 1.5; }
 .ai-product small { display: block; color: #64748b; font-size: 0.72rem; }
-.ai-action { color: #1d4ed8; font-size: 0.8rem; font-weight: 650; line-height: 1.4; }
-.ai-money { white-space: nowrap; font-weight: 650; }
+.ai-action { color: #0f4c3a; font-size: 0.8rem; font-weight: 600; line-height: 1.4; }
+.ai-money { white-space: nowrap; font-weight: 600; }
 
 .ai-legend {
   margin: 0 0 0.9rem;
@@ -215,11 +215,11 @@
 }
 
 .ai-howto {
-  border: 1px solid #dbeafe;
+  border: 1px solid #a7f3d0;
   border-radius: 0.8rem;
-  background: #eff6ff;
+  background: #f0fdf4;
   padding: 0.8rem 1rem;
-  color: #1e3a8a;
+  color: #065f46;
   font-size: 0.82rem;
   line-height: 1.6;
 }

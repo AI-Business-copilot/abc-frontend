@@ -509,9 +509,8 @@ export function CashShiftsPage() {
       <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <span className="eyebrow"><Wallet size={14} /> QUẦY THU NGÂN</span>
-            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-900">Quản lý ca & tiền mặt</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">Ghi nhận tiền đầu ca, theo dõi các khoản thu chi, kiểm đếm két và xác nhận bàn giao.</p>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">Quản lý ca &amp; tiền mặt</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">Ghi nhận tiền đầu ca, theo dõi các khoản thu chi, kiểm đếm két và xác nhận bàn giao.</p>
           </div>
           {currentShift
             ? <span className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Đang mở ca</span>

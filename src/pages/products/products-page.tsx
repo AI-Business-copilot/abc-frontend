@@ -287,14 +287,11 @@ function SkuModal({
   onClose,
   onPrintVariants,
   onOpenLots,
-  onNavigate,
 }: {
   product: ProductItem;
   onClose: () => void;
   onPrintVariants: (variants: PrintableVariant[]) => void;
   onOpenLots?: (sku: ProductSku, product: ProductItem) => void;
-  /** Used to open the scrap order that was just created. */
-  onNavigate?: (path: string) => void;
 }) {
   const images = useMemo(() => getAllImages(product.imageUrl), [product.imageUrl]);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -1313,7 +1310,6 @@ export default function ProductsPage() {
           onClose={() => setSelected(null)}
           onPrintVariants={(v) => setBarcodeVariants(v)}
           onOpenLots={(sku, prod) => setViewingLots({ sku, product: prod })}
-          onNavigate={(path) => navigate(path)}
         />
       )}
 

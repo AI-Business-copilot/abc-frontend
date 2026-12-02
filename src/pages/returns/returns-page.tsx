@@ -1,7 +1,22 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { RotateCcw, Trash2, Lock } from "lucide-react";
+import {
+  RotateCcw,
+  Trash2,
+  Lock,
+  Search,
+  Building2,
+  ReceiptText,
+  CheckCircle2,
+  AlertTriangle,
+  Plus,
+  Minus,
+  ShoppingBag,
+  Barcode,
+  ArrowLeftRight,
+} from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { AppLayout } from "@/components/layout/app-layout";
 import {
   returnsApi,
   type LookupOrderResult,
@@ -17,14 +32,16 @@ import {
   Pager,
 } from "@/pages/purchases/shared";
 import "./returns.css";
-import "@/pages/purchases/purchases.css";
 
-function refundAmountForSelection(item: {
-  subtotal: number;
-  discountAmount: number;
-  quantity: number;
-  previouslyReturnedQty: number;
-}, returnQty: number) {
+function refundAmountForSelection(
+  item: {
+    subtotal: number;
+    discountAmount: number;
+    quantity: number;
+    previouslyReturnedQty: number;
+  },
+  returnQty: number,
+) {
   if (!returnQty || !item.quantity) return 0;
   const netCents = Math.round((item.subtotal - item.discountAmount) * 100);
   const baseCents = Math.floor(netCents / item.quantity);
@@ -37,60 +54,64 @@ function refundAmountForSelection(item: {
 
 export function ReturnsPage() {
   const { profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<"f05" | "f06" | "history">("f05");
+  const [activeTab, setActiveTab] = useState<"customer" | "vendor" | "history">("customer");
   const isOwner = profile?.business?.role === "OWNER";
   const isStaff = Boolean(profile?.business && profile.business.role !== "OWNER");
 
   return (
-    <div className="purchase-workspace">
-      <header className="catalog-header">
-        <div className="catalog-title">
-          <RotateCcw size={22} className="text-[#0f4c3a]" />
-          <h1>Đổi trả hàng (F05 &amp; F06)</h1>
-        </div>
-      </header>
+    <AppLayout>
+      <div className="dashboard-breadcrumb">
+        <span>Không gian làm việc</span>
+        <span>/</span>
+        <Link to="/app/orders" className="hover:text-[#0f4c3a] transition-colors">Vận hành đơn hàng</Link>
+        <span>/</span>
+        <strong>Đổi trả hàng</strong>
+      </div>
 
-      <main className="purchases returns-container">
-        <div className="purchase-breadcrumb">
-          <Link to="/app/orders">Đơn hàng &amp; thanh toán</Link>
-          <span>›</span>
-          <strong>Đổi trả hàng</strong>
-        </div>
+      <div className="returns-workspace">
+        <header className="returns-header">
+          <h1>Đổi trả hàng</h1>
+          <p>Xử lý đổi trả hàng cho khách lẻ tại quầy và xuất trả hàng lỗi cho nhà cung cấp.</p>
+        </header>
 
-        <div className="returns-tabs">
+        {/* Segmented Navigation */}
+        <div className="returns-nav-segment">
           <button
             type="button"
-            className={`returns-tab-btn ${activeTab === "f05" ? "active" : ""}`}
-            onClick={() => setActiveTab("f05")}
+            className={`returns-nav-item ${activeTab === "customer" ? "active" : ""}`}
+            onClick={() => setActiveTab("customer")}
           >
-            Khách trả &amp; Đổi hàng tại quầy (F05)
+            <RotateCcw size={15} />
+            <span>Khách đổi &amp; trả tại quầy</span>
           </button>
           <button
             type="button"
-            className={`returns-tab-btn ${activeTab === "f06" ? "active" : ""}`}
-            onClick={() => setActiveTab("f06")}
+            className={`returns-nav-item ${activeTab === "vendor" ? "active" : ""}`}
+            onClick={() => setActiveTab("vendor")}
           >
-            Trả hàng Nhà cung cấp (F06)
+            <Building2 size={15} />
+            <span>Xuất trả nhà cung cấp</span>
           </button>
           <button
             type="button"
-            className={`returns-tab-btn ${activeTab === "history" ? "active" : ""}`}
+            className={`returns-nav-item ${activeTab === "history" ? "active" : ""}`}
             onClick={() => setActiveTab("history")}
           >
-            Lịch sử phiếu trả
+            <ReceiptText size={15} />
+            <span>Lịch sử phiếu trả</span>
           </button>
         </div>
 
-        {activeTab === "f05" && <CustomerReturnsTab isStaff={isStaff} />}
-        {activeTab === "f06" && <VendorReturnsTab isOwner={isOwner} />}
+        {activeTab === "customer" && <CustomerReturnsTab isStaff={isStaff} />}
+        {activeTab === "vendor" && <VendorReturnsTab isOwner={isOwner} />}
         {activeTab === "history" && <ReturnsHistoryTab isStaff={isStaff} />}
-      </main>
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 
 // ==========================================
-// TAB 1: KHÁCH TRẢ & ĐỔI HÀNG TẠI QUẦY (F05)
+// TAB 1: KHÁCH ĐỔI & TRẢ TẠI QUẦY
 // ==========================================
 function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
   const [searchOrderCode, setSearchOrderCode] = useState("");
@@ -137,7 +158,6 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
     await lookupAction.run(async () => {
       const res = await returnsApi.lookupOrder(searchOrderCode.trim());
       setLookupData(res);
-      // Pre-select items with returnableQty > 0
       const initial = res.items
         .filter((i) => i.returnableQty > 0)
         .map((i) => ({
@@ -175,12 +195,12 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
   const handleSubmit = async () => {
     const activeReturnLines = returnItems.filter((i) => i.returnQty > 0);
     if (activeReturnLines.length === 0) {
-      submitAction.setError("Vui lòng chọn ít nhất một sản phẩm và nhập số lượng trả hợp lệ.");
+      submitAction.setError("Vui lòng nhập số lượng trả lớn hơn 0 cho ít nhất một sản phẩm.");
       return;
     }
 
     if (refundMethod === "CASH" && !shiftResult.data && (totalRefund > 0 || delta < 0)) {
-      submitAction.setError("Chưa có ca bán hàng nào đang mở. Hoàn tiền mặt yêu cầu ca bán mở.");
+      submitAction.setError("Chưa có ca thu ngân đang mở. Hoàn tiền mặt yêu cầu ca bán đang mở.");
       return;
     }
 
@@ -222,292 +242,445 @@ function CustomerReturnsTab({ isStaff: _isStaff }: { isStaff: boolean }) {
   };
 
   return (
-    <div className="returns-grid">
-      <div className="returns-left">
-        <div className="returns-panel">
-          <div className="returns-panel-header">
-            <h3>Tra cứu hóa đơn gốc</h3>
+    <div className="returns-workbench">
+      {/* Cột trái: Tra cứu & Thao tác hàng */}
+      <div>
+        <section className="returns-section">
+          <div className="returns-section-header">
+            <h2>
+              <Search size={17} className="text-[#0f4c3a]" />
+              Tra cứu hóa đơn gốc
+            </h2>
             {shiftResult.data ? (
-              <span className="condition-tag restock">
-                ● Ca thu ngân: {shiftResult.data.status} ({date(shiftResult.data.openedAt)})
+              <span className="returns-badge open">
+                ● Ca thu ngân đang mở
               </span>
             ) : (
-              <span className="condition-tag damaged">
-                ⚠ Chưa mở ca thu ngân
+              <span className="returns-badge warn">
+                <AlertTriangle size={13} />
+                Chưa mở ca thu ngân
               </span>
             )}
           </div>
 
-          <form className="returns-search-bar" onSubmit={handleLookup}>
-            <input
-              type="text"
-              placeholder="Nhập mã hóa đơn gốc (ví dụ: ORD-...) hoặc SĐT khách..."
-              value={searchOrderCode}
-              onChange={(e) => setSearchOrderCode(e.target.value)}
-            />
+          <form className="returns-search-dock" onSubmit={handleLookup}>
+            <div className="returns-search-input-group">
+              <Search size={17} />
+              <input
+                type="text"
+                placeholder="Nhập mã đơn bán (ví dụ: POS-...) hoặc SĐT khách hàng..."
+                value={searchOrderCode}
+                onChange={(e) => setSearchOrderCode(e.target.value)}
+              />
+            </div>
             <button
               type="submit"
-              className="purchase-primary"
+              className="returns-search-btn"
               disabled={lookupAction.busy || !searchOrderCode.trim()}
             >
-              {lookupAction.busy ? "Đang tìm..." : "Tìm kiếm"}
+              {lookupAction.busy ? "Đang tra cứu…" : "Tra cứu đơn"}
             </button>
           </form>
 
           <ErrorBox error={lookupAction.error} />
 
-          {lookupData && (
+          {lookupData ? (
             <>
-              <div className="returns-order-meta">
+              {/* Order Overview Banner */}
+              <div className="returns-order-overview">
                 <div>
-                  <strong>Mã đơn bán:</strong>
-                  <span>{lookupData.order.orderCode}</span>
+                  <div className="returns-order-stat-title">Mã hóa đơn</div>
+                  <div className="returns-order-stat-value font-mono">{lookupData.order.orderCode}</div>
                 </div>
                 <div>
-                  <strong>Khách hàng:</strong>
-                  <span>{lookupData.order.customer?.name || "Khách vãng lai"}</span>
+                  <div className="returns-order-stat-title">Khách hàng</div>
+                  <div className="returns-order-stat-value truncate">{lookupData.order.customer?.name || "Khách lẻ tại quầy"}</div>
                 </div>
                 <div>
-                  <strong>Ngày mua:</strong>
-                  <span>{date(lookupData.order.createdAt)}</span>
+                  <div className="returns-order-stat-title">Ngày mua</div>
+                  <div className="returns-order-stat-value">{date(lookupData.order.createdAt)}</div>
                 </div>
                 <div>
-                  <strong>Tổng thanh toán:</strong>
-                  <span>{money(lookupData.order.totalNetAmount)}</span>
+                  <div className="returns-order-stat-title">Tổng thanh toán</div>
+                  <div className="returns-order-stat-value text-[#0f4c3a]">{money(lookupData.order.totalNetAmount)}</div>
                 </div>
               </div>
 
-              <h4>Danh sách mặt hàng có thể trả</h4>
-              <table className="returns-table">
-                <thead>
-                  <tr>
-                    <th>Sản phẩm / Lô</th>
-                    <th>Đã mua</th>
-                    <th>Đã trả</th>
-                    <th>Còn được trả</th>
-                    <th>Đơn giá hoàn</th>
-                    <th>SL trả</th>
-                    <th>Tình trạng</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {returnItems.map((item, index) => (
-                    <tr key={item.orderItemId}>
-                      <td>
-                        <strong>{item.name}</strong>
-                        <br />
-                        <small>{item.sku}{item.lotId ? " (Có Lô)" : ""}</small>
-                      </td>
-                      <td>{lookupData.items.find((i) => i.id === item.orderItemId)?.quantity}</td>
-                      <td>{lookupData.items.find((i) => i.id === item.orderItemId)?.previouslyReturnedQty}</td>
-                      <td>
-                        <strong>{item.maxQty}</strong>
-                      </td>
-                      <td>{money(item.returnQty ? refundAmountForSelection(item, item.returnQty) / item.returnQty : refundAmountForSelection(item, 1))}</td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          max={item.maxQty}
-                          value={item.returnQty || ""}
-                          placeholder="0"
-                          style={{ width: "70px", padding: "4px 8px" }}
-                          onChange={(e) => {
-                            const val = Math.min(item.maxQty, Math.max(0, Number(e.target.value) || 0));
-                            const next = [...returnItems];
-                            next[index].returnQty = val;
-                            setReturnItems(next);
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <select
-                          value={item.itemCondition}
-                          onChange={(e) => {
-                            const next = [...returnItems];
-                            next[index].itemCondition = e.target.value as any;
-                            setReturnItems(next);
-                          }}
-                        >
-                          <option value="RESTOCKABLE">Nhập lại kệ bán</option>
-                          <option value="DAMAGED_QUARANTINE">Cách ly hàng hỏng/lỗi</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-[14px] font-semibold text-slate-900 m-0">
+                  Sản phẩm khách muốn trả ({returnItems.length})
+                </h3>
+                <span className="text-[12px] text-slate-500">
+                  Nhập số lượng và xác định tình trạng sản phẩm
+                </span>
+              </div>
 
-              <div style={{ marginTop: "16px" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: "600", cursor: "pointer" }}>
+              <div className="returns-data-table-container">
+                <table className="returns-data-table">
+                  <thead>
+                    <tr>
+                      <th>Sản phẩm / SKU</th>
+                      <th>Đã mua</th>
+                      <th>Đã trả</th>
+                      <th>Được trả</th>
+                      <th>Đơn giá hoàn</th>
+                      <th>Số lượng trả</th>
+                      <th>Tình trạng hàng nhận</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {returnItems.map((item, index) => (
+                      <tr key={item.orderItemId}>
+                        <td>
+                          <div className="font-semibold text-slate-900">{item.name}</div>
+                          <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <span className="font-mono">{item.sku}</span>
+                            {item.lotId && (
+                              <span className="returns-badge warn py-0 px-1 text-[11px]">
+                                Có Lô Date
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td>{lookupData.items.find((i) => i.id === item.orderItemId)?.quantity}</td>
+                        <td>{lookupData.items.find((i) => i.id === item.orderItemId)?.previouslyReturnedQty}</td>
+                        <td>
+                          <span className="font-semibold text-emerald-700">{item.maxQty}</span>
+                        </td>
+                        <td>
+                          <span className="font-medium">
+                            {money(
+                              item.returnQty
+                                ? refundAmountForSelection(item, item.returnQty) / item.returnQty
+                                : refundAmountForSelection(item, 1),
+                            )}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="returns-stepper">
+                            <button
+                              type="button"
+                              className="returns-stepper-btn"
+                              disabled={item.returnQty <= 0}
+                              onClick={() => {
+                                const next = [...returnItems];
+                                next[index].returnQty = Math.max(0, item.returnQty - 1);
+                                setReturnItems(next);
+                              }}
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <input
+                              type="number"
+                              className="returns-stepper-input"
+                              min="0"
+                              max={item.maxQty}
+                              value={item.returnQty || 0}
+                              onChange={(e) => {
+                                const val = Math.min(item.maxQty, Math.max(0, Number(e.target.value) || 0));
+                                const next = [...returnItems];
+                                next[index].returnQty = val;
+                                setReturnItems(next);
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="returns-stepper-btn"
+                              disabled={item.returnQty >= item.maxQty}
+                              onClick={() => {
+                                const next = [...returnItems];
+                                next[index].returnQty = Math.min(item.maxQty, item.returnQty + 1);
+                                setReturnItems(next);
+                              }}
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <select
+                            className="returns-select"
+                            value={item.itemCondition}
+                            onChange={(e) => {
+                              const next = [...returnItems];
+                              next[index].itemCondition = e.target.value as any;
+                              setReturnItems(next);
+                            }}
+                          >
+                            <option value="RESTOCKABLE">🟢 Nhập lại kho bán</option>
+                            <option value="DAMAGED_QUARANTINE">🟠 Cách ly hàng lỗi</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Toggle đổi hàng */}
+              <div
+                className="returns-exchange-toggle"
+                onClick={() => setIsExchange(!isExchange)}
+              >
+                <label className="returns-exchange-toggle-label" onClick={(e) => e.stopPropagation()}>
                   <input
                     type="checkbox"
+                    className="w-4 h-4 rounded text-[#0f4c3a] focus:ring-[#0f4c3a]"
                     checked={isExchange}
                     onChange={(e) => setIsExchange(e.target.checked)}
                   />
-                  <span>Đổi hàng ngay tại quầy (Exchange)</span>
+                  <ArrowLeftRight size={16} className="text-[#0f4c3a]" />
+                  <span>Khách đổi sang sản phẩm khác ngay tại quầy</span>
                 </label>
+                <span className="text-[12px] font-medium text-slate-500">
+                  {isExchange ? "Đang mở trạm chọn hàng đổi" : "Nhấn để kích hoạt"}
+                </span>
               </div>
 
+              {/* Khung đổi hàng */}
               {isExchange && (
-                <div className="exchange-box">
-                  <h4>Chọn sản phẩm đổi mới</h4>
-                  <div className="returns-search-bar">
-                    <input
-                      type="text"
-                      placeholder="Tìm SKU hoặc tên sản phẩm mới để đổi..."
-                      value={exchangeSearch}
-                      onChange={(e) => setExchangeSearch(e.target.value)}
-                    />
+                <div className="returns-exchange-drawer">
+                  <h3 className="text-[14px] font-semibold text-slate-900 m-0 mb-3">
+                    Chọn sản phẩm đổi mới cho khách
+                  </h3>
+
+                  <div className="returns-search-dock mb-3">
+                    <div className="returns-search-input-group">
+                      <Barcode size={17} />
+                      <input
+                        type="text"
+                        placeholder="Tìm SKU hoặc tên sản phẩm mới để đổi..."
+                        value={exchangeSearch}
+                        onChange={(e) => setExchangeSearch(e.target.value)}
+                        onKeyDown={async (e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (!exchangeSearch.trim()) return;
+                            const res = await salesApi.variants(exchangeSearch.trim());
+                            if (res.items.length > 0) {
+                              const first = res.items[0];
+                              if (!exchangeItems.some((item) => item.variant.id === first.id)) {
+                                setExchangeItems([...exchangeItems, { variant: first, quantity: 1 }]);
+                              }
+                              setExchangeSearch("");
+                            }
+                          }
+                        }}
+                      />
+                    </div>
                     <button
                       type="button"
+                      className="returns-search-btn"
                       onClick={async () => {
                         if (!exchangeSearch.trim()) return;
                         const res = await salesApi.variants(exchangeSearch.trim());
                         if (res.items.length > 0) {
                           const first = res.items[0];
-                          if (!exchangeItems.some((e) => e.variant.id === first.id)) {
+                          if (!exchangeItems.some((item) => item.variant.id === first.id)) {
                             setExchangeItems([...exchangeItems, { variant: first, quantity: 1 }]);
                           }
                           setExchangeSearch("");
                         }
                       }}
                     >
-                      + Thêm sản phẩm
+                      <Plus size={15} /> Thêm món đổi
                     </button>
                   </div>
 
-                  {exchangeItems.length > 0 && (
-                    <table className="returns-table">
-                      <thead>
-                        <tr>
-                          <th>Sản phẩm mới</th>
-                          <th>Tồn kho</th>
-                          <th>Đơn giá</th>
-                          <th>Số lượng đổi</th>
-                          <th>Xóa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {exchangeItems.map((item, idx) => (
-                          <tr key={item.variant.id}>
-                            <td>
-                              <strong>{item.variant.productName}</strong>
-                              <br />
-                              <small>{item.variant.sku}</small>
-                            </td>
-                            <td>{item.variant.onHand}</td>
-                            <td>{money(item.variant.basePrice)}</td>
-                            <td>
-                              <input
-                                type="number"
-                                min="1"
-                                value={item.quantity}
-                                style={{ width: "60px", padding: "4px" }}
-                                onChange={(e) => {
-                                  const val = Math.max(1, Number(e.target.value) || 1);
-                                  const next = [...exchangeItems];
-                                  next[idx].quantity = val;
-                                  setExchangeItems(next);
-                                }}
-                              />
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                onClick={() => setExchangeItems(exchangeItems.filter((_, i) => i !== idx))}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </td>
+                  {exchangeItems.length > 0 ? (
+                    <div className="returns-data-table-container mb-0">
+                      <table className="returns-data-table">
+                        <thead>
+                          <tr>
+                            <th>Sản phẩm mới</th>
+                            <th>Tồn kho</th>
+                            <th>Đơn giá</th>
+                            <th>SL đổi</th>
+                            <th>Thành tiền</th>
+                            <th>Xóa</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {exchangeItems.map((item, idx) => (
+                            <tr key={item.variant.id}>
+                              <td>
+                                <div className="font-semibold text-slate-900">{item.variant.productName}</div>
+                                <div className="text-[11.5px] text-slate-500 font-mono mt-0.5">
+                                  {item.variant.sku}
+                                </div>
+                              </td>
+                              <td>
+                                <span className={item.variant.onHand > 0 ? "text-emerald-700 font-semibold" : "text-rose-600 font-semibold"}>
+                                  {item.variant.onHand} {item.variant.unit}
+                                </span>
+                              </td>
+                              <td>{money(item.variant.basePrice)}</td>
+                              <td>
+                                <div className="returns-stepper">
+                                  <button
+                                    type="button"
+                                    className="returns-stepper-btn"
+                                    disabled={item.quantity <= 1}
+                                    onClick={() => {
+                                      const next = [...exchangeItems];
+                                      next[idx].quantity = Math.max(1, item.quantity - 1);
+                                      setExchangeItems(next);
+                                    }}
+                                  >
+                                    <Minus size={13} />
+                                  </button>
+                                  <input
+                                    type="number"
+                                    className="returns-stepper-input"
+                                    min="1"
+                                    value={item.quantity}
+                                    onChange={(e) => {
+                                      const val = Math.max(1, Number(e.target.value) || 1);
+                                      const next = [...exchangeItems];
+                                      next[idx].quantity = val;
+                                      setExchangeItems(next);
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="returns-stepper-btn"
+                                    onClick={() => {
+                                      const next = [...exchangeItems];
+                                      next[idx].quantity = item.quantity + 1;
+                                      setExchangeItems(next);
+                                    }}
+                                  >
+                                    <Plus size={13} />
+                                  </button>
+                                </div>
+                              </td>
+                              <td>
+                                <strong className="text-slate-900 font-mono">
+                                  {money(item.quantity * Number(item.variant.basePrice))}
+                                </strong>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                                  onClick={() => setExchangeItems(exchangeItems.filter((_, i) => i !== idx))}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="py-6 text-center text-sm text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                      Chưa chọn sản phẩm đổi. Nhập SKU hoặc quét mã vạch ở ô trên để thêm.
+                    </div>
                   )}
                 </div>
               )}
             </>
+          ) : (
+            <div className="py-12 text-center text-sm text-slate-500">
+              <ShoppingBag size={32} className="mx-auto text-slate-300 mb-2" />
+              Nhập mã hóa đơn gốc hoặc số điện thoại khách hàng phía trên để bắt đầu đối soát đổi trả.
+            </div>
           )}
-        </div>
+        </section>
       </div>
 
-      <div className="returns-right">
-        <div className="returns-panel">
-          <div className="returns-panel-header">
-            <h3>Tổng kết đổi trả</h3>
-          </div>
+      {/* Cột phải: Sticky Panel Cân đối thanh toán */}
+      <aside className="returns-settlement-panel">
+        <h3 className="returns-settlement-header">Tổng kết đổi trả</h3>
 
-          <div className="returns-kpi-grid">
-            <div className="returns-kpi-card refund">
-              <span>Tiền hoàn hàng trả</span>
-              <strong>{money(totalRefund)}</strong>
-            </div>
-
-            {isExchange && (
-              <div className="returns-kpi-card exchange">
-                <span>Tiền hàng đổi mới</span>
-                <strong>{money(totalExchange)}</strong>
-              </div>
-            )}
+        <div className="space-y-1 mb-4">
+          <div className="returns-settlement-row">
+            <span>Tiền hàng trả (A)</span>
+            <strong className="text-rose-600">−{money(totalRefund)}</strong>
           </div>
 
           {isExchange && (
-            <div
-              className={`returns-kpi-card ${
-                delta > 0 ? "delta-positive" : delta < 0 ? "delta-negative" : "delta-zero"
-              }`}
-              style={{ marginBottom: "16px" }}
-            >
-              <span>Chênh lệch thanh toán</span>
-              <strong>
-                {delta > 0
-                  ? `Khách trả thêm: +${money(delta)}`
-                  : delta < 0
-                    ? `Hoàn lại khách: ${money(Math.abs(delta))}`
-                    : "Đổi ngang: 0 đ"}
-              </strong>
+            <div className="returns-settlement-row">
+              <span>Tiền hàng đổi mới (B)</span>
+              <strong className="text-emerald-700">+{money(totalExchange)}</strong>
             </div>
           )}
-
-          <div style={{ marginBottom: "16px" }}>
-            <label style={{ display: "block", marginBottom: "6px", fontWeight: "500", fontSize: "13px" }}>
-              Hình thức hoàn tiền / thanh toán
-            </label>
-            <select
-              value={refundMethod}
-              onChange={(e) => setRefundMethod(e.target.value as any)}
-              style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #d0d5dd" }}
-            >
-              <option value="CASH">Tiền mặt (CASH)</option>
-              <option value="BANK_TRANSFER">Chuyển khoản (BANK_TRANSFER)</option>
-            </select>
-          </div>
-
-          <ErrorBox error={submitAction.error} />
-          {successMsg && (
-            <div style={{ background: "#ecfdf3", color: "#027a48", padding: "12px", borderRadius: "6px", marginBottom: "16px" }}>
-              {successMsg}
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="purchase-primary"
-            style={{ width: "100%", padding: "12px", fontSize: "15px" }}
-            disabled={submitAction.busy || !lookupData}
-            onClick={handleSubmit}
-          >
-            {submitAction.busy ? "Đang xử lý..." : "Xác nhận Đổi / Trả hàng"}
-          </button>
         </div>
-      </div>
+
+        {/* Delta Card */}
+        {isExchange ? (
+          <div
+            className={`returns-delta-box ${
+              delta > 0 ? "due-store" : delta < 0 ? "due-customer" : "even"
+            }`}
+          >
+            <span>Cân đối thanh toán</span>
+            <strong>
+              {delta > 0
+                ? `Khách trả thêm: +${money(delta)}`
+                : delta < 0
+                  ? `Hoàn lại khách: ${money(Math.abs(delta))}`
+                  : "Đổi ngang giá trị (0 đ)"}
+            </strong>
+          </div>
+        ) : (
+          <div className="returns-delta-box due-customer">
+            <span>Tổng số tiền hoàn lại khách</span>
+            <strong>{money(totalRefund)}</strong>
+          </div>
+        )}
+
+        <div className="mb-4">
+          <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+            Hình thức hoàn tiền / thanh toán
+          </label>
+          <select
+            value={refundMethod}
+            onChange={(e) => setRefundMethod(e.target.value as any)}
+            className="returns-select w-full p-2.5 text-[13.5px]"
+          >
+            <option value="CASH">Tiền mặt tại quầy (CASH)</option>
+            <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (BANK_TRANSFER)</option>
+          </select>
+          <p className="text-[12px] text-slate-500 mt-1">
+            {refundMethod === "CASH"
+              ? "Ghi nhận xuất tiền mặt từ ca thu ngân hiện tại."
+              : "Hoàn tiền hoặc nhận tiền qua tài khoản ngân hàng."}
+          </p>
+        </div>
+
+        <ErrorBox error={submitAction.error} />
+
+        {successMsg && (
+          <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
+            <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="returns-submit-btn"
+          disabled={submitAction.busy || !lookupData || (returnItems.filter((i) => i.returnQty > 0).length === 0)}
+          onClick={handleSubmit}
+        >
+          {submitAction.busy ? (
+            "Đang xử lý…"
+          ) : (
+            <>
+              <CheckCircle2 size={17} />
+              Xác nhận Đổi / Trả hàng
+            </>
+          )}
+        </button>
+      </aside>
     </div>
   );
 }
 
 // ==========================================
-// TAB 2: TRẢ HÀNG NHÀ CUNG CẤP (F06)
+// TAB 2: XUẤT TRẢ NHÀ CUNG CẤP
 // ==========================================
 function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
   const suppliersResult = useLoad(returnsApi.getSuppliers, []);
@@ -582,35 +755,39 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
   };
 
   return (
-    <div className="returns-grid">
-      <div className="returns-left">
-        <div className="returns-panel">
-          <div className="returns-panel-header">
-            <h3>Phiếu xuất trả hàng Nhà cung cấp</h3>
+    <div className="returns-workbench">
+      <div>
+        <section className="returns-section">
+          <div className="returns-section-header">
+            <h2>
+              <Building2 size={17} className="text-[#0f4c3a]" />
+              Phiếu xuất trả hàng Nhà cung cấp
+            </h2>
             {!isOwner && (
-              <span className="condition-tag damaged">
-                <Lock size={12} style={{ display: "inline", marginRight: "4px" }} />
-                Chỉ Chủ cửa hàng (OWNER) có quyền
+              <span className="returns-badge warn">
+                <Lock size={12} />
+                Chỉ Chủ cửa hàng có quyền
               </span>
             )}
           </div>
 
           {!isOwner && (
-            <div style={{ background: "#fef3f2", color: "#b42318", padding: "12px", borderRadius: "6px", marginBottom: "16px" }}>
-              Tài khoản hiện tại là Nhân viên (STAFF). Bạn không có quyền thực hiện xuất trả hàng cho Nhà cung cấp.
+            <div className="p-3 mb-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[13px] flex items-center gap-2">
+              <Lock size={15} className="text-amber-700 shrink-0" />
+              <span>Tài khoản hiện tại là Nhân viên (STAFF). Nghiệp vụ xuất trả và cấn trừ công nợ NCC yêu cầu quyền Chủ cửa hàng.</span>
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <div>
-              <label style={{ display: "block", marginBottom: "6px", fontWeight: "500", fontSize: "13px" }}>
-                Nhà cung cấp (*)
+              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+                Nhà cung cấp tiếp nhận (*)
               </label>
               <select
                 disabled={!isOwner}
                 value={selectedSupplierId}
                 onChange={(e) => setSelectedSupplierId(e.target.value)}
-                style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #d0d5dd" }}
+                className="returns-select w-full p-2.5 text-[13.5px]"
               >
                 <option value="">-- Chọn Nhà cung cấp --</option>
                 {suppliersResult.data?.map((s) => (
@@ -622,7 +799,7 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
             </div>
 
             <div>
-              <label style={{ display: "block", marginBottom: "6px", fontWeight: "500", fontSize: "13px" }}>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                 Mã phiếu nhập gốc (Tùy chọn)
               </label>
               <input
@@ -631,172 +808,250 @@ function VendorReturnsTab({ isOwner }: { isOwner: boolean }) {
                 placeholder="Nhập mã phiếu nhập (REC-...)"
                 value={receiptCode}
                 onChange={(e) => setReceiptCode(e.target.value)}
-                style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #d0d5dd" }}
+                className="w-full p-2.5 bg-white border border-[#d0d5dd] rounded-lg text-[13.5px] outline-none focus:border-[#0f4c3a]"
               />
             </div>
           </div>
 
           {selectedSupplier && (
-            <div className="returns-order-meta">
+            <div className="returns-order-overview">
               <div>
-                <strong>Điện thoại:</strong>
-                <span>{selectedSupplier.phone}</span>
+                <div className="returns-order-stat-title">Điện thoại</div>
+                <div className="returns-order-stat-value">{selectedSupplier.phone}</div>
               </div>
               <div>
-                <strong>Người liên hệ:</strong>
-                <span>{selectedSupplier.contactPerson || "—"}</span>
+                <div className="returns-order-stat-title">Người liên hệ</div>
+                <div className="returns-order-stat-value">{selectedSupplier.contactPerson || "—"}</div>
               </div>
               <div>
-                <strong>Công nợ hiện tại:</strong>
-                <span>{money(selectedSupplier.debtAmount)}</span>
+                <div className="returns-order-stat-title">Công nợ hiện tại</div>
+                <div className="returns-order-stat-value text-amber-700">{money(selectedSupplier.debtAmount)}</div>
+              </div>
+              <div>
+                <div className="returns-order-stat-title">Mã đối tác</div>
+                <div className="returns-order-stat-value font-mono text-slate-600">{selectedSupplier.id.slice(0, 8)}</div>
               </div>
             </div>
           )}
 
-          <h4>Chọn mặt hàng xuất trả</h4>
-          <div className="returns-search-bar">
-            <input
-              type="text"
-              disabled={!isOwner}
-              placeholder="Tìm kiếm sản phẩm theo tên hoặc SKU..."
-              value={searchVariant}
-              onChange={(e) => setSearchVariant(e.target.value)}
-            />
-            <button type="button" disabled={!isOwner} onClick={handleAddVariant}>
-              + Thêm SKU
+          <div className="mb-2">
+            <h3 className="text-[14px] font-semibold text-slate-900 m-0">
+              Chọn mặt hàng xuất trả
+            </h3>
+          </div>
+
+          <div className="returns-search-dock mb-4">
+            <div className="returns-search-input-group">
+              <Search size={17} />
+              <input
+                type="text"
+                disabled={!isOwner}
+                placeholder="Tìm sản phẩm theo tên hoặc SKU để xuất trả..."
+                value={searchVariant}
+                onChange={(e) => setSearchVariant(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleAddVariant();
+                  }
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className="returns-search-btn"
+              disabled={!isOwner || !searchVariant.trim()}
+              onClick={handleAddVariant}
+            >
+              <Plus size={15} /> Thêm SKU
             </button>
           </div>
 
-          {items.length > 0 && (
-            <table className="returns-table">
-              <thead>
-                <tr>
-                  <th>Sản phẩm</th>
-                  <th>Nguồn tồn kho</th>
-                  <th>SL trả</th>
-                  <th>Đơn giá trả</th>
-                  <th>Thành tiền</th>
-                  <th>Xóa</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, idx) => (
-                  <tr key={item.variant.id}>
-                    <td>
-                      <strong>{item.variant.productName}</strong>
-                      <br />
-                      <small>{item.variant.sku} · Tồn bán: {item.variant.onHand}</small>
-                    </td>
-                    <td>
-                      <select
-                        disabled={!isOwner}
-                        value={item.source}
-                        onChange={(e) => {
-                          const next = [...items];
-                          next[idx].source = e.target.value as any;
-                          setItems(next);
-                        }}
-                      >
-                        <option value="SELLABLE">Tồn bán được</option>
-                        <option value="DAMAGED_STOCK">Hàng hỏng cách ly</option>
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min="1"
-                        disabled={!isOwner}
-                        value={item.returnQty}
-                        style={{ width: "60px", padding: "4px" }}
-                        onChange={(e) => {
-                          const val = Math.max(1, Number(e.target.value) || 1);
-                          const next = [...items];
-                          next[idx].returnQty = val;
-                          setItems(next);
-                        }}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min="0"
-                        disabled={!isOwner}
-                        value={item.returnUnitPrice}
-                        style={{ width: "100px", padding: "4px" }}
-                        onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
-                          const next = [...items];
-                          next[idx].returnUnitPrice = val;
-                          setItems(next);
-                        }}
-                      />
-                    </td>
-                    <td>{money(item.returnQty * item.returnUnitPrice)}</td>
-                    <td>
-                      <button
-                        type="button"
-                        disabled={!isOwner}
-                        onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
+          {items.length > 0 ? (
+            <div className="returns-data-table-container">
+              <table className="returns-data-table">
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>Nguồn tồn kho</th>
+                    <th>SL xuất trả</th>
+                    <th>Đơn giá trả (đ)</th>
+                    <th>Thành tiền</th>
+                    <th>Xóa</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {items.map((item, idx) => (
+                    <tr key={item.variant.id}>
+                      <td>
+                        <div className="font-semibold text-slate-900">{item.variant.productName}</div>
+                        <div className="text-[11.5px] text-slate-500 font-mono mt-0.5">
+                          {item.variant.sku} · Tồn bán: {item.variant.onHand}
+                        </div>
+                      </td>
+                      <td>
+                        <select
+                          disabled={!isOwner}
+                          value={item.source}
+                          onChange={(e) => {
+                            const next = [...items];
+                            next[idx].source = e.target.value as any;
+                            setItems(next);
+                          }}
+                          className="returns-select"
+                        >
+                          <option value="SELLABLE">🟢 Tồn bán được</option>
+                          <option value="DAMAGED_STOCK">🟠 Hàng hỏng cách ly</option>
+                        </select>
+                      </td>
+                      <td>
+                        <div className="returns-stepper">
+                          <button
+                            type="button"
+                            className="returns-stepper-btn"
+                            disabled={!isOwner || item.returnQty <= 1}
+                            onClick={() => {
+                              const next = [...items];
+                              next[idx].returnQty = Math.max(1, item.returnQty - 1);
+                              setItems(next);
+                            }}
+                          >
+                            <Minus size={13} />
+                          </button>
+                          <input
+                            type="number"
+                            className="returns-stepper-input"
+                            min="1"
+                            disabled={!isOwner}
+                            value={item.returnQty}
+                            onChange={(e) => {
+                              const val = Math.max(1, Number(e.target.value) || 1);
+                              const next = [...items];
+                              next[idx].returnQty = val;
+                              setItems(next);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="returns-stepper-btn"
+                            disabled={!isOwner}
+                            onClick={() => {
+                              const next = [...items];
+                              next[idx].returnQty = item.returnQty + 1;
+                              setItems(next);
+                            }}
+                          >
+                            <Plus size={13} />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          disabled={!isOwner}
+                          value={item.returnUnitPrice}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            const next = [...items];
+                            next[idx].returnUnitPrice = val;
+                            setItems(next);
+                          }}
+                          className="w-28 p-1.5 border border-[#d0d5dd] rounded text-right font-mono text-[13px]"
+                        />
+                      </td>
+                      <td>
+                        <strong className="text-slate-900 font-mono">
+                          {money(item.returnQty * item.returnUnitPrice)}
+                        </strong>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          disabled={!isOwner}
+                          className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                          onClick={() => setItems(items.filter((_, i) => i !== idx))}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-sm text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+              Chưa có sản phẩm nào được chọn. Nhập SKU vào ô trên để thêm hàng xuất trả.
+            </div>
           )}
-        </div>
+        </section>
       </div>
 
-      <div className="returns-right">
-        <div className="returns-panel">
-          <div className="returns-panel-header">
-            <h3>Tổng kết xuất trả NCC</h3>
+      {/* Cột phải */}
+      <aside className="returns-settlement-panel">
+        <h3 className="returns-settlement-header">Tổng kết xuất trả NCC</h3>
+
+        <div className="space-y-1 mb-4">
+          <div className="returns-settlement-row">
+            <span>Số SKU xuất trả</span>
+            <strong>{items.length} SKU</strong>
           </div>
-
-          <div className="returns-kpi-grid">
-            <div className="returns-kpi-card refund">
-              <span>Tổng giá trị hàng xuất trả</span>
-              <strong>{money(totalReturnValue)}</strong>
-            </div>
+          <div className="returns-settlement-row">
+            <span>Tổng số lượng xuất</span>
+            <strong>{items.reduce((s, i) => s + i.returnQty, 0)} sản phẩm</strong>
           </div>
-
-          {selectedSupplier && (
-            <div style={{ background: "#f8f9fc", padding: "12px", borderRadius: "6px", marginBottom: "16px", fontSize: "13px" }}>
-              <p style={{ margin: "0 0 6px 0" }}>
-                Công nợ ban đầu: <strong>{money(selectedSupplier.debtAmount)}</strong>
-              </p>
-              <p style={{ margin: "0", color: "#027a48" }}>
-                Sau khi cấn trừ: <strong>{money(selectedSupplier.debtAmount - totalReturnValue)}</strong>
-              </p>
-            </div>
-          )}
-
-          <ErrorBox error={submitAction.error} />
-          {successMsg && (
-            <div style={{ background: "#ecfdf3", color: "#027a48", padding: "12px", borderRadius: "6px", marginBottom: "16px" }}>
-              {successMsg}
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="purchase-primary"
-            style={{ width: "100%", padding: "12px", fontSize: "15px" }}
-            disabled={!isOwner || submitAction.busy || items.length === 0}
-            onClick={handleSubmit}
-          >
-            {submitAction.busy ? "Đang xử lý..." : "Xác nhận Xuất trả NCC"}
-          </button>
         </div>
-      </div>
+
+        <div className="returns-delta-box due-customer">
+          <span>Tổng giá trị hàng xuất trả</span>
+          <strong>{money(totalReturnValue)}</strong>
+        </div>
+
+        {selectedSupplier && (
+          <div className="p-3.5 mb-4 rounded-lg bg-slate-50 border border-slate-200 text-[13px] space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Công nợ hiện tại:</span>
+              <strong>{money(selectedSupplier.debtAmount)}</strong>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-emerald-800">
+              <span>Công nợ sau cấn trừ:</span>
+              <span>{money(Math.max(0, selectedSupplier.debtAmount - totalReturnValue))}</span>
+            </div>
+          </div>
+        )}
+
+        <ErrorBox error={submitAction.error} />
+
+        {successMsg && (
+          <div className="p-3 mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] flex items-start gap-2">
+            <CheckCircle2 size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="returns-submit-btn"
+          disabled={!isOwner || submitAction.busy || items.length === 0}
+          onClick={handleSubmit}
+        >
+          {submitAction.busy ? (
+            "Đang xử lý…"
+          ) : (
+            <>
+              <CheckCircle2 size={17} />
+              Xác nhận Xuất trả NCC
+            </>
+          )}
+        </button>
+      </aside>
     </div>
   );
 }
 
 // ==========================================
-// TAB 3: LỊCH SỬ PHIẾU TRẢ (F05 & F06)
+// TAB 3: LỊCH SỬ PHIẾU TRẢ
 // ==========================================
 function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
   const [subTab, setSubTab] = useState<"customer" | "vendor">("customer");
@@ -823,72 +1078,103 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
     [];
 
   return (
-    <div className="returns-panel">
-      <div className="returns-tabs" style={{ marginBottom: "16px" }}>
-        <button
-          type="button"
-          className={`returns-tab-btn ${subTab === "customer" ? "active" : ""}`}
-          onClick={() => {
-            setSubTab("customer");
-            setPage(1);
-          }}
-        >
-          Phiếu Khách trả (F05)
-        </button>
-        <button
-          type="button"
-          className={`returns-tab-btn ${subTab === "vendor" ? "active" : ""}`}
-          onClick={() => {
-            setSubTab("vendor");
-            setPage(1);
-          }}
-        >
-          Phiếu Trả Nhà cung cấp (F06)
-        </button>
-      </div>
+    <section className="returns-section">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        {/* Sub-tab pills */}
+        <div className="returns-nav-segment mb-0">
+          <button
+            type="button"
+            className={`returns-nav-item ${subTab === "customer" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("customer");
+              setPage(1);
+            }}
+          >
+            <RotateCcw size={14} />
+            Phiếu Khách trả
+          </button>
+          <button
+            type="button"
+            className={`returns-nav-item ${subTab === "vendor" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("vendor");
+              setPage(1);
+            }}
+          >
+            <Building2 size={14} />
+            Phiếu Trả Nhà cung cấp
+          </button>
+        </div>
 
-      <div className="returns-search-bar" style={{ maxWidth: "400px" }}>
-        <input
-          type="text"
-          placeholder="Tìm kiếm mã phiếu, đơn hàng, khách/NCC..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="returns-search-dock mb-0 sm:w-72">
+          <div className="returns-search-input-group">
+            <Search size={16} />
+            <input
+              type="text"
+              placeholder="Tìm mã phiếu, khách, NCC..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
       </div>
 
       {subTab === "customer" ? (
         customerReturns.loading ? (
-          <Empty>Đang tải danh sách phiếu trả...</Empty>
+          <Empty>Đang tải danh sách phiếu trả của khách…</Empty>
         ) : (
           <>
-            <table className="returns-table">
-              <thead>
-                <tr>
-                  <th>Mã phiếu trả</th>
-                  <th>Hóa đơn gốc</th>
-                  <th>Khách hàng</th>
-                  <th>Ngày tạo</th>
-                  <th>Hình thức hoàn</th>
-                  <th>Tổng tiền hoàn</th>
-                  <th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customerList.map((r) => (
-                  <tr key={r.id}>
-                    <td><strong>{r.returnCode}</strong></td>
-                    <td>{r.originalOrder ? r.originalOrder.orderCode : "Không hóa đơn"}</td>
-                    <td>{r.originalOrder?.customer?.name || "Khách lẻ"}</td>
-                    <td>{date(r.createdAt)}</td>
-                    <td>{r.refundMethod === "CASH" ? "Tiền mặt" : r.refundMethod === "BANK_TRANSFER" ? "Chuyển khoản" : "Cấn trừ đổi"}</td>
-                    <td><strong>{money(r.totalRefundAmount)}</strong></td>
-                    <td><span className="condition-tag restock">{r.status}</span></td>
+            <div className="returns-data-table-container">
+              <table className="returns-data-table">
+                <thead>
+                  <tr>
+                    <th>Mã phiếu trả</th>
+                    <th>Hóa đơn gốc</th>
+                    <th>Khách hàng</th>
+                    <th>Ngày tạo</th>
+                    <th>Hình thức hoàn</th>
+                    <th>Tổng tiền hoàn</th>
+                    <th>Trạng thái</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {customerList.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <strong className="text-slate-900 font-mono">{r.returnCode}</strong>
+                      </td>
+                      <td>
+                        {r.originalOrder ? (
+                          <span className="font-mono text-slate-700">{r.originalOrder.orderCode}</span>
+                        ) : (
+                          <span className="text-slate-400">Không hóa đơn</span>
+                        )}
+                      </td>
+                      <td>{r.originalOrder?.customer?.name || "Khách lẻ"}</td>
+                      <td>{date(r.createdAt)}</td>
+                      <td>
+                        {r.refundMethod === "CASH"
+                          ? "Tiền mặt"
+                          : r.refundMethod === "BANK_TRANSFER"
+                            ? "Chuyển khoản"
+                            : "Cấn trừ đổi hàng"}
+                      </td>
+                      <td>
+                        <strong className="text-rose-700 font-mono">
+                          {money(r.totalRefundAmount)}
+                        </strong>
+                      </td>
+                      <td>
+                        <span className="returns-badge open">{r.status}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
             {customerReturns.data && customerList.length === 0 && (
-              <Empty>Chưa có phiếu trả hàng của khách.</Empty>
+              <Empty>Chưa có phiếu trả hàng của khách nào.</Empty>
             )}
             {customerReturns.data?.pagination && (
               <Pager data={customerReturns.data} page={page} setPage={setPage} />
@@ -896,41 +1182,54 @@ function ReturnsHistoryTab({ isStaff }: { isStaff: boolean }) {
           </>
         )
       ) : vendorReturns.loading ? (
-        <Empty>Đang tải danh sách phiếu trả NCC...</Empty>
+        <Empty>Đang tải danh sách phiếu xuất trả NCC…</Empty>
       ) : (
         <>
-          <table className="returns-table">
-            <thead>
-              <tr>
-                <th>Mã phiếu trả</th>
-                <th>Nhà cung cấp</th>
-                <th>Người tạo</th>
-                <th>Ngày tạo</th>
-                {!isStaff && <th>Tổng giá trị trả</th>}
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {vendorList.map((r) => (
-                <tr key={r.id}>
-                  <td><strong>{r.returnCode}</strong></td>
-                  <td>{r.supplier?.name}</td>
-                  <td>{r.createdByUser?.fullName || r.createdByUser?.email}</td>
-                  <td>{date(r.createdAt)}</td>
-                  {!isStaff && <td><strong>{money(r.totalReturnValue ?? 0)}</strong></td>}
-                  <td><span className="condition-tag restock">{r.status}</span></td>
+          <div className="returns-data-table-container">
+            <table className="returns-data-table">
+              <thead>
+                <tr>
+                  <th>Mã phiếu xuất</th>
+                  <th>Nhà cung cấp</th>
+                  <th>Người tạo</th>
+                  <th>Ngày tạo</th>
+                  {!isStaff && <th>Tổng giá trị trả</th>}
+                  <th>Trạng thái</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {vendorList.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <strong className="text-slate-900 font-mono">{r.returnCode}</strong>
+                    </td>
+                    <td>{r.supplier?.name}</td>
+                    <td>{r.createdByUser?.fullName || r.createdByUser?.email}</td>
+                    <td>{date(r.createdAt)}</td>
+                    {!isStaff && (
+                      <td>
+                        <strong className="text-[#0f4c3a] font-mono">
+                          {money(r.totalReturnValue ?? 0)}
+                        </strong>
+                      </td>
+                    )}
+                    <td>
+                      <span className="returns-badge open">{r.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
           {vendorReturns.data && vendorList.length === 0 && (
-            <Empty>Chưa có phiếu xuất trả hàng NCC.</Empty>
+            <Empty>Chưa có phiếu xuất trả hàng NCC nào.</Empty>
           )}
           {vendorReturns.data?.pagination && (
             <Pager data={vendorReturns.data} page={page} setPage={setPage} />
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }

@@ -87,24 +87,24 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
 
   return (
     <header className={`sticky top-0 z-40 bg-white border-b border-[#eaecf0]${mode === "purchases" || mode === "sales" ? " order-workspace-header" : ""}`}>
-      <div className="h-16 pl-6 pr-5 flex items-center gap-6">
+      <div className="h-16 px-4 sm:px-6 flex items-center gap-3 sm:gap-6">
         <Link className="flex items-center gap-2.5 shrink-0" to={(mode === "purchases" || mode === "sales") ? "/app/orders" : "/products"}>
-          <div className="w-9 h-9 rounded-lg bg-[#0f4c3a] grid place-items-center text-white shadow-[0_4px_10px_rgba(79,70,229,0.35)]">
-            <Icon name="auto_awesome" className="text-[19px]" />
+          <div className="w-9 h-9 rounded-lg bg-[#0f4c3a] grid place-items-center text-white border border-[#0a3528]/20 shadow-xs">
+            <Icon name="storefront" className="text-[19px]" />
           </div>
           <div className="leading-tight">
             <div className="flex items-baseline gap-2">
-              <span className="text-[16px] font-extrabold tracking-tight">ABC Retail</span>
-              <span className="text-[9px] font-bold tracking-[0.14em] text-[#0f4c3a] bg-[#ecfdf5] px-1.5 py-0.5 rounded">
-                COPILOT
+              <span className="text-[15.5px] font-semibold tracking-tight text-slate-900">ABC Retail</span>
+              <span className="text-[11px] font-medium text-[#0f4c3a] bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded">
+                ERP
               </span>
             </div>
-            <div className="text-[10.5px] font-medium text-[#98a2b3] mt-0.5">{(mode === "purchases" || mode === "sales") ? "ERP Đơn Hàng & Thanh Toán" : "ERP Tồn Kho & Mã Hàng"}</div>
+            <div className="hidden sm:block text-[11.5px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
           </div>
         </Link>
 
-        <div className="flex-1 max-w-[720px]">
-          <div className="h-10 rounded-lg bg-[#f2f4f7] flex items-center gap-2 px-3.5 text-[#667085] focus-within:ring-2 focus-within:ring-[#a7f3d0]">
+        <div className="hidden md:flex flex-1 max-w-[720px]">
+          <div className="w-full h-10 rounded-lg bg-[#f2f4f7] flex items-center gap-2 px-3.5 text-[#667085] focus-within:ring-2 focus-within:ring-[#a7f3d0]">
             <Icon name="search" className="text-[19px]" />
             <input
               value={keyword}
@@ -112,7 +112,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
               onChange={(event) => onKeywordChange(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Enter") onSearch?.(); }}
               aria-label={mode === "sales" ? "Tra cứu đơn bán hoặc khách hàng" : mode === "purchases" ? "Tra cứu chứng từ hoặc nhà cung cấp" : "Tra cứu hàng hóa"}
-              placeholder={mode === "sales" ? "Tìm sản phẩm, đơn bán hoặc khách hàng… Nhấn Enter để tìm" : mode === "purchases" ? "Tìm mã chứng từ, nhà cung cấp, SKU… Nhấn Enter để tìm" : "Tra cứu nhanh SKU, mã vạch, tên hàng hóa, danh mục..."}
+              placeholder={mode === "sales" ? "Tìm sản phẩm, đơn bán hoặc khách hàng" : mode === "purchases" ? "Tìm mã chứng từ, nhà cung cấp, SKU" : "Tra cứu SKU, mã vạch, tên hàng hóa, danh mục"}
               className="flex-1 bg-transparent outline-none text-[13px] text-[#101828] placeholder:text-[#98a2b3]"
             />
           </div>
@@ -208,7 +208,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
         </div>
       </div>
 
-      <nav className="h-12 px-6 flex items-end gap-6 overflow-x-auto whitespace-nowrap" aria-label="Danh mục chính">
+      <nav className="h-12 px-4 sm:px-6 flex items-end gap-4 sm:gap-6 overflow-x-auto whitespace-nowrap scrollbar-none" aria-label="Danh mục chính">
         {(mode === "purchases" || mode === "sales") && <div className="flex h-12 shrink-0 items-center gap-5"><Link className="workspace-back" to="/app/orders" aria-label="Quay lại Đơn hàng và thanh toán" title="Quay lại Đơn hàng & thanh toán"><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" /><span>Quay lại</span></Link><span className="h-5 w-px bg-[#e4e7ec]" aria-hidden="true" /></div>}
         {(mode === "sales" ? salesTabs : mode === "inventory" ? inventoryTabs : mode === "purchases" ? purchaseTabs : tabs).map((tab) => (
           <NavLink
