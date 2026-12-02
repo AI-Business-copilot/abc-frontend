@@ -88,8 +88,11 @@ export function LotsPage() {
     loading, error, changeStatus, goToPage, refetch,
   } = useExpiringLots();
 
-  // Only staff act on lots; the Owner reviews scrap orders instead.
+  // Only staff file scrap orders; the Owner reviews them instead.
   const canAct = isStaff && can("inventory.scrap.create");
+  // Putting goods on a shelf is a floor job, so the Owner can do it too. It is a separate
+  // permission from the scrap order: putting a lot on a shelf never touches the stock.
+  const canPlaceOnShelf = can("inventory.shelf.manage") || can("inventory.scrap.create");
   const needle = keyword.trim().toLowerCase();
 
   // Matching drops the products that hold no match; the SKUs inside a match stay whole.
@@ -312,7 +315,7 @@ export function LotsPage() {
                                         <LotStatusBadge status={lot.effectiveStatus} />
 
                                         <span className="ml-auto flex items-center gap-2">
-                                          {canAct && !blocked && (
+                                          {canPlaceOnShelf && !blocked && (
                                             <Button
                                               onClick={() => setShelfLot(lot)}
                                               size="sm"

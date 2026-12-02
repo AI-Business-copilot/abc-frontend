@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
+import { useRealtimeInvalidate } from "@/hooks/use-realtime";
 import { getNotifications, readNotifications, type NotificationItem, type NotificationPage } from "@/api/notifications";
 import "./notification-bell.css";
 
@@ -13,6 +14,7 @@ export function NotificationBell() {
 
 function MemberNotificationBell() {
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<NotificationPage | null>(null);
@@ -55,17 +57,37 @@ function MemberNotificationBell() {
     const update = () => {
       if (document.visibilityState === "visible" && !mutation.current) void refresh();
     };
-    const timer = window.setInterval(update, 30000);
+    // Không còn poll theo chu kỳ: Realtime báo khi có thay đổi.
+    // Vẫn nghe focus / visibility để bắt trường hợp tab bị treo và mất kết nối WebSocket.
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", update);
     return () => {
       alive.current = false;
       controller.current?.abort();
-      window.clearInterval(timer);
       window.removeEventListener("focus", update);
       document.removeEventListener("visibilitychange", update);
     };
   }, [refresh]);
+
+  // Chuông báo đếm từ dữ liệu thật (lô hàng, phiếu hủy, dòng kiểm kê được giao), nên
+  // khi có thay đổi thì tải lại danh sách. Việc đánh dấu đã đọc là riêng của từng người,
+  // nên vẫn phải gọi API chứ không dựng lại từ payload của sự kiện.
+  const businessId = profile?.business?.id;
+  const userId = profile?.user?.id;
+  useRealtimeInvalidate(
+    businessId && userId
+      ? [
+          { table: "product_lot_items", filter: `business_id=eq.${businessId}` },
+          { table: "scrap_orders", filter: `business_id=eq.${businessId}` },
+          { table: "stock_audits", filter: `business_id=eq.${businessId}` },
+          { table: "stock_audit_items", filter: `assigned_to_user_id=eq.${userId}` },
+        ]
+      : [],
+    () => {
+      if (document.visibilityState === "visible" && !mutation.current) void refresh(1);
+    },
+    [businessId, userId]
+  );
 
   useEffect(() => {
     if (!open) return;
