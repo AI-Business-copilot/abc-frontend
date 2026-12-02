@@ -1,10 +1,11 @@
 import { Navigate, Outlet, createBrowserRouter, useLocation } from "react-router-dom";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 import { LoadingScreen } from "@/components/common/loading-screen";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions } from "@/hooks/use-permissions";
 import { AdminPage } from "@/pages/admin/admin-page";
 import { BusinessPage } from "@/pages/business/business-page";
 import { TeamPage } from "@/pages/business/team-page";
@@ -29,6 +30,44 @@ import { AttributeValuePage } from "@/pages/products/attribute-value-page";
 import { InventoryPage } from "@/pages/inventory/inventory-page";
 import { InventoryCreatePage } from "@/pages/inventory/inventory-create-page";
 import { StockLogPage } from "@/pages/inventory/stock-log-page";
+import { OrdersOperationsPage } from "@/pages/purchases/orders-operations-page";
+import { AuditListPage } from "@/pages/inventory/audit/audit-list-page";
+import { AuditCreatePage } from "@/pages/inventory/audit/audit-create-page";
+import { AuditDetailPage } from "@/pages/inventory/audit/audit-detail-page";
+import { AuditCountPage } from "@/pages/inventory/audit/audit-count-page";
+import { AuditItemDetailPage } from "@/pages/inventory/audit/audit-item-detail-page";
+import { LotsPage } from "@/pages/inventory/scrap/lots-page";
+import { ShelvesPage } from "@/pages/inventory/shelves-page";
+import { ScrapListPage } from "@/pages/inventory/scrap/scrap-list-page";
+import { ScrapDetailPage } from "@/pages/inventory/scrap/scrap-detail-page";
+import { CashShiftsPage } from "@/pages/cash-shifts/cash-shifts-page";
+
+const PurchasesPage = lazy(() => import("@/pages/purchases/purchases-page").then((module) => ({ default: module.PurchasesPage })));
+const SalesPage = lazy(() => import("@/pages/sales/sales-page").then((module) => ({ default: module.SalesPage })));
+const PromotionsPage = lazy(() => import("@/pages/promotions/promotions-page").then((module) => ({ default: module.PromotionsPage })));
+const BusinessDataPage = lazy(() => import("@/pages/business-data/business-data-page").then((module) => ({ default: module.BusinessDataPage })));
+const TodayPage = lazy(() => import("@/pages/ai-insights/today/today-page").then((module) => ({ default: module.TodayPage })));
+const ReplenishmentPage = lazy(() => import("@/pages/ai-insights/replenishment/replenishment-page").then((module) => ({ default: module.ReplenishmentPage })));
+const SalesResultsPage = lazy(() => import("@/pages/ai-insights/sales/sales-results-page").then((module) => ({ default: module.SalesResultsPage })));
+const AssistantPage = lazy(() => import("@/pages/ai-insights/assistant/qa-page").then((module) => ({ default: module.AssistantPage })));
+const AssistantWidget = lazy(() => import("@/pages/ai-insights/assistant-widget").then((module) => ({ default: module.AssistantWidget })));
+const SimulationPage = lazy(() => import("@/pages/ai-insights/simulation/simulation-page").then((module) => ({ default: module.SimulationPage })));
+const ReturnsPage = lazy(() => import("@/pages/returns/returns-page").then((module) => ({ default: module.ReturnsPage })));
+const AdminBusinessesPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminBusinessesPage })));
+const AdminUsersPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminUsersPage })));
+const AdminAuditPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminAuditPage })));
+const BusinessActivityPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.BusinessActivityPage })));
+const BusinessRolesPage = lazy(() => import("@/pages/business/business-roles-page").then((module) => ({ default: module.BusinessRolesPage })));
+const EmployeesPage = lazy(() => import("@/pages/hr/employees-page").then((module) => ({ default: module.EmployeesPage })));
+const AttendancePage = lazy(() => import("@/pages/hr/attendance-page").then((module) => ({ default: module.AttendancePage })));
+const MyAttendancePage = lazy(() => import("@/pages/hr/my-attendance-page").then((module) => ({ default: module.MyAttendancePage })));
+const MyEmployeeProfilePage = lazy(() => import("@/pages/hr/my-employee-profile-page").then((module) => ({ default: module.MyEmployeeProfilePage })));
+const AttendanceRecordsPage = lazy(() => import("@/pages/hr/attendance-records-page").then((module) => ({ default: module.AttendanceRecordsPage })));
+const PayrollSettingsPage = lazy(() => import("@/pages/hr/payroll-settings-page").then((module) => ({ default: module.PayrollSettingsPage })));
+const SalaryTemplatesPage = lazy(() => import("@/pages/hr/salary-templates-page").then((module) => ({ default: module.SalaryTemplatesPage })));
+const SalariesPage = lazy(() => import("@/pages/hr/salaries-page").then((module) => ({ default: module.SalariesPage })));
+const PoliciesPage = lazy(() => import("@/pages/hr/policies-page").then((module) => ({ default: module.PoliciesPage })));
+const PayrollPage = lazy(() => import("@/pages/hr/payroll-page").then((module) => ({ default: module.PayrollPage })));
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -38,8 +77,34 @@ function RequireSession({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function LegacyPurchaseRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={`${location.pathname.replace(/^\/app\/orders/, "/purchases")}${location.search}${location.hash}`} />;
+}
+
+// The old performance and movement pages were merged into "Phân tích bán hàng"; period and metric links keep working.
+function LegacySalesRedirect({ tab }: { tab: "products" | "why" }) {
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  query.set("tab", tab);
+  return <Navigate replace to={`/app/sales-results?${query}${location.hash}`} />;
+}
+
+// The old alert and outlook pages were merged into "Cảnh báo & ưu tiên".
+function LegacyTodayRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={`/app/today${location.search}${location.hash}`} />;
+}
+
+// The profit simulation became "Mô phỏng lợi nhuận".
+function LegacyScenarioRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={`/app/scenarios${location.search}${location.hash}`} />;
+}
+
 function RequireProfile() {
-  const { session, profile, loading, profileError, refreshProfile } = useAuth();
+  const { session, profile, loading, profileError, refreshProfile, logout } = useAuth();
+  const { can, isOwner } = usePermissions();
   const location = useLocation();
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate replace state={{ from: location.pathname }} to="/login" />;
@@ -51,13 +116,16 @@ function RequireProfile() {
           <h1>Kết nối không thành công</h1>
           <Alert className="mb-5" variant="destructive">{profileError}</Alert>
           <p className="form-help">Vui lòng thử lại sau. Nếu sự cố tiếp tục, hãy liên hệ người quản lý cửa hàng.</p>
-          <Button onClick={() => void refreshProfile()}>Thử lại</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void refreshProfile()}>Thử lại</Button><Button onClick={() => void logout()} variant="outline">Đăng xuất</Button></div>
         </div>
       </main>
     );
   }
   if (!profile) return <LoadingScreen label="Đang đồng bộ hồ sơ tài khoản…" />;
-  return <Outlet />;
+  const business = profile.business;
+  const canUseAssistant = !profile.onboardingRequired && business?.status === "ACTIVE" && business.membershipStatus === "ACTIVE"
+    && can("analytics.read") && can("finance.read");
+  return <><Outlet />{canUseAssistant && <Suspense fallback={null}><AssistantWidget key={`${profile.user.id}:${business.id}`} isOwner={isOwner} /></Suspense>}</>;
 }
 
 function RequireOnboarding() {
@@ -72,7 +140,15 @@ function RequireBusiness({ children }: { children: ReactNode }) {
   if (profile.onboardingRequired || !profile.business) {
     return <Navigate replace to="/app" />;
   }
+  if (profile.business.status !== "ACTIVE" || profile.business.membershipStatus !== "ACTIVE") {
+    return <BusinessUnavailable />;
+  }
   return <>{children}</>;
+}
+
+function BusinessUnavailable() {
+  const { logout } = useAuth();
+  return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div className="max-w-lg rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-sm"><span className="eyebrow">TRUY CẬP DOANH NGHIỆP</span><h1 className="mt-2 text-2xl font-bold text-slate-900">Không gian doanh nghiệp hiện không hoạt động</h1><p className="mt-3 text-sm text-slate-600">Tài khoản hoặc doanh nghiệp của bạn đang tạm ngưng. Vui lòng liên hệ quản trị viên doanh nghiệp hoặc ABC Copilot để được hỗ trợ.</p><Button className="mt-5" onClick={() => void logout()} variant="outline">Đăng xuất</Button></div></main>;
 }
 
 function AppIndex() {
@@ -81,6 +157,9 @@ function AppIndex() {
   if (profile.onboardingRequired) return <Navigate replace to="/onboarding" />;
   if (profile.platformRoles.some((role) => role.code === "SYSTEM_ADMIN") && !profile.business) {
     return <Navigate replace to="/app/admin" />;
+  }
+  if (profile.business && (profile.business.status !== "ACTIVE" || profile.business.membershipStatus !== "ACTIVE")) {
+    return <BusinessUnavailable />;
   }
   return <DashboardPage />;
 }
@@ -118,6 +197,14 @@ export const router = createBrowserRouter([
       },
       {
         path: "/products/new/attributes",
+        element: (
+          <RequireBusiness>
+            <ProductAttributesPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/products/attributes-selection",
         element: (
           <RequireBusiness>
             <ProductAttributesPage />
@@ -189,14 +276,122 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "/purchases/*",
+        element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PurchasesPage /></Suspense></RequireBusiness>,
+      },
+      { path: "/sales/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesPage /></Suspense></RequireBusiness> },
+      { path: "/promotions", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PromotionsPage /></Suspense></RequireBusiness> },
+      { path: "/business-data", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessDataPage /></Suspense></RequireBusiness> },
+      { path: "/app/today", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><TodayPage /></Suspense></RequireBusiness> },
+      { path: "/app/insights", element: <LegacyTodayRedirect /> },
+      { path: "/app/replenishment", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReplenishmentPage /></Suspense></RequireBusiness> },
+      { path: "/app/sales-results", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesResultsPage /></Suspense></RequireBusiness> },
+      { path: "/app/product-performance", element: <LegacySalesRedirect tab="products" /> },
+      { path: "/app/business-movement", element: <LegacySalesRedirect tab="why" /> },
+      { path: "/app/assistant", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AssistantPage /></Suspense></RequireBusiness> },
+      { path: "/app/scenarios", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SimulationPage /></Suspense></RequireBusiness> },
+      { path: "/app/profit-simulation", element: <LegacyScenarioRedirect /> },
+      { path: "/app/inventory-outlook", element: <LegacyTodayRedirect /> },
+      { path: "/returns/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReturnsPage /></Suspense></RequireBusiness> },
+      { path: "/hr/employees", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><EmployeesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendancePage /></Suspense></RequireBusiness> },
+      { path: "/hr/my-profile", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><MyEmployeeProfilePage /></Suspense></RequireBusiness> },
+      { path: "/hr/my-attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><MyAttendancePage /></Suspense></RequireBusiness> },
+      { path: "/hr/attendance-records", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendanceRecordsPage /></Suspense></RequireBusiness> },
+      { path: "/hr/payroll-settings", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PayrollSettingsPage /></Suspense></RequireBusiness> },
+      { path: "/hr/salary-templates", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalaryTemplatesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/salaries", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalariesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/policies", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PoliciesPage /></Suspense></RequireBusiness> },
+      { path: "/hr/payroll", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PayrollPage /></Suspense></RequireBusiness> },
+      {
+        path: "/inventory/lots",
+        element: (
+          <RequireBusiness>
+            <LotsPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/shelves",
+        element: (
+          <RequireBusiness>
+            <ShelvesPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/scrap",
+        element: (
+          <RequireBusiness>
+            <ScrapListPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/scrap/:orderId",
+        element: (
+          <RequireBusiness>
+            <ScrapDetailPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/audit",
+        element: (
+          <RequireBusiness>
+            <AuditListPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/audit/create",
+        element: (
+          <RequireBusiness>
+            <AuditCreatePage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/audit/:auditId",
+        element: (
+          <RequireBusiness>
+            <AuditDetailPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/audit/:auditId/items/:itemId",
+        element: (
+          <RequireBusiness>
+            <AuditItemDetailPage />
+          </RequireBusiness>
+        ),
+      },
+      {
+        path: "/inventory/audit/:auditId/count",
+        element: (
+          <RequireBusiness>
+            <AuditCountPage />
+          </RequireBusiness>
+        ),
+      },
+      {
         path: "/app",
         children: [
           { index: true, element: <AppIndex /> },
           { path: "products", element: <OperationsPage /> },
-          { path: "team", element: <TeamPage /> },
-          { path: "business", element: <BusinessPage /> },
+          { path: "orders", element: <RequireBusiness><OrdersOperationsPage /></RequireBusiness> },
+          { path: "orders/*", element: <RequireBusiness><LegacyPurchaseRedirect /></RequireBusiness> },
+          { path: "team", element: <RequireBusiness><TeamPage /></RequireBusiness> },
+          { path: "business/roles", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessRolesPage /></Suspense></RequireBusiness> },
+          { path: "business", element: <RequireBusiness><BusinessPage /></RequireBusiness> },
           { path: "security", element: <SecurityPage /> },
+          { path: "cash-shifts", element: <CashShiftsPage /> },
           { path: "admin", element: <AdminPage /> },
+          { path: "admin/businesses", element: <Suspense fallback={<LoadingScreen />}><AdminBusinessesPage /></Suspense> },
+          { path: "admin/users", element: <Suspense fallback={<LoadingScreen />}><AdminUsersPage /></Suspense> },
+          { path: "admin/activity", element: <Suspense fallback={<LoadingScreen />}><AdminAuditPage /></Suspense> },
+          { path: "activity", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessActivityPage /></Suspense></RequireBusiness> },
         ],
       },
     ],
