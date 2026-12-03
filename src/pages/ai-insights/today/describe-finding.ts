@@ -10,6 +10,8 @@ export interface FindingInput {
   variantId: string;
   sku?: string | null;
   lotNumber?: string | null;
+  /** The lot item the finding is about; the lot list opens on it. */
+  lotItemId?: string | null;
   expirationDate?: string | null;
 }
 
@@ -111,7 +113,7 @@ export function describeFinding(input: FindingInput): FindingView {
       if (m.restockSource === "LEAD_TIME") notes.push("Thời gian nhập chỉ là ước tính, chưa có nghĩa là đã đặt hàng.");
       if (m.possibleStockoutBias === true) notes.push("Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán.");
       return {
-        title: stock === 0 ? "Đã hết hàng khi phân tích" : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
+        title: stock === 0 ? "Đã hết hàng" : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
         summary: parts.join(" "),
         notes,
         todo: fallbackTodo("Kiểm tra tồn và cân nhắc nhập thêm"),
@@ -138,7 +140,7 @@ export function describeFinding(input: FindingInput): FindingView {
       if (onOrder !== null && onOrder > 0) parts.push(`Đang đặt ${qty(onOrder)} sản phẩm, chưa về.`);
       if (reorder !== null) parts.push(`Tồn (cộng hàng đang đặt) đã chạm mức cần đặt thêm: ${qty(reorder)} sản phẩm.`);
       return {
-        title: stock === 0 ? "Đã hết hàng khi phân tích" : "Sắp hết hàng",
+        title: stock === 0 ? "Đã hết hàng" : "Sắp hết hàng",
         summary: parts.join(" "),
         notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
         todo: "Kiểm tra tồn và hàng đang đặt trước khi cân nhắc nhập thêm",
@@ -222,7 +224,7 @@ export function describeFinding(input: FindingInput): FindingView {
       const projected = num(m, "projectedSellableQty");
       const rate = num(m, "avgDaily30");
       const expiry = formatDate(input.expirationDate ?? (typeof m.expirationDate === "string" ? m.expirationDate : null));
-      const lotsLink: FindingAction = { label: "Xem lô hàng", to: `/inventory/lots${input.sku ? `?q=${encodeURIComponent(input.sku)}` : ""}` };
+      const lotsLink: FindingAction = { label: "Xem lô hàng", to: input.lotItemId ? `/inventory/lots?focus=${encodeURIComponent(input.lotItemId)}` : "/inventory/lots" };
       if (input.reasonCode === "EXPIRED_IN_STOCK") {
         return {
           title: "Đã hết hạn nhưng còn tồn",

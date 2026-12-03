@@ -67,3 +67,12 @@
   .sim-segmented button { flex: 1; }
 }
 .sl-swatch.target { background: repeating-linear-gradient(90deg, #475569 0 6px, transparent 6px 10px); }
+
+/* Price table: expected sales and gross profit for each discount */
+.sim-response h3 { display: flex; align-items: center; gap: 0.4rem; }
+.sim-response-table th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap; }
+.sim-response-table td small { display: block; color: #64748b; font-size: 0.74rem; }
+.sim-response-table td .sim-over-stock { color: #b45309; }
+.sim-response-table tr.best { background: #ecfdf5; }
+.sim-response-table tr[aria-current="true"] { box-shadow: inset 3px 0 0 #1d4ed8; }
+.sim-badge { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #0f4c3a; color: #fff; font-size: 0.68rem; font-weight: 700; }

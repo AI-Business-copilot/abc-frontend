@@ -55,6 +55,17 @@ export function getSimulationBasis(variantId: string) {
   return apiRequest<SimulationBasis>(`/business-data/profit-simulation/basis?${new URLSearchParams({ variantId })}`);
 }
 
+export type PriceResponse =
+  | { status: "UNAVAILABLE"; reason: string }
+  | {
+    status: "READY"; start: string; days: 7 | 14 | 28; model: "LIGHTGBM_V2" | "MEAN_28";
+    selectionReason: "MODEL" | "FEW_CLEAN_DAYS" | "LOW_VOLUME" | "CALENDAR_UNSUPPORTED" | "BACKTEST_WORSE";
+    clipped: boolean; plannedPromotion: boolean;
+    levels: Array<{ discountPercent: number; units: number; upliftPercent: number; low: number; high: number }>;
+  };
+export function getPriceResponse(variantId: string, days: number) {
+  return apiRequest<PriceResponse>(`/business-data/profit-simulation/price-response?${new URLSearchParams({ variantId, days: String(days) })}`);
+}
 export function calculateProfitSimulation(body: { variantId: string; days: number; start: string; baseline: SimulationInputs; scenario: SimulationInputs }) {
   return apiRequest<SimulationResult>("/business-data/profit-simulation/calculate", { method: "POST", body: JSON.stringify(body) });
 }

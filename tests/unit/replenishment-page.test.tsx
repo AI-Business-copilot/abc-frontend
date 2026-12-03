@@ -1,21 +1,23 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import type { DraftPreview, ForecastHistory } from "@/api/ai-insights";
+import type { ForecastHistory, OrderPreview } from "@/api/ai-insights";
+import { shopToday } from "@/pages/ai-insights/hide-utils";
 import { ReplenishmentPage } from "@/pages/ai-insights/replenishment/replenishment-page";
 
 const api = vi.hoisted(() => ({
-  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), createDraftOrders: vi.fn(), previewDraftOrders: vi.fn(),
-  replenishmentSuppliers: vi.fn(), setReplenishmentStatus: vi.fn(),
+  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
+  replenishmentSuppliers: vi.fn(), hide: vi.fn(), unhide: vi.fn(),
 }));
-const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>() }));
-vi.mock("@/api/ai-insights", () => ({ aiInsightsApi: api }));
+const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>(), navigate: vi.fn() }));
+vi.mock("@/api/ai-insights", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/ai-insights")>()), aiInsightsApi: api }));
 vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, open, title }: { children: ReactNode; open: boolean; title: string }) => open ? <div aria-label={title} role="dialog">{children}</div> : null }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code: string) => env.permissions.has(code) }) }));
 vi.mock("react-router-dom", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useNavigate: () => env.navigate,
   useSearchParams: () => [new URLSearchParams(env.search)],
 }));
 
@@ -26,34 +28,111 @@ const details = {
 };
 const item = {
   id: "suggestion", variantId: "variant", productName: "Áo thử", sku: "TEST-A", category: null, urgency: "HIGH", status: "PENDING",
-  suggestedQty: 24, amount: 480, unitCost: 20, confidence: "MEDIUM", orderByDate: "2026-12-01", stockoutDate: "2026-12-02", snoozeUntil: null,
+  suggestedQty: 24, amount: 480, unitCost: 20, confidence: "MEDIUM", orderByDate: "2026-12-01",   stockoutDate: "2026-12-02", hiddenUntil: null, hideId: null,
   supplierId: "supplier", supplierName: "Nhà cung cấp thử", poId: null, poCode: null, poStatus: null, details,
 };
 const other = { ...item, id: "other", variantId: "other", productName: "Quần thử", sku: "TEST-B", urgency: "LOW", suggestedQty: 6 };
 const list = (items: unknown[] = [item], extra: Record<string, unknown> = {}) => ({
   forecastReady: true, forecastAsOf: "2026-11-29", warnings: [], items,
-  summary: { pendingCount: items.length, pendingAmount: 480, byUrgency: { HIGH: 1, LOW: 1 }, noSupplierCount: 0 }, ...extra,
+  summary: { pendingCount: items.length, pendingAmount: 480, byUrgency: { HIGH: 1, LOW: 1 },   noSupplierCount: 0, hiddenCount: 0 }, ...extra,
 });
-const preview = (overrides: Partial<DraftPreview> = {}): DraftPreview => ({
-  orderDate: "2026-11-30", total: 480, canCreate: true, issues: [],
+  const dayFromToday = (days: number) => new Date(Date.parse(`${shopToday()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const preview = (overrides: Partial<OrderPreview> = {}): OrderPreview => ({
+    orderDate: "2026-11-30", total: 480, canCreate: true, issues: [], needsConfirmation: false,
   groups: [{ supplierId: "supplier", supplierName: "Nhà cung cấp thử", expectedDeliveryDate: "2026-12-05", total: 480,
     lines: [{ id: "suggestion", variantId: "variant", sku: "TEST-A", productName: "Áo thử", qty: 24, unitPrice: 20, amount: 480, leadTimeDays: 5 }] }],
   ...overrides,
 });
 
 beforeEach(() => {
+  window.localStorage.clear();
+  env.navigate.mockReset();
+  api.hide.mockReset().mockResolvedValue({});
+  api.unhide.mockReset().mockResolvedValue({});
   env.search = "";
-  env.permissions = new Set(["analytics.read", "ai_insights.manage", "inventory.receive"]);
+  env.permissions = new Set(["analytics.read", "ai_insights.manage", "inventory.receive", "inventory.read", "finance.read"]);
   api.replenishment.mockResolvedValue(list());
   api.forecast.mockResolvedValue({ asOf: "2026-11-29", stale: false, status: "INSUFFICIENT_DATA", forecast: {}, history: [] });
   api.forecastHistory.mockResolvedValue({ items: [] });
-  api.previewDraftOrders.mockResolvedValue(preview());
-  api.createDraftOrders.mockResolvedValue({ orders: [{ id: "draft", poCode: "AI-TEST", supplierId: "supplier", lines: 1 }] });
+  api.previewOrders.mockResolvedValue(preview());
+  api.createOrders.mockResolvedValue({ orders: [{ id: "order-1", poCode: "AI-TEST", supplierId: "supplier", lines: 1 }] });
   api.replenishmentSuppliers.mockResolvedValue({ items: [] });
-  api.setReplenishmentStatus.mockResolvedValue({});
 });
 
 const select = async (label = "Chọn Áo thử TEST-A") => fireEvent.click(await screen.findByLabelText(label));
+
+const supplyView = (overrides: Record<string, unknown> = {}) => ({
+  state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
+  stockAvailable: 10, sellableStock: 8, onOrder: 0, hasOverdueOrder: false, incoming: [], dailyRate: 3, daysOfCover: 3, stockoutDate: "2026-12-06",
+  stockoutInDays: 3, restockInDays: 8, restockSource: "LEAD_TIME", gapDays: 5, suggestion: null, ...overrides,
+});
+const partlyOrdered = {
+  ...item, suggestedQty: 14, amount: 280,
+  details: { ...details, onOrder: 10, incoming: [{ poId: "po-1", poCode: "PO-1", qty: 10, arrivalDate: "2026-12-05", overdue: false }] },
+  supply: supplyView({
+    state: "ORDER_PARTIAL", onOrder: 10, incoming: [{ poId: "po-1", poCode: "PO-1", qty: 10, arrivalDate: "2026-12-05", overdue: false }],
+    suggestion: { qty: 14, amount: 280, unitCost: 20, urgency: "HIGH", confidence: "MEDIUM", orderByDate: "2026-12-01", stockoutDate: "2026-12-06", supplierId: "supplier", supplierName: "Nhà cung cấp thử", leadTimeDays: 5, minOrderQty: 6, orderMultiple: 1 },
+  }),
+};
+const covered = {
+  ...other, status: "ORDERED", suggestedQty: 0, amount: 0,
+  supply: supplyView({ state: "COVERED", coveredBy: "ORDER", severity: null, onOrder: 40, incoming: [{ poId: "po-2", poCode: "PO-2", qty: 40, arrivalDate: "2026-12-04", overdue: false }] }),
+};
+
+it("shows a partly ordered product with its orders on the way, and starts the order from what is still missing", async () => {
+  api.replenishment.mockResolvedValue(list([partlyOrdered]));
+  render(<ReplenishmentPage />);
+  const card = within((await screen.findByText("Áo thử")).closest("article")!);
+  expect(card.getByText("Đã đặt, còn thiếu")).toBeInTheDocument();
+  expect(card.getByText(/Đã đặt 10 sản phẩm nhưng chưa đủ; nên nhập thêm 14\./)).toBeInTheDocument();
+  expect(card.getByText("PO-1: 10 sản phẩm, dự kiến về 05/12/2026")).toBeInTheDocument();
+  expect(card.getByText(/Tồn kho và đơn đang về cập nhật lúc \d{2}:\d{2} · Dự báo bán tính đến hết 02\/12\/2026/)).toBeInTheDocument();
+  expect(card.getByText("Nên nhập thêm")).toBeInTheDocument();
+  expect(card.getByText("14 sản phẩm")).toBeInTheDocument();
+  await select();
+  expect(screen.getByLabelText("Số lượng nhập Áo thử TEST-A")).toHaveValue(14);
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
+  await waitFor(() => expect(api.previewOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 14 }]));
+});
+
+it("puts a covered product in its own collapsed list: nothing to select and it is not counted as waiting", async () => {
+  api.replenishment.mockResolvedValue(list([item, covered], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 0, coveredCount: 1 } }));
+  render(<ReplenishmentPage />);
+  const summary = await screen.findByText(/Đã có đơn hoặc tồn đủ hàng \(1\)/);
+  const group = within(summary.closest("details")!);
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  expect(group.getByText("Quần thử")).toBeInTheDocument();
+  expect(group.getByText(/Hàng đang về \(40 sản phẩm\) đã đủ cho thời gian tới/)).toBeInTheDocument();
+  expect(group.queryByLabelText("Chọn Quần thử TEST-B")).not.toBeInTheDocument();
+  expect(screen.getByText(/1 đã đủ hàng/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Chọn Áo thử TEST-A")).toBeInTheDocument();
+});
+
+it("shows an order that arrives too late with nothing more to order, so it cannot be selected", async () => {
+  const late = { ...item, suggestedQty: 0, amount: 0, supply: supplyView({
+    state: "ORDER_LATE", onOrder: 40, gapDays: 4, incoming: [{ poId: "po-3", poCode: "PO-3", qty: 40, arrivalDate: "2026-12-12", overdue: true }],
+  }) };
+  api.replenishment.mockResolvedValue(list([late]));
+  render(<ReplenishmentPage />);
+  const card = within((await screen.findByText("Áo thử")).closest("article")!);
+  expect(card.getByText("Đơn nhập về trễ")).toBeInTheDocument();
+  expect(card.getByText(/có thể thiếu hàng khoảng 4 ngày/)).toBeInTheDocument();
+  expect(card.getByText("PO-3: 40 sản phẩm, dự kiến về 12/12/2026 (đã quá ngày giao)")).toBeInTheDocument();
+  expect(card.getByText("Chưa cần nhập thêm")).toBeInTheDocument();
+  expect(card.queryByLabelText("Chọn Áo thử TEST-A")).not.toBeInTheDocument();
+});
+
+it("explains in the evidence that the numbers are live and lists each order on the way", async () => {
+  api.replenishment.mockResolvedValue(list([partlyOrdered]));
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  expect(await dialog.findByText("Số lượng đề xuất: 14 sản phẩm")).toBeInTheDocument();
+  expect(dialog.getByText(/\(đã trừ hàng đang về\)/)).toBeInTheDocument();
+  expect(dialog.getByText("PO-1: 10 sản phẩm, dự kiến về 05/12/2026")).toBeInTheDocument();
+  expect(dialog.getByText(/Tồn có thể bán hiện tại/)).toBeInTheDocument();
+  expect(dialog.queryByText(/lúc phân tích/)).not.toBeInTheDocument();
+});
 
 it("shows the situation, the suggested quantity and the supplier on each card", async () => {
   render(<ReplenishmentPage />);
@@ -65,43 +144,68 @@ it("shows the situation, the suggested quantity and the supplier on each card", 
   expect(screen.getByText(/Tạm tính nếu nhập tất cả/)).toBeInTheDocument();
 });
 
-it("reviews the order before creating drafts with the edited quantity", async () => {
+it("reviews the order, then creates it with the edited quantity and opens the purchase list on the new order", async () => {
   render(<ReplenishmentPage />);
   await select();
   fireEvent.change(screen.getByLabelText("Số lượng nhập Áo thử TEST-A"), { target: { value: "30" } });
   expect(screen.getByRole("complementary", { name: "Giỏ nhập hàng" })).toHaveTextContent("Đã chọn 1 mặt hàng · 1 nhà cung cấp");
-  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Xem lại đơn nhập hàng" }));
-  expect(api.previewDraftOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30 }]);
+  expect(api.previewOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30 }]);
   expect(await dialog.findByText("Nhà cung cấp thử")).toBeInTheDocument();
   expect(dialog.getByText(/Dự kiến giao 05\/12\/2026/)).toBeInTheDocument();
-  expect(api.createDraftOrders).not.toHaveBeenCalled();
-  fireEvent.click(dialog.getByRole("button", { name: "Tạo đơn nháp" }));
-  await waitFor(() => expect(api.createDraftOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30 }]));
-  expect(await screen.findByText(/Đã tạo 1 đơn nháp/)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Mở đơn nhập hàng AI-TEST" })).toHaveAttribute("href", "/purchases/draft");
+  expect(api.createOrders).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "Tạo đơn đặt mua" }));
+  await waitFor(() => expect(api.createOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30 }], false));
+  await waitFor(() => expect(env.navigate).toHaveBeenCalledWith("/purchases?created=order-1"));
+});
+
+it("keeps the owner on the page and shows the order codes when the purchase list is not available to them", async () => {
+  env.permissions = new Set(["analytics.read", "ai_insights.manage", "inventory.receive"]);
+  render(<ReplenishmentPage />);
+  await select();
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Xem lại đơn nhập hàng" }));
+  fireEvent.click(await dialog.findByRole("button", { name: "Tạo đơn đặt mua" }));
+  expect(await screen.findByText(/Đã tạo 1 đơn đặt mua: AI-TEST/)).toBeInTheDocument();
+  expect(env.navigate).not.toHaveBeenCalled();
   expect(screen.queryByRole("complementary", { name: "Giỏ nhập hàng" })).not.toBeInTheDocument();
 });
 
-it("blocks creation when the server found a problem and keeps the choices when it fails", async () => {
-  api.previewDraftOrders.mockResolvedValue(preview({ canCreate: false, issues: [{ id: "suggestion", sku: "TEST-A", level: "error", message: "TEST-A: nhà cung cấp yêu cầu đặt tối thiểu 50 sản phẩm.", status: 400 }] }));
+it("asks for confirmation when stock and orders already cover a product, then creates with the confirmation", async () => {
+  api.previewOrders.mockResolvedValue(preview({
+    needsConfirmation: true,
+    issues: [{ id: "suggestion", sku: "TEST-A", level: "warning", code: "ALREADY_COVERED", message: "TEST-A: tồn kho và hàng đang về (24 sản phẩm) đã đủ cho nhu cầu hiện tại. Đặt thêm có thể gây dư hàng.", status: 409 }],
+  }));
   render(<ReplenishmentPage />);
   await select();
-  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Xem lại đơn nhập hàng" }));
+  expect(await dialog.findByText(/đã đủ cho nhu cầu hiện tại/)).toBeInTheDocument();
+  expect(dialog.queryByRole("button", { name: "Tạo đơn đặt mua" })).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "Vẫn tạo đơn" }));
+  await waitFor(() => expect(api.createOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 24 }], true));
+});
+
+it("blocks creation when the server found a problem and keeps the choices when it fails", async () => {
+  api.previewOrders.mockResolvedValue(preview({ canCreate: false, issues: [{ id: "suggestion", sku: "TEST-A", level: "error", message: "TEST-A: nhà cung cấp yêu cầu đặt tối thiểu 50 sản phẩm.", status: 400 }] }));
+  render(<ReplenishmentPage />);
+  await select();
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Xem lại đơn nhập hàng" }));
   expect(await dialog.findByText(/nhà cung cấp yêu cầu đặt tối thiểu 50/)).toBeInTheDocument();
-  expect(dialog.getByRole("button", { name: "Tạo đơn nháp" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "Tạo đơn đặt mua" })).toBeDisabled();
 
-  api.previewDraftOrders.mockResolvedValue(preview({ issues: [{ id: "suggestion", sku: "TEST-A", level: "warning", message: "TEST-A: giá nhập đang bằng 0; hãy kiểm tra trước khi đặt hàng.", status: 400 }] }));
-  api.createDraftOrders.mockRejectedValueOnce(new Error("Không tạo được đơn"));
+  api.previewOrders.mockResolvedValue(preview({ issues: [{ id: "suggestion", sku: "TEST-A", level: "warning", message: "TEST-A: giá nhập đang bằng 0; hãy kiểm tra trước khi đặt hàng.", status: 400 }] }));
+  api.createOrders.mockRejectedValueOnce(new Error("Không tạo được đơn"));
   fireEvent.click(dialog.getByRole("button", { name: "Quay lại chỉnh" }));
-  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
   const again = within(await screen.findByRole("dialog", { name: "Xem lại đơn nhập hàng" }));
   expect(await again.findByText(/giá nhập đang bằng 0/)).toBeInTheDocument();
-  fireEvent.click(again.getByRole("button", { name: "Tạo đơn nháp" }));
+  fireEvent.click(again.getByRole("button", { name: "Tạo đơn đặt mua" }));
   expect(await again.findByText("Không tạo được đơn")).toBeInTheDocument();
   expect(screen.getByLabelText("Chọn Áo thử TEST-A")).toBeChecked();
-  expect(screen.queryByText(/Đã tạo 1 đơn nháp/)).not.toBeInTheDocument();
+  expect(env.navigate).not.toHaveBeenCalled();
 });
 
 it("warns about a stale forecast and prevents selection during an outage", async () => {
@@ -110,7 +214,7 @@ it("warns about a stale forecast and prevents selection during an outage", async
   expect(await screen.findByText(/Dự báo chưa cập nhật hoặc dịch vụ dự báo không khả dụng/)).toBeInTheDocument();
   expect(screen.getByLabelText("Chọn Áo thử TEST-A")).toBeDisabled();
   expect(screen.getByLabelText("Chọn tất cả mặt hàng đang hiển thị")).toBeDisabled();
-  expect(api.createDraftOrders).not.toHaveBeenCalled();
+  expect(api.createOrders).not.toHaveBeenCalled();
 });
 
 it("keeps selections and edited quantities when searching or filtering", async () => {
@@ -127,8 +231,8 @@ it("keeps selections and edited quantities when searching or filtering", async (
   expect(screen.getByLabelText("Số lượng nhập Áo thử TEST-A")).toHaveValue(12);
   expect(screen.queryByLabelText("Chọn Quần thử TEST-B")).not.toBeInTheDocument();
   expect(api.replenishment).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" }));
-  await waitFor(() => expect(api.previewDraftOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 12 }, { id: "other", qty: 6 }]));
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
+  await waitFor(() => expect(api.previewOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 12 }, { id: "other", qty: 6 }]));
 });
 
 it("groups cards by supplier on request", async () => {
@@ -151,11 +255,11 @@ it("lets the owner order from another supplier within that supplier's terms", as
   fireEvent.click(await screen.findByRole("radio", { name: /Nhà cung cấp hai/ }));
   expect(screen.getByLabelText("Số lượng nhập Áo thử TEST-A")).toHaveValue(25);
   fireEvent.change(screen.getByLabelText("Số lượng nhập Áo thử TEST-A"), { target: { value: "12" } });
-  expect(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Xem lại và tạo đơn" })).toBeDisabled();
   expect(screen.getByText(/số lượng chưa đúng điều kiện đặt hàng/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Số lượng nhập Áo thử TEST-A"), { target: { value: "30" } });
-  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn nháp" }));
-  await waitFor(() => expect(api.previewDraftOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30, supplierId: "s2" }]));
+  fireEvent.click(screen.getByRole("button", { name: "Xem lại và tạo đơn" }));
+  await waitFor(() => expect(api.previewOrders).toHaveBeenCalledWith([{ id: "suggestion", qty: 30, supplierId: "s2" }]));
 });
 
 it("does not offer selection for suggestions without a supplier and links to set one up", async () => {
@@ -166,31 +270,53 @@ it("does not offer selection for suggestions without a supplier and links to set
   expect(screen.getAllByRole("link", { name: /Thêm nhà cung cấp|Thêm sản phẩm vào danh sách/ })[0]).toHaveAttribute("href", "/purchases/suppliers");
 });
 
-it("does not present an old suggestion as the quantity or cost of a draft order", async () => {
-  api.replenishment.mockResolvedValue(list([{ ...item, status: "ORDERED", poId: "draft", poCode: "PO-1", poStatus: "DRAFT" }], { summary: { pendingCount: 0, pendingAmount: 0, byUrgency: {}, noSupplierCount: 0 } }));
+it("shows an ordered suggestion as already ordered, never as the quantity or cost to order again", async () => {
+  api.replenishment.mockResolvedValue(list([{ ...item, status: "ORDERED", poId: "po-1", poCode: "PO-1", poStatus: "ORDERED" }], { summary: { pendingCount: 0, pendingAmount: 0, byUrgency: {}, noSupplierCount: 0, hiddenCount: 0 } }));
   render(<ReplenishmentPage />);
-  expect(await screen.findByText("Chưa có gợi ý nhập hàng")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Đã tạo đơn nháp" }));
   const card = within((await screen.findByText("Áo thử")).closest("article")!);
-  expect(card.getByText(/Đơn nháp chưa xác nhận, chưa phải hàng đang về/)).toBeInTheDocument();
+  expect(card.getByText("Đã tạo đơn")).toBeInTheDocument();
+  expect(card.getByRole("link", { name: "PO-1" })).toHaveAttribute("href", "/purchases/po-1");
   expect(card.queryByText("24 sản phẩm")).not.toBeInTheDocument();
   expect(card.queryByLabelText("Chọn Áo thử TEST-A")).not.toBeInTheDocument();
+  expect(card.queryByRole("button", { name: /Ẩn cảnh báo/ })).not.toBeInTheDocument();
   fireEvent.click(card.getByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
   expect(dialog.getByText(/không nhất thiết phản ánh số lượng hoặc chi phí hiện tại/)).toBeInTheDocument();
   expect(dialog.queryByText("Số lượng đề xuất: 24 sản phẩm")).not.toBeInTheDocument();
 });
 
-it("loads dismissed suggestions only when that tab is opened", async () => {
-  api.replenishment.mockImplementation(async (status?: string) => status === "DISMISSED"
-    ? list([{ ...item, status: "DISMISSED", snoozeUntil: "2026-12-07" }]) : list());
+it("still labels an old draft order as not yet incoming", async () => {
+  api.replenishment.mockResolvedValue(list([{ ...item, status: "ORDERED", poId: "draft", poCode: "PO-1", poStatus: "DRAFT" }]));
   render(<ReplenishmentPage />);
-  await screen.findByText("Áo thử");
-  expect(api.replenishment).not.toHaveBeenCalledWith("DISMISSED");
-  fireEvent.click(screen.getByRole("button", { name: "Đã ẩn" }));
-  expect(await screen.findByText(/Gợi ý đang được ẩn đến 07\/12\/2026/)).toBeInTheDocument();
-  expect(api.replenishment).toHaveBeenCalledWith("DISMISSED");
-  expect(screen.getByRole("button", { name: /Cao.*Cần chú ý sớm/ })).toBeInTheDocument();
+  expect(await screen.findByText(/Đơn nháp cũ chưa xác nhận, chưa phải hàng đang về/)).toBeInTheDocument();
+});
+
+it("hides a suggestion for a chosen number of days and shows it dimmed with its return date", async () => {
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ẩn cảnh báo Áo thử" }));
+  fireEvent.click(screen.getByRole("button", { name: "14 ngày" }));
+  await waitFor(() => expect(api.hide).toHaveBeenCalledWith({ variantId: "variant", group: "out_of_stock", days: 14 }));
+  await waitFor(() => expect(api.replenishment).toHaveBeenCalledTimes(2));
+
+  api.replenishment.mockResolvedValue(list([{ ...item, hiddenUntil: dayFromToday(10), hideId: "hide-1", stockoutDate: dayFromToday(3) }], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 1 } }));
+  cleanup();
+  render(<ReplenishmentPage />);
+  const card = (await screen.findByText("Áo thử")).closest("article")!;
+  expect(card).toHaveClass("is-hidden");
+  expect(within(card).getByText(/Hiện lại ngày \d{2}\/\d{2} \(còn 10 ngày\)/)).toBeInTheDocument();
+  expect(within(card).getByText(/Dự kiến hết hàng ngày \d{2}\/\d{2}, trước ngày cảnh báo hiện lại/)).toBeInTheDocument();
+  expect(screen.getByText(/1 đã ẩn, không tính/)).toBeInTheDocument();
+  fireEvent.click(within(card).getByRole("button", { name: "Bỏ ẩn Áo thử" }));
+  await waitFor(() => expect(api.unhide).toHaveBeenCalledWith("hide-1"));
+});
+
+it("lets the owner leave hidden suggestions out of the list and remembers the choice", async () => {
+  api.replenishment.mockResolvedValue(list([item], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 2 } }));
+  render(<ReplenishmentPage />);
+  expect(api.replenishment).toHaveBeenCalledWith({ includeHidden: true });
+  fireEvent.click(await screen.findByLabelText(/Hiện gợi ý đã ẩn \(2\)/));
+  await waitFor(() => expect(api.replenishment).toHaveBeenLastCalledWith({ includeHidden: false }));
+  expect(window.localStorage.getItem("ai-alerts:show-hidden")).toBe("false");
 });
 
 it("keeps actionable data warnings but hides model details and avoids false zero totals on error", async () => {
@@ -242,7 +368,6 @@ it("explains the quantity in three steps with the calculation, the incoming orde
   expect(await dialog.findByText(/lệch trung bình 20% so với số thực bán/)).toBeInTheDocument();
   expect(await dialog.findByRole("img", { name: /28 ngày gần nhất bán 84 sản phẩm, dự báo 7 ngày tới khoảng 21 sản phẩm/ }, { timeout: 5000 })).toBeInTheDocument();
   expect(dialog.getByText(/Dữ liệu bán gần đây hỗ trợ dự báo ở mức vừa phải/)).toBeInTheDocument();
-  expect(dialog.getByText(/Đơn nháp chưa phải đơn đặt hàng đã xác nhận/)).toBeInTheDocument();
   expect(dialog.queryByText(/INTERNAL_MODEL|internal-version|giả lập|WAPE/)).not.toBeInTheDocument();
 });
 
@@ -256,11 +381,13 @@ it("still explains a suggestion when there is no forecast history", async () => 
   expect(api.forecastHistory).toHaveBeenCalledWith("variant");
 });
 
-it("snoozes a suggestion from its evidence", async () => {
+it("hides a suggestion from its evidence dialog", async () => {
   render(<ReplenishmentPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Nhắc lại sau 7 ngày" }));
-  await waitFor(() => expect(api.setReplenishmentStatus).toHaveBeenCalledWith("suggestion", { status: "DISMISSED", snoozeDays: 7 }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  fireEvent.click(await dialog.findByRole("button", { name: "Ẩn cảnh báo Áo thử" }));
+  fireEvent.click(dialog.getByRole("button", { name: "7 ngày" }));
+  await waitFor(() => expect(api.hide).toHaveBeenCalledWith({ variantId: "variant", group: "out_of_stock", days: 7 }));
 });
 
 it("opens the evidence of a product linked from the daily to-do list, or says there is none", async () => {

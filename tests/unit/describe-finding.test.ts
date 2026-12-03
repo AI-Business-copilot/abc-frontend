@@ -34,7 +34,7 @@ describe("describeFinding", () => {
 
   it("handles products that are already out of stock", () => {
     const view = describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 0, stockoutInDays: 0, restockInDays: 4 } }));
-    expect(view.title).toBe("Đã hết hàng khi phân tích");
+    expect(view.title).toBe("Đã hết hàng");
     expect(view.summary).toContain("Tồn có thể bán đã hết.");
     expect(view.summary).not.toContain("Có thể hết hàng");
     expect(view.facts[1].value).toBe("Trong ngày");

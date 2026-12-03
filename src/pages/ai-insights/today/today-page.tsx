@@ -10,9 +10,12 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { PaginationSize } from "@/pages/business-data/shared";
 import { ErrorBox, money, useAction, useLoad } from "@/pages/purchases/shared";
 import { DataStatusBar, dataStatus } from "../data-status-bar";
+import { isHidden, readShowHidden, shopToday, writeShowHidden } from "../hide-utils";
+import { isCovered } from "../supply/supply-text";
+import { ExpiredLotsPanel } from "./expired-lots-panel";
 import { FindingCard } from "./finding-card";
 import { GroupCards, summarySentence } from "./group-cards";
-import { BUCKET_LABELS, GROUP_INFO, GROUP_ORDER, SEVERITY_LABELS, SEVERITY_ORDER } from "./labels";
+import { BUCKET_LABELS, GROUP_INFO, GROUP_OF_TYPE, GROUP_ORDER, SEVERITY_LABELS, SEVERITY_ORDER } from "./labels";
 import { ProductDetail } from "./product-detail";
 import { SettingsDialog } from "./settings-dialog";
 import "@/pages/purchases/purchases.css";
@@ -20,12 +23,6 @@ import "@/pages/business-data/business-data.css";
 import "../ai-insights.css";
 import "./today.css";
 
-const STATUS_TABS: Array<{ value: string; label: string }> = [
-  { value: "", label: "Đang mở" },
-  { value: "OPEN", label: "Chưa xem" },
-  { value: "ACKNOWLEDGED", label: "Đang xử lý" },
-  { value: "DISMISSED", label: "Đang nhắc lại sau" },
-];
 const PRIORITY_COUNT = 5;
 
 const isGroup = (value: string | null): value is InsightGroup => GROUP_ORDER.some((group) => group === value);
@@ -37,7 +34,6 @@ function TodayWorkspace() {
   const action = useAction();
   const [group, setGroup] = useState<InsightGroup | "">(() => { const value = params.get("group"); return isGroup(value) ? value : ""; });
   const [severity, setSeverity] = useState<InsightSeverity | "">("");
-  const [status, setStatus] = useState("");
   const [searchInput, setSearchInput] = useState(() => params.get("q") ?? "");
   const [search, setSearch] = useState(() => params.get("q") ?? "");
   const [page, setPage] = useState(1);
@@ -45,16 +41,19 @@ function TodayWorkspace() {
   const [detail, setDetail] = useState<Insight | null>(null);
   const [settings, setSettings] = useState<InsightSettings | null>(null);
   const [notice, setNotice] = useState("");
+  const [showHidden, setShowHidden] = useState(readShowHidden);
 
   const summary = useLoad(() => aiInsightsApi.summary(), []);
-  const list = useLoad(() => aiInsightsApi.list({ group, severity, status, search, page, pageSize }), [group, severity, status, search, page, pageSize]);
+  const list = useLoad(() => aiInsightsApi.list({ group, severity, search, includeHidden: showHidden, page, pageSize }), [group, severity, search, showHidden, page, pageSize]);
   const refresh = () => { summary.reload(); list.reload(); };
-  const filtered = group !== "" || severity !== "" || status !== "" || search !== "";
+  const filtered = group !== "" || severity !== "" || search !== "";
   const totalPages = Math.max(1, Math.ceil((list.data?.total ?? 0) / pageSize));
   const state = dataStatus(summary.data, summary.loading);
   const hasRun = summary.data?.latestRun != null;
+  const hidden = summary.data?.hidden;
 
   const select = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(1); };
+  const toggleHidden = (value: boolean) => { writeShowHidden(value); setShowHidden(value); setPage(1); };
 
   const runAnalysis = () => action.run(async () => {
     setNotice("");
@@ -63,9 +62,15 @@ function TodayWorkspace() {
     refresh();
   });
 
-  const updateStatus = (item: Insight, next: "ACKNOWLEDGED" | "DISMISSED" | "OPEN", snoozeDays?: number) => action.run(async () => {
-    const updated = await aiInsightsApi.update(item.id, { status: next, snoozeDays });
-    setDetail((current) => (current?.id === updated.id ? updated : current));
+  // Hiding only changes how an alert is shown: it keeps updating and moves to the end of the list.
+  const hide = (item: Insight, days: number) => action.run(async () => {
+    await aiInsightsApi.hide({ variantId: item.variantId, group: GROUP_OF_TYPE[item.type], lotItemId: item.lotItemId, days });
+    setDetail(null);
+    refresh();
+  });
+  const unhide = (item: Insight) => action.run(async () => {
+    if (item.hideId) await aiInsightsApi.unhide(item.hideId);
+    setDetail(null);
     refresh();
   });
 
@@ -78,11 +83,17 @@ function TodayWorkspace() {
   });
 
   const items = list.data?.items ?? [];
-  const showPriority = !filtered && page === 1 && items.length > 0;
-  const priorityItems = showPriority ? items.slice(0, PRIORITY_COUNT) : [];
-  const restItems = showPriority ? items.slice(PRIORITY_COUNT) : items;
+  const today = shopToday();
+  // Stock-risk alerts that stock or orders on the way now cover are not an open problem; they wait in their own list.
+  const coveredItems = items.filter(isCovered);
+  const openItems = items.filter((item) => !isCovered(item));
+  // The priority list holds only alerts that are not hidden; hidden ones follow at the end.
+  const visibleItems = openItems.filter((item) => !isHidden(item.hiddenUntil, today));
+  const showPriority = !filtered && page === 1 && visibleItems.length > 0;
+  const priorityItems = showPriority ? visibleItems.slice(0, PRIORITY_COUNT) : [];
+  const restItems = showPriority ? openItems.filter((item) => !priorityItems.includes(item)) : openItems;
   const capital = summary.data?.capital;
-  const card = (item: Insight) => <FindingCard busy={action.busy} canManage={canManage} item={item} key={item.id} onOpen={setDetail} onStatus={(entry, next, days) => void updateStatus(entry, next, days)} />;
+  const card = (item: Insight) => <FindingCard busy={action.busy} canManage={canManage} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onOpen={setDetail} onUnhide={(entry) => void unhide(entry)} />;
 
   return (
     <main className="bd-page today-page">
@@ -103,16 +114,22 @@ function TodayWorkspace() {
       <section aria-labelledby="today-summary" className="td-summary-block">
         <h2 id="today-summary">{summary.data && hasRun ? summarySentence(summary.data) : "Chưa có kết quả phân tích để tóm tắt."}</h2>
         {summary.data && hasRun && summary.data.totalActive > 0 && <p>Một sản phẩm có thể có nhiều cảnh báo. Bấm một nhóm để xem chi tiết.</p>}
+        {hidden && hidden.count > 0 && (
+          <p className="td-hidden-note">
+            {hidden.count.toLocaleString("vi-VN")} cảnh báo đã ẩn{(hidden.bySeverity.CRITICAL ?? 0) > 0 ? `, trong đó ${hidden.bySeverity.CRITICAL} khẩn cấp` : ""}. Cảnh báo ẩn vẫn được cập nhật và sẽ tự hiện lại sau số ngày bạn chọn.
+          </p>
+        )}
         <GroupCards active={group} onSelect={select(setGroup)} summary={hasRun ? summary.data : undefined} />
       </section>
 
       <section className="td-list">
         <div className="td-toolbar">
-          <div className="ai-chips" role="group" aria-label="Trạng thái xử lý">
-            {STATUS_TABS.map((tab) => (
-              <button aria-pressed={status === tab.value} className={`ai-chip${status === tab.value ? " active" : ""}`} key={tab.value || "all"} onClick={() => select(setStatus)(tab.value)} type="button">{tab.label}</button>
-            ))}
-          </div>
+          {(hidden?.count ?? 0) > 0 || !showHidden ? (
+            <label className="td-show-hidden">
+              <input checked={showHidden} onChange={(event) => toggleHidden(event.target.checked)} type="checkbox" />
+              Hiện cảnh báo đã ẩn{hidden && hidden.count > 0 ? ` (${hidden.count.toLocaleString("vi-VN")})` : ""}
+            </label>
+          ) : <span />}
           <div className="td-toolbar-side">
             <form className="td-search" onSubmit={(event) => { event.preventDefault(); select(setSearch)(searchInput.trim()); }}>
               <Search aria-hidden="true" size={15} />
@@ -128,7 +145,7 @@ function TodayWorkspace() {
         {filtered && (
           <p className="td-filter-note">
             Đang lọc{group ? `: ${GROUP_INFO[group].title}` : ""}{severity ? ` · mức ${SEVERITY_LABELS[severity].toLocaleLowerCase("vi")}` : ""}{search ? ` · “${search}”` : ""}.{" "}
-            <button onClick={() => { setGroup(""); setSeverity(""); setStatus(""); setSearch(""); setSearchInput(""); setPage(1); }} type="button">Xóa bộ lọc</button>
+            <button onClick={() => { setGroup(""); setSeverity(""); setSearch(""); setSearchInput(""); setPage(1); }} type="button">Xóa bộ lọc</button>
           </p>
         )}
 
@@ -142,6 +159,13 @@ function TodayWorkspace() {
           {showPriority && <h2 className="td-section-title">Các cảnh báo khác</h2>}
           <div className="td-cards">{restItems.map(card)}</div>
         </>}
+        {coveredItems.length > 0 && (
+          <details className="td-covered">
+            <summary>Đã có đơn hoặc tồn đủ hàng ({coveredItems.length.toLocaleString("vi-VN")})</summary>
+            <p className="td-section-note">Các sản phẩm này từng có cảnh báo hết hàng nhưng hàng đang về hoặc tồn kho hiện đã đủ. Chúng không tính vào số cảnh báo và sẽ biến mất sau lần phân tích tiếp theo.</p>
+            <div className="td-cards">{coveredItems.map(card)}</div>
+          </details>
+        )}
         {list.data && list.data.total > 0 && <div className="bd-pagination"><Pagination onPageChange={setPage} page={page} total={list.data.total} totalPages={totalPages} /></div>}
 
         {list.data && items.length === 0 && (
@@ -171,7 +195,7 @@ function TodayWorkspace() {
         </details>
       )}
 
-      <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onStatus={(entry, next, days) => void updateStatus(entry, next, days)} />
+      <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
       <SettingsDialog busy={action.busy} error={action.error} onChange={setSettings} onClose={() => setSettings(null)} onSave={() => void saveSettings()} settings={settings} />
     </main>
   );
@@ -181,7 +205,26 @@ export function TodayPage() {
   const { can } = usePermissions();
   return (
     <AppLayout contentClassName="ai-insights-content">
-      {can("analytics.read") ? <TodayWorkspace /> : <main className="bd-page"><div className="bd-notice warning" role="alert">Bạn cần quyền xem phân tích để xem trang này.</div></main>}
+      {can("analytics.read")
+        ? <TodayWorkspace />
+        : can("inventory.lot.read")
+          ? <StaffExpiryView />
+          : <main className="bd-page"><div className="bd-notice warning" role="alert">Bạn cần quyền xem phân tích hoặc xem lô hàng để xem trang này.</div></main>}
     </AppLayout>
+  );
+}
+
+/** What staff see here: only the lots that have expired, so they can deal with them quickly. */
+function StaffExpiryView() {
+  return (
+    <main className="bd-page today-page">
+      <header className="ai-header">
+        <div className="ai-header-main">
+          <h1>Lô hàng hết hạn cần xử lý</h1>
+          <p>Những lô đã hết hạn còn tồn trong kho. Mở lô để kiểm tra, ngừng bán và lập phiếu hủy hàng.</p>
+        </div>
+      </header>
+      <ExpiredLotsPanel />
+    </main>
   );
 }

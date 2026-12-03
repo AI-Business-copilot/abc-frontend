@@ -1,14 +1,7 @@
-import type { InsightGroup, InsightSeverity, InsightStatus, InsightType } from "@/api/ai-insights";
+import type { InsightGroup, InsightSeverity, InsightType } from "@/api/ai-insights";
 
 export const SEVERITY_LABELS: Record<InsightSeverity, string> = { CRITICAL: "Khẩn cấp", HIGH: "Cao", MEDIUM: "Trung bình", LOW: "Thấp" };
 export const SEVERITY_ORDER: InsightSeverity[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-
-export const STATUS_LABELS: Record<InsightStatus, string> = {
-  OPEN: "Chưa xem",
-  ACKNOWLEDGED: "Đang xử lý",
-  DISMISSED: "Đang nhắc lại sau",
-  RESOLVED: "Đã ổn",
-};
 
 export const TYPE_LABELS: Record<InsightType, string> = {
   STOCKOUT_RISK: "Dự kiến hết hàng",
