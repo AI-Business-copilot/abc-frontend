@@ -89,6 +89,7 @@ export function useExpiringLots() {
     totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     loading,
     error,
+    setError,
     changeStatus,
     goToPage: setPage,
     refetch: load,

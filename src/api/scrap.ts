@@ -15,6 +15,7 @@ import type {
   ScrapOrdersResponse,
   ScrapStatistics,
   ScrapStatus,
+  ScrapTask,
 } from "@/types/scrap";
 
 const base = "/inventory";
@@ -176,6 +177,29 @@ export const scrapApi = {
   getLotItemByBarcode(barcode: string) {
     return apiRequest<ScannedLotItem>(
       `${base}/lot-items/barcode/${encodeURIComponent(barcode.trim())}`,
+    );
+  },
+
+  /**
+   * The Owner hands an expired lot to one employee, who then files the scrap order. The photos
+   * have to come from the person in front of the goods, so the Owner gives the work away.
+   * A lot nobody was given stays open to every employee, as before.
+   */
+  assignScrapTask(lotId: string, lotItemId: string, assignedToUserId: string) {
+    return apiRequest<ScrapTask>(
+      `${base}/lots/${lotId}/items/${lotItemId}/scrap-task`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ assignedToUserId }),
+      },
+    );
+  },
+
+  /** The Owner takes the task back, so any employee may file the order again. */
+  unassignScrapTask(lotId: string, lotItemId: string) {
+    return apiRequest<ScrapTask | null>(
+      `${base}/lots/${lotId}/items/${lotItemId}/scrap-task`,
+      { method: "DELETE" },
     );
   },
 };

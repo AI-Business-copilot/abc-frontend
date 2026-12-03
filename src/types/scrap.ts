@@ -103,6 +103,15 @@ export interface ExpiringLot {
    * rejected or cancelled order is settled, so any staff member can file a fresh order.
    */
   scrapOrderBlocksNew?: boolean;
+  /**
+   * The employee the Owner handed this lot over to, or null when nobody was given the lot.
+   * A lot with a task is reserved for that employee: only they file the scrap order.
+   */
+  scrapTask: {
+    assignedToUserId: string;
+    assignedToUserName: string;
+    assignedAt: string | null;
+  } | null;
 }
 
 /** One batch (product_lots row) with only the variant items that matched the filter. */
@@ -251,6 +260,13 @@ export interface ScrapStatistics {
   cancelledCount: number;
   totalLossValue: number;
   bySource: { DAMAGED_STOCK: number; SELLABLE_STOCK: number };
+}
+
+/** The task the Owner put on an expired lot: the employee who files the scrap order. */
+export interface ScrapTask {
+  assignedToUserId: string;
+  assignedToUserName: string;
+  assignedAt: string | null;
 }
 
 /** The cause of the loss as stated in the disposal dossier. */
