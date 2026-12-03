@@ -9,27 +9,75 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { purchasesApi, type Query, type ReceiptDetail } from "@/api/purchases";
 import { usePermissions } from "@/hooks/use-permissions";
 import { ListFilters } from "./orders";
+import { formatDateTimeVi, formatVnd } from "@/lib/format";
 import { Back, date, Empty, ErrorBox, Heading, money, Pager, Status, total, useAction, useLoad, validateMoney } from "./shared";
 
 export function ReceiptList() {
+  const { isOwner, can } = usePermissions();
   const [params] = useSearchParams(); const initialSearch = params.get("search") || "";
   const [query, setQuery] = useState<Query>({ search: initialSearch }); const [page, setPage] = useState(1);
   const result = useLoad(() => purchasesApi.receipts({ ...query, page }), [query, page]);
-  return <><Heading title="Phiếu nhận & thanh toán" description="Công nợ được tính trên hàng thực tế đã nhận."><button onClick={result.reload}>Tải lại</button></Heading><ListFilters kind="receipts" initialSearch={initialSearch} onChange={(value) => { setQuery(value); setPage(1); }} /><ErrorBox error={result.error} />{result.loading ? <Empty>Đang tải phiếu nhận…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr><th>Phiếu nhận / Ngày nhận</th><th>Đơn đặt mua</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th>Chứng từ</th></tr></thead><tbody>{result.data.items.map((receipt) => <tr key={receipt.id}><td><Link to={`/purchases/receipts/${receipt.id}`}>{receipt.receiptCode}</Link><small>{date(receipt.receivedAt)}</small></td><td><Link to={`/purchases/${receipt.poId}`}>{receipt.po?.poCode || "Xem đơn"}</Link></td><td>{receipt.supplier.name}</td><td><Status value={receipt.status} /></td><td>{money(receipt.totalAmount)}</td><td>{money(receipt.paidAmount)}</td><td>{money(receipt.debtAmount)}</td><td><ReceiptVoucherButton receiptId={receipt.id} /></td></tr>)}</tbody></table>{!result.data.items.length && <Empty>Chưa có phiếu nhận phù hợp.</Empty>}</div><Pager data={result.data} page={page} setPage={setPage} /></>}</>;
+  const canReturnVendor = isOwner || can("vendor_returns.create");
+  return <>
+    <div style={{ display: "flex", gap: "20px", borderBottom: "1px solid #eaecf0", marginBottom: "16px" }}>
+      <Link
+        to="/purchases/receipts"
+        style={{ padding: "10px 2px", fontSize: "14px", fontWeight: 600, color: "#0f4c3a", borderBottom: "2px solid #0f4c3a", textDecoration: "none" }}
+      >
+        Phiếu nhập kho
+      </Link>
+      <Link
+        to="/purchases/returns"
+        style={{ padding: "10px 2px", fontSize: "14px", fontWeight: 500, color: "#667085", borderBottom: "2px solid transparent", textDecoration: "none" }}
+      >
+        Xuất trả hàng NCC
+      </Link>
+    </div>
+    <Heading title="Phiếu nhận & thanh toán" description="Công nợ được tính trên hàng thực tế đã nhận."><button onClick={result.reload}>Tải lại</button></Heading>
+    <ListFilters kind="receipts" initialSearch={initialSearch} onChange={(value) => { setQuery(value); setPage(1); }} />
+    <ErrorBox error={result.error} />
+    {result.loading ? <Empty>Đang tải phiếu nhận…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr><th>Phiếu nhận / Ngày nhận</th><th>Đơn đặt mua</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th>Chứng từ / Thao tác</th></tr></thead><tbody>{result.data.items.map((receipt) => <tr key={receipt.id}><td><Link to={`/purchases/receipts/${receipt.id}`}>{receipt.receiptCode}</Link><small>{date(receipt.receivedAt)}</small></td><td><Link to={`/purchases/${receipt.poId}`}>{receipt.po?.poCode || "Xem đơn"}</Link></td><td>{receipt.supplier.name}</td><td><Status value={receipt.status} /></td><td>{money(receipt.totalAmount)}</td><td>{money(receipt.paidAmount)}</td><td>{money(receipt.debtAmount)}</td><td><div className="purchase-actions"><ReceiptVoucherButton receiptId={receipt.id} />{receipt.status === "RECEIVED" && canReturnVendor ? <Link to={`/purchases/returns?supplierId=${encodeURIComponent(receipt.supplier.id)}&receiptId=${encodeURIComponent(receipt.id)}`}>Xuất trả</Link> : <Link to={`/purchases/receipts/${receipt.id}`}>Chi tiết</Link>}</div></td></tr>)}</tbody></table>{!result.data.items.length && <Empty>Chưa có phiếu nhận phù hợp.</Empty>}</div><Pager data={result.data} page={page} setPage={setPage} /></>}
+  </>;
 }
 
 export function ReceiptView() {
   const { id = "" } = useParams(); const result = useLoad(() => Promise.all([purchasesApi.receipt(id), purchasesApi.payments(id)]), [id]);
-  const { can } = usePermissions();
+  const { isOwner, can } = usePermissions();
   const [paying, setPaying] = useState(false);
   if (result.loading) return <Empty>Đang tải phiếu nhận…</Empty>;
   if (!result.data) return <><Back to="/purchases/receipts" children="Danh sách phiếu nhận" /><ErrorBox error={result.error} /><button onClick={result.reload}>Thử lại</button></>;
   const [receipt, history] = result.data;
-  return <><Back to="/purchases/receipts" children="Danh sách phiếu nhận" /><Heading title={receipt.receiptCode} description={`${receipt.supplier.name} · Nhận ngày ${date(receipt.receivedAt)}`}><ReceiptVoucherButton receiptId={receipt.id} /><Status value={receipt.status} /><Link to={`/purchases/${receipt.poId}`}>{receipt.po?.poCode || "Đơn đặt mua"}</Link><button onClick={result.reload}>Tải lại</button></Heading>
-    <div className="purchase-metrics">{[["Tổng tiền hàng", receipt.totalAmount], ["Tổng đã trả", receipt.paidAmount], ["Còn nợ", receipt.debtAmount]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}</div>
+  const canReturnVendor = isOwner || can("vendor_returns.create");
+  const vendorReturns = receipt.vendorReturns || [];
+  const totalVendorReturned = vendorReturns.reduce((s, vr) => s + Number(vr.totalReturnValue || 0), 0);
+  return <><Back to="/purchases/receipts" children="Danh sách phiếu nhận" /><Heading title={receipt.receiptCode} description={`${receipt.supplier.name} · Nhận ngày ${date(receipt.receivedAt)}`}><ReceiptVoucherButton receiptId={receipt.id} /><Status value={receipt.status} /><Link to={`/purchases/${receipt.poId}`}>{receipt.po?.poCode || "Đơn đặt mua"}</Link>{receipt.status === "RECEIVED" && canReturnVendor && <Link to={`/purchases/returns?supplierId=${encodeURIComponent(receipt.supplier.id)}&receiptId=${encodeURIComponent(receipt.id)}`}>Xuất trả NCC</Link>}<button onClick={result.reload}>Tải lại</button></Heading>
+    <div className="purchase-metrics">{[["Tổng tiền hàng", receipt.totalAmount], ["Tổng đã trả", receipt.paidAmount], ["Còn nợ", receipt.debtAmount], ...(totalVendorReturned > 0 ? [["Đã xuất trả NCC", String(totalVendorReturned)]] : [])].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}</div>
     {can("inventory.receive") && receipt.status === "RECEIVED" && <><section className="purchase-panel"><Heading title={Number(receipt.debtAmount) > 0 ? "Còn nợ nhà cung cấp" : "Đã thanh toán đủ"} description={`Còn phải trả: ${money(receipt.debtAmount)}`}>{Number(receipt.debtAmount) > 0 && <button className="purchase-primary" onClick={() => setPaying(true)}>Thanh toán</button>}</Heading></section>{paying && <PaymentDialog receiptId={id} onClose={() => setPaying(false)} onSaved={() => { setPaying(false); result.reload(); }} />}</>}
     <section className="purchase-panel"><h3>Hàng đã nhận</h3><div className="purchase-table"><table><thead><tr><th>SKU / Sản phẩm</th><th>Lô / Hạn sử dụng</th><th>Số lượng</th><th>Giá nhận</th><th>Thành tiền</th></tr></thead><tbody>{receipt.purchaseReceiptItems.map((item) => <tr key={item.id}><td><strong>{item.variant.sku}</strong><small>{item.variant.template.name}</small></td><td>{item.lot?.lotNumber || "Không quản lý lô"}<small>{item.lot ? date(item.lot.expirationDate) : ""}</small></td><td>{item.receivedQty} {item.variant.template.unitOfMeasure}<PurchaseUnitSummary item={item} baseQty={item.receivedQty} baseUnit={item.variant.template.unitOfMeasure} /></td><td>{money(item.actualCost)}</td><td>{money(item.subtotal)}</td></tr>)}</tbody></table></div></section>
     <section className="purchase-panel"><Heading title="Lịch sử thanh toán NCC" description={`Đã ghi khoản chi: ${money(history.recordedPaymentAmount)}`} />{!history.historyComplete && <p className="purchase-hint">Có {money(history.untrackedPaidAmount)} đã trả chưa có khoản chi tương ứng trong lịch sử.</p>}<div className="purchase-table"><table><thead><tr><th>Ngày thanh toán</th><th>Người ghi nhận</th><th>Số tiền chi</th></tr></thead><tbody>{history.items.map((item) => <tr key={item.id}><td>{date(item.createdAt)}</td><td>{item.createdByUser?.fullName || "—"}</td><td>{money(item.amount)}</td></tr>)}</tbody></table>{!history.items.length && <Empty>Chưa có khoản chi NCC.</Empty>}</div></section>
+    {vendorReturns.length > 0 && (
+      <section className="purchase-panel">
+        <Heading title={`Lịch sử xuất trả hàng NCC (${vendorReturns.length})`} description={`Tổng giá trị đã xuất trả: ${formatVnd(totalVendorReturned)}`} />
+        <div className="purchase-table">
+          <table>
+            <thead>
+              <tr><th>Mã phiếu trả</th><th>Thời gian</th><th>Người lập</th><th>Mặt hàng xuất trả</th><th>Giá trị trả</th></tr>
+            </thead>
+            <tbody>
+              {vendorReturns.map((vr) => (
+                <tr key={vr.id}>
+                  <td><strong>{vr.returnCode}</strong></td>
+                  <td>{formatDateTimeVi(vr.createdAt)}</td>
+                  <td>{vr.createdByUser?.fullName || "—"}</td>
+                  <td>{vr.items.map((it) => `${it.productName} (${it.sku}) × ${it.returnQty}${it.lotNumber ? ` · Lô ${it.lotNumber}` : ""}`).join("; ")}</td>
+                  <td><strong style={{ color: "#b42318" }}>{formatVnd(vr.totalReturnValue)}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
     {can("inventory.receive") && can("inventory.adjust") && receipt.status === "RECEIVED" && <CorrectionForm key={`${id}:${receipt.totalAmount}`} receipt={receipt} onSaved={result.reload} />}
     <section className="purchase-panel"><Heading title="Lịch sử kho của phiếu" description="Số dư sau giao dịch là số liệu lịch sử tại thời điểm ghi nhận." /><div className="purchase-table"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Biến động</th><th>Tồn sau giao dịch</th><th>Giá trị</th></tr></thead><tbody>{receipt.inventoryLedger.map((entry) => <tr key={entry.id}><td>{date(entry.createdAt)}</td><td>{entry.transactionType === "PURCHASE_RECEIPT" ? "Nhận mua" : "Sửa phiếu nhận"}</td><td>{entry.quantityChanged > 0 ? "+" : ""}{entry.quantityChanged}</td><td>{entry.balanceAfter}</td><td>{money(entry.totalCostValue)}</td></tr>)}</tbody></table>{!receipt.inventoryLedger.length && <Empty>Chưa có lịch sử kho.</Empty>}</div></section>
   </>;

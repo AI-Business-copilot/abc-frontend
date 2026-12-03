@@ -5,6 +5,7 @@ import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useFilePreviews } from "@/hooks/use-file-previews";
 import {
   ALLOWED_SCRAP_IMAGE_TYPES,
   MAX_SCRAP_IMAGES,
@@ -51,6 +52,7 @@ export function CreateScrapDialog({
   /** The message shown when the scanned code does not belong to this lot. */
   const [scanError, setScanError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const previews = useFilePreviews(files);
 
   // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
   // stays quarantined and any staff member can file a fresh order.
@@ -238,21 +240,27 @@ export function CreateScrapDialog({
           Thêm ảnh
         </Button>
         {files.length > 0 && (
-          <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto text-sm">
+          <ul className="mt-2 flex flex-wrap gap-2">
             {files.map((file, index) => (
               <li
-                className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5"
+                className="relative h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
                 key={`${file.name}-${file.lastModified}-${index}`}
               >
-                <span className="truncate text-slate-700">{file.name}</span>
+                {previews[index] && (
+                  <img
+                    alt={file.name}
+                    className="h-full w-full object-cover"
+                    src={previews[index]}
+                  />
+                )}
                 <button
                   aria-label={`Bỏ ảnh ${file.name}`}
-                  className="shrink-0 text-xs text-rose-600 hover:underline disabled:opacity-50"
+                  className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[11px] font-bold text-white hover:bg-black/80 disabled:opacity-50"
                   disabled={submitting}
                   onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
                   type="button"
                 >
-                  Bỏ
+                  ×
                 </button>
               </li>
             ))}

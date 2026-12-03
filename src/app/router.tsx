@@ -2,6 +2,7 @@ import { Navigate, Outlet, createBrowserRouter, useLocation } from "react-router
 import { lazy, Suspense, type ReactNode } from "react";
 
 import { LoadingScreen } from "@/components/common/loading-screen";
+import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -52,7 +53,8 @@ const SalesResultsPage = lazy(() => import("@/pages/ai-insights/sales/sales-resu
 const AssistantPage = lazy(() => import("@/pages/ai-insights/assistant/qa-page").then((module) => ({ default: module.AssistantPage })));
 const AssistantWidget = lazy(() => import("@/pages/ai-insights/assistant-widget").then((module) => ({ default: module.AssistantWidget })));
 const SimulationPage = lazy(() => import("@/pages/ai-insights/simulation/simulation-page").then((module) => ({ default: module.SimulationPage })));
-const ReturnsPage = lazy(() => import("@/pages/returns/returns-page").then((module) => ({ default: module.ReturnsPage })));
+const CustomerReturnsPage = lazy(() => import("@/pages/returns/customer-returns-page").then((module) => ({ default: module.CustomerReturnsPage })));
+const VendorReturnsPage = lazy(() => import("@/pages/returns/vendor-returns-page").then((module) => ({ default: module.VendorReturnsPage })));
 const AdminBusinessesPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminBusinessesPage })));
 const AdminUsersPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminUsersPage })));
 const AdminAuditPage = lazy(() => import("@/pages/admin/admin-management-page").then((module) => ({ default: module.AdminAuditPage })));
@@ -276,9 +278,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "/purchases/returns",
+        element: <RequireBusiness><AppLayout><Suspense fallback={<LoadingScreen />}><VendorReturnsPage /></Suspense></AppLayout></RequireBusiness>,
+      },
+      {
         path: "/purchases/*",
         element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PurchasesPage /></Suspense></RequireBusiness>,
       },
+      { path: "/sales/returns", element: <RequireBusiness><AppLayout><Suspense fallback={<LoadingScreen />}><CustomerReturnsPage /></Suspense></AppLayout></RequireBusiness> },
       { path: "/sales/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesPage /></Suspense></RequireBusiness> },
       { path: "/promotions", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PromotionsPage /></Suspense></RequireBusiness> },
       { path: "/business-data", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessDataPage /></Suspense></RequireBusiness> },
@@ -292,7 +299,7 @@ export const router = createBrowserRouter([
       { path: "/app/scenarios", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SimulationPage /></Suspense></RequireBusiness> },
       { path: "/app/profit-simulation", element: <LegacyScenarioRedirect /> },
       { path: "/app/inventory-outlook", element: <LegacyTodayRedirect /> },
-      { path: "/returns/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ReturnsPage /></Suspense></RequireBusiness> },
+      { path: "/returns/*", element: <Navigate replace to="/sales/returns" /> },
       { path: "/hr/employees", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><EmployeesPage /></Suspense></RequireBusiness> },
       { path: "/hr/attendance", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AttendancePage /></Suspense></RequireBusiness> },
       { path: "/hr/my-profile", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><MyEmployeeProfilePage /></Suspense></RequireBusiness> },

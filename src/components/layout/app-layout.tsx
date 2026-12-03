@@ -66,7 +66,7 @@ const navigation: NavigationGroup[] = [
       { to: "/sales", label: "POS Bán hàng", icon: ShoppingCart },
       { to: "/app/cash-shifts", label: "Ca trực & Tiền mặt", icon: Wallet, permission: "cash.shift.read" },
       { to: "/app/orders", label: "Đơn hàng & Thanh toán", icon: CreditCard },
-      { to: "/returns", label: "Đổi trả hàng", icon: RotateCcw },
+      { to: "/sales/returns", label: "Đổi trả hàng", icon: RotateCcw, permission: "orders.read" },
       { to: "/promotions", label: "Chương trình khuyến mãi", icon: Tag, permission: "promotions.manage" },
     ],
   },
@@ -76,6 +76,7 @@ const navigation: NavigationGroup[] = [
       { to: "/products", label: "Sản phẩm & Biến thể", icon: Boxes, permission: "products.read" },
       { to: "/inventory", label: "Quản lý kho & FEFO", icon: PackageSearch },
       { to: "/purchases", label: "Mua hàng & Nhập kho NCC", icon: Truck },
+      { to: "/purchases/returns", label: "Xuất trả hàng NCC", icon: RotateCcw, permission: "inventory.read" },
       {
         to: "/business-data",
         label: "Báo cáo kinh doanh",

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import type { ExpiringLotsSummary, LotFocus, LotStatus, ProductLotGroup } from "@/types/scrap";
+import { useRealtimeInvalidate } from "@/hooks/use-realtime";
+import { useAuth } from "@/hooks/use-auth";
+
 
 /** Products shown per page. The server pages over products, so this is the page size. */
 const PAGE_SIZE = 12;
@@ -40,8 +43,8 @@ export function useExpiringLots(focusLotItemId?: string) {
   // The tab and page the focus answer already loaded, so setting them does not load the same page twice.
   const loadedKey = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (options: { silent?: boolean } = {}) => {
+    if (!options.silent) setLoading(true);
     setError(null);
     try {
       const asking = pendingFocus.current;
@@ -71,7 +74,7 @@ export function useExpiringLots(focusLotItemId?: string) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể tải danh sách lô hàng.");
     } finally {
-      setLoading(false);
+      if (!options.silent) setLoading(false);
     }
   }, [status, page]);
 
@@ -82,6 +85,24 @@ export function useExpiringLots(focusLotItemId?: string) {
     if (alreadyLoaded) return;
     void load();
   }, [load, status, page]);
+
+  // Lô hàng bị đổi trạng thái (cách ly, hủy, hết hạn) hoặc có phiếu hủy mới thì danh sách
+  // tự cập nhật, không cần F5. Tải lại kiểu lặng nên không làm nhảy màn hình.
+  const { profile } = useAuth();
+  const businessId = profile?.business?.id;
+
+  useRealtimeInvalidate(
+    businessId
+      ? [
+          { table: "product_lot_items", filter: `business_id=eq.${businessId}` },
+          { table: "scrap_orders", filter: `business_id=eq.${businessId}` },
+        ]
+      : [],
+    () => {
+      void load({ silent: true });
+    },
+    [businessId]
+  );
 
   const changeStatus = useCallback((next: LotStatus | undefined) => {
     setStatus(next);
