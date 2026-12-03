@@ -1,29 +1,40 @@
-import { useState } from "react";
-import { Search, Settings2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Search, Settings2, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
-import { aiInsightsApi, type Insight, type InsightGroup, type InsightSettings, type InsightSeverity } from "@/api/ai-insights";
+import { aiInsightsApi, type Insight, type InsightGroup, type InsightSeverity, type SettingsScreen } from "@/api/ai-insights";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { usePermissions } from "@/hooks/use-permissions";
 import { PaginationSize } from "@/pages/business-data/shared";
-import { ErrorBox, money, useAction, useLoad } from "@/pages/purchases/shared";
+import { ErrorBox, money, useAction } from "@/pages/purchases/shared";
 import { DataStatusBar, dataStatus } from "../data-status-bar";
 import { isHidden, readShowHidden, shopToday, writeShowHidden } from "../hide-utils";
 import { isCovered } from "../supply/supply-text";
+import { useRefreshable } from "../use-refreshable";
 import { ExpiredLotsPanel } from "./expired-lots-panel";
 import { FindingCard } from "./finding-card";
 import { GroupCards, summarySentence } from "./group-cards";
-import { BUCKET_LABELS, GROUP_INFO, GROUP_OF_TYPE, GROUP_ORDER, SEVERITY_LABELS, SEVERITY_ORDER } from "./labels";
+import { filterInsights, withHide, withoutHide } from "./insight-filter";
+import { GROUP_OF_TYPE, GROUP_ORDER, SEVERITY_LABELS, SEVERITY_ORDER } from "./labels";
 import { ProductDetail } from "./product-detail";
-import { SettingsDialog } from "./settings-dialog";
+import { SettingsDialog, type SettingsSaved } from "./settings-dialog";
 import "@/pages/purchases/purchases.css";
 import "@/pages/business-data/business-data.css";
 import "../ai-insights.css";
 import "./today.css";
 
 const PRIORITY_COUNT = 5;
+const SEARCH_DELAY_MS = 300;
+
+// Capital tied up in products that already carry a Tồn dư/Bán chậm alert, as a share of all capital analyzed.
+const CAPITAL_RISK_THRESHOLDS = { attention: 15, concern: 35 };
+function capitalRiskTier(sharePct: number): { label: string; cls: "low" | "medium" | "high" } {
+  if (sharePct > CAPITAL_RISK_THRESHOLDS.concern) return { label: "Đáng lo ngại", cls: "high" };
+  if (sharePct >= CAPITAL_RISK_THRESHOLDS.attention) return { label: "Nên chú ý", cls: "medium" };
+  return { label: "Bình thường", cls: "low" };
+}
 
 const isGroup = (value: string | null): value is InsightGroup => GROUP_ORDER.some((group) => group === value);
 
@@ -39,21 +50,51 @@ function TodayWorkspace() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [detail, setDetail] = useState<Insight | null>(null);
-  const [settings, setSettings] = useState<InsightSettings | null>(null);
+  const [settings, setSettings] = useState<SettingsScreen | null>(null);
   const [notice, setNotice] = useState("");
   const [showHidden, setShowHidden] = useState(readShowHidden);
 
-  const summary = useLoad(() => aiInsightsApi.summary(), []);
-  const list = useLoad(() => aiInsightsApi.list({ group, severity, search, includeHidden: showHidden, page, pageSize }), [group, severity, search, showHidden, page, pageSize]);
-  const refresh = () => { summary.reload(); list.reload(); };
+  const summary = useRefreshable(() => aiInsightsApi.summary(), []);
+  // Every alert is read once and filtered here, so changing a filter or a page never waits for the server. Only when
+  // there are too many alerts for that does the page fall back to asking the server for each filter and page.
+  const everything = useRefreshable(() => aiInsightsApi.listAll(), []);
+  const serverMode = everything.data?.truncated === true;
+  const serverList = useRefreshable(
+    () => aiInsightsApi.list({ group, severity, search, includeHidden: showHidden, page, pageSize }),
+    [group, severity, search, showHidden, page, pageSize],
+    { enabled: serverMode },
+  );
+  // A hide or unhide shows at once on the loaded alerts; the answer that follows replaces them.
+  const [patched, setPatched] = useState<{ source: unknown; items: Insight[] } | null>(null);
+  const loaded = everything.data && !serverMode ? (patched && patched.source === everything.data ? patched.items : everything.data.items) : [];
+  const refresh = () => { summary.reload(); everything.reload(); if (serverMode) serverList.reload(); };
   const filtered = group !== "" || severity !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil((list.data?.total ?? 0) / pageSize));
+  const today = shopToday();
+  const matching = serverMode ? [] : filterInsights(loaded, { group, severity, search, showHidden }, today);
+  const total = serverMode ? serverList.data?.total ?? 0 : matching.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const items = serverMode ? serverList.data?.items ?? [] : matching.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const listReady = serverMode ? serverList.data !== undefined : everything.data !== undefined;
+  const listLoading = everything.loading || (serverMode && serverList.loading);
+  const refreshing = everything.refreshing || serverList.refreshing || summary.refreshing;
+  const listError = everything.error || serverList.error;
   const state = dataStatus(summary.data, summary.loading);
   const hasRun = summary.data?.latestRun != null;
   const hidden = summary.data?.hidden;
 
   const select = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(1); };
   const toggleHidden = (value: boolean) => { writeShowHidden(value); setShowHidden(value); setPage(1); };
+
+  // The search follows the typing after a short pause; Enter searches at once.
+  const startSearch = (text: string) => { setSearch(text); setPage(1); };
+  useEffect(() => {
+    const text = searchInput.trim();
+    if (text === search) return;
+    const timer = setTimeout(() => startSearch(text), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
 
   const runAnalysis = () => action.run(async () => {
     setNotice("");
@@ -64,32 +105,34 @@ function TodayWorkspace() {
 
   // Hiding only changes how an alert is shown: it keeps updating and moves to the end of the list.
   const hide = (item: Insight, days: number) => action.run(async () => {
-    await aiInsightsApi.hide({ variantId: item.variantId, group: GROUP_OF_TYPE[item.type], lotItemId: item.lotItemId, days });
+    const saved = await aiInsightsApi.hide({ variantId: item.variantId, group: GROUP_OF_TYPE[item.type], lotItemId: item.lotItemId, days });
+    if (saved && everything.data && !serverMode) setPatched({ source: everything.data, items: withHide(loaded, saved, today) });
     setDetail(null);
     refresh();
   });
   const unhide = (item: Insight) => action.run(async () => {
-    if (item.hideId) await aiInsightsApi.unhide(item.hideId);
+    if (item.hideId) {
+      await aiInsightsApi.unhide(item.hideId);
+      if (everything.data && !serverMode) setPatched({ source: everything.data, items: withoutHide(loaded, item.hideId, today) });
+    }
     setDetail(null);
     refresh();
   });
 
   const openSettings = () => action.run(async () => setSettings(await aiInsightsApi.settings()));
-  const saveSettings = () => action.run(async () => {
-    if (!settings) return;
-    await aiInsightsApi.saveSettings(settings);
+  const settingsSaved = ({ message }: SettingsSaved) => {
     setSettings(null);
-    setNotice("Đã lưu ngưỡng cảnh báo. Ngưỡng mới được áp dụng ở lần phân tích tiếp theo.");
-  });
+    setNotice(message);
+    // The stock-risk thresholds apply right away, so the lists are read again whether or not an analysis ran.
+    refresh();
+  };
 
-  const items = list.data?.items ?? [];
-  const today = shopToday();
   // Stock-risk alerts that stock or orders on the way now cover are not an open problem; they wait in their own list.
   const coveredItems = items.filter(isCovered);
   const openItems = items.filter((item) => !isCovered(item));
   // The priority list holds only alerts that are not hidden; hidden ones follow at the end.
   const visibleItems = openItems.filter((item) => !isHidden(item.hiddenUntil, today));
-  const showPriority = !filtered && page === 1 && visibleItems.length > 0;
+  const showPriority = !filtered && currentPage === 1 && visibleItems.length > 0;
   const priorityItems = showPriority ? visibleItems.slice(0, PRIORITY_COUNT) : [];
   const restItems = showPriority ? openItems.filter((item) => !priorityItems.includes(item)) : openItems;
   const capital = summary.data?.capital;
@@ -107,8 +150,26 @@ function TodayWorkspace() {
         </div>}
       </header>
 
+      {capital && capital.totalCapital > 0 && (() => {
+        const tier = capitalRiskTier(capital.atRiskSharePct);
+        return (
+          <details className="ai-capital">
+            <summary>Tổng quan vốn tồn kho · {money(capital.totalCapital)}</summary>
+            <p>Số tiền đang nằm trong kho tính theo giá vốn, chỉ gồm sản phẩm đang hoạt động và đã đủ dữ liệu để phân tích.</p>
+            <p className={`ai-capital-risk ${tier.cls}`}>
+              <strong>{tier.label}:</strong> {capital.atRiskSharePct}% ({money(capital.atRiskCapital)}) vốn tồn kho đang nằm ở sản phẩm đang bị cảnh báo Tồn dư & bán chậm.
+            </p>
+            <p>
+              Nhóm giữ nhiều vốn nhất: <strong>{capital.byCategory[0] ? `${capital.byCategory[0].category} (${money(capital.byCategory[0].capital)})` : "—"}</strong>;{" "}
+              sản phẩm: <strong>{capital.topProducts[0] ? `${capital.topProducts[0].name} (${money(capital.topProducts[0].capital)})` : "—"}</strong>.
+            </p>
+          </details>
+        );
+      })()}
+
       <DataStatusBar busy={action.busy} canManage={canManage} loading={summary.loading} onRun={() => void runAnalysis()} summary={summary.data} />
-      <ErrorBox error={action.error || summary.error || list.error} />
+      <ErrorBox error={action.error || summary.error || listError} />
+      {(everything.stale || serverList.stale || summary.stale) && <p className="bd-range-caption" role="status">Chưa cập nhật được, đang hiển thị dữ liệu trước đó.</p>}
       {notice && <div className="bd-notice success" role="status">{notice}</div>}
 
       <section aria-labelledby="today-summary" className="td-summary-block">
@@ -124,16 +185,21 @@ function TodayWorkspace() {
 
       <section className="td-list">
         <div className="td-toolbar">
-          {(hidden?.count ?? 0) > 0 || !showHidden ? (
-            <label className="td-show-hidden">
-              <input checked={showHidden} onChange={(event) => toggleHidden(event.target.checked)} type="checkbox" />
-              Hiện cảnh báo đã ẩn{hidden && hidden.count > 0 ? ` (${hidden.count.toLocaleString("vi-VN")})` : ""}
-            </label>
-          ) : <span />}
+          <div className="td-priority-head">
+            <h2 className="td-section-title">Ưu tiên hôm nay</h2>
+            <p className="td-section-note">Những việc nên xem trước, xếp theo mức độ và giá trị bị ảnh hưởng. Hãy kiểm tra thực tế trước khi làm theo gợi ý.</p>
+          </div>
           <div className="td-toolbar-side">
-            <form className="td-search" onSubmit={(event) => { event.preventDefault(); select(setSearch)(searchInput.trim()); }}>
+            {(hidden?.count ?? 0) > 0 || !showHidden ? (
+              <label className="td-show-hidden">
+                <input checked={showHidden} onChange={(event) => toggleHidden(event.target.checked)} type="checkbox" />
+                Hiện cảnh báo đã ẩn{hidden && hidden.count > 0 ? ` (${hidden.count.toLocaleString("vi-VN")})` : ""}
+              </label>
+            ) : null}
+            <form className="td-search" onSubmit={(event) => { event.preventDefault(); startSearch(searchInput.trim()); }}>
               <Search aria-hidden="true" size={15} />
               <input aria-label="Tìm sản phẩm hoặc mã hàng" maxLength={100} onChange={(event) => setSearchInput(event.target.value)} placeholder="Tìm sản phẩm hoặc mã hàng…" value={searchInput} />
+              {searchInput && <button aria-label="Xóa nội dung tìm kiếm" className="td-search-clear" onClick={() => { setSearchInput(""); startSearch(""); }} type="button"><X aria-hidden="true" size={14} /></button>}
             </form>
             <select aria-label="Mức độ" onChange={(event) => select(setSeverity)(event.target.value as InsightSeverity | "")} value={severity}>
               <option value="">Mọi mức độ</option>
@@ -142,19 +208,10 @@ function TodayWorkspace() {
             <PaginationSize onChange={select(setPageSize)} value={pageSize} />
           </div>
         </div>
-        {filtered && (
-          <p className="td-filter-note">
-            Đang lọc{group ? `: ${GROUP_INFO[group].title}` : ""}{severity ? ` · mức ${SEVERITY_LABELS[severity].toLocaleLowerCase("vi")}` : ""}{search ? ` · “${search}”` : ""}.{" "}
-            <button onClick={() => { setGroup(""); setSeverity(""); setSearch(""); setSearchInput(""); setPage(1); }} type="button">Xóa bộ lọc</button>
-          </p>
-        )}
 
-        {list.loading && <p className="bd-range-caption" role="status">Đang tải cảnh báo…</p>}
-        {priorityItems.length > 0 && <>
-          <h2 className="td-section-title">Ưu tiên hôm nay</h2>
-          <p className="td-section-note">Những việc nên xem trước, xếp theo mức độ và giá trị bị ảnh hưởng. Hãy kiểm tra thực tế trước khi làm theo gợi ý.</p>
-          <div className="td-cards">{priorityItems.map(card)}</div>
-        </>}
+        {listLoading && <p className="bd-range-caption" role="status">Đang tải cảnh báo…</p>}
+        {refreshing && !listLoading && <p className="bd-range-caption" role="status">Đang cập nhật…</p>}
+        {priorityItems.length > 0 && <div className="td-cards">{priorityItems.map(card)}</div>}
         {restItems.length > 0 && <>
           {showPriority && <h2 className="td-section-title">Các cảnh báo khác</h2>}
           <div className="td-cards">{restItems.map(card)}</div>
@@ -166,12 +223,12 @@ function TodayWorkspace() {
             <div className="td-cards">{coveredItems.map(card)}</div>
           </details>
         )}
-        {list.data && list.data.total > 0 && <div className="bd-pagination"><Pagination onPageChange={setPage} page={page} total={list.data.total} totalPages={totalPages} /></div>}
+        {listReady && total > 0 && <div className="bd-pagination"><Pagination onPageChange={setPage} page={currentPage} total={total} totalPages={totalPages} /></div>}
 
-        {list.data && items.length === 0 && (
+        {listReady && items.length === 0 && (
           <div className="bd-empty-state compact">
             {filtered
-              ? <><h3>Không có cảnh báo nào ở bộ lọc này</h3><p>Thử đổi bộ lọc hoặc bấm “Xóa bộ lọc”.</p></>
+              ? <><h3>Không có cảnh báo nào ở bộ lọc này</h3><p>Thử đổi bộ lọc, hoặc bấm lại vào ô nhóm cảnh báo đang chọn để bỏ lọc.</p></>
               : state === "never" || !hasRun
                 ? <><h3>Chưa có dữ liệu phân tích</h3><p>{canManage ? "Bấm “Phân tích lần đầu” ở thanh trạng thái phía trên." : "Hãy nhờ chủ cửa hàng chạy phân tích lần đầu."}</p></>
                 : <><h3>Chưa phát hiện vấn đề nào cần chú ý</h3><p>Không có cảnh báo không có nghĩa là đã kiểm tra được mọi rủi ro; thiếu dữ liệu vẫn có thể làm bỏ sót.</p></>}
@@ -179,24 +236,8 @@ function TodayWorkspace() {
         )}
       </section>
 
-      {capital && capital.totalCapital > 0 && (
-        <details className="ai-capital">
-          <summary>Xem vốn tồn kho của sản phẩm được phân tích · {money(capital.totalCapital)}</summary>
-          <p>Giá trị theo giá vốn và hàng có thể bán tại lần phân tích gần nhất; không bao gồm sản phẩm mới chưa đủ thời gian theo ngưỡng cảnh báo hoặc sản phẩm ngừng hoạt động.</p>
-          <div className="ai-capital-grid">
-            {capital.byDaysOfCover.map((bucket) => (
-              <div className="ai-capital-tile" key={bucket.bucket}>
-                <span>{BUCKET_LABELS[bucket.bucket] ?? bucket.bucket}</span><strong>{money(bucket.capital)}</strong>
-                <em>{bucket.sharePct}% vốn được phân tích</em><i style={{ width: `${Math.min(100, bucket.sharePct)}%` }} />
-              </div>
-            ))}
-          </div>
-          <p>Nhóm giữ nhiều vốn nhất: <strong>{capital.byCategory[0]?.category ?? "—"}</strong>; sản phẩm: <strong>{capital.topProducts[0]?.name ?? "—"}</strong>.</p>
-        </details>
-      )}
-
       <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
-      <SettingsDialog busy={action.busy} error={action.error} onChange={setSettings} onClose={() => setSettings(null)} onSave={() => void saveSettings()} settings={settings} />
+      <SettingsDialog onClose={() => setSettings(null)} onSaved={settingsSaved} screen={settings} />
     </main>
   );
 }

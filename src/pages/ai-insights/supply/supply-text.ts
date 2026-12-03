@@ -1,5 +1,5 @@
 import type { IncomingOrder, SupplyState, SupplyView } from "@/api/ai-insights";
-import { formatDate } from "../today/describe-finding";
+import { formatDate, type FindingAction } from "../today/describe-finding";
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
@@ -22,17 +22,20 @@ export const needsAction = (item: { supply: SupplyView | null; status: string })
 export const isOrderable = (item: { supply: SupplyView | null; status: string; suggestedQty: number }) =>
   needsAction(item) && item.suggestedQty > 0;
 
-/** One sentence on what the orders on the way mean for the product right now. */
-export function supplyHeadline(supply: SupplyView): string {
+/**
+ * One sentence on what the orders on the way mean for the product right now. The compact form is for a card that already
+ * shows the gap in days and the quantity still to order, so it leaves those two out.
+ */
+export function supplyHeadline(supply: SupplyView, compact = false): string {
   const onOrder = fmt(supply.onOrder);
   const more = supply.suggestion ? fmt(supply.suggestion.qty) : null;
   switch (supply.state) {
     case "NEEDS_ORDER":
       return "Chưa có đơn nhập nào đang về.";
     case "ORDER_LATE":
-      return `Đã đặt ${onOrder} sản phẩm nhưng hàng về sau ngày dự kiến hết hàng${supply.gapDays ? `, có thể thiếu hàng khoảng ${fmt(supply.gapDays)} ngày` : ""}. Hãy xác nhận ngày giao với nhà cung cấp.`;
+      return `Đã đặt ${onOrder} sản phẩm nhưng hàng về sau ngày dự kiến hết hàng${!compact && supply.gapDays ? `, có thể thiếu hàng khoảng ${fmt(supply.gapDays)} ngày` : ""}. Hãy xác nhận ngày giao với nhà cung cấp.`;
     case "ORDER_PARTIAL":
-      return `Đã đặt ${onOrder} sản phẩm nhưng chưa đủ${more ? `; nên nhập thêm ${more}` : ""}.`;
+      return `Đã đặt ${onOrder} sản phẩm nhưng chưa đủ${!compact && more ? `; nên nhập thêm ${more}` : ""}.`;
     case "ORDER_TIGHT":
       return `Đã đặt ${onOrder} sản phẩm; hàng về trước ngày hết nhưng còn sát. Hãy theo dõi ngày giao.`;
     case "COVERED":
@@ -51,15 +54,51 @@ export function supplyTodo(state: SupplyState): string {
   }
 }
 
+/** The order to watch: one already past its date first, otherwise the one arriving first. */
+function watchedOrder(supply: SupplyView): IncomingOrder | undefined {
+  return [...supply.incoming].sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.arrivalDate.localeCompare(b.arrivalDate))[0];
+}
+
+/**
+ * The buttons that fit where the product stands, the main one first. Ordering is offered only where there is a quantity
+ * left to order, so the replenishment page always has a suggestion to show; an order that is late or tight is watched first.
+ */
+export function supplyActions(supply: SupplyView, variantId: string): FindingAction[] {
+  const order = watchedOrder(supply);
+  const watch: FindingAction[] = order ? [{ label: `Xem đơn ${order.poCode}`, to: `/purchases/${order.poId}` }] : [];
+  const orderMore: FindingAction[] = supply.suggestion && supply.suggestion.qty > 0
+    ? [{ label: supply.onOrder > 0 ? "Nhập thêm" : "Nhập hàng", to: `/app/replenishment?variant=${variantId}` }]
+    : [];
+  switch (supply.state) {
+    case "NEEDS_ORDER":
+    case "ORDER_PARTIAL": return orderMore.length ? orderMore : watch;
+    case "ORDER_LATE":
+    case "ORDER_TIGHT": return [...watch, ...orderMore];
+    case "COVERED": return watch;
+  }
+}
+
+/** Why there is no order button on a product that still needs stock. */
+export function noSuggestionNote(supply: SupplyView): string | null {
+  return (supply.state === "NEEDS_ORDER" || supply.state === "ORDER_PARTIAL") && !(supply.suggestion && supply.suggestion.qty > 0)
+    ? "Chưa đủ dữ liệu dự báo để gợi ý số lượng nhập."
+    : null;
+}
+
 export function incomingLine(order: IncomingOrder): string {
   return `${order.poCode}: ${fmt(order.qty)} sản phẩm, dự kiến về ${formatDate(order.arrivalDate)}${order.overdue ? " (đã quá ngày giao)" : ""}`;
 }
 
+/** The clock time (shop time zone) the stock and the orders were read, or null when the stamp cannot be read. */
+export function evaluatedTime(supply: SupplyView): string | null {
+  const read = new Date(supply.evaluatedAt);
+  return Number.isNaN(read.getTime()) ? null
+    : new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(read);
+}
+
 /** When the stock and orders were read, and how far the sales forecast goes, so the owner knows which part is live. */
 export function supplyStamp(supply: SupplyView): string {
-  const read = new Date(supply.evaluatedAt);
-  const time = Number.isNaN(read.getTime()) ? null
-    : new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(read);
+  const time = evaluatedTime(supply);
   const forecast = supply.forecastAsOf ? `Dự báo bán tính đến hết ${formatDate(supply.forecastAsOf)}` : null;
   return [time ? `Tồn kho và đơn đang về cập nhật lúc ${time}` : null, forecast].filter(Boolean).join(" · ");
 }

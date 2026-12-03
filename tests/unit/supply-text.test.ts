@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SupplyView } from "@/api/ai-insights";
-import { incomingLine, isCovered, isOrderable, needsAction, supplyHeadline, supplyStamp, supplyTodo } from "@/pages/ai-insights/supply/supply-text";
+import { incomingLine, isCovered, isOrderable, needsAction, noSuggestionNote, supplyActions, supplyHeadline, supplyStamp, supplyTodo } from "@/pages/ai-insights/supply/supply-text";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
   state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
@@ -24,6 +24,41 @@ describe("supplyHeadline", () => {
     expect(supplyTodo("NEEDS_ORDER")).toMatch(/nhập thêm/);
     expect(supplyTodo("ORDER_LATE")).toMatch(/Giục nhà cung cấp/);
     expect(supplyTodo("COVERED")).toMatch(/Chưa cần nhập thêm/);
+  });
+});
+
+describe("supplyActions", () => {
+  const late = { poId: "po-late", poCode: "PO-L", qty: 5, arrivalDate: "2026-12-01", overdue: true };
+  const soon = { poId: "po-soon", poCode: "PO-S", qty: 5, arrivalDate: "2026-12-05", overdue: false };
+  const labels = (value: ReturnType<typeof supplyActions>) => value.map((action) => action.label);
+
+  it("offers to order when nothing is on the way or the order is not enough", () => {
+    expect(supplyActions(supply({ suggestion }), "v1")).toEqual([{ label: "Nhập hàng", to: "/app/replenishment?variant=v1" }]);
+    expect(labels(supplyActions(supply({ state: "ORDER_PARTIAL", onOrder: 5, incoming: [soon], suggestion }), "v1"))).toEqual(["Nhập thêm"]);
+  });
+
+  it("watches the order first when it is late or tight, offering more only if a quantity is left", () => {
+    expect(supplyActions(supply({ state: "ORDER_TIGHT", onOrder: 5, incoming: [soon] }), "v1")).toEqual([{ label: "Xem đơn PO-S", to: "/purchases/po-soon" }]);
+    expect(labels(supplyActions(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [soon, late], suggestion }), "v1"))).toEqual(["Xem đơn PO-L", "Nhập thêm"]);
+  });
+
+  it("never offers to order a quantity that is not there, and only shows the order once it covers the product", () => {
+    expect(supplyActions(supply(), "v1")).toEqual([]);
+    expect(labels(supplyActions(supply({ state: "ORDER_PARTIAL", onOrder: 5, incoming: [soon] }), "v1"))).toEqual(["Xem đơn PO-S"]);
+    expect(labels(supplyActions(supply({ state: "COVERED", coveredBy: "ORDER", onOrder: 5, incoming: [soon], suggestion }), "v1"))).toEqual(["Xem đơn PO-S"]);
+    expect(supplyActions(supply({ state: "COVERED", coveredBy: "STOCK" }), "v1")).toEqual([]);
+  });
+
+  it("says why there is no order button only where one would be expected", () => {
+    expect(noSuggestionNote(supply())).toBe("Chưa đủ dữ liệu dự báo để gợi ý số lượng nhập.");
+    expect(noSuggestionNote(supply({ suggestion }))).toBeNull();
+    expect(noSuggestionNote(supply({ state: "COVERED" }))).toBeNull();
+    expect(noSuggestionNote(supply({ state: "ORDER_LATE" }))).toBeNull();
+  });
+
+  it("leaves out the gap and the missing quantity on a card that shows them elsewhere", () => {
+    expect(supplyHeadline(supply({ state: "ORDER_LATE", onOrder: 40, gapDays: 4 }), true)).not.toContain("thiếu hàng");
+    expect(supplyHeadline(supply({ state: "ORDER_PARTIAL", onOrder: 10, suggestion }), true)).toBe("Đã đặt 10 sản phẩm nhưng chưa đủ.");
   });
 });
 

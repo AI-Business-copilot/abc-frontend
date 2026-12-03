@@ -52,10 +52,14 @@
 .td-list { display: grid; gap: 0.6rem; min-width: 0; }
 .td-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .td-toolbar .ai-chips { margin: 0; }
-.td-toolbar-side { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.td-priority-head { display: grid; gap: 0.15rem; min-width: 0; flex: 1 1 18rem; }
+.td-priority-head .td-section-title, .td-priority-head .td-section-note { margin: 0; }
+.td-toolbar-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; margin-left: auto; }
 .td-toolbar-side select { border: 1px solid #cbd5e1; border-radius: 0.5rem; background: #fff; padding: 0.35rem 0.5rem; font-size: 0.8rem; }
 .td-search { display: flex; align-items: center; gap: 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; background: #fff; padding: 0 0.6rem; color: #64748b; }
 .td-search input { min-width: 12rem; border: 0; background: transparent; padding: 0.4rem 0; font-size: 0.8rem; outline: none; }
+.td-search-clear { display: inline-flex; align-items: center; border: 0; background: none; padding: 0.15rem; color: #64748b; cursor: pointer; }
+.td-search-clear:hover { color: #0f172a; }
 .td-filter-note { margin: 0; color: #475569; font-size: 0.8rem; }
 .td-filter-note button { border: 0; background: none; padding: 0; color: #0f4c3a; font-weight: 650; text-decoration: underline; cursor: pointer; }
 .td-section-title { margin: 0.4rem 0 0; color: #0f172a; font-size: 1.02rem; font-weight: 750; }
@@ -87,11 +91,36 @@
 .td-value span { color: #475569; }
 .td-value small { display: block; color: #64748b; font-size: 0.72rem; }
 .td-todo { margin: 0; color: #1e3a8a; font-size: 0.82rem; line-height: 1.5; }
+.td-no-suggestion { margin: 0; color: #64748b; font-size: 0.78rem; }
+.td-detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.td-basis { margin: 0; padding-left: 1.1rem; color: #334155; font-size: 0.84rem; line-height: 1.6; }
+
+/* Evidence of a stock-risk alert: three things it rests on, then the folded explanations */
+.td-evidence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+.td-evidence-card { display: grid; align-content: start; gap: 0.4rem; min-width: 0; border: 1px solid #e2e8f0; border-radius: 0.7rem; background: #f8fafc; padding: 0.7rem 0.85rem; }
+.td-evidence-card header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.5rem; }
+.td-evidence-card h5 { margin: 0; color: #475569; font-size: 0.78rem; font-weight: 700; }
+.td-evidence-card > strong { color: #0f172a; font-size: 0.98rem; line-height: 1.35; overflow-wrap: anywhere; }
+.td-evidence-card ul { margin: 0; padding-left: 1rem; color: #475569; font-size: 0.78rem; line-height: 1.5; }
+.td-badge { border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+.td-badge.good { background: #dcfce7; color: #166534; }
+.td-badge.limited { background: #fef3c7; color: #92400e; }
+.td-badge.missing { background: #e2e8f0; color: #334155; }
+.td-confidence { margin: 0.4rem 0 0; color: #334155; font-size: 0.82rem; }
+.td-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.5rem; }
+.td-steps article { display: grid; align-content: start; gap: 0.25rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #f8fafc; padding: 0.55rem 0.7rem; font-size: 0.8rem; }
+.td-steps h5 { margin: 0; color: #475569; font-size: 0.76rem; font-weight: 700; }
+.td-steps p { margin: 0; color: #475569; line-height: 1.45; }
+.td-formula { margin: 0.5rem 0 0; color: #334155; font-size: 0.8rem; }
+.td-formula code { border-radius: 0.3rem; background: #f1f5f9; padding: 0.1rem 0.35rem; }
+@media (max-width: 760px) {
+  .td-evidence, .td-steps { grid-template-columns: minmax(0, 1fr); }
+}
 .td-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.1rem; }
 
 /* Compare bars */
 .td-compare { display: grid; gap: 0.3rem; border-radius: 0.6rem; background: #f8fafc; padding: 0.5rem 0.65rem; }
-.td-compare-row { display: grid; grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) 5rem; align-items: center; gap: 0.5rem; font-size: 0.74rem; color: #475569; }
+.td-compare-row { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 5rem; align-items: center; gap: 0.5rem; font-size: 0.74rem; color: #475569; }
 .td-compare-row strong { color: #0f172a; text-align: right; font-size: 0.76rem; }
 .td-track { height: 0.55rem; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .td-track i { display: block; height: 100%; border-radius: 999px; }

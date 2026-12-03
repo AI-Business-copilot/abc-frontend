@@ -12,7 +12,7 @@ export interface ReplenishmentExplanation {
   complete: boolean;
 }
 
-const LEAD_SOURCES: Record<string, string> = {
+export const LEAD_SOURCES: Record<string, string> = {
   SUPPLIER: "theo nhà cung cấp",
   HISTORY: "theo các lần nhập trước",
   VARIANT: "theo thông tin sản phẩm",

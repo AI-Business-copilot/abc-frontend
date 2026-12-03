@@ -6,9 +6,11 @@ import { aiInsightsApi, type ReplenishmentItem, type ReplenishmentSupplierOption
 import { AppLayout } from "@/components/layout/app-layout";
 import { usePermissions } from "@/hooks/use-permissions";
 import { displayDate } from "@/pages/business-data/shared";
-import { ErrorBox, money, useAction, useLoad } from "@/pages/purchases/shared";
-import { readShowHidden, writeShowHidden } from "../hide-utils";
+import { ErrorBox, money, useAction } from "@/pages/purchases/shared";
+import { readShowHidden, writeShowHidden, isHidden, shopToday } from "../hide-utils";
+import { useRefreshable } from "../use-refreshable";
 import { SEVERITY_LABELS } from "../today/labels";
+import { formatDate } from "../today/describe-finding";
 import { isCovered, isOrderable, needsAction } from "../supply/supply-text";
 import { CartBar } from "./cart-bar";
 import { cartLines, type CartEntry } from "./cart";
@@ -34,9 +36,10 @@ function Workspace() {
   const canOpenPurchases = can("inventory.read") && can("finance.read");
   const action = useAction();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [showHidden, setShowHidden] = useState(readShowHidden);
-  const list = useLoad(() => aiInsightsApi.replenishment({ includeHidden: showHidden }), [showHidden]);
+  // Hidden suggestions are always read and only left out of the view here, so the switch never waits for the server.
+  const list = useRefreshable(() => aiInsightsApi.replenishment({ includeHidden: true }), []);
   const [picked, setPicked] = useState<Record<string, CartEntry>>({});
   const [search, setSearch] = useState("");
   const [urgency, setUrgency] = useState<Urgency | "">("");
@@ -44,16 +47,33 @@ function Workspace() {
   const [detail, setDetail] = useState<ReplenishmentItem | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [notice, setNotice] = useState<string[]>([]);
-  const [linkedMissing, setLinkedMissing] = useState(false);
+  const [coveredOpen, setCoveredOpen] = useState(false);
 
-  const items = list.data?.items ?? [];
+  // Links from "Cảnh báo & ưu tiên" arrive with ?variant=<id>: that product's suggestion is marked and scrolled to.
+  const linkedVariant = params.get("variant");
+  const [linked, setLinked] = useState<string | null>(linkedVariant);
+  useEffect(() => { setLinked(linkedVariant); }, [linkedVariant]);
+  const linkedItem = linked ? list.data?.items.find((entry) => entry.variantId === linked) ?? null : null;
+  const linkedId = linkedItem?.id ?? null;
+  const clearLinked = () => {
+    if (linked === null) return;
+    setLinked(null);
+    if (params.has("variant")) {
+      const next = new URLSearchParams(params);
+      next.delete("variant");
+      setParams(next, { replace: true });
+    }
+  };
+
+  // The marked suggestion always stays in the list, even when it is hidden or the filters would leave it out.
+  const items = (list.data?.items ?? []).filter((item) => showHidden || item.hiddenUntil === null || item.id === linkedId);
   const summary = list.data?.summary;
   const forecastReady = list.data?.forecastReady ?? false;
   const pending = useMemo(() => items.filter(isOrderable), [items]);
   const needle = search.trim().toLocaleLowerCase("vi");
-  const visibleItems = items.filter((item) =>
+  const visibleItems = items.filter((item) => item.id === linkedId || (
     (!urgency || (needsAction(item) && item.urgency === urgency)) &&
-    (!needle || item.productName.toLocaleLowerCase("vi").includes(needle) || item.sku.toLocaleLowerCase("vi").includes(needle)));
+    (!needle || item.productName.toLocaleLowerCase("vi").includes(needle) || item.sku.toLocaleLowerCase("vi").includes(needle))));
   const visibleOrderable = visibleItems.filter((item) => isOrderable(item) && item.supplierId);
   // Products that stock or the orders on the way already cover wait in their own list; nothing is left to order.
   const activeVisible = visibleItems.filter((item) => !isCovered(item));
@@ -99,16 +119,18 @@ function Workspace() {
 
   const openDetail = (item: ReplenishmentItem) => { setDetail(item); };
 
-  // Links from "Cảnh báo & ưu tiên" arrive with ?variant=<id>: open that product's evidence straight away.
-  const linkedVariant = params.get("variant");
-  const linkedHandled = useRef<string | null>(null);
+  // The marked suggestion is brought to the middle of the screen once; a refresh of the list does not pull the page back.
+  // A covered one waits in the collapsed list, so that list is opened first.
+  const linkedCovered = linkedItem ? isCovered(linkedItem) : false;
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => { if (linkedCovered) setCoveredOpen(true); }, [linkedCovered, linkedId]);
   useEffect(() => {
-    if (!linkedVariant || linkedHandled.current === linkedVariant || !list.data) return;
-    linkedHandled.current = linkedVariant;
-    const match = list.data.items.find((entry) => entry.variantId === linkedVariant);
-    if (match) setDetail(match);
-    else setLinkedMissing(true);
-  }, [linkedVariant, list.data]);
+    if (!linkedId || scrolledTo.current === linkedId || (linkedCovered && !coveredOpen)) return;
+    const row = document.getElementById(`rp-row-${linkedId}`);
+    if (!row) return;
+    scrolledTo.current = linkedId;
+    row.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [linkedId, linkedCovered, coveredOpen, list.data]);
 
   const createOrders = (confirmed: boolean) => action.run(async () => {
     setNotice([]);
@@ -127,6 +149,7 @@ function Workspace() {
   // Hiding only changes how a suggestion is shown: it keeps updating and moves to the end of the list.
   const hide = (item: ReplenishmentItem, days: number) => action.run(async () => {
     await aiInsightsApi.hide({ variantId: item.variantId, group: "out_of_stock", days });
+    if (item.variantId === linked) clearLinked();
     setPicked((current) => { const next = { ...current }; delete next[item.id]; return next; });
     setDetail(null);
     list.reload();
@@ -138,7 +161,7 @@ function Workspace() {
   });
 
   const card = (item: ReplenishmentItem) => (
-    <ItemCard busy={action.busy} canManage={canManage} canOrder={canOrder} entry={picked[item.id]} forecastReady={forecastReady} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onOpen={openDetail} onQty={setQty} onSupplier={setSupplier} onToggle={toggle} onUnhide={(entry) => void unhide(entry)} />
+    <ItemCard busy={action.busy} canManage={canManage} canOrder={canOrder} entry={picked[item.id]} forecastReady={forecastReady} item={item} key={item.id} linked={item.id === linkedId} onHide={(entry, days) => void hide(entry, days)} onOpen={openDetail} onQty={setQty} onSupplier={setSupplier} onToggle={toggle} onUnhide={(entry) => void unhide(entry)} />
   );
 
   return (
@@ -152,7 +175,11 @@ function Workspace() {
       </header>
 
       {!reviewing && <ErrorBox error={action.error || list.error} />}
-      {linkedMissing && <div className="bd-notice warning" role="status">Mặt hàng bạn chọn hiện chưa có gợi ý nhập. Có thể hệ thống chưa dự báo được hoặc hàng chưa cần nhập thêm.</div>}
+      {linked && list.data && !linkedItem && (
+        <div className="bd-notice warning" role="status">
+          Chưa có gợi ý nhập cho mặt hàng bạn chọn. Có thể hàng chưa cần nhập thêm hoặc hệ thống chưa dự báo được. <Link to="/app/today">Về Cảnh báo &amp; ưu tiên</Link>
+        </div>
+      )}
       {list.data && !forecastReady && (
         <div className="bd-notice warning" role="status">
           Dự báo chưa cập nhật hoặc dịch vụ dự báo không khả dụng. Các gợi ý bên dưới có thể đã cũ; hãy phân tích lại trước khi tạo đơn.
@@ -176,6 +203,7 @@ function Workspace() {
       {pending.some((item) => item.unitCost === 0) && <div className="bd-notice warning" role="status">Có sản phẩm có giá nhập bằng 0. Hãy kiểm tra giá trước khi quyết định; chi phí dự kiến có thể chưa đầy đủ.</div>}
 
       {list.loading && <div className="bd-notice" role="status">Đang tải gợi ý nhập hàng…</div>}
+      {list.refreshing && <p className="bd-range-caption" role="status">Đang cập nhật…</p>}
       {summary && <section className="ai-workspace">
         <div className="ai-priority-intro">
           <div><h2>Những mặt hàng cần cân nhắc</h2><p>{list.data?.forecastAsOf ? `Dự báo bán tính đến hết ${displayDate(list.data.forecastAsOf)}. ` : ""}{items.some((item) => item.supply) ? "Tồn kho và đơn đang về được đọc trực tiếp khi bạn mở trang, nên số lượng cần nhập đã trừ hàng bạn vừa đặt." : "Tồn kho là số liệu tại lần phân tích, không phải tồn hiện tại."}</p></div>
@@ -185,13 +213,25 @@ function Workspace() {
           <div className="ai-kpi"><span>Gợi ý đang chờ</span><strong>{summary.pendingCount} mã hàng</strong><small>Còn cần nhập thêm{hiddenCount > 0 ? ` · ${hiddenCount} đã ẩn, không tính` : ""}{(summary.coveredCount ?? 0) > 0 ? ` · ${summary.coveredCount} đã đủ hàng` : ""}</small></div>
           <div className="ai-kpi"><span>Tạm tính nếu nhập tất cả</span><strong>{money(summary.pendingAmount)}</strong><small>Theo giá nhà cung cấp hoặc giá vốn nếu chưa có; chưa gồm phí khác</small></div>
           {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as Urgency[]).map((key) => (
-            <button aria-pressed={urgency === key} className={`ai-sev-card ${key.toLowerCase()}${urgency === key ? " active" : ""}`} key={key} onClick={() => setUrgency(urgency === key ? "" : key)} type="button">
+            <button aria-pressed={urgency === key} className={`ai-sev-card ${key.toLowerCase()}${urgency === key ? " active" : ""}`} key={key} onClick={() => { setUrgency(urgency === key ? "" : key); clearLinked(); }} type="button">
               <span>{SEVERITY_LABELS[key]}</span><strong>{summary.byUrgency[key] ?? 0}</strong><small>{URGENCY_HINTS[key]}</small>
             </button>
           ))}
         </div>
 
         <div className="ai-list-panel rp-panel">
+          {linkedItem && (
+            <div className="rp-linked-note" role="status">
+              <p>
+                Đã đánh dấu <strong>{linkedItem.productName}</strong> từ cảnh báo bạn vừa xem.{" "}
+                {isHidden(linkedItem.hiddenUntil, shopToday()) && linkedItem.hiddenUntil ? `Gợi ý này đang ẩn đến ${formatDate(linkedItem.hiddenUntil)}; hệ thống vẫn cập nhật nó. ` : ""}
+                {linkedCovered ? "Mặt hàng này đã đủ hàng nên không còn số lượng cần nhập thêm."
+                  : canOrder && isOrderable(linkedItem) ? "Chọn mặt hàng, chỉnh số lượng rồi tạo đơn nếu bạn muốn nhập."
+                    : "Bạn có thể xem căn cứ của gợi ý này."}
+              </p>
+              <button onClick={clearLinked} type="button">Bỏ đánh dấu</button>
+            </div>
+          )}
           <div className="td-toolbar">
             {hiddenCount > 0 || !showHidden ? (
               <label className="td-show-hidden">
@@ -200,9 +240,9 @@ function Workspace() {
               </label>
             ) : <span />}
             <div className="td-toolbar-side">
-              <label className="td-search"><Search aria-hidden="true" size={15} /><input aria-label="Tìm sản phẩm hoặc mã hàng" onChange={(event) => setSearch(event.target.value)} placeholder="Tìm sản phẩm hoặc mã hàng…" value={search} /></label>
+              <label className="td-search"><Search aria-hidden="true" size={15} /><input aria-label="Tìm sản phẩm hoặc mã hàng" onChange={(event) => { setSearch(event.target.value); clearLinked(); }} placeholder="Tìm sản phẩm hoặc mã hàng…" value={search} /></label>
               <label className="rp-toggle"><input checked={bySupplier} onChange={(event) => setBySupplier(event.target.checked)} type="checkbox" /> Nhóm theo nhà cung cấp</label>
-              {urgency && <button className="ai-chip" onClick={() => setUrgency("")} type="button">Xem tất cả mức ưu tiên</button>}
+              {urgency && <button className="ai-chip" onClick={() => { setUrgency(""); clearLinked(); }} type="button">Xem tất cả mức ưu tiên</button>}
             </div>
           </div>
           {canOrder && visibleOrderable.length > 0 && (
@@ -221,7 +261,7 @@ function Workspace() {
               </div>
             ))}
             {coveredVisible.length > 0 && (
-              <details className="td-covered">
+              <details className="td-covered" onToggle={(event) => setCoveredOpen(event.currentTarget.open)} open={coveredOpen}>
                 <summary>Đã có đơn hoặc tồn đủ hàng ({coveredVisible.length.toLocaleString("vi-VN")})</summary>
                 <p className="td-section-note">Hàng đang về hoặc tồn kho hiện đã đủ cho các mặt hàng này, nên không còn số lượng cần nhập thêm.</p>
                 <div className="rp-list">{coveredVisible.map(card)}</div>

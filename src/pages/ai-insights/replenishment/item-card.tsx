@@ -38,8 +38,9 @@ function SupplierChooser({ item, current, onPick }: { item: ReplenishmentItem; c
   );
 }
 
-export function ItemCard({ item, entry, canOrder, canManage, forecastReady, busy, onToggle, onQty, onSupplier, onOpen, onHide, onUnhide }: {
-  item: ReplenishmentItem; entry: CartEntry | undefined; canOrder: boolean; canManage: boolean; forecastReady: boolean; busy: boolean;
+export function ItemCard({ item, entry, linked = false, canOrder, canManage, forecastReady, busy, onToggle, onQty, onSupplier, onOpen, onHide, onUnhide }: {
+  item: ReplenishmentItem; entry: CartEntry | undefined; /** The product the owner came from on the alerts page. */ linked?: boolean;
+  canOrder: boolean; canManage: boolean; forecastReady: boolean; busy: boolean;
   onToggle: (item: ReplenishmentItem) => void; onQty: (item: ReplenishmentItem, qty: number) => void;
   onSupplier: (item: ReplenishmentItem, option: ReplenishmentSupplierOption | undefined, qty: number) => void;
   onOpen: (item: ReplenishmentItem) => void;
@@ -65,7 +66,7 @@ export function ItemCard({ item, entry, canOrder, canManage, forecastReady, busy
   const legacyDraft = item.status === "ORDERED" && item.poStatus === "DRAFT";
 
   return (
-    <article className={`rp-card${pending ? ` sev-${item.urgency.toLowerCase()}` : ""}${selected ? " selected" : ""}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}`}>
+    <article aria-current={linked ? "true" : undefined} className={`rp-card${pending ? ` sev-${item.urgency.toLowerCase()}` : ""}${selected ? " selected" : ""}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}${linked ? " is-linked" : ""}`} id={`rp-row-${item.id}`}>
       {canOrder && orderable && (
         <div className="rp-check">
           <input
@@ -81,6 +82,7 @@ export function ItemCard({ item, entry, canOrder, canManage, forecastReady, busy
         <header className="rp-head">
           <div className="rp-product"><strong>{item.productName}</strong><small>{item.sku}{item.category ? ` · ${item.category}` : ""}</small></div>
           <div className="td-card-badges">
+            {linked && <span className="td-chip linked">Từ cảnh báo</span>}
             {pending ? <SeverityBadge severity={item.urgency} /> : <span className="td-chip status-acknowledged">{covered ? "Đã đủ hàng" : "Đã tạo đơn"}</span>}
           </div>
         </header>

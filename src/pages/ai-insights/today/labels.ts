@@ -107,10 +107,3 @@ export const METRIC_LABELS: Record<string, string> = {
   lostUnits: "Số lượng có thể bỏ lỡ",
 };
 
-export const BUCKET_LABELS: Record<string, string> = {
-  "0-30": "Đủ bán 0–30 ngày",
-  "31-60": "31–60 ngày",
-  "61-90": "61–90 ngày",
-  ">90": "Trên 90 ngày",
-  "no-sales": "Chưa có tốc độ bán",
-};
