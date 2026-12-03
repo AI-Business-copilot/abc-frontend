@@ -227,7 +227,7 @@
 
 .hr-panel-note {
   margin: 0 0 18px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--hr-muted);
 }
@@ -257,9 +257,9 @@
 }
 
 .hr-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--hr-subtle);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .hr-check {
@@ -645,7 +645,7 @@
 .hr-cell-sub {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--hr-subtle);
 }
 
@@ -811,8 +811,8 @@
 
 .hr-list-item-main p {
   margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--hr-muted);
 }
 

@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { Alert } from "@/components/ui/alert";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -148,6 +149,7 @@ export function SalaryTemplatesPage() {
   const { can } = usePermissions();
   const canManage = can("payroll.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
   const templates = useLoad(() => listSalaryTemplates(), []);
   const payrollSetting = useLoad(() => getPayrollSetting(), []);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -311,13 +313,18 @@ export function SalaryTemplatesPage() {
   };
 
   const remove = (template: SalaryTemplate) => {
-    if (!window.confirm(`Xóa mẫu lương "${template.name}"? Mẫu đang được nhân viên sử dụng sẽ không xóa được.`)) {
-      return;
-    }
-    void action.run(async () => {
-      await deleteSalaryTemplate(template.id);
-      toast.success("Đã xóa mẫu lương.");
-      templates.reload();
+    void confirm({
+      title: "Xóa mẫu lương",
+      message: `Bạn có chắc muốn xóa mẫu lương "${template.name}"? Mẫu đang được nhân viên sử dụng sẽ không xóa được.`,
+      confirmLabel: "Xóa mẫu lương",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteSalaryTemplate(template.id);
+        toast.success("Đã xóa mẫu lương.");
+        templates.reload();
+      });
     });
   };
 

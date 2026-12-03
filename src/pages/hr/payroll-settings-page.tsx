@@ -36,6 +36,10 @@ export function PayrollSettingsPage() {
 
   const save = () => {
     if (!form) return;
+    if (!Number.isInteger(form.startDayOfMonth) || form.startDayOfMonth < 1 || form.startDayOfMonth > 28) {
+      toast.error("Ngày bắt đầu kỳ phải là số nguyên từ 1 đến 28.");
+      return;
+    }
     if (form.periodType === "CUSTOM" && (!form.fromDate || !form.toDate)) {
       toast.error("Vui lòng chọn đầy đủ từ ngày và đến ngày cho kỳ tùy chỉnh.");
       return;
@@ -44,8 +48,13 @@ export function PayrollSettingsPage() {
       toast.error("Đến ngày phải sau từ ngày.");
       return;
     }
+    if (!form.applyToAll && form.employeeIds.length === 0) {
+      toast.error("Chọn ít nhất một nhân viên được hưởng ngày lễ tính lương.");
+      return;
+    }
     void action.run(async () => {
-      await savePayrollSetting(form);
+      const response = await savePayrollSetting(form);
+      setForm(response.setting);
       toast.success("Đã lưu thiết lập kỳ lương.");
       setting.reload();
     });
@@ -62,7 +71,7 @@ export function PayrollSettingsPage() {
             <span className="hr-eyebrow">Tiền lương · Thiết lập</span>
             <h1>Thiết lập kỳ lương</h1>
             <p className="hr-subtitle">
-              Xác định ngày bắt đầu kỳ, chế độ hoa hồng, các ngày lễ vẫn tính công và phạm vi nhân viên áp dụng.
+              Xác định ngày bắt đầu kỳ, chế độ hoa hồng, các ngày lễ vẫn tính công và nhân viên được hưởng ngày lễ.
             </p>
           </div>
           <div className="hr-head-actions">
@@ -201,9 +210,9 @@ export function PayrollSettingsPage() {
               </section>
 
               <section className="hr-panel">
-                <h2 className="hr-panel-title">Phạm vi áp dụng</h2>
+                <h2 className="hr-panel-title">Phạm vi hưởng ngày lễ tính lương</h2>
                 <p className="hr-panel-note">
-                  Thiết lập lương được áp dụng cho tất cả nhân viên hoặc chỉ một số nhân viên được chọn.
+                  Kỳ lương áp dụng chung cho doanh nghiệp. Phạm vi dưới đây chỉ quyết định ai được hưởng các ngày lễ đã chọn.
                 </p>
                 <div className="hr-form-grid">
                   <label className="hr-check hr-field-full">
@@ -217,12 +226,12 @@ export function PayrollSettingsPage() {
                       }
                       type="checkbox"
                     />
-                    <span>Áp dụng cho tất cả nhân viên</span>
+                    <span>Tất cả nhân viên đều được hưởng ngày lễ tính lương</span>
                   </label>
 
                   {!form.applyToAll && (
                     <div className="hr-field hr-field-full">
-                      <span className="hr-label">Nhân viên áp dụng</span>
+                      <span className="hr-label">Nhân viên được hưởng</span>
                       {employees.length ? (
                         <div className="hr-list">
                           {employees.map((employee) => (
@@ -251,7 +260,7 @@ export function PayrollSettingsPage() {
                       ) : (
                         <p className="hr-hint">Chưa có nhân viên đang làm việc để chọn.</p>
                       )}
-                      <p className="hr-hint">Chỉ nhân viên được chọn mới được tính lương theo thiết lập này.</p>
+                      <p className="hr-hint">Chỉ nhân viên được chọn mới được hưởng các ngày lễ tính lương ở dưới.</p>
                     </div>
                   )}
 
@@ -286,7 +295,8 @@ export function PayrollSettingsPage() {
                       <p className="hr-hint">Chưa có ngày lễ nào. Thêm ngày lễ ở phần Chấm công trước.</p>
                     )}
                     <p className="hr-hint">
-                      Ngày lễ được chọn vẫn tính công (thêm 8 giờ cho lương giờ, 1 ngày cho lương ngày).
+                      Chỉ các ngày lễ được chọn mới được tính công. Số giờ/ngày hưởng theo đúng thời gian
+                      đã chấm công, không tự cộng thêm 8 giờ.
                     </p>
                   </div>
                 </div>
@@ -302,7 +312,7 @@ export function PayrollSettingsPage() {
                 <div className="hr-list-item">
                   <div className="hr-list-item-main">
                     <strong>Ngày bắt đầu kỳ</strong>
-                    <p>Mốc kết thúc kỳ tính lương hằng tháng; thay đổi mốc sẽ đổi đoạn ngày được tổng hợp.</p>
+                    <p>Mốc bắt đầu kỳ tính lương hằng tháng; thay đổi mốc sẽ đổi đoạn ngày được tổng hợp.</p>
                   </div>
                 </div>
                 <div className="hr-list-item">
@@ -324,8 +334,8 @@ export function PayrollSettingsPage() {
                   <div className="hr-list-item-main">
                     <strong>Phạm vi & ngày lễ</strong>
                     <p>
-                      Áp dụng tất cả hoặc chỉ danh sách nhân viên đã chọn; ngày lễ tính lương được cộng thêm
-                      vào số ngày/giờ công hiệu dụng.
+                      Phạm vi chỉ quyết định ai được hưởng các ngày lễ đã chọn. Công thực tế vẫn lấy từ
+                      chấm công, nên làm 4 giờ trong ngày lễ chỉ hưởng 4 giờ.
                     </p>
                   </div>
                 </div>
