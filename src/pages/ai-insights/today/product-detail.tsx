@@ -10,14 +10,18 @@ import { demandSummary, findingMarkers } from "../charts/chart-utils";
 import { ForecastExplain } from "../charts/forecast-explain";
 import { describeFinding, formatDate, metricRows, valueNote } from "./describe-finding";
 import { CompareBars, SeverityBadge } from "./finding-card";
-import { STATUS_LABELS, TYPE_LABELS } from "./labels";
+import { HideControl } from "../hide-control";
+import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
+import { SupplyPanel } from "../supply/supply-panel";
+import { supplyTodo } from "../supply/supply-text";
+import { TYPE_LABELS } from "./labels";
 
 const SCENARIO_TYPES: ReadonlySet<string> = new Set(["OVERSTOCK", "SLOW_MOVING", "EXPIRATION_RISK"]);
 
 // The chart library is only needed once someone opens the evidence, so it is loaded on demand.
 const DemandChart = lazy(() => import("../charts/demand-chart").then((module) => ({ default: module.DemandChart })));
 
-type Handler = (item: Insight, status: "ACKNOWLEDGED" | "DISMISSED" | "OPEN", snoozeDays?: number) => void;
+type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
@@ -76,34 +80,38 @@ function OtherSignals({ item, skipId }: { item: InventoryOutlookItem; skipId: st
 function Replenishment({ item }: { item: InventoryOutlookItem }) {
   const suggestion = item.replenishment;
   if (!suggestion) return null;
-  const draft = suggestion.status === "ORDERED";
+  const ordered = suggestion.status === "ORDERED";
+  const legacyDraft = ordered && suggestion.poStatus === "DRAFT";
   return (
     <section className="td-detail-section">
-      <h4>{draft ? "Đã có đơn nháp" : "Gợi ý nhập hàng"}</h4>
+      <h4>{ordered ? "Đã tạo đơn đặt mua" : "Gợi ý nhập hàng"}</h4>
       <p>
-        {draft
-          ? `${suggestion.poCode ? `Đơn ${suggestion.poCode}` : "Đơn nháp"} chưa được xác nhận, nên hệ thống chưa tính là hàng đang về.`
+        {ordered
+          ? `${suggestion.poCode ? `Đơn ${suggestion.poCode}` : "Đơn đặt mua"} đã được tạo từ gợi ý này.${legacyDraft ? " Đây là đơn nháp cũ chưa xác nhận nên chưa tính là hàng đang về." : ""}`
           : `Hệ thống đề xuất cân nhắc nhập ${suggestion.suggestedQty.toLocaleString("vi-VN")} sản phẩm${suggestion.orderByDate ? `, nên đặt trước ${formatDate(suggestion.orderByDate)}` : ""}${suggestion.supplierName ? ` từ ${suggestion.supplierName}` : ""}.`}
-        {!suggestion.current && !draft && " Gợi ý này có thể đã cũ; hãy phân tích lại trước khi đặt hàng."}
+        {!suggestion.current && !ordered && " Gợi ý này có thể đã cũ; hãy phân tích lại trước khi đặt hàng."}
       </p>
       <Button asChild size="sm" variant="outline"><Link to={`/app/replenishment?variant=${item.variantId}`}>Xem căn cứ gợi ý nhập</Link></Button>
     </section>
   );
 }
 
-function DetailBody({ finding, canManage, busy, error, onStatus }: {
-  finding: Insight; canManage: boolean; busy: boolean; error: string; onStatus: Handler;
-}) {
+function DetailBody({ finding, canManage, busy, error, onHide, onUnhide }: {
+  finding: Insight; canManage: boolean; busy: boolean; error: string;
+} & HideHandlers) {
   const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
   const item = outlook.data?.state === "READY" ? outlook.data.items.find((entry) => entry.variantId === finding.variantId) ?? null : null;
   const view = describeFinding(finding);
   const rows = metricRows(finding.metrics);
+  const today = shopToday();
+  const hidden = isHidden(finding.hiddenUntil, today);
+  const reminder = hideReminder(finding.hiddenUntil, expectedStockoutDate(finding.metrics, today), today);
   return (
     <div className="bd-modal-content td-detail">
       <div className="bd-modal-intro">
         <div>
           <h3>{finding.productName}</h3>
-          <p>{finding.sku}{finding.lotNumber ? ` · Lô ${finding.lotNumber}` : ""}{finding.category ? ` · ${finding.category}` : ""} · {TYPE_LABELS[finding.type]} · {STATUS_LABELS[finding.status]}</p>
+          <p>{finding.sku}{finding.lotNumber ? ` · Lô ${finding.lotNumber}` : ""}{finding.category ? ` · ${finding.category}` : ""} · {TYPE_LABELS[finding.type]}</p>
         </div>
         <SeverityBadge severity={finding.severity} />
       </div>
@@ -118,47 +126,51 @@ function DetailBody({ finding, canManage, busy, error, onStatus }: {
           <DetailLine amount label={view.valueLabel} value={finding.valueAtRisk} />
           <p className="bd-modal-note">{valueNote(finding.type)}</p>
         </>}
-        <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>
+        <p className="td-todo"><strong>Nên cân nhắc:</strong> {finding.supply ? supplyTodo(finding.supply.state) : view.todo}.</p>
         <Button asChild size="sm"><Link to={view.primary.to}>{view.primary.label}</Link></Button>
         {SCENARIO_TYPES.has(finding.type) && <Button asChild size="sm" variant="outline"><Link to={`/app/scenarios?variant=${finding.variantId}`}>Thử giảm giá để bán nhanh hơn</Link></Button>}
       </section>
+      {finding.supply && (
+        <section className="td-detail-section">
+          <h4>Tình hình nhập hàng hiện tại</h4>
+          <SupplyPanel supply={finding.supply} />
+          <Button asChild size="sm" variant="outline"><Link to={`/app/replenishment?variant=${finding.variantId}`}>Xem căn cứ gợi ý nhập</Link></Button>
+        </section>
+      )}
       <section className="td-detail-section">
         <h4>Bán hàng gần đây và dự báo</h4>
         <ForecastSection finding={finding} />
       </section>
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các thông tin liên quan…</p>}
       <ErrorBox error={outlook.error} />
-      {item && <><OtherSignals item={item} skipId={finding.id} /><Replenishment item={item} /></>}
+      {item && <><OtherSignals item={item} skipId={finding.id} />{!finding.supply && <Replenishment item={item} />}</>}
       {rows.length > 0 && (
         <details className="ai-details">
           <summary>Xem số liệu làm căn cứ</summary>
           <div className="bd-detail-grid">
             {rows.map((row) => <DetailLine key={row.key} label={row.label} value={row.value} />)}
             <DetailLine label="Phát hiện lần đầu" value={formatDate(finding.firstDetectedAt)} />
-            {finding.snoozeUntil && <DetailLine label="Tạm ẩn đến" value={formatDate(finding.snoozeUntil)} />}
+            {hidden && finding.hiddenUntil && <DetailLine label="Đang ẩn, hiện lại ngày" value={formatDate(finding.hiddenUntil)} />}
           </div>
         </details>
       )}
       <ErrorBox error={error} />
-      {canManage && finding.status !== "RESOLVED" && (
+      {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}
+      {canManage && (
         <div className="bd-range-actions">
-          {finding.status !== "ACKNOWLEDGED" && <Button disabled={busy} onClick={() => onStatus(finding, "ACKNOWLEDGED")} type="button">Đã xem, đang xử lý</Button>}
-          <Button disabled={busy} onClick={() => onStatus(finding, "DISMISSED", 7)} type="button" variant="outline">Nhắc lại sau 7 ngày</Button>
-          <Button disabled={busy} onClick={() => onStatus(finding, "DISMISSED", 30)} type="button" variant="outline">Nhắc lại sau 30 ngày</Button>
-          <Button disabled={busy} onClick={() => onStatus(finding, "DISMISSED")} type="button" variant="outline">Không cần nhắc nữa</Button>
-          {finding.status !== "OPEN" && <Button disabled={busy} onClick={() => onStatus(finding, "OPEN")} type="button" variant="outline">Mở lại</Button>}
+          <HideControl busy={busy} hiddenUntil={hidden ? finding.hiddenUntil : null} name={finding.productName} onHide={(days) => onHide(finding, days)} onUnhide={() => onUnhide(finding)} />
         </div>
       )}
     </div>
   );
 }
 
-export function ProductDetail({ finding, canManage, busy, error, onClose, onStatus }: {
-  finding: Insight | null; canManage: boolean; busy: boolean; error: string; onClose: () => void; onStatus: Handler;
-}) {
+export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide }: {
+  finding: Insight | null; canManage: boolean; busy: boolean; error: string; onClose: () => void;
+} & HideHandlers) {
   return (
     <Modal onClose={onClose} open={finding !== null} size="wide" title="Căn cứ của cảnh báo">
-      {finding && <DetailBody busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onStatus={onStatus} />}
+      {finding && <DetailBody busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide} />}
     </Modal>
   );
 }

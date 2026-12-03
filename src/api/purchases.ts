@@ -55,7 +55,7 @@ export type Reconciliation = { supplierId: string; storedDebtAmount: Money; rece
 export type OrderPayload = { poCode: string; supplierId: string; orderDate: string; expectedDeliveryDate: string; items: (PurchaseUnits & { variantId: string; orderedQty: number; unitPrice: Money })[] };
 export type ReceiptPayload = { receiptCode: string; paidAmount: Money; items: (PurchaseUnits & { poItemId: string; receivedQty: number; actualCost: Money; lotNumber?: string; expirationDate?: string; manufacturingDate?: string })[] };
 export type Draft = { draftToken: string; expiresAt: string; totalAmount: Money; debtAmount: Money; receipt: ReceiptPayload };
-export type Query = { page?: number; pageSize?: number; search?: string; status?: string; from?: string; to?: string; supplierId?: string; isActive?: "true" | "false" | "all" };
+export type Query = { page?: number; pageSize?: number; search?: string; status?: string; from?: string; to?: string; supplierId?: string; isActive?: "true" | "false" | "all"; ids?: string };
 
 function query(params: Query) {
   const values = new URLSearchParams();

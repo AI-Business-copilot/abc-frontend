@@ -7,6 +7,7 @@ import type {
   ExpiringBatchesResponse,
   ExpiringLotsResponse,
   ExpiringProductsResponse,
+  LotAttentionResponse,
   LotStatus,
   RejectionReasonCode,
   ScrapCauseCode,
@@ -40,11 +41,19 @@ export const scrapApi = {
     );
   },
 
-  /** Same list, but paged over products: one entry per product with its SKUs and their lots. */
-  getExpiringProducts(params: { status?: LotStatus; skip?: number; take?: number } = {}) {
+  /**
+   * Same list, but paged over products: one entry per product with its SKUs and their lots.
+   * Pass `focus` (a lot item id) to open the list on that lot: the answer names the tab and page that hold it.
+   */
+  getExpiringProducts(params: { status?: LotStatus; skip?: number; take?: number; focus?: string } = {}) {
     return apiRequest<ExpiringProductsResponse>(
       `${base}/lots/expiring${query({ ...params, groupBy: "product" })}`,
     );
+  },
+
+  /** Expired and unsellable lots still in stock, with what has been done about each. */
+  getLotAttention(params: { skip?: number; take?: number } = {}) {
+    return apiRequest<LotAttentionResponse>(`${base}/lots/attention${query(params)}`);
   },
 
   listScrapOrders(params: { status?: ScrapStatus; skip?: number; take?: number } = {}) {

@@ -57,7 +57,9 @@ function safetyLabel(details: Record<string, unknown>) {
 }
 
 /** Turns the stored calculation inputs of a suggestion into three owner-readable steps; every number comes from the stored details. */
-export function explainReplenishment(item: Pick<ReplenishmentItem, "details" | "suggestedQty" | "stockoutDate">): ReplenishmentExplanation {
+export function explainReplenishment(item: Pick<ReplenishmentItem, "details" | "suggestedQty" | "stockoutDate" | "supply">): ReplenishmentExplanation {
+  // With a live state the stock is the current one; otherwise it is the stock when the analysis ran.
+  const when = item.supply ? "hiện tại" : "lúc phân tích";
   const d = item.details;
   const rate = num(d, "dailyRate");
   const forecast14 = num(d, "forecast14");
@@ -87,8 +89,8 @@ export function explainReplenishment(item: Pick<ReplenishmentItem, "details" | "
   const stockLines: string[] = [];
   if (stock !== null) {
     stockLines.push(unsellable > 0 && sellable !== null
-      ? `Tồn có thể bán lúc phân tích ${fmt(stock)}, trừ ${fmt(unsellable)} có thể không bán kịp trước hạn = ${fmt(sellable)}.`
-      : `Tồn có thể bán lúc phân tích: ${fmt(stock)}.`);
+      ? `Tồn có thể bán ${when} ${fmt(stock)}, trừ ${fmt(unsellable)} có thể không bán kịp trước hạn = ${fmt(sellable)}.`
+      : `Tồn có thể bán ${when}: ${fmt(stock)}.`);
   }
   stockLines.push(onOrder > 0 ? `Hàng đã đặt, chưa về: ${fmt(onOrder)}.` : "Chưa có hàng nào đang về.");
 

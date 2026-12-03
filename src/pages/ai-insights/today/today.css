@@ -21,6 +21,12 @@
 @keyframes td-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .td-spin { animation: none; } }
 
+/* Expired lots for the staff, read live from the lots */
+.td-expired { display: grid; gap: 0.6rem; min-width: 0; }
+.td-expired h2 { margin: 0; color: #0f172a; font-size: 1.1rem; font-weight: 750; }
+.td-expired-summary { margin: 0; color: #334155; font-size: 0.88rem; line-height: 1.5; }
+.td-expired .td-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 /* Summary and group cards */
 .td-summary-block { display: grid; gap: 0.6rem; }
 .td-summary-block h2 { margin: 0; color: #0f172a; font-size: 1.1rem; font-weight: 750; line-height: 1.4; }
@@ -105,6 +111,47 @@
 .td-menu-list button { border: 0; border-radius: 0.4rem; background: none; padding: 0.45rem 0.6rem; color: #0f172a; font-size: 0.8rem; text-align: left; cursor: pointer; }
 .td-menu-list button:hover:not(:disabled) { background: #f1f5f9; }
 .td-menu-list button:disabled { opacity: 0.5; cursor: default; }
+
+/* Hiding an alert for a number of days */
+.td-card.is-hidden { background: #f8fafc; opacity: 0.8; }
+.td-card.is-hidden:hover, .td-card.is-hidden:focus-within { opacity: 1; }
+.td-hide { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.td-hide-actions { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; }
+.td-chip.hidden-note { background: #e2e8f0; color: #334155; }
+.td-hide-form { display: grid; flex: 1 1 100%; gap: 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; padding: 0.6rem 0.7rem; }
+.td-hide-form p { margin: 0; color: #475569; font-size: 0.78rem; line-height: 1.45; }
+.td-hide-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.td-hide-presets button { border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; padding: 0.25rem 0.75rem; color: #0f172a; font-size: 0.8rem; font-weight: 650; cursor: pointer; }
+.td-hide-presets button:hover:not(:disabled) { border-color: #0f4c3a; background: #f0fdf4; }
+.td-hide-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.td-hide-custom label { display: grid; gap: 0.2rem; color: #475569; font-size: 0.75rem; }
+.td-hide-custom input { width: 6rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+.td-hide-custom input[aria-invalid="true"] { border-color: #dc2626; }
+.td-hide-error { color: #b91c1c !important; }
+.td-hide-reminder { margin: 0; border-left: 0.25rem solid #f97316; border-radius: 0.4rem; background: #fff7ed; padding: 0.45rem 0.6rem; color: #9a3412; font-size: 0.8rem; line-height: 1.45; }
+.td-hidden-note { margin: -0.3rem 0 0; color: #475569; font-size: 0.8rem; }
+.td-show-hidden { display: inline-flex; align-items: center; gap: 0.4rem; color: #334155; font-size: 0.82rem; cursor: pointer; }
+
+/* Where the product stands now: orders on the way, what is still to order, which numbers are live */
+.sp { display: grid; gap: 0.4rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #f8fafc; padding: 0.55rem 0.7rem; font-size: 0.82rem; line-height: 1.45; }
+.sp p { margin: 0; }
+.sp-status { color: #0f172a; }
+.sp-chip { display: inline-block; margin-right: 0.35rem; border-radius: 999px; background: #e2e8f0; padding: 0.1rem 0.5rem; color: #334155; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+.sp-needs-order .sp-chip { background: #fee2e2; color: #991b1b; }
+.sp-order-late .sp-chip { background: #ffedd5; color: #9a3412; }
+.sp-order-partial .sp-chip, .sp-order-tight .sp-chip { background: #fef3c7; color: #92400e; }
+.sp-covered .sp-chip { background: #dcfce7; color: #166534; }
+.sp-incoming { display: grid; gap: 0.15rem; color: #334155; }
+.sp-incoming ul { margin: 0; padding-left: 1.1rem; }
+.sp-incoming li.overdue { color: #b45309; font-weight: 650; }
+.sp-suggestion { color: #0f4c3a; }
+.sp-stamp { color: #64748b; font-size: 0.72rem; }
+.td-chip.covered { background: #dcfce7; color: #166534; }
+.td-card.is-covered, .rp-card.is-covered { background: #f8fafc; opacity: 0.85; }
+.td-card.is-covered:hover, .td-card.is-covered:focus-within, .rp-card.is-covered:hover, .rp-card.is-covered:focus-within { opacity: 1; }
+.td-covered { display: grid; gap: 0.6rem; border: 1px dashed #cbd5e1; border-radius: 0.75rem; padding: 0.6rem 0.8rem; }
+.td-covered > summary { color: #334155; font-size: 0.9rem; font-weight: 650; cursor: pointer; }
+.td-covered[open] > summary { margin-bottom: 0.4rem; }
 
 /* Detail dialog */
 .td-detail { display: grid; gap: 0.9rem; }

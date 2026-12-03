@@ -1,5 +1,6 @@
 import type { ReplenishmentItem, ReplenishmentSupplierOption } from "@/api/ai-insights";
 import { incomingOrders } from "./explain-replenishment";
+import { isOrderable } from "../supply/supply-text";
 
 /** Same rounding the server applies to a suggestion: at least the minimum, then up to a whole multiple. */
 export function roundOrderQty(raw: number, minOrderQty: number, orderMultiple: number) {
@@ -27,7 +28,7 @@ const num = (details: Record<string, unknown>, key: string) => (typeof details[k
 const money = (value: number) => Math.round(value * 100) / 100;
 
 export function cartLines(items: ReplenishmentItem[], picked: Record<string, CartEntry>): CartLine[] {
-  return items.filter((item) => item.status === "PENDING" && item.id in picked).map((item) => {
+  return items.filter((item) => isOrderable(item) && item.id in picked).map((item) => {
     const entry = picked[item.id];
     const option = entry.supplier;
     const unitCost = option ? option.supplyPrice : item.unitCost;

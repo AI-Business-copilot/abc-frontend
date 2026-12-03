@@ -13,6 +13,7 @@ import { minimumPurchaseQty, purchaseDefault, supplierOrderLine, type PurchaseDe
 import { ReceiveForm } from "./receive-form";
 import { PaymentDialog } from "./payment-dialog";
 import { PurchaseDialog } from "./purchase-dialog";
+import { createdOrdersNotice, parseCreatedIds } from "./created-orders";
 import { Back, code, date, Empty, ErrorBox, Field, Heading, money, Pager, Status, statuses, today, total, useAction, useLoad, validateMoney } from "./shared";
 
 export function ListFilters({ kind, onChange, initialSearch = "" }: { kind: "orders" | "receipts"; onChange: (query: Query) => void; initialSearch?: string }) {
@@ -28,11 +29,36 @@ export function OrderList({ initialCreate = false }: { initialCreate?: boolean }
   const [params] = useSearchParams(); const initialSearch = params.get("search") || "";
   const { can } = usePermissions(); const [query, setQuery] = useState<Query>({ search: initialSearch }); const [page, setPage] = useState(1);
   const result = useLoad(() => purchasesApi.orders({ ...query, page }), [query, page]);
+  // Orders the system just created (from the replenishment page) are marked, so it is clear they exist.
+  const [highlight, setHighlight] = useState(() => parseCreatedIds(params.get("created")));
+  const highlightKey = highlight.join(",");
+  const created = useLoad(() => (highlight.length ? purchasesApi.orders({ ids: highlightKey, pageSize: highlight.length }) : Promise.resolve(null)), [highlightKey]);
   const navigate = useNavigate();
   const [creating, setCreating] = useState(initialCreate);
+  const scrolled = useRef(false);
   const closeCreate = () => { setCreating(false); if (initialCreate) navigate(`/purchases${params.size ? `?${params}` : ""}`, { replace: true }); };
-  return <><Heading title="Đơn đặt mua hàng" description="Theo dõi mua hàng từ nhà cung cấp. Tồn kho và công nợ được ghi nhận khi nhận hàng.">{can("inventory.receive") && <button className="purchase-primary" onClick={() => setCreating(true)}>+ Tạo đơn đặt mua</button>}<button onClick={result.reload}>Tải lại</button></Heading>{creating && can("inventory.receive") && <Editor popup onClose={closeCreate} onSaved={(id) => { setCreating(false); navigate(`/purchases/${id}`); }} />}<ListFilters kind="orders" initialSearch={initialSearch} onChange={(value) => { setQuery(value); setPage(1); }} /><ErrorBox error={result.error} />
-    {result.loading ? <Empty>Đang tải đơn đặt mua…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr><th>Mã đơn / Ngày đặt</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Đã nhận / Đặt</th><th>Giá trị đặt</th><th>Công nợ đã nhận</th><th>Thao tác</th></tr></thead><tbody>{result.data.items.map((order) => <tr key={order.id}><td><strong>{order.poCode}</strong><small>{date(order.orderDate)}</small></td><td>{order.supplier.name}</td><td><Status value={order.status} /></td><td>{order.totals.receivedQty} / {order.totals.orderedQty}</td><td>{money(order.totals.orderedAmount)}</td><td>{money(order.totals.debtAmount)}</td><td><Link className="purchase-detail-link" to={`/purchases/${order.id}`} aria-label={`Xem chi tiết đơn ${order.poCode}`}><Eye size={16} aria-hidden="true" />Chi tiết</Link></td></tr>)}</tbody></table>{!result.data.items.length && <Empty>Chưa có đơn đặt mua. Tạo đơn mới để bắt đầu.</Empty>}</div><Pager data={result.data} page={page} setPage={setPage} /></>}
+  const marked = new Set(highlight);
+  // A new order normally sits first; if the page or the filters would hide it, it is still shown on top.
+  const onPage = new Set(result.data?.items.map((order) => order.id));
+  const orders = [...(created.data?.items.filter((order) => !onPage.has(order.id)) ?? []), ...(result.data?.items ?? [])];
+  const shownMarked = orders.filter((order) => marked.has(order.id));
+
+  useEffect(() => {
+    if (scrolled.current || result.loading || created.loading || !shownMarked.length) return;
+    const row = document.getElementById(`po-row-${shownMarked[0].id}`);
+    if (!row) return;
+    scrolled.current = true;
+    row.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [result.loading, created.loading, shownMarked]);
+
+  const clearHighlight = () => setHighlight([]);
+  return <><Heading title="Đơn đặt mua hàng" description="Theo dõi mua hàng từ nhà cung cấp. Tồn kho và công nợ được ghi nhận khi nhận hàng.">{can("inventory.receive") && <button className="purchase-primary" onClick={() => setCreating(true)}>+ Tạo đơn đặt mua</button>}<button onClick={result.reload}>Tải lại</button></Heading>{creating && can("inventory.receive") && <Editor popup onClose={closeCreate} onSaved={(id) => { setCreating(false); navigate(`/purchases/${id}`); }} />}
+    {shownMarked.length > 0 && <div className="purchase-success purchase-created" role="status"><span>{createdOrdersNotice(shownMarked.length)}</span><button type="button" onClick={clearHighlight}>Đã hiểu</button></div>}
+    <ListFilters kind="orders" initialSearch={initialSearch} onChange={(value) => { clearHighlight(); setQuery(value); setPage(1); }} /><ErrorBox error={result.error} />
+    {result.loading ? <Empty>Đang tải đơn đặt mua…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr><th>Mã đơn / Ngày đặt</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Đã nhận / Đặt</th><th>Giá trị đặt</th><th>Công nợ đã nhận</th><th>Thao tác</th></tr></thead><tbody>{orders.map((order) => {
+      const isNew = marked.has(order.id);
+      return <tr aria-current={isNew ? "true" : undefined} className={isNew ? "is-new" : undefined} id={`po-row-${order.id}`} key={order.id}><td><strong>{order.poCode}</strong>{isNew && <span className="purchase-new-chip">Mới tạo</span>}<small>{date(order.orderDate)}</small></td><td>{order.supplier.name}</td><td><Status value={order.status} /></td><td>{order.totals.receivedQty} / {order.totals.orderedQty}</td><td>{money(order.totals.orderedAmount)}</td><td>{money(order.totals.debtAmount)}</td><td><Link className="purchase-detail-link" to={`/purchases/${order.id}`} aria-label={`Xem chi tiết đơn ${order.poCode}`}><Eye size={16} aria-hidden="true" />Chi tiết</Link></td></tr>;
+    })}</tbody></table>{!orders.length && <Empty>Chưa có đơn đặt mua. Tạo đơn mới để bắt đầu.</Empty>}</div><Pager data={result.data} page={page} setPage={(next) => { clearHighlight(); setPage(next); }} /></>}
   </>;
 }
 
