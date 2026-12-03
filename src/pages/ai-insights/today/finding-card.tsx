@@ -7,9 +7,9 @@ import { money } from "@/pages/purchases/shared";
 import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { SupplyPanel } from "../supply/supply-panel";
-import { supplyTodo } from "../supply/supply-text";
+import { noSuggestionNote, supplyActions } from "../supply/supply-text";
 import { describeFinding, valueNote, type CompareBar } from "./describe-finding";
-import { SEVERITY_LABELS } from "./labels";
+import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 
 export function SeverityBadge({ severity }: { severity: InsightSeverity }) {
   return <span className={`ai-sev ai-sev-${severity.toLowerCase()}`}>{SEVERITY_LABELS[severity]}</span>;
@@ -47,8 +47,10 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
   const reminder = hideReminder(item.hiddenUntil, expectedStockoutDate(item.metrics, today), today);
   const { supply } = item;
   const covered = supply?.state === "COVERED";
-  const firstOrder = supply?.incoming[0];
-  const primary = covered && firstOrder ? { label: `Xem đơn ${firstOrder.poCode}`, to: `/purchases/${firstOrder.poId}` } : view.primary;
+  // A stock-risk card shows one conclusion, one bar and the supply status; the order button follows where the orders stand.
+  const stock = GROUP_OF_TYPE[item.type] === "out_of_stock";
+  const action = stock && supply ? supplyActions(supply, item.variantId)[0] ?? null : view.primary;
+  const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
   return (
     <article className={`td-card sev-${(covered ? "low" : item.severity.toLowerCase())}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}`}>
       <header className="td-card-head">
@@ -62,22 +64,23 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
         </div>
       </header>
       <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
-      {!covered && <p className="td-summary">{view.summary}</p>}
-      {!covered && (
+      {!covered && <p className="td-summary">{stock && view.conclusion ? view.conclusion : view.summary}</p>}
+      {!covered && !stock && (
         <dl className="td-facts">
           {view.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
         </dl>
       )}
       {!covered && view.bar && <CompareBars bar={view.bar} />}
-      {supply && <SupplyPanel supply={supply} />}
+      {supply && <SupplyPanel compact supply={supply} />}
+      {missingNote && <p className="td-no-suggestion">{missingNote}</p>}
       {!covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
         <p className="td-value"><span>{view.valueLabel}</span> <strong>{money(item.valueAtRisk)}</strong><small>{valueNote(item.type)}</small></p>
       )}
-      {!covered && <p className="td-todo"><strong>Nên cân nhắc:</strong> {supply ? supplyTodo(supply.state) : view.todo}.</p>}
+      {!covered && !stock && <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>}
       {reminder && !covered && <p className="td-hide-reminder" role="status">{reminder}</p>}
       <footer className="td-card-actions">
-        <Button asChild size="sm"><Link to={primary.to}>{primary.label}</Link></Button>
-        <Button onClick={() => onOpen(item)} size="sm" type="button" variant="outline">Xem căn cứ</Button>
+        {action && <Button asChild size="sm"><Link aria-label={`${action.label} ${item.productName}`} to={action.to}>{action.label}</Link></Button>}
+        <Button aria-label={`Xem căn cứ ${item.productName}`} onClick={() => onOpen(item)} size="sm" type="button" variant={action ? "outline" : "default"}>Xem căn cứ</Button>
         {canManage && (!covered || hidden) && (
           <HideControl busy={busy} hiddenUntil={hidden ? item.hiddenUntil : null} name={item.productName} onHide={(days) => onHide(item, days)} onUnhide={() => onUnhide(item)} />
         )}

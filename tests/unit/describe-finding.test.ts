@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { SupplyView } from "@/api/ai-insights";
 import { describeFinding, metricRows, type FindingInput } from "@/pages/ai-insights/today/describe-finding";
 
 const base = { suggestedAction: "REORDER", variantId: "v1", lotNumber: null, expirationDate: null } as const;
@@ -18,7 +19,31 @@ describe("describeFinding", () => {
     expect(view.facts.map((fact) => fact.value)).toEqual(["10", "3 ngày", "5 ngày"]);
     expect(view.bar).toMatchObject({ short: true, a: { days: 3 }, b: { days: 5 } });
     expect(view.notes.join(" ")).toContain("chưa có nghĩa là đã đặt hàng");
-    expect(view.primary.to).toBe("/app/replenishment?variant=v1");
+    expect(view.primary).toEqual({ label: "Nhập hàng", to: "/app/replenishment?variant=v1" });
+  });
+
+  it("states the day the stock runs out and when goods come, from the live supply", () => {
+    const supply: SupplyView = {
+      state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
+      stockAvailable: 10, sellableStock: 10, onOrder: 0, hasOverdueOrder: false, incoming: [], dailyRate: 3, daysOfCover: 3, stockoutDate: "2026-12-06",
+      stockoutInDays: 3, restockInDays: 8, restockSource: "LEAD_TIME", gapDays: 5, suggestion: null,
+    };
+    const view = describeFinding(input({
+      type: "STOCKOUT_RISK", supply,
+      metrics: { stockAvailable: 10, dailyRate: 3, stockoutInDays: 3, restockInDays: 8, gapDays: 5, restockSource: "LEAD_TIME" },
+    }));
+    expect(view.conclusion).toBe("Còn 10 sản phẩm có thể bán, bán khoảng 3/ngày → dự kiến hết hàng ngày 06/12 (sau 3 ngày).");
+    expect(view.bar?.a.label).toBe("Tồn đủ bán đến 06/12");
+    expect(view.bar?.b.label).toBe("Hàng về 11/12 (ước tính)");
+    expect(view.bar?.verdict).toBe("Có thể thiếu hàng khoảng 5 ngày");
+  });
+
+  it("words the conclusion for stock gone, stock out today and no known pace, without inventing dates", () => {
+    expect(describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 0, dailyRate: 2, stockoutInDays: 0 } })).conclusion).toBe("Đã hết hàng. Nhu cầu khoảng 2/ngày.");
+    expect(describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 2, dailyRate: 3, stockoutInDays: 0 } })).conclusion).toBe("Còn 2 sản phẩm có thể bán, bán khoảng 3/ngày → có thể hết hàng ngay hôm nay.");
+    const plain = describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 10, stockoutInDays: 4, restockInDays: 6 } }));
+    expect(plain.conclusion).toBe("Còn 10 sản phẩm có thể bán → dự kiến hết hàng (sau 4 ngày).");
+    expect(plain.bar?.b.label).toBe("Hàng về sau");
   });
 
   it("does not claim a gap when goods arrive before the stock runs out", () => {

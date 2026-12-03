@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ForecastHistory, OrderPreview } from "@/api/ai-insights";
 import { shopToday } from "@/pages/ai-insights/hide-utils";
@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
   replenishmentSuppliers: vi.fn(), hide: vi.fn(), unhide: vi.fn(),
 }));
-const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>(), navigate: vi.fn() }));
+const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>(), navigate: vi.fn(), setParams: vi.fn() }));
 vi.mock("@/api/ai-insights", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/ai-insights")>()), aiInsightsApi: api }));
 vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, open, title }: { children: ReactNode; open: boolean; title: string }) => open ? <div aria-label={title} role="dialog">{children}</div> : null }));
@@ -18,7 +18,7 @@ vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code:
 vi.mock("react-router-dom", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => env.navigate,
-  useSearchParams: () => [new URLSearchParams(env.search)],
+  useSearchParams: () => [new URLSearchParams(env.search), env.setParams],
 }));
 
 const details = {
@@ -44,9 +44,14 @@ const list = (items: unknown[] = [item], extra: Record<string, unknown> = {}) =>
   ...overrides,
 });
 
+const scrollTo = vi.hoisted(() => vi.fn());
+
 beforeEach(() => {
   window.localStorage.clear();
   env.navigate.mockReset();
+  env.setParams.mockReset();
+  scrollTo.mockReset();
+  Element.prototype.scrollIntoView = scrollTo;
   api.hide.mockReset().mockResolvedValue({});
   api.unhide.mockReset().mockResolvedValue({});
   env.search = "";
@@ -310,12 +315,16 @@ it("hides a suggestion for a chosen number of days and shows it dimmed with its 
   await waitFor(() => expect(api.unhide).toHaveBeenCalledWith("hide-1"));
 });
 
-it("lets the owner leave hidden suggestions out of the list and remembers the choice", async () => {
-  api.replenishment.mockResolvedValue(list([item], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 2 } }));
+it("lets the owner leave hidden suggestions out of the list at once and remembers the choice", async () => {
+  const hiddenItem = { ...other, hiddenUntil: dayFromToday(5), hideId: "hide-2" };
+  api.replenishment.mockResolvedValue(list([item, hiddenItem], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 1 } }));
   render(<ReplenishmentPage />);
   expect(api.replenishment).toHaveBeenCalledWith({ includeHidden: true });
-  fireEvent.click(await screen.findByLabelText(/Hiện gợi ý đã ẩn \(2\)/));
-  await waitFor(() => expect(api.replenishment).toHaveBeenLastCalledWith({ includeHidden: false }));
+  expect(await screen.findByText("Quần thử")).toBeInTheDocument();
+  fireEvent.click(await screen.findByLabelText(/Hiện gợi ý đã ẩn \(1\)/));
+  expect(screen.queryByText("Quần thử")).not.toBeInTheDocument();
+  expect(screen.getByText("Áo thử")).toBeInTheDocument();
+  expect(api.replenishment).toHaveBeenCalledTimes(1);
   expect(window.localStorage.getItem("ai-alerts:show-hidden")).toBe("false");
 });
 
@@ -390,13 +399,99 @@ it("hides a suggestion from its evidence dialog", async () => {
   await waitFor(() => expect(api.hide).toHaveBeenCalledWith({ variantId: "variant", group: "out_of_stock", days: 7 }));
 });
 
-it("opens the evidence of a product linked from the daily to-do list, or says there is none", async () => {
-  env.search = "?variant=variant";
-  const page = render(<ReplenishmentPage />);
-  expect(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" })).toBeInTheDocument();
-  page.unmount();
-  env.search = "?variant=unknown";
-  render(<ReplenishmentPage />);
-  expect(await screen.findByText(/Mặt hàng bạn chọn hiện chưa có gợi ý nhập/)).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+describe("a product linked from the alerts page", () => {
+  const rowOf = async (name: string) => (await screen.findAllByText(name)).map((node) => node.closest("article")).find(Boolean)!;
+
+  it("marks and scrolls to its suggestion without opening the evidence or selecting it", async () => {
+    env.search = "?variant=variant";
+    api.replenishment.mockResolvedValue(list([item, other]));
+    render(<ReplenishmentPage />);
+    const row = await rowOf("Áo thử");
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(within(row).getByText("Từ cảnh báo")).toBeInTheDocument();
+    expect(await rowOf("Quần thử")).not.toHaveAttribute("aria-current");
+    expect(screen.getByText(/Đã đánh dấu/)).toHaveTextContent("Chọn mặt hàng, chỉnh số lượng rồi tạo đơn nếu bạn muốn nhập.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Chọn Áo thử TEST-A")).not.toBeChecked();
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not scroll again when the list is refreshed", async () => {
+    env.search = "?variant=variant";
+    api.replenishment.mockResolvedValue(list([item, other]));
+    render(<ReplenishmentPage />);
+    await rowOf("Áo thử");
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết Quần thử TEST-B" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Ẩn cảnh báo Quần thử" }));
+    fireEvent.click(dialog.getByRole("button", { name: "7 ngày" }));
+    await waitFor(() => expect(api.replenishment).toHaveBeenCalledTimes(2));
+    expect(await rowOf("Áo thử")).toHaveAttribute("aria-current", "true");
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the mark, and the link parameter, on request", async () => {
+    env.search = "?variant=variant";
+    render(<ReplenishmentPage />);
+    await rowOf("Áo thử");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ đánh dấu" }));
+    expect(await rowOf("Áo thử")).not.toHaveAttribute("aria-current");
+    expect(screen.queryByText(/Đã đánh dấu/)).not.toBeInTheDocument();
+    const [next, options] = env.setParams.mock.calls[0] as [URLSearchParams, unknown];
+    expect(next.has("variant")).toBe(false);
+    expect(options).toEqual({ replace: true });
+  });
+
+  it("keeps the marked suggestion in the list when a filter would leave it out, until the filter changes", async () => {
+    env.search = "?variant=variant";
+    api.replenishment.mockResolvedValue(list([item, other]));
+    render(<ReplenishmentPage />);
+    await rowOf("Áo thử");
+    fireEvent.change(screen.getByLabelText("Tìm sản phẩm hoặc mã hàng"), { target: { value: "Quần" } });
+    expect(screen.getByText("Quần thử")).toBeInTheDocument();
+    expect(screen.queryByText("Áo thử")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đã đánh dấu/)).not.toBeInTheDocument();
+    expect(env.setParams).toHaveBeenCalled();
+  });
+
+  it("shows a hidden suggestion, with the day it comes back, without changing the saved choice", async () => {
+    env.search = "?variant=variant";
+    api.replenishment.mockResolvedValue(list([{ ...item, hiddenUntil: dayFromToday(10), hideId: "hide" }, other]));
+    render(<ReplenishmentPage />);
+    const row = await rowOf("Áo thử");
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText(/Gợi ý này đang ẩn đến/)).toBeInTheDocument();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("opens the covered list for a covered product and explains there is nothing to order", async () => {
+    env.search = "?variant=other";
+    api.replenishment.mockResolvedValue(list([item, covered], { summary: { pendingCount: 1, pendingAmount: 480, byUrgency: { HIGH: 1 }, noSupplierCount: 0, hiddenCount: 0, coveredCount: 1 } }));
+    render(<ReplenishmentPage />);
+    const row = await rowOf("Quần thử");
+    expect(row).toHaveAttribute("aria-current", "true");
+    await waitFor(() => expect(row.closest("details")).toHaveAttribute("open"));
+    expect(screen.getByText(/Mặt hàng này đã đủ hàng nên không còn số lượng cần nhập thêm/)).toBeInTheDocument();
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not mention creating orders to someone who cannot create them", async () => {
+    env.search = "?variant=variant";
+    env.permissions = new Set(["analytics.read"]);
+    render(<ReplenishmentPage />);
+    await rowOf("Áo thử");
+    expect(screen.getByText(/Đã đánh dấu/)).toHaveTextContent("Bạn có thể xem căn cứ của gợi ý này.");
+    expect(screen.getByText(/Đã đánh dấu/)).not.toHaveTextContent("tạo đơn");
+  });
+
+  it("says there is no suggestion for an unknown product, and marks nothing", async () => {
+    env.search = "?variant=unknown";
+    render(<ReplenishmentPage />);
+    expect(await screen.findByText(/Chưa có gợi ý nhập cho mặt hàng bạn chọn/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Về Cảnh báo & ưu tiên" })).toHaveAttribute("href", "/app/today");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.querySelector("[aria-current]")).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
 });

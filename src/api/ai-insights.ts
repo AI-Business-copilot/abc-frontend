@@ -39,6 +39,8 @@ export type SupplyView = {
     qty: number; amount: number; unitCost: number; urgency: InsightSeverity; confidence: string | null;
     orderByDate: string | null; stockoutDate: string | null; supplierId: string | null; supplierName: string | null;
     leadTimeDays: number | null; minOrderQty: number | null; orderMultiple: number | null;
+    /** The numbers the quantity was worked out from, as they are now. */
+    calculation?: Record<string, number | string>;
   } | null;
 };
 
@@ -100,12 +102,9 @@ export type InventoryOutlook = {
 
 export type CapitalSummary = {
   totalCapital: number;
-  slowMovingCapital: number;
-  slowMovingSharePct: number;
-  overstockCapital: number;
-  overstockSharePct: number;
+  atRiskCapital: number;
+  atRiskSharePct: number;
   byCategory: Array<{ category: string; capital: number; sharePct: number }>;
-  byDaysOfCover: Array<{ bucket: string; capital: number; sharePct: number }>;
   topProducts: Array<{ variantId: string; sku: string; name: string; stockAvailable: number; capital: number }>;
   costBasis: string;
 };
@@ -144,6 +143,43 @@ export type InsightSettings = {
   forecast: { minSeriesDays: number; serviceLevelPct: number; closedRanges: ClosedRange[] };
   stockout: { highSlackDays: number; mediumSlackDays: number };
 };
+
+/** The thresholds a saved plan holds: everything except the shop's closed days. */
+export type ThresholdSettings = Omit<InsightSettings, "forecast"> & { forecast: Omit<InsightSettings["forecast"], "closedRanges"> };
+
+export type NumberSettingPath =
+  | "minHistoryDays"
+  | "slowMoving.noSaleDays" | "slowMoving.maxUnitsInWindow"
+  | "declining.periodDays" | "declining.minBaseUnits" | "declining.mediumPct" | "declining.highPct"
+  | "overstock.thresholdDays" | "overstock.targetDays"
+  | "forecast.minSeriesDays"
+  | "stockout.highSlackDays" | "stockout.mediumSlackDays";
+
+export type SettingLimit = { min: number; max: number; label: string };
+
+export type SettingsPlan = {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Built-in plans cannot be renamed, changed or deleted. */
+  system: boolean;
+  settings: ThresholdSettings;
+};
+
+/** Everything the threshold screen needs: the values, the limits the server enforces, the defaults and the plans. */
+export type SettingsScreen = {
+  settings: InsightSettings;
+  /** Thresholds that were out of range in the stored settings and are shown at the nearest valid value. */
+  adjusted: NumberSettingPath[];
+  updatedAt: string | null;
+  updatedByName: string | null;
+  plans: SettingsPlan[];
+  limits: Record<NumberSettingPath, SettingLimit>;
+  serviceLevels: number[];
+  /** Closed days that ended longer ago than this many days no longer change the forecast and are dropped. */
+  closedRangeKeepDays: number;
+};
+export type SaveSettingsResult = { settings: InsightSettings; droppedClosedRanges: number; updatedAt: string };
 
 export type Urgency = InsightSeverity;
 export type ReplenishmentStatus = "PENDING" | "ORDERED" | "RESOLVED";
@@ -292,15 +328,24 @@ export const aiInsightsApi = {
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
     return request<InsightPage>(`?${params.toString()}`);
   },
+  /** Every active alert at once, in screen order, so the screen can filter and page by itself. `truncated` means there are too many; ask for pages instead. */
+  listAll: () => request<InsightPage & { truncated: boolean }>("?all=true"),
   run: () => request<{ created: number; updated: number; resolved: number; findings: number }>("/run", { method: "POST" }),
   /** Hides an alert for 1 to 28 days. It keeps updating and only moves to the end of the list. */
   hide: (body: HideInput) => request<AlertHide>("/hides", json("POST", body)),
   unhide: (id: string) => request<void>(`/hides/${id}`, { method: "DELETE" }),
-  settings: () => request<InsightSettings>("/settings"),
-  saveSettings: (settings: InsightSettings) => request<InsightSettings>("/settings", json("PUT", {
-    ...settings,
-    forecast: { ...settings.forecast, closedRanges: (settings.forecast.closedRanges ?? []).filter((range) => range.from && range.to) },
+  settings: () => request<SettingsScreen>("/settings"),
+  /** `expectedUpdatedAt` is the version the screen was loaded with; saving is refused if someone else saved since. */
+  saveSettings: (settings: InsightSettings, expectedUpdatedAt: string | null) => request<SaveSettingsResult>("/settings", json("PUT", {
+    settings: {
+      ...settings,
+      forecast: { ...settings.forecast, closedRanges: settings.forecast.closedRanges ?? [] },
+    },
+    expectedUpdatedAt,
   })),
+  createSettingsPlan: (name: string, settings: ThresholdSettings) => request<SettingsPlan>("/settings/plans", json("POST", { name, settings })),
+  updateSettingsPlan: (id: string, body: { name?: string; settings?: ThresholdSettings }) => request<SettingsPlan>(`/settings/plans/${id}`, json("PUT", body)),
+  deleteSettingsPlan: (id: string) => request<void>(`/settings/plans/${id}`, { method: "DELETE" }),
   replenishment: (options: { includeHidden?: boolean } = {}) =>
     request<ReplenishmentList>(`/replenishment${options.includeHidden === false ? "?includeHidden=false" : ""}`),
   forecast: (variantId: string) => request<ForecastDetail>(`/forecasts/${variantId}`),

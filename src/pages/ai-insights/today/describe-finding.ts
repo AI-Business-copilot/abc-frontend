@@ -1,4 +1,6 @@
-import type { InsightType } from "@/api/ai-insights";
+import type { InsightType, SupplyView } from "@/api/ai-insights";
+import { addDays } from "../charts/chart-utils";
+import { shopToday } from "../hide-utils";
 import { ACTION_LABELS, METRIC_LABELS } from "./labels";
 
 /** The fields of a finding that the plain-language description needs; both list rows and outlook signals fit. */
@@ -13,6 +15,8 @@ export interface FindingInput {
   /** The lot item the finding is about; the lot list opens on it. */
   lotItemId?: string | null;
   expirationDate?: string | null;
+  /** Where stock and orders stand now; gives the stock-risk wording real dates. */
+  supply?: SupplyView | null;
 }
 
 export interface Fact { label: string; value: string }
@@ -27,6 +31,8 @@ export interface FindingAction { label: string; to: string }
 export interface FindingView {
   title: string;
   summary: string;
+  /** A short statement for the card of a stock-risk alert, with the day the stock runs out. */
+  conclusion?: string;
   notes: string[];
   todo: string;
   facts: Fact[];
@@ -42,6 +48,19 @@ const num = (metrics: Record<string, unknown>, key: string) => {
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const qty = (value: number | null) => (value === null ? "—" : fmt(value));
 const dayText = (value: number | null) => (value === null ? "—" : value === 0 ? "Trong ngày" : `${fmt(value)} ngày`);
+export const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+/**
+ * The day the stock runs out and the day goods could arrive. The days in the metrics count from the day the alert was
+ * worked out, so a restock date is only given when the live supply says which day it was read.
+ */
+export function stockDates(supply: SupplyView | null | undefined, metrics: Record<string, unknown>, restockFallback: number | null = null) {
+  const evaluated = supply && !Number.isNaN(Date.parse(supply.evaluatedAt)) ? shopToday(new Date(supply.evaluatedAt)) : null;
+  const stockoutDate = supply?.stockoutDate ?? (typeof metrics.stockoutDate === "string" ? metrics.stockoutDate : null);
+  const restockDays = supply?.restockInDays ?? restockFallback;
+  const restockDate = evaluated && restockDays !== null ? addDays(evaluated, restockDays) : null;
+  return { stockoutDate, restockDate, restockDays };
+}
 
 export function formatDate(value: string | null | undefined) {
   if (!value) return "—";
@@ -84,7 +103,7 @@ export function metricRows(metrics: Record<string, unknown>) {
     .map(([key, value]) => ({ key, label: METRIC_LABELS[key], value: formatMetric(key, value) }));
 }
 
-const replenishmentLink = (variantId: string): FindingAction => ({ label: "Xem gợi ý nhập", to: `/app/replenishment?variant=${variantId}` });
+const replenishmentLink = (variantId: string): FindingAction => ({ label: "Nhập hàng", to: `/app/replenishment?variant=${variantId}` });
 
 export function describeFinding(input: FindingInput): FindingView {
   const m = input.metrics;
@@ -112,9 +131,19 @@ export function describeFinding(input: FindingInput): FindingView {
       if (m.restockSource === "OPEN_PO") notes.push("Hãy xác nhận ngày giao với nhà cung cấp.");
       if (m.restockSource === "LEAD_TIME") notes.push("Thời gian nhập chỉ là ước tính, chưa có nghĩa là đã đặt hàng.");
       if (m.possibleStockoutBias === true) notes.push("Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán.");
+      // Dates only come from the live supply: the days in the metrics count from the day the alert was worked out.
+      const { stockoutDate, restockDate } = stockDates(input.supply, m, restock);
+      const rateText = rate !== null && rate > 0 ? qty(rate) : null;
+      const lead = `Còn ${qty(stock)} sản phẩm có thể bán${rateText ? `, bán khoảng ${rateText}/ngày` : ""}`;
+      const conclusion = stock === 0 ? `Đã hết hàng.${rateText ? ` Nhu cầu khoảng ${rateText}/ngày.` : ""}`
+        : stock === null ? "Cần kiểm tra lại lượng tồn."
+          : out === 0 ? `${lead} → có thể hết hàng ngay hôm nay.`
+            : out !== null ? `${lead} → dự kiến hết hàng${stockoutDate ? ` ngày ${shortDate(stockoutDate)}` : ""} (sau ${qty(out)} ngày).`
+              : `${lead}.`;
       return {
         title: stock === 0 ? "Đã hết hàng" : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
         summary: parts.join(" "),
+        conclusion,
         notes,
         todo: fallbackTodo("Kiểm tra tồn và cân nhắc nhập thêm"),
         facts: [
@@ -123,7 +152,9 @@ export function describeFinding(input: FindingInput): FindingView {
           { label: "Hàng về sau", value: dayText(restock) },
         ],
         bar: out !== null && restock !== null ? {
-          a: { label: "Tồn đủ bán", days: out }, b: { label: "Hàng về sau", days: restock }, short: out < restock,
+          a: { label: stockoutDate && out > 0 ? `Tồn đủ bán đến ${shortDate(stockoutDate)}` : "Tồn đủ bán", days: out },
+          b: { label: restockDate ? `Hàng về ${shortDate(restockDate)}${m.restockSource === "LEAD_TIME" ? " (ước tính)" : ""}` : "Hàng về sau", days: restock },
+          short: out < restock,
           verdict: out < restock ? `Có thể thiếu hàng khoảng ${qty(gap ?? restock - out)} ngày` : "Hàng kịp về trước khi hết",
         } : null,
         primary: replenishmentLink(input.variantId),
@@ -142,6 +173,7 @@ export function describeFinding(input: FindingInput): FindingView {
       return {
         title: stock === 0 ? "Đã hết hàng" : "Sắp hết hàng",
         summary: parts.join(" "),
+        conclusion: parts[0],
         notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
         todo: "Kiểm tra tồn và hàng đang đặt trước khi cân nhắc nhập thêm",
         facts: [
