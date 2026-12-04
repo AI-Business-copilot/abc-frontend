@@ -73,7 +73,7 @@ export const METRIC_LABELS: Record<string, string> = {
   avgDaily30: "Bán trung bình/ngày (30 ngày)",
   dailyRate: "Nhu cầu dự kiến/ngày",
   leadTimeDays: "Thời gian nhập hàng (ngày)",
-  safetyStockQty: "Tồn an toàn",
+  safetyStockQty: "Tồn tối thiểu muốn giữ",
   reorderPoint: "Mức tồn cần đặt thêm",
   shortfallToReorderPoint: "Còn thiếu so với mức cần đặt",
   daysOfCover: "Số ngày tồn đủ bán",

@@ -417,7 +417,7 @@ it("opens the evidence with the sales chart, related problems and no internal fi
   expect(await dialog.findByText("Bán chậm")).toBeInTheDocument();
   expect(dialog.getByText(/đề xuất cân nhắc nhập 24 sản phẩm/)).toBeInTheDocument();
   expect(dialog.getByRole("heading", { name: "Ba căn cứ" })).toBeInTheDocument();
-  expect(dialog.getByText("Dữ liệu bán gần đây hỗ trợ dự báo ở mức vừa phải.")).toBeInTheDocument();
+  expect(dialog.getByText("Độ chắc chắn của dự báo: vừa phải.")).toBeInTheDocument();
   expect(dialog.getByText(/Phát hiện lần đầu: 29\/11\/2026/)).toBeInTheDocument();
   expect(dialog.queryByText("Cách hệ thống tính")).not.toBeInTheDocument();
   expect(dialog.queryByText("Xem số liệu làm căn cứ")).not.toBeInTheDocument();
@@ -449,7 +449,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  await dialog.findByText("Dữ liệu bán gần đây hỗ trợ dự báo ở mức vừa phải.");
+  await dialog.findByText("Độ chắc chắn của dự báo: vừa phải.");
 
   const headings = dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
   expect(headings).toEqual(["Sắp hết hàng", "Ba căn cứ", "Tồn kho dự kiến", "Bán hàng gần đây và dự báo", "Tình hình nhập hàng và số lượng nên nhập"]);
@@ -457,6 +457,9 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(mocks.api.stockProjection).toHaveBeenCalledWith("alert");
   expect(await dialog.findByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hiện tại còn 10 sản phẩm\. Dự kiến hết hàng ngày 06\/12\./ }, { timeout: 5000 })).toBeInTheDocument();
   expect(within(dialog.getByRole("list", { name: "Các mốc ngày" })).getByText("ước tính, nếu đặt hôm nay")).toBeInTheDocument();
+  const demandTable = within(dialog.getByRole("table", { name: /Số sản phẩm dự kiến bán trong 7, 14 và 28 ngày tới/ }));
+  expect(demandTable.getAllByRole("row").slice(1).map((row) => row.querySelector("strong")?.textContent)).toEqual(["21", "42", "84"]);
+  expect(dialog.getByText(/ngày gần nhất đã bán/).closest("p")).toHaveTextContent("28 ngày gần nhất đã bán 56 sản phẩm");
   const demandChart = dialog.getByText("Xem biểu đồ bán 28 ngày qua và dự báo").closest("details")!;
   expect(demandChart).not.toHaveAttribute("open");
 
@@ -474,6 +477,65 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(within(quantity).getByText("24 + 6 − 8 = 22")).toBeInTheDocument();
   expect(dialog.getByText(/Nên nhập thêm 22 sản phẩm/)).toBeInTheDocument();
   expect(dialog.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/app/replenishment"))).toHaveLength(1);
+});
+
+it("explains a suggestion counted from the day the order lands: the reserve, why it is late and what the stock does afterwards", async () => {
+  const calculation = {
+    dailyRate: 2.2, forecast14: 31.6, leadTimeDays: 7, leadTimeSource: "SUPPLIER", reviewPeriodDays: 7, protectionDays: 14, safetyStock: 10.6, safetyAuto: 10.6, safetyDemandPart: 10.6,
+    safetyLeadTimePart: 0, safetyManualMin: 8, safetyUsedManual: false, safetyWindowDays: 14, safetyMethod: "RANGE", serviceLevelPct: 90, baseServiceLevelPct: 90, importance: "B",
+    unsellableLotUnits: 0, sellableStock: 10, onOrder: 0, position: 10, reorderPoint: 30.6, landsInDays: 7, stockWhenLands: 0, landingInPeriod: 0, demandAfterLanding: 11.7,
+    target: 22.3, rawNeed: 22.3, minOrderQty: 12, orderMultiple: 12,
+  };
+  const suggestion = { qty: 24, amount: 3840000, unitCost: 160000, urgency: "CRITICAL", confidence: "HIGH", orderByDate: "2026-12-03", stockoutDate: "2026-12-07", supplierId: "s", supplierName: "Nhà cung cấp A", leadTimeDays: 7, minOrderQty: 12, orderMultiple: 12, calculation };
+  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...stockout, supply: supplyView({ suggestion, stockoutInDays: 3, gapDays: 4 }) }] });
+  mocks.api.forecast.mockResolvedValue({
+    asOf: "2026-12-03", stale: false, status: "OK",
+    forecast: { model: "LIGHTGBM_V2", dailyRate: 2.16, totals: { d7: 20, d14: 31.6, d28: 60.6 }, wape: null, confidence: "HIGH", seriesDays: 60,
+      details: {
+        quantiles: { d7: { p05: 9, p10: 11, p25: 15, p50: 19, p75: 23, p90: 28, p95: 32 }, d14: { p05: 18, p10: 20, p25: 24, p50: 29, p75: 36, p90: 42, p95: 45 }, d28: { p05: 36, p10: 39, p25: 47, p50: 57, p75: 66, p90: 75, p95: 80 } },
+        drivers: [{ key: "closure", effect: -0.16 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }], selectionReason: "MODEL", warnings: [],
+        backtest: { count: 4, model: { wape: 0.092, bias: 0.092 }, mean28: { wape: 0.056 } },
+      } },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 6).padStart(2, "0")}`, units: 2 })),
+    closedRanges: [{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }],
+  });
+  mocks.api.stockProjection.mockResolvedValue({
+    startDate: "2026-12-03", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-03",
+    projection: {
+      basis: "FORECAST", stock: Array.from({ length: 28 }, (_, index) => Math.max(0, 10 - 3 * (index + 1))), demand: Array.from({ length: 28 }, () => 3),
+      withOrder: { qty: 24, arrivalOffset: 7, stock: [7, 4, 1, 0, 0, 0, 0, 33, 30, 27, 24, 21, 18, 11, ...Array(14).fill(11)] },
+      arrivals: [], stockoutOffset: 3, safetyStock: 10.6, leadTimeDays: 7,
+    },
+  });
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByText(/Độ chắc chắn của dự báo: tương đối chắc \(14 ngày tới có thể lệch khoảng ±35%\)\./);
+
+  const table = within(dialog.getByRole("table", { name: /Số sản phẩm dự kiến bán trong 7, 14 và 28 ngày tới/ }));
+  expect(table.getAllByRole("row").slice(1).map((row) => [row.querySelector("th")?.textContent, row.querySelector("strong")?.textContent, row.querySelectorAll("td")[1].textContent])).toEqual([
+    ["7 ngày tới04–10/12", "20", "11 – 28"], ["14 ngày tới04–17/12 · gồm 3 ngày nghỉ", "32", "20 – 42"], ["28 ngày tới04–31/12 · gồm 4 ngày nghỉ", "61", "39 – 75"],
+  ]);
+  expect(dialog.getByText(/Cửa hàng nghỉ 15–18\/12 \(Nghỉ kiểm kê kho\): 4 ngày đó dự kiến không bán\./)).toBeInTheDocument();
+  expect(dialog.getByText(/ngày gần nhất đã bán/).closest("p")).toHaveTextContent("28 ngày gần nhất đã bán 56 sản phẩm (khoảng 2/ngày, chưa trừ hàng trả).");
+
+  const suggestionLine = dialog.getByText(/Nên nhập thêm 24 sản phẩm/).closest("p")!;
+  expect(suggestionLine).toHaveTextContent("nên đặt ngay hôm nay");
+  expect(dialog.getByText(/Đã trễ: tồn chỉ đủ khoảng 3 ngày nhưng hàng mới về sau khoảng 7 ngày, nên dù đặt hôm nay vẫn có thể thiếu hàng khoảng 4 ngày/)).toBeInTheDocument();
+  expect(dialog.getByText(/Nếu nhập 24 sản phẩm hôm nay, hàng về 10\/12; từ đó đến 17\/12 \(lần đặt kế tiếp\) tồn cuối ngày cao nhất khoảng 33 và thấp nhất khoảng 11, không thấp hơn tồn dự phòng 10,6\./)).toBeInTheDocument();
+
+  const why = dialog.getByText("Vì sao nên nhập 24 sản phẩm?").closest("details")!;
+  expect(within(why).getByText("Dự kiến bán 11,7 sản phẩm trong 7 ngày sau khi hàng về")).toBeInTheDocument();
+  expect(within(why).getByText(/Tồn hiện tại dự kiến bán hết trước khi hàng về/)).toBeInTheDocument();
+  expect(within(why).getByText(/Tồn dự phòng 10,6: mức bán trong 14 ngày .* có thể cao hơn dự báo khoảng 10,6 sản phẩm \(mức đảm bảo 90%\)\./)).toBeInTheDocument();
+  expect(within(why).getByText("Cần 22,3 nên làm tròn lên 24 theo điều kiện đặt hàng (tối thiểu 12, bán theo bội số 12).")).toBeInTheDocument();
+  expect(within(why).getByText("11,7 + 10,6 − 0 = 22,3")).toBeInTheDocument();
+
+  fireEvent.click(dialog.getByText("Vì sao dự báo như vậy và độ tin cậy"));
+  expect(await dialog.findByText(/Cửa hàng nghỉ 15–18\/12 \(Nghỉ kiểm kê kho\): những ngày đó dự kiến không bán, làm lượng bán 4 tuần tới giảm khoảng 16%\./)).toBeInTheDocument();
+  expect(dialog.getByText(/Đêm Giáng sinh 24\/12 \(còn \d+ ngày\)/)).toBeInTheDocument();
+  expect(dialog.getByText(/dự báo cao hơn số thực bán khoảng 9%\. Mới chỉ có 4 tuần nên chỉ để tham khảo\./)).toBeInTheDocument();
+  expect(dialog.queryByText(/dùng mức bán trung bình sẽ lệch/)).not.toBeInTheDocument();
 });
 
 it("keeps the three grounds when the forecast and the live supply are missing, and says how far each can be trusted", async () => {
@@ -661,6 +723,13 @@ it("reads an excess-stock alert in order and tells the owner to stop ordering wh
   expect(mocks.api.salesHistory).toHaveBeenCalledWith("over");
   const headings = dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
   expect(headings).toEqual(["Tồn kho quá nhiều", "Ba căn cứ", "Tồn kho nếu bán đều", "Nên làm gì tiếp theo"]);
+  const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
+  expect(dates.getByText("Hôm nay")).toBeInTheDocument();
+  expect(dates.getByText("PO-9")).toBeInTheDocument();
+  expect(dates.getByText("Về mức hợp lý")).toBeInTheDocument();
+  expect(dates.getByText("Bán hết")).toBeInTheDocument();
+  expect(dialog.getByText("Muốn về mức hợp lý trong 60 ngày cần bán khoảng 5,2 sản phẩm/ngày, gấp 2,6 lần hiện nay (2/ngày).")).toBeInTheDocument();
+  expect(dialog.queryByText(/Giả định bán đều/)).not.toBeInTheDocument();
   expect(within(dialog.getByRole("article", { name: "Tồn và vốn" })).getByText("300 sản phẩm có thể bán")).toBeInTheDocument();
   expect(within(dialog.getByRole("article", { name: "Tốc độ bán" })).getByText("Khoảng 2 sản phẩm/ngày")).toBeInTheDocument();
   const incoming = within(dialog.getByRole("article", { name: "Hàng đang về" }));
@@ -673,7 +742,7 @@ it("reads an excess-stock alert in order and tells the owner to stop ordering wh
   expect(section.getByRole("link", { name: "Xem đơn PO-9" })).toHaveAttribute("href", "/purchases/po-9");
 });
 
-it("shows a never-sold product with no chart, asks to check it was offered, and keeps the price-cut button", async () => {
+it("shows a never-sold product with only its dates and no chart, asks to check it was offered, and keeps the price-cut button", async () => {
   const never: Insight = { ...slowFinding, reasonCode: "NO_SALES", metrics: { ...slowFinding.metrics, neverSold: true, sold30: 0, daysWithoutSale: 45, ageDays: 45, stockAvailable: 12 } };
   mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [never] });
   mocks.api.salesHistory.mockResolvedValue({ history: { ...quietHistory, stockAvailable: 12, daysSinceLastSale: null, days: quietHistory.days.map((day) => ({ ...day, units: 0 })) } });
@@ -683,7 +752,10 @@ it("shows a never-sold product with no chart, asks to check it was offered, and 
   fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText(/Kiểm tra sản phẩm đã được bán tại quầy/)).toBeInTheDocument();
-  expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Chưa ghi nhận lần bán", "Ba căn cứ", "Nên làm gì tiếp theo"]);
+  expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Chưa ghi nhận lần bán", "Ba căn cứ", "Các mốc", "Nên làm gì tiếp theo"]);
+  const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
+  expect(dates.getByText("Có trong hệ thống")).toBeInTheDocument();
+  expect(dates.getByText("Chưa bán sau 45 ngày")).toBeInTheDocument();
   expect(within(dialog.getByRole("article", { name: "Lịch sử bán" })).getByText("Chưa ghi nhận lần bán nào")).toBeInTheDocument();
   expect(dialog.queryByRole("img")).not.toBeInTheDocument();
   expect(dialog.getByRole("link", { name: "Thử giảm giá" })).toHaveAttribute("href", "/app/scenarios?variant=variant-5");
@@ -699,6 +771,10 @@ it("draws the last sale and the quiet days for a slow product, against the limit
   fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByRole("img", { name: /Lần bán gần nhất ngày 24\/10, đã 39 ngày chưa bán\./ }, { timeout: 5000 })).toBeInTheDocument();
+  const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
+  expect(dates.getByText("Lần bán gần nhất")).toBeInTheDocument();
+  expect(dates.getByText("Bắt đầu bị báo")).toBeInTheDocument();
+  expect(dates.getByText("Hôm nay")).toBeInTheDocument();
   expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Bán chậm", "Ba căn cứ", "Số bán từng ngày", "Nên làm gì tiếp theo"]);
   expect(within(dialog.getByRole("article", { name: "Lần bán gần nhất" })).getByText("40 ngày chưa bán được")).toBeInTheDocument();
   expect(within(dialog.getByRole("article", { name: "Hàng đang về" })).getByText("Không có đơn nhập đang về")).toBeInTheDocument();

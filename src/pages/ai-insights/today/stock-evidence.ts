@@ -1,8 +1,9 @@
-import type { ForecastDetail, Insight, SupplyView } from "@/api/ai-insights";
-import { demandSummary, HISTORY_DAYS } from "../charts/chart-utils";
+import type { ForecastDetail, Insight, StockProjectionResult, SupplyView } from "@/api/ai-insights";
+import { addDays, demandSummary, HISTORY_DAYS } from "../charts/chart-utils";
+import { shortDay as shortDate } from "../charts/stock-chart-data";
 import { LEAD_SOURCES, explainReplenishment, type ReplenishmentExplanation } from "../replenishment/explain-replenishment";
 import { evaluatedTime, incomingLine } from "../supply/supply-text";
-import { formatDate, shortDate, stockDates } from "./describe-finding";
+import { formatDate, stockDates } from "./describe-finding";
 
 export type EvidenceTone = "good" | "limited" | "missing";
 
@@ -43,13 +44,20 @@ export function stockCard(finding: Insight): EvidenceCard {
   };
 }
 
-const CONFIDENCE_LABELS = { HIGH: "khá tốt", MEDIUM: "vừa phải", LOW: "còn hạn chế" } as const;
+const CONFIDENCE_LABELS = { HIGH: "tương đối chắc", MEDIUM: "vừa phải", LOW: "còn thấp" } as const;
 
-/** How far the recent sales support the forecast, in one sentence; null when there is no forecast to judge. */
+/**
+ * How sure the forecast is, in one sentence. The level comes from how wide the range the sales are likely to fall in is,
+ * so the width is given too ("±35%") instead of a bare label; null when there is no forecast to judge.
+ */
 export function confidenceSentence(forecast: ForecastDetail | null): string | null {
   if (!forecast || forecast.status !== "OK") return null;
   const level = forecast.forecast.confidence;
-  return level ? `Dữ liệu bán gần đây hỗ trợ dự báo ở mức ${CONFIDENCE_LABELS[level]}.` : "Chưa đủ dữ liệu để đánh giá mức tin cậy của dự báo.";
+  if (!level) return "Chưa đủ dữ liệu để đánh giá độ chắc chắn của dự báo.";
+  const band = forecast.forecast.details?.quantiles?.d14;
+  const total = forecast.forecast.totals.d14;
+  const spread = band && total > 0 ? Math.round(((band.p90 - band.p10) / 2 / total) * 100) : null;
+  return `Độ chắc chắn của dự báo: ${CONFIDENCE_LABELS[level]}${spread === null ? "" : ` (14 ngày tới có thể lệch khoảng ±${spread}%)`}.`;
 }
 
 /**
@@ -123,6 +131,29 @@ export function incomingCard(finding: Insight): EvidenceCard {
     : m.restockSource === "OPEN_PO" ? [`Lúc phân tích có đơn đang đặt, hàng về khoảng ${fmt(restock)} ngày nữa.`]
       : [`Thời gian nhập hàng ước tính khoảng ${fmt(restock)} ngày; chưa có nghĩa là đã đặt hàng.`];
   return { key: "incoming", title: "Hàng đang về", headline: "Chưa rõ đơn đang về", lines, badge: { label: "Có thể đã cũ", tone: "limited" } };
+}
+
+/**
+ * What the stock does after the suggested order lands, up to the day the next order would land: the highest and the lowest it gets,
+ * against the reserve. This is the check that the quantity neither leaves a gap nor piles up; null when there is nothing to check.
+ */
+export function afterOrderCheck(projection: StockProjectionResult | null | undefined, supply: SupplyView | null): string | null {
+  const suggestion = supply?.suggestion;
+  const withOrder = projection?.projection?.withOrder;
+  const calculation = suggestion?.calculation;
+  if (!projection?.startDate || !suggestion || !withOrder || !calculation) return null;
+  const lands = num(calculation, "landsInDays");
+  const review = num(calculation, "reviewPeriodDays");
+  const safety = num(calculation, "safetyStock");
+  if (lands === null || review === null || safety === null || review < 1) return null;
+  const window = withOrder.stock.slice(lands, lands + review);
+  if (window.length < review) return null;
+  const high = Math.max(...window);
+  const low = Math.min(...window);
+  const landsOn = shortDate(addDays(projection.startDate, lands));
+  const nextOn = shortDate(addDays(projection.startDate, lands + review));
+  const reserve = low + 0.5 >= safety ? `không thấp hơn tồn dự phòng ${fmt(safety)}` : `thấp hơn tồn dự phòng ${fmt(safety)}`;
+  return `Nếu nhập ${fmt(suggestion.qty)} sản phẩm hôm nay, hàng về ${landsOn}; từ đó đến ${nextOn} (lần đặt kế tiếp) tồn cuối ngày cao nhất khoảng ${fmt(high)} và thấp nhất khoảng ${fmt(low)}, ${reserve}.`;
 }
 
 /** The three steps behind the suggested quantity, from the live numbers; null without a quantity or the numbers to explain it. */

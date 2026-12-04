@@ -91,7 +91,7 @@ it("shows a partly ordered product with its orders on the way, and starts the or
   expect(card.getByText("Đã đặt, còn thiếu")).toBeInTheDocument();
   expect(card.getByText(/Đã đặt 10 sản phẩm nhưng chưa đủ; nên nhập thêm 14\./)).toBeInTheDocument();
   expect(card.getByText("PO-1: 10 sản phẩm, dự kiến về 05/12/2026")).toBeInTheDocument();
-  expect(card.getByText(/Tồn kho và đơn đang về cập nhật lúc \d{2}:\d{2} · Dự báo bán tính đến hết 02\/12\/2026/)).toBeInTheDocument();
+  expect(card.getByText(/Tồn kho và đơn đang về cập nhật lúc \d{2}:\d{2} · Dự báo dựa trên số bán đến hết 02\/12\/2026/)).toBeInTheDocument();
   expect(card.getByText("Nên nhập thêm")).toBeInTheDocument();
   expect(card.getByText("14 sản phẩm")).toBeInTheDocument();
   await select();
@@ -143,7 +143,7 @@ it("shows the situation, the suggested quantity and the supplier on each card", 
   render(<ReplenishmentPage />);
   const card = within((await screen.findByText("Áo thử")).closest("article")!);
   expect(card.getByText(/Hiện có và đang về 8 sản phẩm, dự kiến bán 3\/ngày\./)).toBeInTheDocument();
-  expect(card.getByText(/Có thể hết hàng 02\/12\/2026\. Nên đặt trước 01\/12\/2026\./)).toBeInTheDocument();
+  expect(card.getByText(/Có thể hết hàng 02\/12\/2026\. Nên đặt ngay hôm nay\./)).toBeInTheDocument();
   expect(card.getByText("24 sản phẩm")).toBeInTheDocument();
   expect(card.getByText("Nhà cung cấp thử")).toBeInTheDocument();
   expect(screen.getByText(/Tạm tính nếu nhập tất cả/)).toBeInTheDocument();

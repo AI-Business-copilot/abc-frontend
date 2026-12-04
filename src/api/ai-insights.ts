@@ -40,7 +40,7 @@ export type SupplyView = {
     orderByDate: string | null; stockoutDate: string | null; supplierId: string | null; supplierName: string | null;
     leadTimeDays: number | null; minOrderQty: number | null; orderMultiple: number | null;
     /** The numbers the quantity was worked out from, as they are now. */
-    calculation?: Record<string, number | string>;
+    calculation?: Record<string, number | string | boolean>;
   } | null;
 };
 
@@ -314,7 +314,7 @@ export type ForecastDetails = {
   drivers: ForecastDriver[];
   events: Array<{ id: string; date: string; daysFromOrigin: number }>;
   selectionReason: "MODEL" | "FEW_CLEAN_DAYS" | "LOW_VOLUME" | "CALENDAR_UNSUPPORTED" | "BACKTEST_WORSE";
-  backtest: { count: number; model: { wape: number | null } | null; mean28: { wape: number | null } | null } | null;
+  backtest: { count: number; model: { wape: number | null; bias?: number | null } | null; mean28: { wape: number | null } | null } | null;
   warnings: string[];
 };
 export type ForecastDetail = {
@@ -342,6 +342,8 @@ export type ForecastDetail = {
     seriesDays: number;
   };
   history: Array<{ day: string; units: number }>;
+  /** Days the shop declared closed within the 28 forecast days; the forecast counts no sales on them. */
+  closedRanges?: Array<{ from: string; to: string; note: string | null }>;
 };
 
 type ForecastEvaluation = {

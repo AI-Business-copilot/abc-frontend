@@ -137,7 +137,7 @@ function DetailBody({ item, canManage, forecastReady, busy, error, onHide, onUnh
           ))}
         </section>
         {explanation.formula && (
-          <p className="rp-formula"><span>Phép tính:</span> <code>{explanation.formula}</code> <small>(nhu cầu + tồn dự phòng − hàng có sẵn và đang về)</small></p>
+          <p className="rp-formula"><span>Phép tính:</span> <code>{explanation.formula}</code> <small>{explanation.formulaNote}</small></p>
         )}
         {!explanation.complete && <p className="bd-modal-note">Hệ thống chưa lưu đủ số liệu để diễn giải đầy đủ gợi ý này.</p>}
       </>}

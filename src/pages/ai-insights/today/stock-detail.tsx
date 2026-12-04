@@ -10,7 +10,7 @@ import { noSuggestionNote, supplyActions, supplyHeadline, supplyTodo } from "../
 import { DemandPart, EvidenceCards, ExplainPart, OtherSignals, Replenishment, StockChart, fmt, useForecast } from "./detail-parts";
 import { describeFinding, formatDate, valueNote } from "./describe-finding";
 import { CompareBars } from "./finding-card";
-import { confidenceSentence, incomingCard, quantityExplanation, rateCard, stockCard } from "./stock-evidence";
+import { afterOrderCheck, confidenceSentence, incomingCard, quantityExplanation, rateCard, stockCard } from "./stock-evidence";
 
 /**
  * The evidence of a stock-risk alert in the order an owner reads it: the conclusion, the three things it rests on,
@@ -28,6 +28,7 @@ export function StockDetail({ finding }: { finding: Insight }) {
   const actions = supply ? supplyActions(supply, finding.variantId) : [];
   const note = supply ? noSuggestionNote(supply) : null;
   const quantity = quantityExplanation(supply);
+  const check = afterOrderCheck(projection.data, supply);
   const confidence = confidenceSentence(detail);
   const cards = [stockCard(finding), rateCard(finding, detail, forecast.loading), incomingCard(finding)];
 
@@ -62,10 +63,10 @@ export function StockDetail({ finding }: { finding: Insight }) {
         {forecast.loading
           ? <p className="bd-modal-note" role="status">Đang tải lịch sử bán và dự báo…</p>
           : <>
-            <DemandPart detail={detail} finding={finding} foldChart perDay={false} />
+            <DemandPart detail={detail} foldChart perDay={false} />
             {detail && <>
               {confidence && <p className="td-confidence">{confidence}</p>}
-              <details className="ai-details"><summary>Vì sao dự báo như vậy và độ tin cậy</summary><ExplainPart detail={detail} /></details>
+              <details className="ai-details"><summary>Vì sao dự báo như vậy và độ tin cậy</summary><ExplainPart detail={detail} showRange={false} /></details>
             </>}
           </>}
       </section>
@@ -76,6 +77,7 @@ export function StockDetail({ finding }: { finding: Insight }) {
           <p className="td-todo"><strong>Nên làm:</strong> {supplyTodo(supply.state)}.</p>
           <SupplyPanel showIncoming={false} supply={supply} />
           {note && <p className="td-no-suggestion">{note}</p>}
+          {check && <p className="td-confidence">{check}</p>}
           {quantity && supply.suggestion && (
             <details className="ai-details">
               <summary>Vì sao nên nhập {fmt(supply.suggestion.qty)} sản phẩm?</summary>
@@ -89,7 +91,7 @@ export function StockDetail({ finding }: { finding: Insight }) {
                   </article>
                 ))}
               </div>
-              {quantity.formula && <p className="td-formula"><span>Phép tính:</span> <code>{quantity.formula}</code> <small>(nhu cầu + tồn dự phòng − hàng có sẵn và đang về)</small></p>}
+              {quantity.formula && <p className="td-formula"><span>Phép tính:</span> <code>{quantity.formula}</code> <small>{quantity.formulaNote}</small></p>}
             </details>
           )}
           {actions.length > 0 && (

@@ -13,7 +13,7 @@ const forecast = (details: Partial<NonNullable<ForecastDetail["forecast"]["detai
 });
 
 it("explains promotions, events and the expected range without mentioning how the model was trained", () => {
-  const { container } = render(<ForecastExplain forecast={forecast({
+  const { container } = render(<ForecastExplain today="2027-01-27" forecast={forecast({
     drivers: [{ key: "promotion", effect: 0.25, maxDiscount: 0.2, daysIn14: 5 }, { key: "events", effect: 0.4 }],
     events: [{ id: "tet", date: "2027-02-06", daysFromOrigin: 10 }],
     backtest: { count: 4, model: { wape: 0.31 }, mean28: { wape: 0.44 } },
@@ -21,10 +21,26 @@ it("explains promotions, events and the expected range without mentioning how th
   expect(screen.getByText(/giảm tối đa 20% \(5 ngày trong 14 ngày tới\)/)).toBeTruthy();
   expect(screen.getByText(/lượng bán 14 ngày tới tăng khoảng 25%/)).toBeTruthy();
   expect(screen.getByText(/Ngày lễ và sự kiện.*tăng khoảng 40%/)).toBeTruthy();
-  expect(screen.getByText(/Tết Nguyên đán \(còn 10 ngày\)/)).toBeTruthy();
-  expect(screen.getByText(/lệch khoảng 31%.*lệch khoảng 44%/)).toBeTruthy();
+  expect(screen.getByText(/Tết Nguyên đán 06\/02 \(còn 10 ngày\)/)).toBeTruthy();
+  expect(screen.getByText(/dự báo sát số thực bán \(lệch khoảng 31%\)\. Mới chỉ có 4 tuần nên chỉ để tham khảo\./)).toBeTruthy();
+  expect(container.textContent).not.toMatch(/trung bình sẽ lệch/);
   expect(container.textContent).toContain("5–10");
   expect(container.textContent).not.toMatch(/mô phỏng|giả lập|synthetic/i);
+});
+
+it("names the closed days, drops past events, labels Christmas and says when an event is too small to matter", () => {
+  render(<ForecastExplain today="2026-12-04" showRange={false} closedRanges={[{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }]} forecast={forecast({
+    drivers: [{ key: "closure", effect: -0.16 }],
+    events: [{ id: "singles_day", date: "2026-11-11", daysFromOrigin: -20 }, { id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }],
+    backtest: { count: 4, model: { wape: 0.09, bias: 0.092 } },
+  })} />);
+  expect(screen.getByText("Cửa hàng nghỉ 15–18/12 (Nghỉ kiểm kê kho): những ngày đó dự kiến không bán, làm lượng bán 4 tuần tới giảm khoảng 16%.")).toBeTruthy();
+  const note = screen.getByText(/Sự kiện trong 4 tuần tới/);
+  expect(note.textContent).toContain("Đêm Giáng sinh 24/12 (còn 20 ngày)");
+  expect(note.textContent).not.toContain("Sale 11/11");
+  expect(note.textContent).toContain("Ảnh hưởng nhỏ (dưới 3%)");
+  expect(screen.getByText(/dự báo cao hơn số thực bán khoảng 9%/)).toBeTruthy();
+  expect(screen.queryByText(/Khả năng cao \(khoảng 80%\)/)).toBeNull();
 });
 
 it("tells the owner when the average-sales fallback was used", () => {

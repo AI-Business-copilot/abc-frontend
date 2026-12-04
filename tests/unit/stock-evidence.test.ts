@@ -85,8 +85,9 @@ describe("rateCard", () => {
 
 describe("confidenceSentence", () => {
   it("only judges a forecast that exists", () => {
-    expect(confidenceSentence(forecast())).toBe("Dữ liệu bán gần đây hỗ trợ dự báo ở mức vừa phải.");
-    expect(confidenceSentence(forecast({}, { confidence: null }))).toBe("Chưa đủ dữ liệu để đánh giá mức tin cậy của dự báo.");
+    expect(confidenceSentence(forecast())).toBe("Độ chắc chắn của dự báo: vừa phải.");
+    expect(confidenceSentence(forecast({}, { confidence: null }))).toBe("Chưa đủ dữ liệu để đánh giá độ chắc chắn của dự báo.");
+    expect(confidenceSentence(forecast({}, { confidence: "HIGH", details: { quantiles: { d7: { p05: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, p95: 0 }, d14: { p05: 20, p10: 27, p25: 35, p50: 42, p75: 50, p90: 57, p95: 62 }, d28: { p05: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, p95: 0 } }, drivers: [], events: [], selectionReason: "MODEL", backtest: null, warnings: [] } }))).toBe("Độ chắc chắn của dự báo: tương đối chắc (14 ngày tới có thể lệch khoảng ±36%).");
     expect(confidenceSentence(forecast({ status: "INSUFFICIENT_DATA" }))).toBeNull();
     expect(confidenceSentence(null)).toBeNull();
   });
