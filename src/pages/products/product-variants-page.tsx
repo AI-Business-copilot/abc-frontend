@@ -282,7 +282,7 @@ export function ProductVariantsPage() {
     setError("");
     try {
       await persistPrices();
-      setNotice("Đã lưu giá vốn, giá bán và tồn an toàn cho toàn bộ biến thể.");
+      setNotice("Đã lưu giá vốn, giá bán và tồn tối thiểu cho toàn bộ biến thể.");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -523,7 +523,7 @@ export function ProductVariantsPage() {
                   <th className="px-2 py-3">Giá vốn (cost)</th>
                   <th className="px-2 py-3">Giá bán lẻ (retail)</th>
                   <th className="px-2 py-3">Biên LN (%)</th>
-                  <th className="px-2 py-3">Tồn an toàn</th>
+                  <th className="px-2 py-3" title="Mức tồn tối thiểu bạn muốn giữ; để 0 thì hệ thống tự tính hàng dự phòng.">Tồn tối thiểu muốn giữ</th>
                   <th className="px-2 py-3">Trạng thái</th>
                 </tr>
               </thead>

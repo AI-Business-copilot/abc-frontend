@@ -1,7 +1,6 @@
 import type { SupplyView } from "@/api/ai-insights";
 import { money } from "@/pages/purchases/shared";
-import { formatDate } from "../today/describe-finding";
-import { SUPPLY_STATE_LABELS, incomingLine, supplyHeadline, supplyStamp } from "./supply-text";
+import { SUPPLY_STATE_LABELS, incomingLine, lateOrderNote, orderByPhrase, supplyHeadline, supplyStamp } from "./supply-text";
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
@@ -11,6 +10,8 @@ const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDi
  */
 export function SupplyPanel({ supply, showSuggestion = true, showIncoming = true, compact = false }: { supply: SupplyView; showSuggestion?: boolean; showIncoming?: boolean; compact?: boolean }) {
   const { suggestion } = supply;
+  const orderBy = orderByPhrase(supply);
+  const late = showSuggestion ? lateOrderNote(supply) : null;
   return (
     <div className={`sp sp-${supply.state.toLowerCase().replace("_", "-")}`}>
       <p className="sp-status"><span className="sp-chip">{SUPPLY_STATE_LABELS[supply.state]}</span> {supplyHeadline(supply, compact)}</p>
@@ -25,9 +26,10 @@ export function SupplyPanel({ supply, showSuggestion = true, showIncoming = true
           <strong>Nên nhập thêm {fmt(suggestion.qty)} sản phẩm</strong>
           {supply.onOrder > 0 ? " (đã trừ hàng đang về)" : ""}
           {suggestion.supplierName ? ` · ${suggestion.supplierName}` : ""} · tạm tính {money(suggestion.amount)}
-          {suggestion.orderByDate ? ` · nên đặt trước ${formatDate(suggestion.orderByDate)}` : ""}
+          {orderBy ? ` · ${orderBy}` : ""}
         </p>
       )}
+      {late && <p className="sp-late" role="status">{late}</p>}
       <small className="sp-stamp">{supplyStamp(supply)}</small>
     </div>
   );

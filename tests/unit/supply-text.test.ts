@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SupplyView } from "@/api/ai-insights";
-import { incomingLine, isCovered, isOrderable, needsAction, noSuggestionNote, supplyActions, supplyHeadline, supplyStamp, supplyTodo } from "@/pages/ai-insights/supply/supply-text";
+import { incomingLine, isCovered, isOrderable, lateOrderNote, needsAction, noSuggestionNote, orderByPhrase, supplyActions, supplyHeadline, supplyStamp, supplyTodo } from "@/pages/ai-insights/supply/supply-text";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
   state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
@@ -86,8 +86,29 @@ describe("incoming orders and the live stamp", () => {
   });
 
   it("tells the live part from the forecast part, in the shop's time zone", () => {
-    expect(supplyStamp(supply())).toBe("Tồn kho và đơn đang về cập nhật lúc 14:05 · Dự báo bán tính đến hết 02/12/2026");
+    expect(supplyStamp(supply())).toBe("Tồn kho và đơn đang về cập nhật lúc 14:05 · Dự báo dựa trên số bán đến hết 02/12/2026");
     expect(supplyStamp(supply({ forecastAsOf: null }))).toBe("Tồn kho và đơn đang về cập nhật lúc 14:05");
-    expect(supplyStamp(supply({ evaluatedAt: "not a date" }))).toBe("Dự báo bán tính đến hết 02/12/2026");
+    expect(supplyStamp(supply({ evaluatedAt: "not a date" }))).toBe("Dự báo dựa trên số bán đến hết 02/12/2026");
+  });
+});
+
+describe("when to order", () => {
+  const late = { ...suggestion, orderByDate: "2026-12-03", leadTimeDays: 7 };
+
+  it("says order before a day that is still ahead, and order today once that day has come", () => {
+    expect(orderByPhrase(supply({ suggestion: { ...suggestion, orderByDate: "2026-12-05" } }))).toBe("nên đặt trước 05/12/2026");
+    expect(orderByPhrase(supply({ suggestion: late }))).toBe("nên đặt ngay hôm nay");
+    expect(orderByPhrase(supply({ suggestion: { ...suggestion, orderByDate: "2026-11-30" } }))).toBe("nên đặt ngay hôm nay");
+    expect(orderByPhrase(supply({ suggestion }))).toBeNull();
+    expect(orderByPhrase(supply())).toBeNull();
+  });
+
+  it("says ordering is already late, with how long the stock lasts, when goods come and the gap, only when there is one", () => {
+    expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: 3, gapDays: 4 }))).toBe(
+      "Đã trễ: tồn chỉ đủ khoảng 3 ngày nhưng hàng mới về sau khoảng 7 ngày, nên dù đặt hôm nay vẫn có thể thiếu hàng khoảng 4 ngày. Hãy hỏi nhà cung cấp có giao nhanh hơn được không.",
+    );
+    expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: 3, gapDays: 0 }))).toBeNull();
+    expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: null, gapDays: 4 }))).toBeNull();
+    expect(lateOrderNote(supply({ suggestion: { ...late, orderByDate: "2026-12-05" }, stockoutInDays: 3, gapDays: 4 }))).toBeNull();
   });
 });

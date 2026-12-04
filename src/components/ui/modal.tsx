@@ -25,7 +25,7 @@ export function Modal({ open, title, onClose, children, size = "default" }: Moda
   return (
     <dialog
       aria-labelledby={titleId}
-      className={`m-auto w-[calc(100%-2rem)] ${size === "wide" ? "max-w-4xl" : "max-w-xl"} rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${size === "wide" ? "max-w-4xl" : "max-w-xl"} overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 open:flex open:flex-col`}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -33,13 +33,13 @@ export function Modal({ open, title, onClose, children, size = "default" }: Moda
       onClose={onClose}
       ref={dialogRef}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
         <h2 className="font-display text-lg font-bold" id={titleId}>{title}</h2>
         <Button aria-label="Đóng" onClick={onClose} size="icon" type="button" variant="ghost">
           <X size={18} />
         </Button>
       </div>
-      <div className="max-h-[70vh] overflow-y-auto p-5">{children}</div>
+      <div className="min-h-0 max-h-[70vh] overflow-y-auto p-5">{children}</div>
     </dialog>
   );
 }

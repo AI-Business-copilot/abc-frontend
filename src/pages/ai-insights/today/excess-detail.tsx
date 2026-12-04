@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { addDays } from "../charts/chart-utils";
 import { buildExcessChart } from "../charts/excess-chart-data";
-import { buildSlowChart } from "../charts/slow-chart-data";
+import { MilestoneStrip } from "../charts/milestones";
+import { buildSlowChart, buildSlowMilestones } from "../charts/slow-chart-data";
 import { shopToday } from "../hide-utils";
 import { EvidenceCards, OtherSignals } from "./detail-parts";
 import { describeFinding, formatDate } from "./describe-finding";
@@ -37,18 +38,27 @@ export function ExcessDetail({ finding }: { finding: Insight }) {
 
   const slowModel = useMemo(() => (overstock ? null : buildSlowChart(read)), [overstock, read]);
   const evidence = excessEvidence(finding, read, slowModel);
+  const today = read ? addDays(read.asOf, 1) : shopToday();
   const excessModel = useMemo(() => {
     if (!overstock) return null;
     const stock = read?.stockAvailable ?? num(finding.metrics, "stockAvailable");
     const rate = num(finding.metrics, "avgDaily30");
     if (stock === null || rate === null) return null;
-    return buildExcessChart({
-      stock, dailyRate: rate, targetDays: num(finding.metrics, "targetDays"), thresholdDays: num(finding.metrics, "thresholdDays"),
-      incoming: read?.incoming ?? [], today: read ? addDays(read.asOf, 1) : shopToday(),
+    return buildExcessChart({ stock, dailyRate: rate, targetDays: num(finding.metrics, "targetDays"), incoming: read?.incoming ?? [], today });
+  }, [overstock, read, finding.metrics, today]);
+  const slowDates = useMemo(() => {
+    if (overstock) return null;
+    const m = finding.metrics;
+    return buildSlowMilestones({
+      today, neverSold: evidence.neverSold,
+      daysWithoutSale: num(m, "daysWithoutSale") ?? read?.daysSinceLastSale ?? null,
+      lastSale: slowModel?.lastSale ? { day: slowModel.lastSale.day, units: slowModel.lastSale.units } : null,
+      noSaleDays: num(m, "noSaleDays"), maxUnits: num(m, "maxUnitsInWindow"), sold30: num(m, "sold30"), ageDays: num(m, "ageDays"),
+      stock: read?.stockAvailable ?? num(m, "stockAvailable"), cost: num(m, "costPrice"),
     });
-  }, [overstock, read, finding.metrics]);
+  }, [overstock, today, evidence.neverSold, read, slowModel, finding.metrics]);
 
-  const chartTitle = overstock ? "Tồn kho nếu bán đều" : "Số bán từng ngày";
+  const chartTitle = overstock ? "Tồn kho nếu bán đều" : evidence.neverSold ? "Các mốc" : "Số bán từng ngày";
   return (
     <>
       <section aria-label="Kết luận" className="td-detail-section">
@@ -63,6 +73,12 @@ export function ExcessDetail({ finding }: { finding: Insight }) {
         <EvidenceCards cards={evidence.cards} />
       </section>
 
+      {evidence.neverSold && slowDates && (
+        <section className="td-detail-section">
+          <h4>{chartTitle}</h4>
+          <MilestoneStrip items={slowDates.milestones} />
+        </section>
+      )}
       {!evidence.neverSold && (
         <section className="td-detail-section">
           <h4>{chartTitle}</h4>
@@ -73,7 +89,7 @@ export function ExcessDetail({ finding }: { finding: Insight }) {
           {!loading && overstock && !excessModel && <p className="bd-modal-note">Chưa đủ số liệu để vẽ tồn kho dự kiến.</p>}
           {!loading && !overstock && !readFailed && !slowModel && <p className="bd-modal-note">Chưa đủ lịch sử bán để vẽ biểu đồ.</p>}
           {!loading && excessModel && <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><ExcessChart model={excessModel} /></Suspense>}
-          {slowModel && <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><SlowChart model={slowModel} /></Suspense>}
+          {slowModel && slowDates && <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><SlowChart milestones={slowDates.milestones} model={slowModel} thresholdDay={slowDates.thresholdDay} /></Suspense>}
         </section>
       )}
 

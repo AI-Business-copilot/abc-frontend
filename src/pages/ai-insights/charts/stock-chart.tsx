@@ -9,15 +9,18 @@ const TONES = { bad: "#dc2626", good: "#16a34a", info: "#475569" } as const;
 const weekday = (day: string) => new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
-function StockTooltip({ active, payload, orderQty }: { active?: boolean; payload?: Array<{ payload: StockRow }>; orderQty: number | null }) {
+function StockTooltip({ active, payload, orderQty, orderFrom }: { active?: boolean; payload?: Array<{ payload: StockRow }>; orderQty: number | null; orderFrom: string | null }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   const now = row.label === NOW_LABEL;
+  // From the day the suggested order would arrive, only the stock with that order is shown; before it, only the stock as it stands.
+  const assumed = !now && orderFrom !== null && row.withOrder !== null && row.day >= orderFrom;
   return (
     <div className="td-tooltip">
       <strong>{now ? "Hiện tại" : `${weekday(row.day)}, ${shortDay(row.day)}`}</strong>
-      <p><i className="td-swatch stock" /> {now ? "Tồn hiện tại" : "Tồn cuối ngày"}: <b>{fmt(row.stock)}</b></p>
-      {row.withOrder !== null && !now && <p><i className="td-swatch order" /> Tồn cuối ngày nếu nhập {orderQty === null ? "theo gợi ý" : `${fmt(orderQty)} sản phẩm`} (giả định): <b>{fmt(row.withOrder)}</b></p>}
+      {assumed
+        ? <p><i className="td-swatch order" /> Tồn cuối ngày nếu nhập {orderQty === null ? "theo gợi ý" : `${fmt(orderQty)} sản phẩm`} (giả định): <b>{fmt(row.withOrder!)}</b></p>
+        : <p><i className="td-swatch stock" /> {now ? "Tồn hiện tại" : "Tồn cuối ngày"}: <b>{fmt(row.stock)}</b></p>}
       {row.arrivals.map((arrival) => <p className="td-tooltip-marker" key={arrival} style={{ color: TONES.good }}>● Hàng về: {arrival}</p>)}
     </div>
   );
@@ -40,8 +43,8 @@ export function StockChart({ result, currentStock }: { result: StockProjectionRe
             {shortage && <ReferenceArea fill="#fee2e2" fillOpacity={0.8} ifOverflow="visible" label={{ value: `Thiếu hàng ~${fmt(shortage.days)} ngày`, position: "insideBottom", fill: "#b91c1c", fontSize: 11, fontWeight: 700 }} x1={shortage.from} x2={shortage.to} />}
             <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={4} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
             <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
-            <Tooltip content={<StockTooltip orderQty={withOrderQty} />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
-            {safetyStock !== null && safetyStock > 0 && <ReferenceLine label={{ value: `Tồn an toàn ${fmt(safetyStock)}`, position: "insideTopRight", fill: "#92400e", fontSize: 11 }} stroke="#d97706" strokeDasharray="6 4" y={safetyStock} />}
+            <Tooltip content={<StockTooltip orderFrom={model.withOrderFrom} orderQty={withOrderQty} />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
+            {safetyStock !== null && safetyStock > 0 && <ReferenceLine label={{ value: `Tồn dự phòng ${fmt(safetyStock)}`, position: "insideTopRight", fill: "#92400e", fontSize: 11 }} stroke="#d97706" strokeDasharray="6 4" y={safetyStock} />}
             <Area dataKey="stock" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Tồn dự kiến" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />
             {withOrderQty !== null && <Line dataKey="withOrder" dot={false} isAnimationActive={false} name="Nếu nhập theo gợi ý" stroke="#15803d" strokeDasharray="6 4" strokeWidth={2} type="linear" />}
             {markers.map((marker, index) => (
@@ -61,7 +64,7 @@ export function StockChart({ result, currentStock }: { result: StockProjectionRe
         <span><i className="td-swatch stock" /> Tồn dự kiến cuối mỗi ngày</span>
         {withOrderQty !== null && <span><i className="td-swatch order" /> Tồn nếu nhập {fmt(withOrderQty)} sản phẩm hôm nay (giả định)</span>}
         {shortage && <span><i className="td-swatch shortage" /> Ngày thiếu hàng</span>}
-        {safetyStock !== null && safetyStock > 0 && <span><i className="td-swatch safety" /> Tồn an toàn</span>}
+        {safetyStock !== null && safetyStock > 0 && <span><i className="td-swatch safety" /> Tồn dự phòng</span>}
       </figcaption>
       {model.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
     </figure>

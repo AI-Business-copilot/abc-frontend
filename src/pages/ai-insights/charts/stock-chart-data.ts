@@ -21,6 +21,8 @@ export interface StockChartModel {
   shortage: { from: string; to: string; days: number } | null;
   safetyStock: number | null;
   withOrderQty: number | null;
+  /** The day (yyyy-mm-dd) the suggested order would arrive if placed today; from then the assumed stock applies. */
+  withOrderFrom: string | null;
   stockoutDate: string | null;
   /** The dates that matter, in order, as short sentences (also what a screen reader hears). */
   keyDates: string[];
@@ -127,6 +129,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     rows, markers, shortage,
     safetyStock: projection.safetyStock,
     withOrderQty: projection.withOrder?.qty ?? null,
+    withOrderFrom: projection.withOrder ? dayOf(projection.withOrder.arrivalOffset) : null,
     stockoutDate: out === null || !inRange(out) ? null : dayOf(out),
     keyDates, milestones, notes,
   };

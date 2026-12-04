@@ -30,6 +30,7 @@ describe("buildStockChart", () => {
       { key: "08/12", label: "Hàng về 08/12 (ước tính, nếu đặt hôm nay)", tone: "info" },
     ]);
     expect(model.withOrderQty).toBe(29);
+    expect(model.withOrderFrom).toBe("2026-12-08");
     expect(model.keyDates).toEqual([
       "Hiện tại còn 10 sản phẩm.",
       "Dự kiến hết hàng ngày 06/12.",
@@ -112,13 +113,13 @@ describe("StockChart", () => {
     expect(screen.getByText("Tồn dự kiến cuối mỗi ngày")).toBeInTheDocument();
     expect(screen.getByText("Tồn nếu nhập 29 sản phẩm hôm nay (giả định)")).toBeInTheDocument();
     expect(screen.getByText("Ngày thiếu hàng")).toBeInTheDocument();
-    expect(screen.getByText("Tồn an toàn")).toBeInTheDocument();
+    expect(screen.getByText("Tồn dự phòng")).toBeInTheDocument();
   });
 
   it("leaves out the legend entries it does not draw", () => {
     render(<StockChart currentStock={100} result={result({ stock: Array(28).fill(100), stockoutOffset: null, withOrder: null, safetyStock: null })} />);
     expect(screen.queryByText("Ngày thiếu hàng")).not.toBeInTheDocument();
-    expect(screen.queryByText("Tồn an toàn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tồn dự phòng")).not.toBeInTheDocument();
     expect(screen.queryByText(/Nếu nhập/)).not.toBeInTheDocument();
   });
 });
