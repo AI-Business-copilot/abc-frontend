@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Search } from "lucide-react";
 
 import type { PerformanceProduct } from "@/api/product-performance";
@@ -17,7 +17,13 @@ const SORTS: Record<SortKey, string> = { revenue: "Doanh thu thuần", profit: "
 const sortValue = (item: PerformanceProduct, key: SortKey): bigint =>
   key === "units" ? BigInt(item.current.unitsSold) : key === "profit" ? centsOf(item.current.grossProfit) : key === "change" ? centsOf(item.changes.netRevenue.difference) : centsOf(item.current.netRevenue);
 
-export function ProductsTab({ data, onOpen }: { data: SalesResults; onOpen: (item: PerformanceProduct) => void }) {
+export function ProductsTab({ data, focusVariant = null, onClearFocus, onOpen }: {
+  data: SalesResults;
+  /** The variant an alert links to: its product is marked, paged to and scrolled to. */
+  focusVariant?: string | null;
+  onClearFocus?: () => void;
+  onOpen: (item: PerformanceProduct) => void;
+}) {
   const [view, setView] = useState<View>("product");
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
@@ -41,19 +47,52 @@ export function ProductsTab({ data, onOpen }: { data: SalesResults; onOpen: (ite
   const pageRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize);
   const topRevenue = rows.reduce((max, item) => (centsOf(item.current.netRevenue) > max ? centsOf(item.current.netRevenue) : max), 0n);
 
+  // The product an alert links to is taken to its page and brought to the middle of the screen once, so a refresh of the
+  // result does not pull the page back.
+  const linked = view === "product" && focusVariant ? data.items.find((item) => item.variants.some((variant) => variant.id === focusVariant)) ?? null : null;
+  const linkedId = linked?.id ?? null;
+  const linkedSku = linked?.variants.find((variant) => variant.id === focusVariant)?.sku;
+  const paged = useRef<string | null>(null);
+  const scrolled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedId || paged.current === linkedId) return;
+    const index = rows.findIndex((item) => item.id === linkedId);
+    if (index < 0) return;
+    paged.current = linkedId;
+    setPage(Math.floor(index / pageSize) + 1);
+  }, [linkedId, rows, pageSize]);
+  useEffect(() => {
+    if (!linkedId || scrolled.current === linkedId || paged.current !== linkedId) return;
+    const row = document.getElementById(`sl-row-${linkedId}`);
+    if (!row) return;
+    scrolled.current = linkedId;
+    row.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [linkedId, safePage, pageRows]);
+  const takeOver = () => onClearFocus?.();
+
   return (
     <div className="sl-tab">
       <div className="sl-section-head">
         <div><h3>Hiệu quả từng {view === "category" ? "nhóm hàng" : "sản phẩm"}</h3><p>Xếp theo kết quả kỳ này. Bấm biểu tượng con mắt để xem xu hướng riêng và từng mã hàng.</p></div>
         <div className="ai-chips" role="group" aria-label="Xem theo">
-          <button aria-pressed={view === "product"} className={`ai-chip${view === "product" ? " active" : ""}`} onClick={() => { setView("product"); setPage(1); }} type="button">Sản phẩm</button>
-          <button aria-pressed={view === "category"} className={`ai-chip${view === "category" ? " active" : ""}`} onClick={() => { setView("category"); setPage(1); }} type="button">Nhóm hàng</button>
+          <button aria-pressed={view === "product"} className={`ai-chip${view === "product" ? " active" : ""}`} onClick={() => { setView("product"); setPage(1); takeOver(); }} type="button">Sản phẩm</button>
+          <button aria-pressed={view === "category"} className={`ai-chip${view === "category" ? " active" : ""}`} onClick={() => { setView("category"); setPage(1); takeOver(); }} type="button">Nhóm hàng</button>
         </div>
       </div>
-      <form className="bd-filters" onSubmit={(event) => { event.preventDefault(); setSearch(input); setPage(1); }}>
+      {focusVariant && view === "product" && (
+        <div className="sl-linked-note" role="status">
+          <p>
+            {linked
+              ? <>Đã đánh dấu <strong>{linked.name}</strong>{linkedSku ? ` (mã ${linkedSku})` : ""} từ cảnh báo. Dòng này gồm cả các mã khác của sản phẩm. Số đã bán ở đây chưa trừ hàng trả nên có thể khác cảnh báo.</>
+              : "Sản phẩm trong cảnh báo không phát sinh bán trong hai kỳ này nên không có trong danh sách."}
+          </p>
+          <button onClick={takeOver} type="button">{linked ? "Bỏ đánh dấu" : "Đóng"}</button>
+        </div>
+      )}
+      <form className="bd-filters" onSubmit={(event) => { event.preventDefault(); setSearch(input); setPage(1); takeOver(); }}>
         <label className="bd-search"><Search aria-hidden="true" size={17} /><input aria-label="Tìm sản phẩm hoặc SKU" maxLength={100} onChange={(event) => setInput(event.target.value)} placeholder="Tìm sản phẩm, nhóm hàng hoặc SKU…" value={input} /></label>
         <Button type="submit" variant="outline">Tìm</Button>
-        <FilterField label="Xếp hạng theo"><select onChange={(event) => { setSort(event.target.value as SortKey); setPage(1); }} value={sort}>{(Object.keys(SORTS) as SortKey[]).map((key) => <option key={key} value={key}>{SORTS[key]}</option>)}</select></FilterField>
+        <FilterField label="Xếp hạng theo"><select onChange={(event) => { setSort(event.target.value as SortKey); setPage(1); takeOver(); }} value={sort}>{(Object.keys(SORTS) as SortKey[]).map((key) => <option key={key} value={key}>{SORTS[key]}</option>)}</select></FilterField>
         <PaginationSize onChange={(value) => { setPageSize(value); setPage(1); }} value={pageSize} />
       </form>
       {pageRows.length ? <>
@@ -62,12 +101,13 @@ export function ProductsTab({ data, onOpen }: { data: SalesResults; onOpen: (ite
             const tags = view === "product" ? productTags(item, data.totals) : [];
             const revenue = centsOf(item.current.netRevenue);
             const width = topRevenue > 0n && revenue > 0n ? Number((revenue * 100n) / topRevenue) : 0;
+            const isLinked = item.id === linkedId;
             return (
-              <article className="sl-product" key={item.id}>
+              <article aria-current={isLinked ? "true" : undefined} className={`sl-product${isLinked ? " is-linked" : ""}`} id={`sl-row-${item.id}`} key={item.id}>
                 <div className="sl-product-name">
                   <strong>{item.name}</strong>
                   {view === "product" && item.category && <small>{item.category}</small>}
-                  {tags.length > 0 && <div className="sl-tags">{tags.map((tag) => <span className={`sl-tag ${tag.tone}`} key={tag.id} title={tag.hint}>{tag.label}</span>)}</div>}
+                  {(isLinked || tags.length > 0) && <div className="sl-tags">{isLinked && <span className="sl-linked-chip">Từ cảnh báo</span>}{tags.map((tag) => <span className={`sl-tag ${tag.tone}`} key={tag.id} title={tag.hint}>{tag.label}</span>)}</div>}
                 </div>
                 <div className="sl-product-units"><strong>{item.current.unitsSold.toLocaleString("vi-VN")} đã bán</strong><small>{item.current.unitsReturned.toLocaleString("vi-VN")} đã trả</small></div>
                 <div className="sl-product-revenue">

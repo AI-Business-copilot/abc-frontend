@@ -10,6 +10,7 @@ import { SupplyPanel } from "../supply/supply-panel";
 import { noSuggestionNote, supplyActions } from "../supply/supply-text";
 import { describeFinding, valueNote, type CompareBar } from "./describe-finding";
 import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
+import { PeriodBars } from "./period-bars";
 
 export function SeverityBadge({ severity }: { severity: InsightSeverity }) {
   return <span className={`ai-sev ai-sev-${severity.toLowerCase()}`}>{SEVERITY_LABELS[severity]}</span>;
@@ -47,8 +48,10 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
   const reminder = hideReminder(item.hiddenUntil, expectedStockoutDate(item.metrics, today), today);
   const { supply } = item;
   const covered = supply?.state === "COVERED";
-  // A stock-risk card shows one conclusion, one bar and the supply status; the order button follows where the orders stand.
-  const stock = GROUP_OF_TYPE[item.type] === "out_of_stock";
+  // Every card shows one conclusion, one small visual and the main button; a stock-risk card's button follows where the
+  // orders stand.
+  const group = GROUP_OF_TYPE[item.type];
+  const stock = group === "out_of_stock";
   const action = stock && supply ? supplyActions(supply, item.variantId)[0] ?? null : view.primary;
   const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
   return (
@@ -60,23 +63,20 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
         </div>
         <div className="td-card-badges">
           {!item.current && <span className="td-chip stale" title="Thông tin này có thể đã thay đổi. Hãy phân tích lại trước khi quyết định.">Thông tin cũ</span>}
+          {view.stage && !covered && <span className={`td-chip stage-${view.stage.key.toLowerCase()}`}>{view.stage.label}</span>}
           {covered ? <span className="td-chip covered">Đã đủ hàng</span> : <SeverityBadge severity={item.severity} />}
         </div>
       </header>
       <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
-      {!covered && <p className="td-summary">{stock && view.conclusion ? view.conclusion : view.summary}</p>}
-      {!covered && !stock && (
-        <dl className="td-facts">
-          {view.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
-        </dl>
-      )}
+      {!covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
       {!covered && view.bar && <CompareBars bar={view.bar} />}
+      {!covered && view.periods && <PeriodBars periods={view.periods} />}
+      {!covered && !stock && view.notes.map((note) => <p className="td-no-suggestion" key={note}>{note}</p>)}
       {supply && <SupplyPanel compact supply={supply} />}
       {missingNote && <p className="td-no-suggestion">{missingNote}</p>}
       {!covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
         <p className="td-value"><span>{view.valueLabel}</span> <strong>{money(item.valueAtRisk)}</strong><small>{valueNote(item.type)}</small></p>
       )}
-      {!covered && !stock && <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>}
       {reminder && !covered && <p className="td-hide-reminder" role="status">{reminder}</p>}
       <footer className="td-card-actions">
         {action && <Button asChild size="sm"><Link aria-label={`${action.label} ${item.productName}`} to={action.to}>{action.label}</Link></Button>}

@@ -1,6 +1,6 @@
 import { apiRequest } from "@/services/api.service";
 
-export type PromotionScope = "STORE" | "CATEGORY" | "PRODUCT";
+export type PromotionScope = "STORE" | "CATEGORY" | "PRODUCT" | "LOT";
 export type PromotionDiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
 
 export type PromotionPayload = {
@@ -24,19 +24,39 @@ export type Promotion = PromotionPayload & {
   updatedAt: string;
   usedCount: number;
   totalDiscountAmount: string;
+  /** Units sold with the discount of a lot promotion; null for the other scopes. */
+  soldQuantity: number | null;
   targets: {
     id: string;
     targetType: string;
     categoryId: string | null;
     productTemplateId: string | null;
+    lotItemId: string | null;
     category: { id: string; name: string } | null;
     productTemplate: { id: string; name: string } | null;
+    lotItem: { id: string; expirationDate: string; lot: { lotNumber: string }; variant: { sku: string; template: { name: string } } } | null;
   }[];
+};
+
+/** A lot a lot promotion can be set on. */
+export type PromotionLotOption = {
+  id: string;
+  lotNumber: string;
+  /** YYYY-MM-DD */
+  expirationDate: string;
+  quantity: number;
+  variantId: string;
+  sku: string;
+  productTemplateId: string;
+  productName: string;
+  /** Other lots of the same product that expire sooner and still have stock; they are sold first. */
+  earlierLotCount: number;
 };
 
 export type PromotionOptions = {
   categories: { id: string; name: string; parentId: string | null }[];
   products: { id: string; name: string; categoryId: string | null }[];
+  lots: PromotionLotOption[];
 };
 
 export type PromotionPreview = {

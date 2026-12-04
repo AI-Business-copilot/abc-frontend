@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { ErrorBox, useAction } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
 import { ClosedRangesEditor } from "./settings-ranges";
+import { SkuThresholdsPanel } from "./sku-thresholds";
 import { PlansPanel } from "./settings-plans";
 import {
   FIELDS, SERVICE_LEVEL_OPTIONS, SETTING_GROUPS, addDays, applyThresholds, draftFromSettings, isService, parseWhole,
@@ -155,6 +156,7 @@ function SettingsForm({ screen, onClose, onSaved }: { screen: SettingsScreen; on
           </section>
         ))}
         <ClosedRangesEditor keepDays={keepDays} onChange={(closedRanges) => setDraft((current) => ({ ...current, closedRanges }))} ranges={draft.closedRanges} today={today} />
+        <SkuThresholdsPanel />
       </div>
 
       <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và tồn an toàn của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PerformanceAmounts, PerformanceProduct } from "@/api/product-performance";
 import type { SalesResults, Trend } from "@/api/sales-results";
@@ -151,6 +151,70 @@ it("searches, ranks and pages the whole snapshot without asking the server again
   fireEvent.click(screen.getByRole("button", { name: "Tìm" }));
   expect(names()).toEqual(["Xem chi tiết Quần jeans"]);
   expect(mocks.getSalesResults).toHaveBeenCalledTimes(1);
+});
+
+describe("a product linked from an alert about falling sales", () => {
+  const scrollTo = vi.fn();
+  // Twelve products ranked by revenue, so the eleventh is on the second page of ten.
+  const twelve = Array.from({ length: 12 }, (_, index) => product(`m${index}`, `Mặt hàng ${index}`, amounts({ gross: `${(20 - index) * 1000}.00`, sold: 5 }), amounts({ gross: "1000.00", sold: 5 }), null, [`S${index}`]));
+  const link = (variant: string) => `/app/sales-results?tab=products&from=2026-11-23&to=2026-11-29&variant=${variant}`;
+  // The product's name also appears in the note, so the row is found by its mark.
+  const linkedRow = async () => {
+    await waitFor(() => expect(document.querySelector("article[aria-current]")).not.toBeNull());
+    return document.querySelector("article[aria-current]") as HTMLElement;
+  };
+
+  beforeEach(() => {
+    scrollTo.mockReset();
+    Element.prototype.scrollIntoView = scrollTo;
+    mocks.getSalesResults.mockResolvedValue(results({ items: twelve }));
+  });
+
+  it("takes the owner to the product's page, marks the row, says what the row covers and scrolls to it once", async () => {
+    renderPage(link("m10-S10"));
+    const row = await linkedRow();
+    expect(within(row).getByText("Mặt hàng 10")).toBeInTheDocument();
+    expect(within(row).getByText("Từ cảnh báo")).toBeInTheDocument();
+    expect(screen.queryByText("Mặt hàng 0")).not.toBeInTheDocument();
+    expect(screen.getByText(/Đã đánh dấu/).closest("div")).toHaveTextContent("Đã đánh dấu Mặt hàng 10 (mã S10) từ cảnh báo. Dòng này gồm cả các mã khác của sản phẩm. Số đã bán ở đây chưa trừ hàng trả nên có thể khác cảnh báo.");
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+    expect(mocks.getSalesResults).toHaveBeenCalledWith({ from: "2026-11-23", to: "2026-11-29" });
+    fireEvent.click(screen.getByRole("button", { name: "Trang trước" }));
+    expect(screen.getByText("Mặt hàng 0")).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the mark, and the link parameter, on request or as soon as the owner searches or ranks differently", async () => {
+    renderPage(link("m10-S10"));
+    await linkedRow();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ đánh dấu" }));
+    expect(screen.getByTestId("where")).not.toHaveTextContent("variant=");
+    expect(screen.getByTestId("where")).toHaveTextContent("tab=products");
+    expect(screen.queryByText("Từ cảnh báo")).not.toBeInTheDocument();
+    expect(screen.getByText("Mặt hàng 10").closest("article")).not.toHaveAttribute("aria-current");
+    cleanup();
+
+    renderPage(link("m10-S10"));
+    await linkedRow();
+    fireEvent.change(screen.getByLabelText("Xếp hạng theo"), { target: { value: "units" } });
+    expect(screen.getByTestId("where")).not.toHaveTextContent("variant=");
+  });
+
+  it("says so when the product did not sell in either period, without marking anything", async () => {
+    renderPage(link("unknown-variant"));
+    expect(await screen.findByText(/Sản phẩm trong cảnh báo không phát sinh bán trong hai kỳ này/)).toBeInTheDocument();
+    expect(document.querySelector("[aria-current]")).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.getByTestId("where")).not.toHaveTextContent("variant=");
+  });
+
+  it("does not mark anything on an ordinary visit", async () => {
+    renderPage("/app/sales-results?tab=products");
+    await screen.findByText("Mặt hàng 0");
+    expect(screen.queryByText("Từ cảnh báo")).not.toBeInTheDocument();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
 });
 
 it("ranks very large amounts exactly", async () => {

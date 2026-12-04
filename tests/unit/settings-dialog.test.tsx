@@ -8,6 +8,7 @@ import { shopToday } from "@/pages/ai-insights/hide-utils";
 
 const api = vi.hoisted(() => ({
   saveSettings: vi.fn(), run: vi.fn(), createSettingsPlan: vi.fn(), updateSettingsPlan: vi.fn(), deleteSettingsPlan: vi.fn(),
+  skuThresholds: vi.fn(), searchSkuVariants: vi.fn(), skuThreshold: vi.fn(), saveSkuThreshold: vi.fn(), deleteSkuThreshold: vi.fn(),
 }));
 vi.mock("@/api/ai-insights", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/ai-insights")>()), aiInsightsApi: api }));
 vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, open }: { children: ReactNode; open: boolean }) => (open ? <div role="dialog">{children}</div> : null) }));
@@ -18,10 +19,12 @@ const limits: Record<NumberSettingPath, SettingLimit> = {
   "declining.periodDays": limit(7, 30, 14), "declining.minBaseUnits": limit(1, 1000, 5), "declining.mediumPct": limit(5, 95, 30), "declining.highPct": limit(10, 100, 50),
   "overstock.thresholdDays": limit(30, 180, 60), "overstock.targetDays": limit(7, 179, 45), "forecast.minSeriesDays": limit(28, 60, 28),
   "stockout.highSlackDays": limit(1, 14, 7), "stockout.mediumSlackDays": limit(2, 28, 14),
+  "expiry.planDays": limit(30, 365, 180), "expiry.discountDays": limit(15, 364, 90), "expiry.clearanceDays": limit(8, 120, 30),
 };
 const defaults: ThresholdSettings = {
   minHistoryDays: 14, slowMoving: { noSaleDays: 30, maxUnitsInWindow: 2 }, declining: { periodDays: 14, minBaseUnits: 5, mediumPct: 30, highPct: 50 },
   overstock: { thresholdDays: 60, targetDays: 45 }, forecast: { minSeriesDays: 28, serviceLevelPct: 90 }, stockout: { highSlackDays: 7, mediumSlackDays: 14 },
+  expiry: { planDays: 180, discountDays: 90, clearanceDays: 30 },
 };
 const quiet: ThresholdSettings = { ...defaults, declining: { ...defaults.declining, mediumPct: 40, highPct: 60 }, forecast: { minSeriesDays: 28, serviceLevelPct: 95 } };
 const dayFromToday = (days: number) => new Date(Date.parse(`${shopToday()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -50,6 +53,7 @@ beforeEach(() => {
   onClose.mockReset();
   api.saveSettings.mockResolvedValue({ settings: {}, droppedClosedRanges: 0, updatedAt: "2026-12-03T10:00:00.000Z" });
   api.run.mockResolvedValue({ findings: 1, created: 0, resolved: 0, updated: 1 });
+  api.skuThresholds.mockResolvedValue({ defaults: { planDays: 180, discountDays: 90, clearanceDays: 30 }, limits: {}, items: [] });
 });
 
 it("shows plain number boxes without up/down arrows, each with its allowed range", () => {

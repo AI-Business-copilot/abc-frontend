@@ -69,6 +69,18 @@ export const SETTING_GROUPS: GroupDef[] = [
       { path: "overstock.targetDays", label: "Mức tồn hợp lý nên giữ", unit: "ngày bán", hint: "Dùng để tính số lượng dư; phải nhỏ hơn ngưỡng báo ở trên." },
     ],
   },
+  {
+    id: "expiry", title: "Lô sắp hết hạn", description: "Ba mốc theo số ngày còn lại đến hạn dùng. Mỗi mốc có gợi ý xử lý và mức cảnh báo riêng. Mặc định hợp với hàng hạn dùng dài như mỹ phẩm; hàng tươi nên chọn mốc ngắn hơn.",
+    items: [
+      {
+        path: "expiry.planDays", label: "Bắt đầu lên kế hoạch khi còn", unit: "ngày",
+        hint: "Chỉ báo nếu ít nhất một phần tư lô có nguy cơ không bán kịp. Mức cảnh báo Thấp.",
+        example: (value) => `Ví dụ: lô còn ${value} ngày đến hạn mà bán chậm sẽ được báo sớm để chuẩn bị khuyến mãi.`,
+      },
+      { path: "expiry.discountDays", label: "Nên giảm giá khi còn", unit: "ngày", hint: "Phải ít hơn mốc lên kế hoạch. Mức cảnh báo Trung bình." },
+      { path: "expiry.clearanceDays", label: "Cần xử lý khi còn", unit: "ngày", hint: "Phải ít hơn mốc giảm giá. Mức cảnh báo Cao; không giảm giá thường nữa mà xả rẻ hoặc trả nhà cung cấp." },
+    ],
+  },
 ];
 
 export const FIELDS: FieldDef[] = SETTING_GROUPS.flatMap((group) => group.items.filter((item): item is FieldDef => !isService(item)));
@@ -154,6 +166,12 @@ export function validateNumbers(numbers: Draft["numbers"], limits: Record<Number
   if (both("minHistoryDays", "slowMoving.noSaleDays") && n("slowMoving.noSaleDays") < n("minHistoryDays")) {
     conflict("minHistoryDays", "slowMoving.noSaleDays", `Không được ít hơn số ngày bán tối thiểu để đánh giá (${n("minHistoryDays")} ngày).`);
   }
+  if (both("expiry.planDays", "expiry.discountDays") && n("expiry.discountDays") >= n("expiry.planDays")) {
+    conflict("expiry.planDays", "expiry.discountDays", `Mốc giảm giá (${n("expiry.discountDays")} ngày) phải ít hơn mốc lên kế hoạch (${n("expiry.planDays")} ngày).`);
+  }
+  if (both("expiry.discountDays", "expiry.clearanceDays") && n("expiry.clearanceDays") >= n("expiry.discountDays")) {
+    conflict("expiry.discountDays", "expiry.clearanceDays", `Mốc xử lý (${n("expiry.clearanceDays")} ngày) phải ít hơn mốc giảm giá (${n("expiry.discountDays")} ngày).`);
+  }
   return { errors, related };
 }
 
@@ -204,6 +222,7 @@ export function thresholdsFromDraft(draft: Draft): ThresholdSettings | null {
     overstock: { thresholdDays: v["overstock.thresholdDays"], targetDays: v["overstock.targetDays"] },
     forecast: { minSeriesDays: v["forecast.minSeriesDays"], serviceLevelPct: draft.serviceLevelPct },
     stockout: { highSlackDays: v["stockout.highSlackDays"], mediumSlackDays: v["stockout.mediumSlackDays"] },
+    expiry: { planDays: v["expiry.planDays"], discountDays: v["expiry.discountDays"], clearanceDays: v["expiry.clearanceDays"] },
   };
 }
 

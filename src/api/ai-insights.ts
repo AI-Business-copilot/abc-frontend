@@ -100,6 +100,55 @@ export type InventoryOutlook = {
       ruleFresh: boolean; forecastReady: boolean; warnings: InsightWarning[] | null; hasSyntheticSku: boolean | null; items: InventoryOutlookItem[] }
 );
 
+/** The stock over the next days behind a stock-risk alert; day 0 is `startDate`. */
+export type StockProjection = {
+  basis: "FORECAST" | "AVERAGE";
+  /** Stock at the end of each day, if sales follow the forecast and the orders arrive on their dates. */
+  stock: number[];
+  demand: number[];
+  /** The same days if the suggested quantity were ordered today. */
+  withOrder: { qty: number; arrivalOffset: number; stock: number[] } | null;
+  arrivals: Array<{ offset: number; poCode: string; qty: number; overdue: boolean }>;
+  stockoutOffset: number | null;
+  safetyStock: number | null;
+  leadTimeDays: number;
+};
+export type StockProjectionResult = {
+  startDate: string | null; evaluatedAt: string | null; forecastAsOf: string | null; projection: StockProjection | null;
+};
+
+/** A promotion that cuts the price of the product behind an alert. */
+export type PromotionNote = {
+  id: string;
+  name: string;
+  discountType: string;
+  discountValue: number;
+  scope: string;
+  categoryNames: string[];
+  productCount: number;
+  /** First and last day it runs (shop time zone). */
+  startsOn: string;
+  endsOn: string;
+  state: "ACTIVE" | "UPCOMING" | "ENDED";
+  usageLimitReached: boolean;
+  /** The lot a lot promotion is set on; null for the other scopes. */
+  lotItemId: string | null;
+};
+
+/** The sales of the product behind an alert, from the series the alert rules read. */
+export type SalesHistory = {
+  asOf: string;
+  stockAvailable: number;
+  ageDays: number;
+  daysSinceLastSale: number | null;
+  /** Oldest first; the last day is `asOf`. Units are net of returns. */
+  days: Array<{ day: string; units: number; outOfStock: boolean }>;
+  incoming: Array<{ poId: string; poCode: string; qty: number; arrivalDate: string; overdue: boolean }>;
+  /** Promotions that cut the product's price lately, now or soon; null when they could not be read. */
+  promotions: PromotionNote[] | null;
+};
+export type SalesHistoryResult = { history: SalesHistory | null };
+
 export type CapitalSummary = {
   totalCapital: number;
   atRiskCapital: number;
@@ -142,7 +191,23 @@ export type InsightSettings = {
   overstock: { thresholdDays: number; targetDays: number };
   forecast: { minSeriesDays: number; serviceLevelPct: number; closedRanges: ClosedRange[] };
   stockout: { highSlackDays: number; mediumSlackDays: number };
+  /** Days before expiry at which a lot enters each stage: planning, discounting, clearance. */
+  expiry: ExpiryThresholds;
 };
+
+export type ExpiryThresholds = { planDays: number; discountDays: number; clearanceDays: number };
+export type SkuThreshold = {
+  variantId: string; sku: string; productName: string;
+  /** What the SKU set for itself; a missing one is null and the shop's applies. */
+  override: { planDays: number | null; discountDays: number | null; clearanceDays: number | null };
+  /** What applies to the SKU now. */
+  effective: ExpiryThresholds;
+  updatedAt: string | null;
+};
+export type SkuThresholdLimits = Record<keyof ExpiryThresholds, { min: number; max: number }>;
+export type SkuThresholdList = { defaults: ExpiryThresholds; limits: SkuThresholdLimits; items: SkuThreshold[] };
+export type SkuThresholdDetail = SkuThreshold & { defaults: ExpiryThresholds; limits: SkuThresholdLimits };
+export type SkuVariantOption = { variantId: string; sku: string; productName: string; hasOverride: boolean };
 
 /** The thresholds a saved plan holds: everything except the shop's closed days. */
 export type ThresholdSettings = Omit<InsightSettings, "forecast"> & { forecast: Omit<InsightSettings["forecast"], "closedRanges"> };
@@ -153,7 +218,8 @@ export type NumberSettingPath =
   | "declining.periodDays" | "declining.minBaseUnits" | "declining.mediumPct" | "declining.highPct"
   | "overstock.thresholdDays" | "overstock.targetDays"
   | "forecast.minSeriesDays"
-  | "stockout.highSlackDays" | "stockout.mediumSlackDays";
+  | "stockout.highSlackDays" | "stockout.mediumSlackDays"
+  | "expiry.planDays" | "expiry.discountDays" | "expiry.clearanceDays";
 
 export type SettingLimit = { min: number; max: number; label: string };
 
@@ -346,9 +412,18 @@ export const aiInsightsApi = {
   createSettingsPlan: (name: string, settings: ThresholdSettings) => request<SettingsPlan>("/settings/plans", json("POST", { name, settings })),
   updateSettingsPlan: (id: string, body: { name?: string; settings?: ThresholdSettings }) => request<SettingsPlan>(`/settings/plans/${id}`, json("PUT", body)),
   deleteSettingsPlan: (id: string) => request<void>(`/settings/plans/${id}`, { method: "DELETE" }),
+  /** The SKUs that set their own expiry thresholds, with the shop's defaults and the range each may take. */
+  skuThresholds: () => request<SkuThresholdList>("/expiry-thresholds"),
+  /** Products that track lots and match the search, to choose which one gets thresholds of its own. */
+  searchSkuVariants: (search: string) => request<{ items: SkuVariantOption[] }>(`/expiry-thresholds/variants?${new URLSearchParams({ search })}`),
+  skuThreshold: (variantId: string) => request<SkuThresholdDetail>(`/expiry-thresholds/${variantId}`),
+  saveSkuThreshold: (variantId: string, thresholds: Partial<ExpiryThresholds>) => request<SkuThresholdDetail>(`/expiry-thresholds/${variantId}`, json("PUT", thresholds)),
+  deleteSkuThreshold: (variantId: string) => request<void>(`/expiry-thresholds/${variantId}`, { method: "DELETE" }),
   replenishment: (options: { includeHidden?: boolean } = {}) =>
     request<ReplenishmentList>(`/replenishment${options.includeHidden === false ? "?includeHidden=false" : ""}`),
   forecast: (variantId: string) => request<ForecastDetail>(`/forecasts/${variantId}`),
+  stockProjection: (insightId: string) => request<StockProjectionResult>(`/${insightId}/stock-projection`),
+  salesHistory: (insightId: string) => request<SalesHistoryResult>(`/${insightId}/sales-history`),
   forecastHistory: (variantId: string) => request<ForecastHistory>(`/forecasts/${variantId}/history`),
   replenishmentSuppliers: (id: string) => request<{ items: ReplenishmentSupplierOption[] }>(`/replenishment/${id}/suppliers`),
   previewOrders: (items: OrderLineInput[]) => request<OrderPreview>("/replenishment/orders/preview", json("POST", { items })),
