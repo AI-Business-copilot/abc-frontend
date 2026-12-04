@@ -296,19 +296,23 @@ export function LotsPage() {
                                   {sku.lots.map((lot) => {
                                     const scrapOrder = lot.scrapOrder;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
-                                    // A settled order (rejected or cancelled) does not block a new one,
-                                    // so the staff can file a fresh order while the previous one stays
-                                    // as the trail.
-                                    const settledOrder =
-                                      scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
-                                    const canCreateNew =
-                                      settledOrder && canAct && !blocked && lot.calculatedStatus === "UNUSABLE";
                                     // The Owner may have handed this lot to one employee. A lot with a
                                     // task belongs to that employee, so the others cannot file the
                                     // order for it.
                                     const task = lot.scrapTask;
                                     const assignedToMe = Boolean(task && task.assignedToUserId === myUserId);
                                     const assignedToOther = Boolean(task && !assignedToMe);
+                                    // A settled order (rejected or cancelled) does not block a new one,
+                                    // so the staff can file a fresh order while the previous one stays
+                                    // as the trail.
+                                    const settledOrder =
+                                      scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
+                                    const canCreateNew =
+                                      settledOrder &&
+                                      canAct &&
+                                      !blocked &&
+                                      !assignedToOther &&
+                                      lot.calculatedStatus === "UNUSABLE";
                                     // A lot can only be handed over when it is expired, has no
                                     // order waiting for review yet and nobody was given it yet.
                                     const canHandOver =
