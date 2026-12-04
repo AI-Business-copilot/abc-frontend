@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SupplyView } from "@/api/ai-insights";
-import { describeFinding, metricRows, type FindingInput } from "@/pages/ai-insights/today/describe-finding";
+import { describeFinding, metricRows, salesResultsLink, type FindingInput } from "@/pages/ai-insights/today/describe-finding";
 
 const base = { suggestedAction: "REORDER", variantId: "v1", lotNumber: null, expirationDate: null } as const;
 const input = (overrides: Partial<FindingInput> & Pick<FindingInput, "type">): FindingInput => ({ reasonCode: "R", metrics: {}, ...base, ...overrides });
@@ -44,6 +44,24 @@ describe("describeFinding", () => {
     const plain = describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 10, stockoutInDays: 4, restockInDays: 6 } }));
     expect(plain.conclusion).toBe("Còn 10 sản phẩm có thể bán → dự kiến hết hàng (sau 4 ngày).");
     expect(plain.bar?.b.label).toBe("Hàng về sau");
+  });
+
+  it("describes falling sales with the two periods and keeps the figures in one short statement", () => {
+    const view = describeFinding(input({ type: "DECLINING_SALES", reasonCode: "SALES_DROP", metrics: { periodDays: 14, recentUnits: 20, previousUnits: 42, dropPct: 52.4 } }));
+    expect(view.conclusion).toBe("14 ngày gần đây bán 20, so với 42 ở kỳ trước (giảm 52,4%).");
+    expect(view.periods).toEqual({ days: 14, recent: 20, previous: 42, dropPct: 52.4 });
+    const unknown = describeFinding(input({ type: "DECLINING_SALES", metrics: {} }));
+    expect(unknown.conclusion).toBe("Lượng bán gần đây giảm so với kỳ trước.");
+    expect(unknown.periods).toBeUndefined();
+  });
+
+  it("links falling sales to the products tab on the two periods compared, with the product marked", () => {
+    expect(salesResultsLink("v1", 14, "2026-12-03")).toBe("/app/sales-results?tab=products&from=2026-11-19&to=2026-12-02&variant=v1");
+    expect(salesResultsLink("v1", 30, "2026-12-03")).toBe("/app/sales-results?tab=products&from=2026-11-03&to=2026-12-02&variant=v1");
+    expect(salesResultsLink("v1", null, "2026-12-03")).toBe("/app/sales-results?tab=products&variant=v1");
+    const view = describeFinding(input({ type: "DECLINING_SALES", variantId: "v9", metrics: { periodDays: 7, recentUnits: 1, previousUnits: 9 } }));
+    expect(view.primary.label).toBe("Xem phân tích bán hàng");
+    expect(view.primary.to).toMatch(/^\/app\/sales-results\?tab=products&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}&variant=v9$/);
   });
 
   it("does not claim a gap when goods arrive before the stock runs out", () => {
@@ -103,6 +121,29 @@ describe("describeFinding", () => {
     expect(declining.summary).toContain("14 ngày gần đây bán 5 sản phẩm, so với 20 ở kỳ trước (giảm 75%)");
     expect(declining.notes).toEqual(["Việc hết hàng có thể ảnh hưởng đến kết quả này."]);
     expect(describeFinding(input({ type: "DECLINING_SALES", metrics: {} })).facts.map((fact) => fact.value)).toEqual(["—", "—", "—"]);
+  });
+
+  it("says which limit a falling-sales alert passed, and leaves it out when the alert did not keep the limits", () => {
+    const metrics = { periodDays: 14, recentUnits: 10, previousUnits: 21, dropPct: 52.4 };
+    expect(describeFinding(input({ type: "DECLINING_SALES", metrics: { ...metrics, mediumPct: 30, highPct: 50 } })).conclusion).toContain("(giảm 52,4%, vượt ngưỡng Cao 50%)");
+    expect(describeFinding(input({ type: "DECLINING_SALES", metrics: { ...metrics, dropPct: 35, mediumPct: 30, highPct: 50 } })).conclusion).toContain("(giảm 35%, vượt ngưỡng Trung bình 30%)");
+    expect(describeFinding(input({ type: "DECLINING_SALES", metrics })).conclusion).toContain("(giảm 52,4%)");
+  });
+
+  it("compares excess stock with the reasonable level and slow stock with its limit", () => {
+    const over = describeFinding(input({ type: "OVERSTOCK", metrics: { stockAvailable: 300, avgDaily30: 0.5, daysOfCover: 600, thresholdDays: 60, targetDays: 45, excessQty: 277 } }));
+    expect(over.conclusion).toBe("Còn 300 sản phẩm, bán khoảng 0,5/ngày → đủ bán khoảng 600 ngày (ngưỡng báo 60 ngày). Dư khoảng 277 sản phẩm so với mức hợp lý 45 ngày bán.");
+    expect(over.bar).toMatchObject({ short: true, a: { days: 600 }, b: { days: 45 } });
+    expect(over.primary).toEqual({ label: "Thử giảm giá", to: "/app/scenarios?variant=v1" });
+    expect(describeFinding(input({ type: "OVERSTOCK", metrics: { stockAvailable: 3 } })).bar).toBeNull();
+
+    const limits = { noSaleDays: 30, maxUnitsInWindow: 2, stockAvailable: 4 };
+    const quiet = describeFinding(input({ type: "SLOW_MOVING", metrics: { ...limits, daysWithoutSale: 30, sold30: 0 } }));
+    expect(quiet.bar?.verdict).toBe("Vừa chạm ngưỡng báo");
+    const fewSales = describeFinding(input({ type: "SLOW_MOVING", metrics: { ...limits, daysWithoutSale: 12, sold30: 2 } }));
+    expect(fewSales.conclusion).toBe("30 ngày gần nhất chỉ bán 2 sản phẩm (ngưỡng báo: từ 2 sản phẩm trở xuống). Còn 4 sản phẩm có thể bán.");
+    expect(fewSales.bar).toBeNull();
+    expect(describeFinding(input({ type: "SLOW_MOVING", metrics: { neverSold: true, ageDays: 45 } })).primary.label).toBe("Thử giảm giá");
   });
 
   it("lists only labelled, primitive metrics", () => {

@@ -1,20 +1,16 @@
-import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 
-import { aiInsightsApi, type Insight } from "@/api/ai-insights";
-import { Button } from "@/components/ui/button";
+import type { Insight } from "@/api/ai-insights";
 import { Modal } from "@/components/ui/modal";
-import { DetailLine } from "@/pages/business-data/shared";
-import { ErrorBox, useLoad } from "@/pages/purchases/shared";
+import { ErrorBox } from "@/pages/purchases/shared";
 import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
-import { DemandPart, ExplainPart, OtherSignals, Replenishment, useForecast } from "./detail-parts";
-import { describeFinding, formatDate, metricRows, valueNote } from "./describe-finding";
-import { CompareBars, SeverityBadge } from "./finding-card";
+import { SeverityBadge } from "./finding-card";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
 import { StockDetail } from "./stock-detail";
-
-const SCENARIO_TYPES: ReadonlySet<string> = new Set(["OVERSTOCK", "SLOW_MOVING", "EXPIRATION_RISK"]);
+import { DeclineDetail } from "./decline-detail";
+import { ExcessDetail } from "./excess-detail";
+import { ExpiryDetail } from "./expiry-detail";
 
 type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 
@@ -47,51 +43,14 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, childr
   );
 }
 
-/** Evidence of the alerts about slow, excess, expiring and falling sales. */
-function GenericSections({ finding }: { finding: Insight }) {
-  const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
-  const forecast = useForecast(finding.variantId);
-  const item = outlook.data?.state === "READY" ? outlook.data.items.find((entry) => entry.variantId === finding.variantId) ?? null : null;
-  const view = describeFinding(finding);
-  const rows = metricRows(finding.metrics);
-  const hidden = isHidden(finding.hiddenUntil, shopToday());
-  return (
-    <>
-      <section className="td-detail-section">
-        <h4>{view.title}</h4>
-        <p>{view.summary}</p>
-        {view.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
-        <dl className="td-facts">{view.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
-        {view.bar && <CompareBars bar={view.bar} />}
-        {finding.valueAtRisk !== null && finding.valueAtRisk > 0 && view.valueLabel && <>
-          <DetailLine amount label={view.valueLabel} value={finding.valueAtRisk} />
-          <p className="bd-modal-note">{valueNote(finding.type)}</p>
-        </>}
-        <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>
-        <Button asChild size="sm"><Link to={view.primary.to}>{view.primary.label}</Link></Button>
-        {SCENARIO_TYPES.has(finding.type) && <Button asChild size="sm" variant="outline"><Link to={`/app/scenarios?variant=${finding.variantId}`}>Thử giảm giá để bán nhanh hơn</Link></Button>}
-      </section>
-      <section className="td-detail-section">
-        <h4>Bán hàng gần đây và dự báo</h4>
-        {forecast.loading
-          ? <p className="bd-modal-note" role="status">Đang tải lịch sử bán và dự báo…</p>
-          : <><DemandPart detail={forecast.data ?? null} finding={finding} />{forecast.data && <ExplainPart detail={forecast.data} />}</>}
-      </section>
-      {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các thông tin liên quan…</p>}
-      <ErrorBox error={outlook.error} />
-      {item && <><OtherSignals item={item} skipId={finding.id} /><Replenishment item={item} /></>}
-      {rows.length > 0 && (
-        <details className="ai-details">
-          <summary>Xem số liệu làm căn cứ</summary>
-          <div className="bd-detail-grid">
-            {rows.map((row) => <DetailLine key={row.key} label={row.label} value={row.value} />)}
-            <DetailLine label="Phát hiện lần đầu" value={formatDate(finding.firstDetectedAt)} />
-            {hidden && finding.hiddenUntil && <DetailLine label="Đang ẩn, hiện lại ngày" value={formatDate(finding.hiddenUntil)} />}
-          </div>
-        </details>
-      )}
-    </>
-  );
+/** The evidence of an alert, laid out for the kind of problem it is about. */
+function Evidence({ finding, canManage }: { finding: Insight; canManage: boolean }) {
+  switch (GROUP_OF_TYPE[finding.type]) {
+    case "out_of_stock": return <StockDetail finding={finding} />;
+    case "declining": return <DeclineDetail finding={finding} />;
+    case "excess": return <ExcessDetail finding={finding} />;
+    case "expiry": return <ExpiryDetail canManage={canManage} finding={finding} />;
+  }
 }
 
 export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide }: {
@@ -101,7 +60,7 @@ export function ProductDetail({ finding, canManage, busy, error, onClose, onHide
     <Modal onClose={onClose} open={finding !== null} size="wide" title="Căn cứ của cảnh báo">
       {finding && (
         <DetailFrame busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}>
-          {GROUP_OF_TYPE[finding.type] === "out_of_stock" ? <StockDetail finding={finding} /> : <GenericSections finding={finding} />}
+          <Evidence canManage={canManage} finding={finding} />
         </DetailFrame>
       )}
     </Modal>

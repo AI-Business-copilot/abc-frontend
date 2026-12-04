@@ -229,4 +229,14 @@ describe("promotion link", () => {
     }
     expect(promotionPrefill(new URLSearchParams(`${base}&name=${"x".repeat(300)}`))!.name).toHaveLength(150);
   });
+  it("reads a link for one lot, where the discount and the dates may be left for the owner", () => {
+    const lot = "5ffd4efd-e9b2-4766-ab38-79bee3afdfc9";
+    expect(promotionPrefill(new URLSearchParams(`new=1&scope=LOT&lot=${lot}`))).toEqual({ name: "", discountType: "PERCENTAGE", discountValue: "", scope: "LOT", targetIds: [lot] });
+    expect(promotionPrefill(new URLSearchParams(`new=1&scope=LOT&lot=${lot}&value=25&from=2026-12-05&to=2026-12-20&name=Lô A`))).toEqual({
+      name: "Lô A", discountType: "PERCENTAGE", discountValue: "25", scope: "LOT", targetIds: [lot], startsAt: "2026-12-05T00:00", endsAt: "2026-12-20T23:59",
+    });
+    for (const bad of ["new=1&scope=LOT", "new=1&scope=LOT&lot=not-an-id", `new=1&scope=LOT&lot=${lot}&value=150`, `new=1&scope=LOT&lot=${lot}&from=tomorrow`, `new=1&scope=LOT&lot=${lot}&from=2026-12-09&to=2026-12-01`]) {
+      expect(promotionPrefill(new URLSearchParams(bad)), bad).toBeNull();
+    }
+  });
 });

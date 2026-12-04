@@ -7,23 +7,46 @@ import { ForecastExplain } from "../charts/forecast-explain";
 import { describeFinding, formatDate } from "./describe-finding";
 import { CompareBars, SeverityBadge } from "./finding-card";
 import { TYPE_LABELS } from "./labels";
+import type { EvidenceCard } from "./stock-evidence";
 
 // The chart library is only needed once someone opens the evidence, so it is loaded on demand.
 const DemandChart = lazy(() => import("../charts/demand-chart").then((module) => ({ default: module.DemandChart })));
+export const StockChart = lazy(() => import("../charts/stock-chart").then((module) => ({ default: module.StockChart })));
+export const DeclineChart = lazy(() => import("../charts/decline-chart").then((module) => ({ default: module.DeclineChart })));
 
 export const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+
+/** The things an alert rests on, each with its value, where it comes from and how far to trust it. */
+export function EvidenceCards({ cards }: { cards: EvidenceCard[] }) {
+  return (
+    <div className="td-evidence">
+      {cards.map((card) => (
+        <article aria-label={card.title} className="td-evidence-card" key={card.key}>
+          <header><h5>{card.title}</h5><span className={`td-badge ${card.badge.tone}`}>{card.badge.label}</span></header>
+          <strong>{card.headline}</strong>
+          <ul>{card.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+        </article>
+      ))}
+    </div>
+  );
+}
 
 /** The sales history and forecast of a product; null when there is none. Read once and shared by the parts below. */
 export function useForecast(variantId: string) {
   return useLoad<ForecastDetail | null>(() => aiInsightsApi.forecast(variantId).catch(() => null), [variantId]);
 }
 
-/** What was sold lately and what is expected, as a sentence and a chart. */
-export function DemandPart({ finding, detail }: { finding: Insight; detail: ForecastDetail | null }) {
+/** What was sold lately and what is expected, as a sentence and a chart. The chart can be folded away when another chart leads. */
+export function DemandPart({ finding, detail, foldChart = false, perDay = true }: { finding: Insight; detail: ForecastDetail | null; foldChart?: boolean; perDay?: boolean }) {
   if (!detail) return <p className="bd-modal-note">Chưa có dữ liệu dự báo cho mặt hàng này. Hệ thống cần đủ lịch sử bán để dự báo.</p>;
   const ready = detail.status === "OK";
   const forecast = ready ? { d7: detail.forecast.totals.d7, d14: detail.forecast.totals.d14, d28: detail.forecast.totals.d28, daily: detail.forecast.dailyRates } : null;
   const summary = demandSummary(detail.history, forecast);
+  const chart = (
+    <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}>
+      <DemandChart asOf={detail.asOf} forecast={forecast} history={detail.history} markers={findingMarkers(finding, detail.asOf)} perDay={perDay} />
+    </Suspense>
+  );
   return (
     <>
       <p className="td-chart-caption">
@@ -32,9 +55,7 @@ export function DemandPart({ finding, detail }: { finding: Insight; detail: Fore
           : "Chưa có dữ liệu bán gần đây."}
         {forecast && <> Dự kiến 7 ngày tới bán khoảng <strong>{fmt(forecast.d7)}</strong>, 28 ngày tới khoảng <strong>{fmt(forecast.d28)}</strong> sản phẩm.</>}
       </p>
-      <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}>
-        <DemandChart asOf={detail.asOf} forecast={forecast} history={detail.history} markers={findingMarkers(finding, detail.asOf)} />
-      </Suspense>
+      {foldChart ? <details className="ai-details"><summary>Xem biểu đồ bán 28 ngày qua và dự báo</summary>{chart}</details> : chart}
       {!ready && <p className="bd-modal-note">Chưa đủ dữ liệu bán để dự báo mặt hàng này; biểu đồ chỉ hiển thị số đã bán.</p>}
     </>
   );

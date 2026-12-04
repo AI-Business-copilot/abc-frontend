@@ -8,7 +8,7 @@ export type EvidenceTone = "good" | "limited" | "missing";
 
 /** One thing a stock-risk alert rests on: its main value, where it comes from and how complete it is. */
 export interface EvidenceCard {
-  key: "stock" | "rate" | "incoming";
+  key: string;
   title: string;
   headline: string;
   lines: string[];

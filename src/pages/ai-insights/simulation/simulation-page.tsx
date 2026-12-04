@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { dayOffset } from "../pos-format";
 import { BasisCard } from "./basis-card";
+import { LotSimulation } from "./lot-simulation";
 import { PriceResponseCard } from "./price-response-card";
 import { ResultView } from "./result-view";
 import { ScenarioForm } from "./scenario-form";
@@ -155,6 +156,7 @@ function SelectedVariant({ id, days, onDays, onLabel }: { id: string; days: Hori
 function Workspace() {
   const [params, setParams] = useSearchParams();
   const variantId = params.get("variant");
+  const lotItemId = params.get("lot");
   const days = parseDays(params.get("days"));
   const [label, setLabel] = useState<string | null>(null);
   const update = (changes: Record<string, string | undefined>) => {
@@ -165,6 +167,19 @@ function Workspace() {
     }
     setParams(next, { replace: true });
   };
+  if (lotItemId) {
+    return (
+      <main className="bd-page sim-page">
+        <header className="ai-header">
+          <div className="ai-header-main">
+            <h1><FlaskConical aria-hidden="true" size={22} /> Mô phỏng khuyến mãi cho lô hàng</h1>
+            <p>So sánh các mức giảm giá và thời điểm bắt đầu cho một lô sắp hết hạn: giảm nhiều thì bán nhanh hơn, ít hàng hết hạn hơn nhưng tốn tiền giảm giá. Chỉ là phép thử: không thay đổi giá, tồn kho hay đơn hàng thật.</p>
+          </div>
+        </header>
+        <LotSimulation key={lotItemId} lotItemId={lotItemId} />
+      </main>
+    );
+  }
   return (
     <main className="bd-page sim-page">
       <header className="ai-header">

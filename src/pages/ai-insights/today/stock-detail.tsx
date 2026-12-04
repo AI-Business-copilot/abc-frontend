@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Link } from "react-router-dom";
 
 import { aiInsightsApi, type Insight } from "@/api/ai-insights";
@@ -6,24 +7,10 @@ import { DetailLine } from "@/pages/business-data/shared";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { SupplyPanel } from "../supply/supply-panel";
 import { noSuggestionNote, supplyActions, supplyHeadline, supplyTodo } from "../supply/supply-text";
-import { DemandPart, ExplainPart, OtherSignals, Replenishment, fmt, useForecast } from "./detail-parts";
+import { DemandPart, EvidenceCards, ExplainPart, OtherSignals, Replenishment, StockChart, fmt, useForecast } from "./detail-parts";
 import { describeFinding, formatDate, valueNote } from "./describe-finding";
 import { CompareBars } from "./finding-card";
-import { confidenceSentence, incomingCard, quantityExplanation, rateCard, stockCard, type EvidenceCard } from "./stock-evidence";
-
-function EvidenceCards({ cards }: { cards: EvidenceCard[] }) {
-  return (
-    <div className="td-evidence">
-      {cards.map((card) => (
-        <article aria-label={card.title} className="td-evidence-card" key={card.key}>
-          <header><h5>{card.title}</h5><span className={`td-badge ${card.badge.tone}`}>{card.badge.label}</span></header>
-          <strong>{card.headline}</strong>
-          <ul>{card.lines.map((line) => <li key={line}>{line}</li>)}</ul>
-        </article>
-      ))}
-    </div>
-  );
-}
+import { confidenceSentence, incomingCard, quantityExplanation, rateCard, stockCard } from "./stock-evidence";
 
 /**
  * The evidence of a stock-risk alert in the order an owner reads it: the conclusion, the three things it rests on,
@@ -31,6 +18,7 @@ function EvidenceCards({ cards }: { cards: EvidenceCard[] }) {
  */
 export function StockDetail({ finding }: { finding: Insight }) {
   const forecast = useForecast(finding.variantId);
+  const projection = useLoad(() => aiInsightsApi.stockProjection(finding.id), [finding.id]);
   const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
   const item = outlook.data?.state === "READY" ? outlook.data.items.find((entry) => entry.variantId === finding.variantId) ?? null : null;
   const view = describeFinding(finding);
@@ -60,12 +48,21 @@ export function StockDetail({ finding }: { finding: Insight }) {
         <EvidenceCards cards={cards} />
       </section>
 
+      <section aria-label="Tồn kho dự kiến" className="td-detail-section">
+        <h4>Tồn kho dự kiến</h4>
+        {projection.loading && <p className="bd-modal-note" role="status">Đang tính tồn kho dự kiến…</p>}
+        {!projection.loading && projection.error && <p className="bd-modal-note" role="alert">Chưa tính được tồn kho dự kiến lúc này. Các phần còn lại vẫn dùng được.</p>}
+        {!projection.loading && !projection.error && (projection.data?.projection
+          ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply?.stockAvailable ?? null} result={projection.data} /></Suspense>
+          : <p className="bd-modal-note">Chưa vẽ được tồn kho dự kiến vì mặt hàng chưa có số liệu bán gần đây hoặc chưa có dự báo (hoặc dự báo đã cũ). Biểu đồ bán hàng bên dưới vẫn dùng được nếu có dữ liệu.</p>)}
+      </section>
+
       <section className="td-detail-section">
         <h4>Bán hàng gần đây và dự báo</h4>
         {forecast.loading
           ? <p className="bd-modal-note" role="status">Đang tải lịch sử bán và dự báo…</p>
           : <>
-            <DemandPart detail={detail} finding={finding} />
+            <DemandPart detail={detail} finding={finding} foldChart perDay={false} />
             {detail && <>
               {confidence && <p className="td-confidence">{confidence}</p>}
               <details className="ai-details"><summary>Vì sao dự báo như vậy và độ tin cậy</summary><ExplainPart detail={detail} /></details>

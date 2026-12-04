@@ -19,10 +19,14 @@ const limits: Record<NumberSettingPath, SettingLimit> = {
   "forecast.minSeriesDays": { min: 28, max: 60, label: "" },
   "stockout.highSlackDays": { min: 1, max: 14, label: "" },
   "stockout.mediumSlackDays": { min: 2, max: 28, label: "" },
+  "expiry.planDays": { min: 30, max: 365, label: "" },
+  "expiry.discountDays": { min: 15, max: 364, label: "" },
+  "expiry.clearanceDays": { min: 8, max: 120, label: "" },
 };
 const defaults: ThresholdSettings = {
   minHistoryDays: 14, slowMoving: { noSaleDays: 30, maxUnitsInWindow: 2 }, declining: { periodDays: 14, minBaseUnits: 5, mediumPct: 30, highPct: 50 },
   overstock: { thresholdDays: 60, targetDays: 45 }, forecast: { minSeriesDays: 28, serviceLevelPct: 90 }, stockout: { highSlackDays: 7, mediumSlackDays: 14 },
+  expiry: { planDays: 180, discountDays: 90, clearanceDays: 30 },
 };
 const settings: InsightSettings = { ...defaults, forecast: { ...defaults.forecast, closedRanges: [] } };
 const fresh = () => draftFromSettings(settings);
@@ -61,6 +65,10 @@ describe("validateNumbers", () => {
     expect(validateNumbers({ ...fresh().numbers, "stockout.highSlackDays": "10", "stockout.mediumSlackDays": "9" }, limits).errors["stockout.mediumSlackDays"]).toMatch(/lớn hơn/);
     expect(validateNumbers({ ...fresh().numbers, "overstock.thresholdDays": "60", "overstock.targetDays": "60" }, limits).errors["overstock.targetDays"]).toMatch(/nhỏ hơn/);
     expect(validateNumbers({ ...fresh().numbers, minHistoryDays: "40", "slowMoving.noSaleDays": "30" }, limits).errors["slowMoving.noSaleDays"]).toMatch(/ít hơn số ngày bán tối thiểu/);
+    const stages = validateNumbers({ ...fresh().numbers, "expiry.planDays": "90", "expiry.discountDays": "90", "expiry.clearanceDays": "95" }, limits);
+    expect(stages.errors["expiry.discountDays"]).toBe("Mốc giảm giá (90 ngày) phải ít hơn mốc lên kế hoạch (90 ngày).");
+    expect(stages.errors["expiry.clearanceDays"]).toBe("Mốc xử lý (95 ngày) phải ít hơn mốc giảm giá (90 ngày).");
+    expect(stages.related["expiry.planDays"]).toBe(true);
   });
 
   it("does not stack a conflict message on a box that already has its own mistake", () => {
@@ -102,7 +110,7 @@ describe("drafts and plans", () => {
     const draft = draftFromSettings({ ...settings, forecast: { ...settings.forecast, closedRanges: [{ from: "2026-12-20", to: "2026-12-22", note: " Tết " }, { from: "2026-12-05", to: "2026-12-06" }] } });
     const result = settingsFromDraft(draft)!;
     expect(result.forecast.closedRanges).toEqual([{ from: "2026-12-05", to: "2026-12-06" }, { from: "2026-12-20", to: "2026-12-22", note: "Tết" }]);
-    expect(PATHS).toHaveLength(12);
+    expect(PATHS).toHaveLength(15);
   });
 
   it("gives nothing to save while a number is wrong", () => {
