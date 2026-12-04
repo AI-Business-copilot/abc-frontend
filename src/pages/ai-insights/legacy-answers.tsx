@@ -400,7 +400,7 @@ function ProfitRestockAnswer({ content, evidence }: { content: string; evidence:
     <details className="assistant-evidence"><summary>Nguồn và giới hạn dữ liệu</summary>
       <p>Số bán tại quầy được cập nhật lúc {new Date(evidence.salesAsOf).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}. Dữ liệu gợi ý đến hết {evidence.riskDataAsOf ? displayDate(evidence.riskDataAsOf) : "ngày không rõ"}; phân tích hoàn tất {evidence.riskFinishedAt ? new Date(evidence.riskFinishedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "chưa rõ"}. Hai nguồn được lấy ở các thời điểm khác nhau.</p>
       <p>Lợi nhuận gộp đã tính hàng trả và giá vốn theo số bán tại quầy. Dòng bán không hợp lệ: {evidence.warnings.excludedSaleItems}; dòng trả không hợp lệ: {evidence.warnings.excludedReturnItems}; dòng trả thiếu thông tin giá vốn: {evidence.warnings.missingReturnCostLinks}.</p>
-      <p>Chỉ xét gợi ý đang chờ và còn hiệu lực; không xét gợi ý đã ẩn hoặc đã tạo đơn nháp. Không có gợi ý không chứng minh hàng không cần nhập.</p>
+      <p>Chỉ xét gợi ý đang chờ và còn hiệu lực; không xét gợi ý đã tạo đơn. Gợi ý bị chủ cửa hàng ẩn tạm thời vẫn được tính. Không có gợi ý không chứng minh hàng không cần nhập.</p>
       {evidence.state === "partial" && <p>Một số dữ liệu chưa đủ để phân tích hoặc dự báo; danh sách có thể thiếu mã cần xem xét.</p>}
       {evidence.state === "unavailable" && <p>Gợi ý nhập hoặc dự báo chưa sẵn sàng hoặc đã cũ; không thể kết luận có hay không có mã cần nhập.</p>}
     </details>
@@ -471,7 +471,7 @@ function PreviousRestockAnswer({ content, evidence }: { content: string; evidenc
       <p className="assistant-result-note"><Link to="/app/replenishment">Xem gợi ý nhập hàng</Link></p>
     </div>
     <details className="assistant-evidence"><summary>Nguồn và giới hạn dữ liệu</summary>
-      <p>{ranked ? `Đối chiếu ${evidence.sourceCount} mã bán chạy trong kỳ; chỉ xét tối đa 5 mã bán nhiều nhất.` : `Đối chiếu ${evidence.sourceCount} mã đã hiển thị trong câu trả lời gần nhất, không tự mở rộng sang mã khác.`} Gợi ý nhập là đề xuất mới nhất, vẫn đang chờ xử lý và chưa bị ẩn hoặc đưa vào đơn nháp.</p>
+      <p>{ranked ? `Đối chiếu ${evidence.sourceCount} mã bán chạy trong kỳ; chỉ xét tối đa 5 mã bán nhiều nhất.` : `Đối chiếu ${evidence.sourceCount} mã đã hiển thị trong câu trả lời gần nhất, không tự mở rộng sang mã khác.`} Gợi ý nhập là đề xuất mới nhất, vẫn đang chờ xử lý và chưa được tạo đơn.</p>
       {ranked && <p>Số bán tại quầy được đọc lúc {new Date(evidence.salesAsOf).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}; gợi ý nhập đọc riêng khi trả lời, không phản ánh tình trạng kho trong kỳ bán đã chọn.</p>}
       {withExpiry && <p>Tồn và hạn lô được đọc lúc {evidence.inventoryAsOf ? new Date(evidence.inventoryAsOf).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "chưa rõ"}; ngày xét hạn {evidence.inventoryDay ? displayDate(evidence.inventoryDay) : "chưa rõ"}. Ngưỡng lô chưa cấu hình dùng 30 ngày.</p>}
       <p>Dữ liệu phân tích đến hết {evidence.dataAsOf ? displayDate(evidence.dataAsOf) : "ngày không rõ"}; hoàn tất {evidence.finishedAt ? new Date(evidence.finishedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "chưa rõ"}. Tồn và dự báo có thể khác thực tế.</p>

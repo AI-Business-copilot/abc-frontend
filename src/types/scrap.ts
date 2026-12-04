@@ -157,10 +157,50 @@ export interface ProductLotGroup {
   skus: ProductSkuLots[];
 }
 
+/** Where a lot asked for by id sits: the tab (status) and page that hold it. */
+export interface LotFocus {
+  lotItemId: string;
+  found: boolean;
+  status?: LotStatus;
+  page?: number;
+  productId?: string;
+  skuId?: string;
+}
+
 export interface ExpiringProductsResponse {
   lots: ProductLotGroup[];
   total: number;
   summary: ExpiringLotsSummary;
+  /** Present only when the request named a lot with `focus`. */
+  focus?: LotFocus;
+}
+
+/** EXPIRED: expires today or earlier. UNSELLABLE: not expired yet, but too close to expiry to sell. */
+export type LotAttentionKind = "EXPIRED" | "UNSELLABLE";
+/** NONE: no scrap order yet. PENDING: waiting for the Owner. REDO: the last order was rejected or cancelled. */
+export type LotAttentionHandling = "NONE" | "PENDING" | "REDO";
+
+export interface LotAttentionItem {
+  lotItemId: string;
+  lotId: string;
+  lotNumber: string;
+  productId: string;
+  productName: string;
+  variantId: string;
+  sku: string;
+  expirationDate: string;
+  daysUntilExpiry: number;
+  kind: LotAttentionKind;
+  quantity: number;
+  shelfCell: ShelfCellLocation | null;
+  handling: LotAttentionHandling;
+  scrapOrder: { id: string; scrapCode: string; status: ScrapStatus } | null;
+}
+
+export interface LotAttentionResponse {
+  items: LotAttentionItem[];
+  total: number;
+  summary: { expired: number; unsellable: number; awaitingApproval: number; needsAction: number };
 }
 
 export interface ScrapUser {

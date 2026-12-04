@@ -46,6 +46,8 @@ interface NavigationItem {
   end?: boolean;
   permission?: string;
   permissionGroups?: string[][];
+  /** The name shown to someone who lacks this permission, when the page is a narrower view for them. */
+  labelWithout?: { permission: string; label: string };
 }
 
 interface NavigationGroup {
@@ -86,7 +88,14 @@ const navigation: NavigationGroup[] = [
   {
     label: "Trợ lý kho & kinh doanh",
     items: [
-      { to: "/app/today", label: "Cảnh báo & ưu tiên", icon: Activity, permission: "analytics.read" },
+      {
+        to: "/app/today",
+        label: "Cảnh báo & ưu tiên",
+        icon: Activity,
+        // Staff see only the expired lots, so the page carries a name that says so.
+        permissionGroups: [["analytics.read"], ["inventory.lot.read"]],
+        labelWithout: { permission: "analytics.read", label: "Lô hết hạn cần xử lý" },
+      },
       { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
       { to: "/app/sales-results", label: "Kết quả bán hàng", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
       { to: "/app/scenarios", label: "Thử kịch bản", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
@@ -201,11 +210,14 @@ export function AppLayout({ children, contentClassName }: { children?: ReactNode
             return (
               <div className="nav-group" key={group.label}>
                 <span className="side-caption">{group.label}</span>
-                {visibleItems.map(({ to, label, icon: Icon, end }) => (
-                  <NavLink aria-label={label} className={({ isActive }) => `side-link${isActive ? " active" : ""}`} end={end} key={to} title={label} to={to}>
-                    <Icon size={16} />{label}
-                  </NavLink>
-                ))}
+                {visibleItems.map(({ to, label: baseLabel, icon: Icon, end, labelWithout }) => {
+                  const label = labelWithout && !can(labelWithout.permission) ? labelWithout.label : baseLabel;
+                  return (
+                    <NavLink aria-label={label} className={({ isActive }) => `side-link${isActive ? " active" : ""}`} end={end} key={to} title={label} to={to}>
+                      <Icon size={16} />{label}
+                    </NavLink>
+                  );
+                })}
               </div>
             );
           })}

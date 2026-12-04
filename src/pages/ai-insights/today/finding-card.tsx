@@ -4,8 +4,12 @@ import { Link } from "react-router-dom";
 import type { Insight, InsightSeverity } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { money } from "@/pages/purchases/shared";
+import { HideControl } from "../hide-control";
+import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
+import { SupplyPanel } from "../supply/supply-panel";
+import { noSuggestionNote, supplyActions } from "../supply/supply-text";
 import { describeFinding, valueNote, type CompareBar } from "./describe-finding";
-import { SEVERITY_LABELS, STATUS_LABELS } from "./labels";
+import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 
 export function SeverityBadge({ severity }: { severity: InsightSeverity }) {
   return <span className={`ai-sev ai-sev-${severity.toLowerCase()}`}>{SEVERITY_LABELS[severity]}</span>;
@@ -32,58 +36,53 @@ export function CompareBars({ bar }: { bar: CompareBar }) {
   );
 }
 
-type Handler = (item: Insight, status: "ACKNOWLEDGED" | "DISMISSED" | "OPEN", snoozeDays?: number) => void;
+type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 
-function closeMenu(target: HTMLElement) {
-  const menu = target.closest("details");
-  if (menu) menu.open = false;
-}
-
-export function FindingCard({ item, canManage, busy, onOpen, onStatus }: {
-  item: Insight; canManage: boolean; busy: boolean; onOpen: (item: Insight) => void; onStatus: Handler;
-}) {
+export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }: {
+  item: Insight; canManage: boolean; busy: boolean; onOpen: (item: Insight) => void;
+} & HideHandlers) {
   const view = describeFinding(item);
-  const act = (status: "ACKNOWLEDGED" | "DISMISSED" | "OPEN", snoozeDays?: number) => (event: { currentTarget: HTMLElement }) => {
-    closeMenu(event.currentTarget);
-    onStatus(item, status, snoozeDays);
-  };
+  const today = shopToday();
+  const hidden = isHidden(item.hiddenUntil, today);
+  const reminder = hideReminder(item.hiddenUntil, expectedStockoutDate(item.metrics, today), today);
+  const { supply } = item;
+  const covered = supply?.state === "COVERED";
+  // A stock-risk card shows one conclusion, one bar and the supply status; the order button follows where the orders stand.
+  const stock = GROUP_OF_TYPE[item.type] === "out_of_stock";
+  const action = stock && supply ? supplyActions(supply, item.variantId)[0] ?? null : view.primary;
+  const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
   return (
-    <article className={`td-card sev-${item.severity.toLowerCase()}`}>
+    <article className={`td-card sev-${(covered ? "low" : item.severity.toLowerCase())}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}`}>
       <header className="td-card-head">
         <div className="td-card-product">
           <strong>{item.productName}</strong>
           <small>{item.sku}{item.lotNumber ? ` · Lô ${item.lotNumber}` : ""}{item.category ? ` · ${item.category}` : ""}</small>
         </div>
         <div className="td-card-badges">
-          <span className={`td-chip status-${item.status.toLowerCase()}`}>{STATUS_LABELS[item.status]}</span>
           {!item.current && <span className="td-chip stale" title="Thông tin này có thể đã thay đổi. Hãy phân tích lại trước khi quyết định.">Thông tin cũ</span>}
-          <SeverityBadge severity={item.severity} />
+          {covered ? <span className="td-chip covered">Đã đủ hàng</span> : <SeverityBadge severity={item.severity} />}
         </div>
       </header>
-      <h3>{view.title}</h3>
-      <p className="td-summary">{view.summary}</p>
-      <dl className="td-facts">
-        {view.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
-      </dl>
-      {view.bar && <CompareBars bar={view.bar} />}
-      {item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
+      <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
+      {!covered && <p className="td-summary">{stock && view.conclusion ? view.conclusion : view.summary}</p>}
+      {!covered && !stock && (
+        <dl className="td-facts">
+          {view.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+        </dl>
+      )}
+      {!covered && view.bar && <CompareBars bar={view.bar} />}
+      {supply && <SupplyPanel compact supply={supply} />}
+      {missingNote && <p className="td-no-suggestion">{missingNote}</p>}
+      {!covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
         <p className="td-value"><span>{view.valueLabel}</span> <strong>{money(item.valueAtRisk)}</strong><small>{valueNote(item.type)}</small></p>
       )}
-      <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>
+      {!covered && !stock && <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>}
+      {reminder && !covered && <p className="td-hide-reminder" role="status">{reminder}</p>}
       <footer className="td-card-actions">
-        <Button asChild size="sm"><Link to={view.primary.to}>{view.primary.label}</Link></Button>
-        <Button onClick={() => onOpen(item)} size="sm" type="button" variant="outline">Xem căn cứ</Button>
-        {canManage && item.status !== "RESOLVED" && (
-          <details className="td-menu">
-            <summary aria-label={`Xử lý cảnh báo ${item.productName}`}>Xử lý ▾</summary>
-            <div className="td-menu-list">
-              {item.status !== "ACKNOWLEDGED" && <button disabled={busy} onClick={act("ACKNOWLEDGED")} type="button">Đã xem, đang xử lý</button>}
-              <button disabled={busy} onClick={act("DISMISSED", 7)} type="button">Nhắc lại sau 7 ngày</button>
-              <button disabled={busy} onClick={act("DISMISSED", 30)} type="button">Nhắc lại sau 30 ngày</button>
-              <button disabled={busy} onClick={act("DISMISSED")} type="button">Không cần nhắc nữa</button>
-              {item.status !== "OPEN" && <button disabled={busy} onClick={act("OPEN")} type="button">Mở lại</button>}
-            </div>
-          </details>
+        {action && <Button asChild size="sm"><Link aria-label={`${action.label} ${item.productName}`} to={action.to}>{action.label}</Link></Button>}
+        <Button aria-label={`Xem căn cứ ${item.productName}`} onClick={() => onOpen(item)} size="sm" type="button" variant={action ? "outline" : "default"}>Xem căn cứ</Button>
+        {canManage && (!covered || hidden) && (
+          <HideControl busy={busy} hiddenUntil={hidden ? item.hiddenUntil : null} name={item.productName} onHide={(days) => onHide(item, days)} onUnhide={() => onUnhide(item)} />
         )}
       </footer>
     </article>

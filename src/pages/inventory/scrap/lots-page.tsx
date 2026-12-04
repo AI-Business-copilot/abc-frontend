@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -120,11 +120,15 @@ export function LotsPage() {
    * matching lot would otherwise stay hidden.
    */
   const productOpen = (product: ProductLotGroup) =>
-    expanded[product.id] ?? (needle !== "" && matches(product, needle));
+    expanded[product.id] ??
+    ((needle !== "" && matches(product, needle)) ||
+      (highlightId !== null && product.skus.some((sku) => sku.lots.some((lot) => lot.id === highlightId))));
 
   /** Whether a SKU shows its lots. Same rule: a search opens the SKU that matched. */
   const skuOpen = (product: ProductLotGroup, sku: ProductSkuLots) =>
-    expanded[skuKey(product, sku)] ?? (needle !== "" && skuMatches(sku, needle));
+    expanded[skuKey(product, sku)] ??
+    ((needle !== "" && skuMatches(sku, needle)) ||
+      (highlightId !== null && sku.lots.some((lot) => lot.id === highlightId)));
 
   const setAllExpanded = (open: boolean) => {
     const next: Record<string, boolean> = {};
@@ -190,6 +194,19 @@ export function LotsPage() {
 
           {message && <Alert variant="success">{message}</Alert>}
           {error && <Alert variant="destructive">{error}</Alert>}
+          {focus && !focus.found && !loading && (
+            <Alert>
+              Không tìm thấy lô hàng được nhắc trong cảnh báo. Lô có thể đã được xử lý hoặc không còn trong cửa hàng.
+              Danh sách bên dưới là các lô cần xử lý.
+            </Alert>
+          )}
+          {highlightedLot && !loading && (
+            <Alert>
+              Lô {highlightedLot.lotNumber} (SKU {highlightedLot.variant.sku}) được đánh dấu từ cảnh báo.
+              {highlightedLot.effectiveStatus === "SCRAPPED" ? " Lô này đã được hủy." : ""}
+              {highlightedLot.effectiveStatus === "QUARANTINED" ? " Lô này đang được cách ly." : ""}
+            </Alert>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {cards.map((card) => (
@@ -323,16 +340,25 @@ export function LotsPage() {
                                       !task;
                                     return (
                                       <div
-                                        className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
+                                        aria-current={marked ? "true" : undefined}
+                                        className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm${
+                                          marked ? " bg-amber-50 ring-2 ring-inset ring-amber-400" : ""
+                                        }`}
+                                        id={`lot-row-${lot.id}`}
                                         key={lot.id}
                                       >
                                         <span className="font-mono font-semibold text-slate-700">
                                           Lô {lot.lotNumber}
                                         </span>
+                                        {marked && (
+                                          <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                                            Từ cảnh báo
+                                          </span>
+                                        )}
                                         <span className="text-slate-600">{formatDate(lot.expirationDate)}</span>
                                         <span
                                           className={
-                                            lot.daysUntilExpiry < 0
+                                            lot.daysUntilExpiry <= 0
                                               ? "text-xs text-rose-600"
                                               : "text-xs text-slate-500"
                                           }

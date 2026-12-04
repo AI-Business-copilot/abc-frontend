@@ -1,118 +1,178 @@
-import type { ClosedRange, InsightSettings } from "@/api/ai-insights";
+import { useMemo, useState } from "react";
+
+import { aiInsightsApi, type NumberSettingPath, type SettingsPlan, type SettingsScreen } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { ErrorBox } from "@/pages/purchases/shared";
+import { ErrorBox, useAction } from "@/pages/purchases/shared";
+import { shopToday } from "../hide-utils";
+import { ClosedRangesEditor } from "./settings-ranges";
+import { PlansPanel } from "./settings-plans";
+import {
+  FIELDS, SERVICE_LEVEL_OPTIONS, SETTING_GROUPS, addDays, applyThresholds, draftFromSettings, isService, parseWhole,
+  settingsFromDraft, thresholdsFromDraft, validateNumbers, validateRanges, type Draft, type NumberErrors, type FieldDef,
+} from "./settings-model";
+import "./settings.css";
 
-type SettingField = { label: string; hint: string; unit: string; read: (s: InsightSettings) => number; write: (s: InsightSettings, v: number) => InsightSettings };
+export type SettingsSaved = { message: string; analyzed: boolean };
 
-const SETTING_GROUPS: Array<{ title: string; description: string; fields: SettingField[] }> = [
-  {
-    title: "Chung",
-    description: "Áp dụng cho các cảnh báo bán chậm, doanh số giảm và tồn kho dư.",
-    fields: [
-      { label: "Số ngày bán tối thiểu để đánh giá", unit: "ngày", hint: "Sản phẩm mới bán dưới số ngày này sẽ chưa được đánh giá, tránh cảnh báo nhầm hàng mới về.", read: (s) => s.minHistoryDays, write: (s, v) => ({ ...s, minHistoryDays: v }) },
-    ],
-  },
-  {
-    title: "Hàng bán chậm",
-    description: "Báo khi còn hàng trong kho nhưng gần như không bán được.",
-    fields: [
-      { label: "Báo khi không bán được trong", unit: "ngày", hint: "Còn tồn nhưng không có lần bán nào trong khoảng này.", read: (s) => s.slowMoving.noSaleDays, write: (s, v) => ({ ...s, slowMoving: { ...s.slowMoving, noSaleDays: v } }) },
-      { label: "Hoặc 30 ngày qua chỉ bán tối đa", unit: "sản phẩm", hint: "Bán ít hơn hoặc bằng số này vẫn được coi là bán chậm.", read: (s) => s.slowMoving.maxUnitsInWindow, write: (s, v) => ({ ...s, slowMoving: { ...s.slowMoving, maxUnitsInWindow: v } }) },
-    ],
-  },
-  {
-    title: "Số lượng bán giảm",
-    description: "So sánh số lượng bán của kỳ gần nhất với kỳ liền trước.",
-    fields: [
-      { label: "Độ dài mỗi kỳ so sánh", unit: "ngày", hint: "Ví dụ 14 ngày: so 14 ngày gần nhất với 14 ngày trước đó.", read: (s) => s.declining.periodDays, write: (s, v) => ({ ...s, declining: { ...s.declining, periodDays: v } }) },
-      { label: "Kỳ trước phải bán ít nhất", unit: "sản phẩm", hint: "Bỏ qua hàng vốn bán rất ít để tránh báo nhầm.", read: (s) => s.declining.minBaseUnits, write: (s, v) => ({ ...s, declining: { ...s.declining, minBaseUnits: v } }) },
-      { label: "Báo mức “Trung bình” khi giảm từ", unit: "%", hint: "Mức giảm thấp nhất bị cảnh báo.", read: (s) => s.declining.mediumPct, write: (s, v) => ({ ...s, declining: { ...s.declining, mediumPct: v } }) },
-      { label: "Báo mức “Cao” khi giảm từ", unit: "%", hint: "Phải bằng hoặc lớn hơn mức Trung bình.", read: (s) => s.declining.highPct, write: (s, v) => ({ ...s, declining: { ...s.declining, highPct: v } }) },
-    ],
-  },
-  {
-    title: "Dự báo hết hàng",
-    description: "Cách hệ thống dự báo nhu cầu và nhập hàng.",
-    fields: [
-      { label: "Cần ít nhất bao nhiêu ngày dữ liệu để dự báo", unit: "ngày", hint: "Tối thiểu 28 ngày; sản phẩm ít dữ liệu hơn sẽ chưa được dự báo.", read: (s) => s.forecast.minSeriesDays, write: (s, v) => ({ ...s, forecast: { ...s.forecast, minSeriesDays: v } }) },
-      { label: "Mức phục vụ để tính tồn an toàn", unit: "%", hint: "Chỉ nhận 80, 85, 90, 95, 97 hoặc 99. Đây là giả định tính toán, không đảm bảo tỷ lệ thực tế.", read: (s) => s.forecast.serviceLevelPct, write: (s, v) => ({ ...s, forecast: { ...s.forecast, serviceLevelPct: v } }) },
-      { label: "Báo “Cao” khi hết hàng sát ngày hàng về trong", unit: "ngày", hint: "Hết hàng trước hoặc sát ngày hàng về trong khoảng này là mức Cao.", read: (s) => s.stockout.highSlackDays, write: (s, v) => ({ ...s, stockout: { ...s.stockout, highSlackDays: v } }) },
-      { label: "Báo “Trung bình” trong", unit: "ngày", hint: "Phải bằng hoặc lớn hơn mức Cao.", read: (s) => s.stockout.mediumSlackDays, write: (s, v) => ({ ...s, stockout: { ...s.stockout, mediumSlackDays: v } }) },
-    ],
-  },
-  {
-    title: "Tồn kho quá nhiều",
-    description: "Báo khi hàng trong kho đủ bán quá lâu, làm đọng vốn.",
-    fields: [
-      { label: "Báo khi tồn đủ bán hơn", unit: "ngày", hint: "Ví dụ 60 ngày: hàng còn đủ bán trên 60 ngày thì bị cảnh báo.", read: (s) => s.overstock.thresholdDays, write: (s, v) => ({ ...s, overstock: { ...s.overstock, thresholdDays: v } }) },
-      { label: "Mức tồn hợp lý nên giữ", unit: "ngày bán", hint: "Dùng để tính số lượng dư; phải nhỏ hơn hoặc bằng ngưỡng ở trên.", read: (s) => s.overstock.targetDays, write: (s, v) => ({ ...s, overstock: { ...s.overstock, targetDays: v } }) },
-    ],
-  },
-];
+const LAST_SAVED = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const APPLY_NOTE = "Cảnh báo hết hàng đổi ngay; các cảnh báo khác đổi sau lần phân tích kế tiếp.";
 
-const emptyRange = (): ClosedRange => ({ from: "", to: "" });
-
-function ClosedRangesEditor({ settings, onChange }: { settings: InsightSettings; onChange: (settings: InsightSettings) => void }) {
-  const ranges = settings.forecast.closedRanges ?? [];
-  const update = (next: ClosedRange[]) => onChange({ ...settings, forecast: { ...settings.forecast, closedRanges: next } });
+function NumberField({ def, screen, draft, result, onChange }: {
+  def: FieldDef; screen: SettingsScreen; draft: Draft; result: NumberErrors;
+  onChange: (path: NumberSettingPath, text: string) => void;
+}) {
+  const { path } = def;
+  const limit = screen.limits[path];
+  const error = result.errors[path];
+  const value = parseWhole(draft.numbers[path]);
+  const id = `st-${path}`;
   return (
-    <section className="ai-setting-group">
-      <h4>Ngày cửa hàng nghỉ</h4>
-      <p className="ai-setting-description">Khai báo các đợt nghỉ lễ, nghỉ Tết hoặc sửa chữa sắp tới để dự báo không tính doanh số cho những ngày này.</p>
-      {ranges.map((range, index) => (
-        <div className="ai-setting-row" key={index}>
-          <span className="ai-setting-label">
-            Đợt nghỉ {index + 1}
-            <small>Tính cả ngày đầu và ngày cuối; mỗi đợt tối đa 45 ngày.</small>
-          </span>
-          <span className="ai-setting-input">
-            <input aria-label={`Từ ngày (đợt ${index + 1})`} onChange={(event) => update(ranges.map((item, i) => (i === index ? { ...item, from: event.target.value } : item)))} type="date" value={range.from} />
-            <input aria-label={`Đến ngày (đợt ${index + 1})`} onChange={(event) => update(ranges.map((item, i) => (i === index ? { ...item, to: event.target.value } : item)))} type="date" value={range.to} />
-            <Button onClick={() => update(ranges.filter((_, i) => i !== index))} size="sm" type="button" variant="outline">Xóa</Button>
-          </span>
-        </div>
-      ))}
-      <Button disabled={ranges.length >= 40} onClick={() => update([...ranges, emptyRange()])} size="sm" type="button" variant="outline">Thêm đợt nghỉ</Button>
-    </section>
+    <div className="st-row">
+      <div className="st-label">
+        <label htmlFor={id}>{def.label}</label>
+        <small>{def.hint}</small>
+        {!error && value !== null && def.example && <small className="st-example">{def.example(value)}</small>}
+      </div>
+      <div className="st-control">
+        <span className={`st-box${error ? " invalid" : result.related[path] ? " related" : ""}`}>
+          <input
+            aria-describedby={error ? `${id}-error` : undefined}
+            aria-invalid={error ? true : undefined}
+            autoComplete="off"
+            id={id}
+            inputMode="numeric"
+            maxLength={6}
+            onChange={(event) => onChange(path, event.target.value)}
+            type="text"
+            value={draft.numbers[path]}
+          />
+          <em>{def.unit}</em>
+        </span>
+        <small className="st-range">Cho phép {limit.min} – {limit.max}</small>
+      </div>
+      {error && <p className="st-error" id={`${id}-error`} role="alert">{error}</p>}
+    </div>
   );
 }
 
-export function SettingsDialog({ settings, busy, error, onChange, onSave, onClose }: {
-  settings: InsightSettings | null; busy: boolean; error: string;
-  onChange: (settings: InsightSettings) => void; onSave: () => void; onClose: () => void;
-}) {
+function ServiceLevelField({ screen, draft, onChange }: { screen: SettingsScreen; draft: Draft; onChange: (level: number) => void }) {
   return (
-    <Modal open={settings !== null} onClose={onClose} size="wide" title="Điều chỉnh ngưỡng cảnh báo">
-      {settings && (
-        <div className="bd-modal-content">
-          <p className="ai-howto">Các con số này quyết định khi nào hệ thống cảnh báo. Hãy điều chỉnh theo cách bán hàng của cửa hàng; thay đổi áp dụng từ lần phân tích tiếp theo.</p>
-          <div className="ai-setting-grid">
-            {SETTING_GROUPS.map((group) => (
-              <section className="ai-setting-group" key={group.title}>
-                <h4>{group.title}</h4>
-                <p className="ai-setting-description">{group.description}</p>
-                {group.fields.map((field) => (
-                  <label className="ai-setting-row" key={field.label}>
-                    <span className="ai-setting-label">{field.label}<small>{field.hint}</small></span>
-                    <span className="ai-setting-input">
-                      <input min={0} onChange={(event) => onChange(field.write(settings, Number(event.target.value)))} type="number" value={field.read(settings)} />
-                      <em>{field.unit}</em>
-                    </span>
-                  </label>
-                ))}
-              </section>
-            ))}
-            <ClosedRangesEditor onChange={onChange} settings={settings} />
-          </div>
-          <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và tồn an toàn của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>
-          <ErrorBox error={error} />
-          <div className="bd-range-actions">
-            <Button disabled={busy} onClick={onSave} type="button">Lưu ngưỡng</Button>
-            <Button disabled={busy} onClick={onClose} type="button" variant="outline">Hủy</Button>
-          </div>
-        </div>
+    <div className="st-row">
+      <div className="st-label">
+        <label htmlFor="st-service-level">Mức phục vụ để tính tồn dự phòng</label>
+        <small>Mức hàng dự phòng thêm để không bị hết hàng khi nhu cầu cao hơn dự báo trong lúc chờ hàng về. Đây là giả định tính toán, không phải cam kết.</small>
+        <details className="st-help">
+          <summary>Mức phục vụ là gì?</summary>
+          <p>Khi chờ hàng về, lượng bán có thể cao hơn dự báo. Hệ thống giữ thêm một lượng hàng dự phòng để tránh hết hàng; mức phục vụ quyết định lượng này. Ví dụ 90% nghĩa là tính sao cho khoảng 9 trong 10 lần chờ hàng sẽ không bị hết.</p>
+          <ul>
+            <li><strong>Mức cao hơn:</strong> ít thiếu hàng hơn nhưng gợi ý nhập nhiều hơn, tốn vốn và dễ dư hàng.</li>
+            <li><strong>Mức thấp hơn:</strong> tiết kiệm vốn nhưng dễ thiếu hàng.</li>
+            <li>Sản phẩm đã được đặt tồn an toàn riêng thì không bị ảnh hưởng bởi mức này.</li>
+          </ul>
+        </details>
+      </div>
+      <div className="st-control">
+        <select aria-label="Mức phục vụ để tính tồn dự phòng" className="st-text st-select" id="st-service-level" onChange={(event) => onChange(Number(event.target.value))} value={draft.serviceLevelPct}>
+          {screen.serviceLevels.map((level) => <option key={level} value={level}>{SERVICE_LEVEL_OPTIONS[level]?.title ?? `${level}%`}</option>)}
+        </select>
+        <small className="st-note">{SERVICE_LEVEL_OPTIONS[draft.serviceLevelPct]?.note}</small>
+      </div>
+    </div>
+  );
+}
+
+function SettingsForm({ screen, onClose, onSaved }: { screen: SettingsScreen; onClose: () => void; onSaved: (result: SettingsSaved) => void }) {
+  const action = useAction();
+  const today = shopToday();
+  const keepDays = screen.closedRangeKeepDays;
+  const start = useMemo(() => {
+    const all = screen.settings.forecast.closedRanges;
+    const kept = all.filter((range) => range.to >= addDays(today, -keepDays));
+    const draft = draftFromSettings(screen.settings, kept);
+    return { draft, dropped: all.length - kept.length, json: JSON.stringify(settingsFromDraft(draft)) };
+  }, [screen, today, keepDays]);
+  const [draft, setDraft] = useState<Draft>(start.draft);
+  const [plans, setPlans] = useState<SettingsPlan[]>(screen.plans);
+
+  const result = validateNumbers(draft.numbers, screen.limits);
+  const rangeErrors = validateRanges(draft.closedRanges, today, keepDays);
+  const mistakes = Object.keys(result.errors).length + Object.keys(rangeErrors).length;
+  const thresholds = mistakes === 0 ? thresholdsFromDraft(draft) : null;
+  const edited = JSON.stringify(settingsFromDraft(draft)) !== start.json;
+  // Stored values that were brought back into range only stick once the owner saves.
+  const dirty = edited || screen.adjusted.length > 0 || start.dropped > 0;
+
+  const setNumber = (path: NumberSettingPath, text: string) => setDraft((current) => ({ ...current, numbers: { ...current.numbers, [path]: text } }));
+
+  const save = (analyze: boolean) => action.run(async () => {
+    const settings = settingsFromDraft(draft);
+    if (!settings || mistakes > 0) return;
+    const saved = await aiInsightsApi.saveSettings(settings, screen.updatedAt);
+    let analyzed = false;
+    let failure = "";
+    if (analyze) {
+      try { await aiInsightsApi.run(); analyzed = true; } catch (error) { failure = error instanceof Error ? error.message : "Không rõ lý do."; }
+    }
+    const dropped = saved.droppedClosedRanges + start.dropped;
+    onSaved({
+      analyzed,
+      message: `Đã lưu ngưỡng cảnh báo. ${analyzed ? "Đã phân tích lại theo ngưỡng mới." : failure ? `Chưa phân tích lại được (${failure}). ${APPLY_NOTE}` : APPLY_NOTE}${dropped > 0 ? ` Đã bỏ ${dropped} đợt nghỉ đã qua lâu, không còn ảnh hưởng đến dự báo.` : ""}`,
+    });
+  });
+
+  const labelOf = (path: NumberSettingPath) => FIELDS.find((field) => field.path === path)?.label ?? path;
+
+  return (
+    <div className="bd-modal-content st">
+      <p className="ai-howto">Điều chỉnh khi nào hệ thống báo cho bạn. {APPLY_NOTE}</p>
+      {screen.adjusted.length > 0 && (
+        <p className="st-notice warn" role="status">
+          Một số ngưỡng đã lưu trước đây nằm ngoài mức cho phép nên đang được dùng ở mức gần nhất: {screen.adjusted.map(labelOf).join("; ")}. Hãy kiểm tra rồi bấm “Lưu ngưỡng”.
+        </p>
       )}
+      {start.dropped > 0 && (
+        <p className="st-notice info" role="status">Có {start.dropped} đợt nghỉ đã kết thúc quá {keepDays} ngày, không còn ảnh hưởng đến dự báo nên được ẩn đi và sẽ bị bỏ khi bạn lưu.</p>
+      )}
+      {screen.updatedAt && (
+        <p className="st-meta">Cập nhật lần cuối{screen.updatedByName ? ` bởi ${screen.updatedByName}` : ""} lúc {LAST_SAVED.format(new Date(screen.updatedAt))}.</p>
+      )}
+
+      <PlansPanel current={thresholds} onApply={(plan) => setDraft((current) => applyThresholds(current, plan.settings))} onChanged={setPlans} plans={plans} />
+
+      <div className="st-grid">
+        {SETTING_GROUPS.map((group) => (
+          <section className="st-group" key={group.id}>
+            <div className="st-group-head">
+              <div>
+                <h4>{group.title}</h4>
+                <p className="st-group-desc">{group.description}</p>
+              </div>
+            </div>
+            {group.items.map((item) => isService(item)
+              ? <ServiceLevelField draft={draft} key="service" onChange={(level) => setDraft((current) => ({ ...current, serviceLevelPct: level }))} screen={screen} />
+              : <NumberField def={item} draft={draft} key={item.path} onChange={setNumber} result={result} screen={screen} />)}
+          </section>
+        ))}
+        <ClosedRangesEditor keepDays={keepDays} onChange={(closedRanges) => setDraft((current) => ({ ...current, closedRanges }))} ranges={draft.closedRanges} today={today} />
+      </div>
+
+      <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và tồn an toàn của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>
+      <ErrorBox error={action.error} />
+      <div className="st-footer">
+        {mistakes > 0 && <span className="st-count" role="alert">Còn {mistakes} mục cần sửa trước khi lưu.</span>}
+        <Button disabled={action.busy || mistakes > 0 || !dirty} onClick={() => void save(false)} type="button">Lưu ngưỡng</Button>
+        <Button disabled={action.busy || mistakes > 0 || !dirty} onClick={() => void save(true)} type="button" variant="outline">Lưu và phân tích lại ngay</Button>
+        <Button disabled={action.busy} onClick={onClose} type="button" variant="outline">Hủy</Button>
+      </div>
+    </div>
+  );
+}
+
+export function SettingsDialog({ screen, onClose, onSaved }: { screen: SettingsScreen | null; onClose: () => void; onSaved: (result: SettingsSaved) => void }) {
+  return (
+    <Modal open={screen !== null} onClose={onClose} size="wide" title="Điều chỉnh ngưỡng cảnh báo">
+      {screen && <SettingsForm key={screen.updatedAt ?? "new"} onClose={onClose} onSaved={onSaved} screen={screen} />}
     </Modal>
   );
 }

@@ -2,7 +2,6 @@ import { Suspense, lazy } from "react";
 import { Link } from "react-router-dom";
 
 import { aiInsightsApi, type ForecastDetail, type ForecastHistory, type ReplenishmentItem } from "@/api/ai-insights";
-import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { DetailLine } from "@/pages/business-data/shared";
 import { ErrorBox, money, useLoad } from "@/pages/purchases/shared";
@@ -10,7 +9,11 @@ import { demandSummary } from "../charts/chart-utils";
 import { ForecastExplain } from "../charts/forecast-explain";
 import { formatDate } from "../today/describe-finding";
 import { SeverityBadge } from "../today/finding-card";
+import { HideControl } from "../hide-control";
+import { hideReminder, isHidden, shopToday } from "../hide-utils";
 import { accuracySentence, summarizeAccuracy } from "./accuracy";
+import { SupplyPanel } from "../supply/supply-panel";
+import { isOrderable, needsAction } from "../supply/supply-text";
 import { explainReplenishment } from "./explain-replenishment";
 import { replenishmentMarkers } from "./markers";
 
@@ -76,59 +79,76 @@ function Chart({ item, forecast }: { item: ReplenishmentItem; forecast: Forecast
   );
 }
 
-function DetailBody({ item, canManage, forecastReady, busy, error, onDismiss }: {
-  item: ReplenishmentItem; canManage: boolean; forecastReady: boolean; busy: boolean; error: string; onDismiss: (item: ReplenishmentItem, days?: number) => void;
+function DetailBody({ item, canManage, forecastReady, busy, error, onHide, onUnhide }: {
+  item: ReplenishmentItem; canManage: boolean; forecastReady: boolean; busy: boolean; error: string;
+  onHide: (item: ReplenishmentItem, days: number) => void; onUnhide: (item: ReplenishmentItem) => void;
 }) {
   const forecast = useLoad<ForecastDetail | null>(() => aiInsightsApi.forecast(item.variantId).catch(() => null), [item.variantId]);
   const history = useLoad<ForecastHistory | null>(() => aiInsightsApi.forecastHistory(item.variantId).catch(() => null), [item.variantId]);
-  const pending = item.status === "PENDING";
+  const pending = needsAction(item);
+  const orderable = isOrderable(item);
+  const covered = item.supply?.state === "COVERED";
   const explanation = explainReplenishment(item);
   const accuracy = summarizeAccuracy(history.data);
   const lead = detailNum(item, "leadTimeDays");
+  const today = shopToday();
+  const hidden = isHidden(item.hiddenUntil, today);
+  const reminder = hideReminder(item.hiddenUntil, item.stockoutDate, today);
+  const legacyDraft = item.status === "ORDERED" && item.poStatus === "DRAFT";
 
   return (
     <div className="bd-modal-content rp-detail">
       <div className="bd-modal-intro">
         <div><h3>{item.productName}</h3><p>{item.sku}{item.category ? ` · ${item.category}` : ""}</p></div>
-        {pending ? <SeverityBadge severity={item.urgency} /> : <span>{item.status === "ORDERED" ? "Đã tạo đơn" : "Đã ẩn"}</span>}
+        {pending ? <SeverityBadge severity={item.urgency} /> : <span>{covered ? "Đã đủ hàng" : "Đã tạo đơn"}</span>}
       </div>
 
-      {pending ? <>
-        {(!forecastReady || forecast.data?.stale) && <div className="bd-notice warning" role="status">Gợi ý có thể đã cũ. Hãy chạy lại phân tích trước khi tạo đơn nháp và kiểm tra thực tế.</div>}
+      {item.supply && <SupplyPanel showSuggestion={false} supply={item.supply} />}
+
+      {orderable ? <>
+        {(!forecastReady || forecast.data?.stale) && <div className="bd-notice warning" role="status">Gợi ý có thể đã cũ. Hãy chạy lại phân tích trước khi tạo đơn và kiểm tra thực tế.</div>}
         <div className="ai-callout action">
-          <strong>Số lượng đề xuất: {fmt(item.suggestedQty, 0)} sản phẩm</strong> · Chi phí dự kiến {money(item.amount)}{item.orderByDate ? ` · Nên cân nhắc đặt trước ${formatDate(item.orderByDate)}` : ""}.
-          <p>Đây chỉ là đề xuất. Bạn quyết định có nhập hay không và có thể chỉnh số lượng trước khi tạo đơn nháp. Đơn nháp chưa phải đơn đặt hàng đã xác nhận.</p>
+          <strong>Số lượng đề xuất: {fmt(item.suggestedQty, 0)} sản phẩm</strong>{item.supply && item.supply.onOrder > 0 ? " (đã trừ hàng đang về)" : ""} · Chi phí dự kiến {money(item.amount)}{item.orderByDate ? ` · Nên cân nhắc đặt trước ${formatDate(item.orderByDate)}` : ""}.
+          <p>Đây chỉ là đề xuất. Bạn quyết định có nhập hay không và có thể chỉnh số lượng trước khi tạo đơn. Đơn tạo ra được ghi nhận là đã đặt; hệ thống không gửi đơn cho nhà cung cấp.</p>
         </div>
+        {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}
         {explanation.whyNow && <p className="rp-why">{explanation.whyNow}</p>}
-      </> : item.status === "ORDERED" ? (
+      </> : item.supply ? (
         <div className="ai-callout">
-          <strong>{item.poStatus === "DRAFT" ? "Đơn nháp chưa xác nhận" : "Đã tạo đơn từ gợi ý này"}</strong>
-          <p>Các thông tin bên dưới là căn cứ của gợi ý tại thời điểm tạo đơn. Chúng có thể đã thay đổi và không nhất thiết phản ánh số lượng hoặc chi phí hiện tại.{item.poStatus === "DRAFT" ? " Đơn nháp chưa phải hàng đang về." : ""}</p>
+          <strong>{covered ? "Không còn số lượng cần nhập thêm" : "Chưa cần nhập thêm số lượng"}</strong>
+          <p>Số lượng cần nhập được tính lại theo tồn kho và hàng đang về hiện tại. Phần bán gần đây và dự báo bên dưới vẫn là căn cứ của lần phân tích gần nhất.</p>
+        </div>
+      ) : (
+        <div className="ai-callout">
+          <strong>{legacyDraft ? "Đơn nháp cũ chưa xác nhận" : "Đã tạo đơn từ gợi ý này"}</strong>
+          <p>Các thông tin bên dưới là căn cứ của gợi ý tại thời điểm tạo đơn. Chúng có thể đã thay đổi và không nhất thiết phản ánh số lượng hoặc chi phí hiện tại.{legacyDraft ? " Đơn nháp chưa phải hàng đang về." : ""}</p>
           {item.poId && <Link to={`/purchases/${item.poId}`}>Xem {item.poCode ?? "đơn mua hàng"}</Link>}
         </div>
-      ) : <div className="ai-callout"><strong>Gợi ý đang được ẩn{item.snoozeUntil ? ` đến ${formatDate(item.snoozeUntil)}` : ""}.</strong></div>}
-
-      <section className="rp-steps" aria-label="Căn cứ tính số lượng nhập">
-        {explanation.steps.map((step) => (
-          <article className="rp-step" key={step.key}>
-            <h4>{step.title}</h4>
-            <strong>{step.headline}</strong>
-            {step.lines.map((line) => <p key={line}>{line}</p>)}
-          </article>
-        ))}
-      </section>
-      {explanation.formula && (
-        <p className="rp-formula"><span>Phép tính:</span> <code>{explanation.formula}</code> <small>(nhu cầu + tồn dự phòng − hàng có sẵn và đang về)</small></p>
       )}
-      {!explanation.complete && <p className="bd-modal-note">Hệ thống chưa lưu đủ số liệu để diễn giải đầy đủ gợi ý này.</p>}
+
+      {(orderable || !item.supply) && <>
+        <section className="rp-steps" aria-label="Căn cứ tính số lượng nhập">
+          {explanation.steps.map((step) => (
+            <article className="rp-step" key={step.key}>
+              <h4>{step.title}</h4>
+              <strong>{step.headline}</strong>
+              {step.lines.map((line) => <p key={line}>{line}</p>)}
+            </article>
+          ))}
+        </section>
+        {explanation.formula && (
+          <p className="rp-formula"><span>Phép tính:</span> <code>{explanation.formula}</code> <small>(nhu cầu + tồn dự phòng − hàng có sẵn và đang về)</small></p>
+        )}
+        {!explanation.complete && <p className="bd-modal-note">Hệ thống chưa lưu đủ số liệu để diễn giải đầy đủ gợi ý này.</p>}
+      </>}
 
       <section className="td-detail-section">
         <h4>Bán gần đây và dự báo</h4>
         {history.loading || forecast.loading ? <p role="status" className="bd-modal-note">Đang tải dự báo và lịch sử…</p> : <Chart forecast={forecast.data ?? null} item={item} />}
-        {!pending && <p className="bd-modal-note">Đây là dự báo gần nhất; có thể khác dự báo dùng khi tạo đơn.</p>}
+        {!pending && !item.supply && <p className="bd-modal-note">Đây là dự báo gần nhất; có thể khác dự báo dùng khi tạo đơn.</p>}
       </section>
 
-      {explanation.incoming.length > 0 && (
+      {!item.supply && explanation.incoming.length > 0 && (
         <section className="td-detail-section">
           <h4>Hàng đang về</h4>
           <ul className="rp-incoming">{explanation.incoming.map((order) => (
@@ -173,21 +193,20 @@ function DetailBody({ item, canManage, forecastReady, busy, error, onDismiss }: 
       <ErrorBox error={error} />
       {canManage && pending && (
         <div className="bd-range-actions">
-          <Button disabled={busy} onClick={() => onDismiss(item, 7)} type="button" variant="outline">Nhắc lại sau 7 ngày</Button>
-          <Button disabled={busy} onClick={() => onDismiss(item)} type="button" variant="outline">Không cần nhập</Button>
+          <HideControl busy={busy} hiddenUntil={hidden ? item.hiddenUntil : null} name={item.productName} onHide={(days) => onHide(item, days)} onUnhide={() => onUnhide(item)} />
         </div>
       )}
     </div>
   );
 }
 
-export function ItemDetail({ item, canManage, forecastReady, busy, error, onClose, onDismiss }: {
+export function ItemDetail({ item, canManage, forecastReady, busy, error, onClose, onHide, onUnhide }: {
   item: ReplenishmentItem | null; canManage: boolean; forecastReady: boolean; busy: boolean; error: string; onClose: () => void;
-  onDismiss: (item: ReplenishmentItem, days?: number) => void;
+  onHide: (item: ReplenishmentItem, days: number) => void; onUnhide: (item: ReplenishmentItem) => void;
 }) {
   return (
     <Modal onClose={onClose} open={item !== null} size="wide" title="Vì sao nên nhập?">
-      {item && <DetailBody busy={busy} canManage={canManage} error={error} forecastReady={forecastReady} item={item} key={item.id} onDismiss={onDismiss} />}
+      {item && <DetailBody busy={busy} canManage={canManage} error={error} forecastReady={forecastReady} item={item} key={item.id} onHide={onHide} onUnhide={onUnhide} />}
     </Modal>
   );
 }

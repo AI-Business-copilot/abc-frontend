@@ -6,8 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { SimulationBasis, SimulationResult } from "@/api/profit-simulation";
 import { SimulationPage } from "@/pages/ai-insights/simulation/simulation-page";
 
-const mocks = vi.hoisted(() => ({ search: vi.fn(), basis: vi.fn(), calculate: vi.fn(), permissions: new Set<string>() }));
-vi.mock("@/api/profit-simulation", () => ({ searchSimulationVariants: mocks.search, getSimulationBasis: mocks.basis, calculateProfitSimulation: mocks.calculate }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), basis: vi.fn(), calculate: vi.fn(), response: vi.fn(), permissions: new Set<string>() }));
+vi.mock("@/api/profit-simulation", () => ({ searchSimulationVariants: mocks.search, getSimulationBasis: mocks.basis, calculateProfitSimulation: mocks.calculate, getPriceResponse: mocks.response }));
 vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code: string) => mocks.permissions.has(code) }) }));
 
@@ -50,6 +50,7 @@ beforeEach(() => {
   mocks.search.mockReset().mockResolvedValue({ items: [variant, { id: "v2", sku: "QJ-1", name: "Quần jeans", isActive: false }], page: 1, pageSize: 8, hasMore: false });
   mocks.basis.mockReset().mockResolvedValue(basis());
   mocks.calculate.mockReset().mockResolvedValue(result);
+  mocks.response.mockReset().mockResolvedValue({ status: "UNAVAILABLE", reason: "Chưa có ước lượng." });
 });
 
 it("explains where the starting point comes from and calculates it right away", async () => {
@@ -214,4 +215,21 @@ it("does not offer a promotion without the permission or without a new discount"
   fireEvent.click(screen.getByRole("button", { name: "Giảm giá 10%" }));
   await screen.findByRole("heading", { name: /giảm giá 10%/ }, { timeout: 3000 });
   expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
+});
+it("fills the discount and the expected quantity of a price-table row into the scenario", async () => {
+  mocks.response.mockResolvedValue({
+    status: "READY", start: "2026-12-01", days: 7, model: "LIGHTGBM_V2", selectionReason: "MODEL", clipped: false, plannedPromotion: false,
+    levels: [
+      { discountPercent: 0, units: 45, upliftPercent: 0, low: 31, high: 63 },
+      { discountPercent: 20, units: 74, upliftPercent: 64, low: 52, high: 103 },
+    ],
+  });
+  renderPage();
+  expect(await screen.findByText("Giảm 20%")).toBeInTheDocument();
+  expect(mocks.response).toHaveBeenCalledWith("v1", 7);
+  const callsBefore = mocks.calculate.mock.calls.length;
+  fireEvent.click(screen.getAllByRole("button", { name: "Thử mức này" })[1]);
+  await waitCalls(callsBefore + 1);
+  expect(lastCall().scenario).toMatchObject({ discountPercent: "20.00", quantity: "74.00" });
+  expect(lastCall().baseline).toMatchObject({ discountPercent: "0.00", quantity: "45.00" });
 });
