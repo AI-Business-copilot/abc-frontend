@@ -145,7 +145,21 @@ export function AssignShelfDialog({
   };
 
   return (
-    <Modal busy={submitting} onClose={onClose} title="Gán ô kệ cho lô hàng">
+    <Modal
+      busy={submitting}
+      footer={
+        <>
+          <Button disabled={submitting} onClick={onClose} type="button" variant="outline">
+            Hủy
+          </Button>
+          <Button disabled={submitting || loading} onClick={() => void submit()} type="button">
+            {submitting && <Spinner className="h-4 w-4" />}Gán ô kệ
+          </Button>
+        </>
+      }
+      onClose={onClose}
+      title="Gán ô kệ cho lô hàng"
+    >
       <p className="mb-4 text-sm text-slate-600">
         {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
       </p>
@@ -239,15 +253,6 @@ export function AssignShelfDialog({
           ) : null}
         </>
       )}
-
-      <div className="mt-5 flex justify-end gap-2">
-        <Button disabled={submitting} onClick={onClose} type="button" variant="outline">
-          Hủy
-        </Button>
-        <Button disabled={submitting || loading} onClick={() => void submit()} type="button">
-          {submitting && <Spinner className="h-4 w-4" />}Gán ô kệ
-        </Button>
-      </div>
     </Modal>
   );
 }

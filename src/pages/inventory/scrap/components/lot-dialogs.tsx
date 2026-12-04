@@ -151,7 +151,20 @@ export function CreateScrapDialog({
   };
 
   return (
-    <Modal busy={submitting} onClose={onClose} title="Tạo phiếu hủy hàng">
+    <Modal
+      busy={submitting}
+      footer={
+        <>
+          <Button disabled={submitting} onClick={onClose} type="button" variant="outline">Hủy</Button>
+          <Button disabled={submitting} onClick={() => void submit()} type="button">
+            {submitting && <Spinner className="h-4 w-4" />}Tạo phiếu
+          </Button>
+        </>
+      }
+      onClose={onClose}
+      size="wide"
+      title="Tạo phiếu hủy hàng"
+    >
       <p className="mb-4 text-sm text-slate-600">
         {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
       </p>
@@ -266,13 +279,6 @@ export function CreateScrapDialog({
             ))}
           </ul>
         )}
-      </div>
-
-      <div className="mt-5 flex justify-end gap-2">
-        <Button disabled={submitting} onClick={onClose} type="button" variant="outline">Hủy</Button>
-        <Button disabled={submitting} onClick={() => void submit()} type="button">
-          {submitting && <Spinner className="h-4 w-4" />}Tạo phiếu
-        </Button>
       </div>
 
       {scanning && (
