@@ -15,6 +15,12 @@ it("spreads each forecast total evenly over its own day range", () => {
   expect(days.reduce((sum, value) => sum + value, 0)).toBeCloseTo(63);
 });
 
+it("uses the service's per-day forecast when it provides one", () => {
+  const daily = Array.from({ length: 28 }, (_, index) => index + 1);
+  expect(forecastDays({ d7: 28, d14: 77, d28: 406, daily })).toEqual(daily);
+  expect(forecastDays({ d7: 14, d14: 35, d28: 63, daily: [1, 2] })).toHaveLength(28);
+});
+
 it("summarizes only the latest 28 days of sales", () => {
   expect(demandSummary(history(56), { d7: 14, d14: 28, d28: 56 })).toEqual({ days: 28, total: 56, average: 2, next7: 14, next28: 56 });
   expect(demandSummary([], null)).toMatchObject({ days: 0, total: 0, average: null, next7: null });

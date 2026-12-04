@@ -37,14 +37,15 @@ export function AuditDetailPage() {
     refetch: refetchItems,
   } = useAuditItems(auditId, { mine: onlyMine });
 
-  // Right after an audit is created, the create page sends the owner here. The rows are already
-  // there, so the dialog that assigns the counters is the one the owner needs.
+  // Right after an audit is created, the create page sends the owner here with a message. The
+  // dialog that assigns the counters is opened from the button on this page, not forced on top
+  // of it, so the owner sees the audit first.
   const location = useLocation();
-  const navState = location.state as { message?: string; openAddItems?: boolean } | null;
+  const navState = location.state as { message?: string } | null;
 
   const [actionMessage, setActionMessage] = useState<string | null>(navState?.message ?? null);
-  const [showAssignModal, setShowAssignModal] = useState(Boolean(navState?.openAddItems));
-  const [showReassignModal, setShowReassignModal] = useState(Boolean(navState?.message));
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showReassignModal, setShowReassignModal] = useState(false);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const { startAudit, cancelAudit, deleteAudit, deleteAuditItem } = useAuditActions();

@@ -5,11 +5,38 @@ import type { SearchVariantItem, SearchVariantsResponse } from "./inventory";
 
 export type Customer = { id: string; name: string; phone: string };
 export type SaleVariant = SearchVariantItem;
+export type SaleReturnRecord = {
+  id: string;
+  returnCode: string;
+  status: string;
+  refundMethod: string;
+  totalRefundAmount: string;
+  createdAt: string;
+  cashier: { id: string; fullName: string | null; email: string } | null;
+  orders: { id: string; orderCode: string; totalNetAmount: string; createdAt: string }[];
+  customerReturnItems: {
+    id: string;
+    orderItemId: string | null;
+    variantId: string;
+    returnQty: number;
+    refundUnitPrice: string;
+    refundAmount: string;
+    itemCondition: "RESTOCKABLE" | "DAMAGED_QUARANTINE";
+    returnReason: string;
+    variant: { id: string; sku: string; template: { name: string; unitOfMeasure: string | null } } | null;
+    lotItem: { id: string; lot: { lotNumber: string } | null } | null;
+  }[];
+};
+
 export type Sale = {
   id: string; orderCode: string; status: "DRAFT" | "COMPLETED" | "CANCELLED"; cashierId: string; shiftId: string; createdAt: string;
   totalGrossAmount: string;
   discountAmount: string;
   totalNetAmount: string;
+  returnCount?: number;
+  returnedAmount?: number;
+  itemsSummary?: string;
+  cashier?: { id: string; fullName: string | null; email: string } | null;
   customer: Customer | null;
   promotionId: string | null;
   promotionSnapshot: {
@@ -44,12 +71,33 @@ export type Sale = {
     createdAt: string;
   }[];
 };
-export type SaleDetail = Sale & { inventoryLedger: { id: string; variantId: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number }[] };
+export type SaleDetail = Sale & {
+  inventoryLedger: { id: string; variantId: string; createdAt: string; transactionType: string; quantityChanged: number; balanceAfter: number }[];
+  customerReturns?: SaleReturnRecord[];
+  exchangeFromReturn?: {
+    id: string;
+    returnCode: string;
+    totalRefundAmount: string;
+    originalOrder: { id: string; orderCode: string } | null;
+  } | null;
+};
 const query = (params: Query) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 const read = <T>(path: string) => apiRequest<T>(`/sales${path}`);
 const write = <T>(path: string, body: unknown) => apiRequest<T>(`/sales${path}`, { method: "POST", body: JSON.stringify(body) });
+export type SaleListSummary = {
+  totalOrders: number;
+  draftCount: number;
+  draftAmount: number;
+  completedCount: number;
+  completedAmount: number;
+  returnedAmount: number;
+  netCompletedAmount: number;
+};
+
+export type SaleListResponse = Page<Sale> & { summary?: SaleListSummary };
+
 export const salesApi = {
-  orders: (params: Query) => read<Page<Sale>>(`/orders?${query(params)}`),
+  orders: (params: Query) => read<SaleListResponse>(`/orders?${query(params)}`),
   order: (id: string) => read<SaleDetail>(`/orders/${id}`),
   create: (body: { orderCode: string; customerId?: string; shiftId: string; items: { variantId: string; quantity: number }[] }) => write<Sale>("/orders", body),
   promotionPreview: (items: { variantId: string; quantity: number }[]) => promotionsApi.preview(items),

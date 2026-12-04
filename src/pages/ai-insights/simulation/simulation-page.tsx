@@ -3,7 +3,7 @@ import { FlaskConical } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import {
-  calculateProfitSimulation, getSimulationBasis, type SimulationBasis, type SimulationResult,
+  calculateProfitSimulation, getPriceResponse, getSimulationBasis, type SimulationBasis, type SimulationResult,
 } from "@/api/profit-simulation";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { dayOffset } from "../pos-format";
 import { BasisCard } from "./basis-card";
+import { PriceResponseCard } from "./price-response-card";
 import { ResultView } from "./result-view";
 import { ScenarioForm } from "./scenario-form";
 import {
@@ -38,6 +39,7 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
   const [shown, setShown] = useState<Shown | null>(null);
   const [calc, setCalc] = useState({ loading: false, error: "" });
   const [retry, setRetry] = useState(0);
+  const response = useLoad(() => getPriceResponse(basis.variant.id, days), [basis.variant.id, basis.asOf, days]);
 
   const baseline: Draft = { ...info.draft, ...baselineEdits };
   const scenario: Draft = { ...baseline, ...overrides };
@@ -81,6 +83,11 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
     if (key === "quantity" && baseline.quantity.trim() === "") setBaselineEdits((previous) => ({ ...previous, quantity: value }));
     else setOverrides((previous) => ({ ...previous, [key]: value }));
   };
+  // A discount from the price table sets the discount and the quantity the model expects at that discount together.
+  const applyResponse = (discountPercent: number, quantity: number, referenceQuantity: number) => {
+    if (baseline.quantity.trim() === "") setBaselineEdits((previous) => ({ ...previous, quantity: String(referenceQuantity) }));
+    setOverrides((previous) => ({ ...previous, discountPercent: String(discountPercent), quantity: String(quantity) }));
+  };
   const applyPreset = (id: PresetId) => {
     if (!baselineParsed.ok) return;
     const changes = PRESETS.find((preset) => preset.id === id)!.apply(baselineParsed.values);
@@ -95,6 +102,13 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
   return (
     <>
       <BasisCard basis={basis} days={days} info={info} onDays={changeDays} />
+      <PriceResponseCard
+        activeDiscount={scenarioParsed.ok ? Number(scenarioParsed.values.discountPercent) : null}
+        basis={basis} cost={baselineParsed.ok ? Number(baselineParsed.values.unitCost) : null} days={days}
+        onApply={applyResponse} onRetry={response.reload}
+        price={baselineParsed.ok ? Number(baselineParsed.values.price) : null}
+        state={{ loading: response.loading, error: response.error ?? "", data: response.data ?? null }}
+      />
       <ScenarioForm
         baseline={baseline} baselineEdited={Object.keys(baselineEdits).length > 0} baselineParsed={baselineParsed}
         extraCost={extraCost} extraError={extra.ok ? "" : extra.message}

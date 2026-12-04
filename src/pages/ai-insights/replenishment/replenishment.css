@@ -19,6 +19,12 @@
 .rp-card.sev-medium { border-left-color: #eab308; }
 .rp-card.sev-low { border-left-color: #94a3b8; }
 .rp-card.selected { box-shadow: 0 0 0 2px #0f4c3a; }
+/* The suggestion the owner came from: an outline keeps the urgency edge and the selected frame readable. */
+.rp-card.is-linked, .rp-card.is-linked.is-covered { outline: 3px solid #f59e0b; outline-offset: 2px; background: #fffbeb; opacity: 1; scroll-margin-top: 6rem; }
+.td-chip.linked { background: #fde68a; color: #78350f; }
+.rp-linked-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; border: 1px solid #fcd34d; border-radius: 0.7rem; background: #fffbeb; padding: 0.55rem 0.85rem; color: #78350f; font-size: 0.85rem; }
+.rp-linked-note p { margin: 0; min-width: 0; }
+.rp-linked-note button { border: 1px solid #fbbf24; border-radius: 0.5rem; background: #fff; padding: 0.3rem 0.7rem; color: #78350f; font-size: 0.8rem; font-weight: 650; cursor: pointer; }
 .rp-check { padding-top: 0.15rem; }
 .rp-check input { width: 1.1rem; height: 1.1rem; }
 .rp-main { display: grid; gap: 0.5rem; min-width: 0; }
@@ -42,8 +48,10 @@
 .rp-suppliers label { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.82rem; cursor: pointer; }
 .rp-suppliers small { display: block; color: #64748b; font-size: 0.72rem; }
 
-/* Sticky cart */
-.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
+/* Sticky cart: stays at the bottom-left; its right edge stops before the floating "Hỏi trợ lý" button (fixed, bottom-right, about 6.5rem wide) */
+.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
+/* On phones there is no room beside the button, so the cart goes above it */
+@media (max-width: 640px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
 .rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: #0f4c3a; }
 .rp-cart-summary strong { display: block; color: #0f172a; font-size: 0.88rem; }
 .rp-cart-summary small { color: #64748b; font-size: 0.74rem; }

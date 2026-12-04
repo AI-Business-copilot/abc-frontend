@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../../../components/ui/button';
+import { useFilePreviews } from '../../../../hooks/use-file-previews';
 import {
   ALLOWED_AUDIT_IMAGE_TYPES,
   MAX_AUDIT_IMAGES,
@@ -28,6 +29,7 @@ export function AuditCountPhotoPicker({
 }: AuditCountPhotoPickerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const previews = useFilePreviews(files);
 
   const addFiles = (incoming: FileList | null) => {
     if (!incoming || incoming.length === 0) return;
@@ -96,21 +98,27 @@ export function AuditCountPhotoPicker({
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
 
       {files.length > 0 && (
-        <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto text-sm">
+        <ul className="mt-2 flex flex-wrap gap-2">
           {files.map((file, index) => (
             <li
-              className="flex items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-1.5"
+              className="relative h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
               key={`${file.name}-${file.lastModified}-${index}`}
             >
-              <span className="truncate text-gray-700">{file.name}</span>
+              {previews[index] && (
+                <img
+                  alt={file.name}
+                  className="h-full w-full object-cover"
+                  src={previews[index]}
+                />
+              )}
               <button
                 aria-label={`Bỏ ảnh ${file.name}`}
-                className="shrink-0 text-xs text-red-600 hover:underline disabled:opacity-50"
+                className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[11px] font-bold text-white hover:bg-black/80 disabled:opacity-50"
                 disabled={disabled}
                 onClick={() => onChange(files.filter((_, i) => i !== index))}
                 type="button"
               >
-                Bỏ
+                ×
               </button>
             </li>
           ))}

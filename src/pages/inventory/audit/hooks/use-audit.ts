@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { auditApi } from '../../../../api/audit';
+import { useRealtimeInvalidate } from '../../../../hooks/use-realtime';
 import type { StockAudit } from '../../../../types/audit';
 
 export interface UseAuditState {
@@ -37,6 +38,15 @@ export function useAudit(auditId: string | undefined) {
   useEffect(() => {
     fetchAudit();
   }, [fetchAudit]);
+
+  // Trạng thái đợt kiểm kê đổi (bắt đầu đếm, huỷ, áp dụng) thì header tự cập nhật.
+  useRealtimeInvalidate(
+    auditId ? [{ table: 'stock_audits', filter: `id=eq.${auditId}` }] : [],
+    () => {
+      void fetchAudit();
+    },
+    [auditId]
+  );
 
   const refetch = useCallback(() => {
     fetchAudit();

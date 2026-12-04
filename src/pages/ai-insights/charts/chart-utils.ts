@@ -2,13 +2,17 @@ import type { FindingInput } from "../today/describe-finding";
 
 export type ChartMarker = { day: string; label: string; tone: "bad" | "good" | "info" };
 export type DemandPoint = { day: string; units: number };
-export type DemandForecast = { d7: number; d14: number; d28: number };
+export type DemandForecast = { d7: number; d14: number; d28: number; daily?: number[] };
 
 export const HISTORY_DAYS = 28;
 export const FORECAST_DAYS = 28;
 
-/** Forecast totals cover days 1–7, 8–14 and 15–28, so each day gets the average of its segment (not a per-day prediction). */
+/**
+ * Per-day forecast when the service provides one; otherwise forecast totals cover days 1–7, 8–14 and 15–28,
+ * so each day gets the average of its segment (not a per-day prediction).
+ */
 export function forecastDays(forecast: DemandForecast) {
+  if (forecast.daily?.length === FORECAST_DAYS) return forecast.daily;
   return Array.from({ length: FORECAST_DAYS }, (_, index) =>
     index < 7 ? forecast.d7 / 7 : index < 14 ? (forecast.d14 - forecast.d7) / 7 : (forecast.d28 - forecast.d14) / 14);
 }
