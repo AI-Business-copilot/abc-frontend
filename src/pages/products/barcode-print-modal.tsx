@@ -2,6 +2,13 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/pages/products/ui-icon";
 import { BarcodeSvg } from "@/components/barcode/barcode-svg";
+import { readReceiptPreferences } from "@/pages/sales/receipt-preferences";
+import {
+  printBarcodeReceipt,
+  printBarcodeReceiptInFrame,
+  type ReceiptBarcodeColumns,
+  type ReceiptBarcodeWidth,
+} from "./barcode-receipt";
 
 export interface PrintableVariant {
   id: string;
@@ -18,7 +25,62 @@ interface BarcodePrintModalProps {
   onClose: () => void;
 }
 
-type LabelSize = "50x30" | "35x22" | "a4";
+export type BarcodeLabelSize = "receipt-80" | "receipt-58" | "50x30" | "35x22" | "a4";
+
+interface BarcodePrintPreferences {
+  labelSize: BarcodeLabelSize;
+  receiptColumns: ReceiptBarcodeColumns;
+  a4Orientation: "portrait" | "landscape";
+  showShopName: boolean;
+  showPrice: boolean;
+  showSku: boolean;
+}
+
+const PREFS_STORAGE_KEY = "abc.barcode-print-preferences.v1";
+
+const DEFAULT_PREFS: BarcodePrintPreferences = {
+  labelSize: "50x30",
+  receiptColumns: 1,
+  a4Orientation: "landscape",
+  showShopName: true,
+  showPrice: true,
+  showSku: true,
+};
+
+function isValidLabelSize(value: unknown): value is BarcodeLabelSize {
+  return (
+    value === "receipt-80" ||
+    value === "receipt-58" ||
+    value === "50x30" ||
+    value === "35x22" ||
+    value === "a4"
+  );
+}
+
+function readBarcodePreferences(): BarcodePrintPreferences {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || "null");
+    if (!raw || typeof raw !== "object") return DEFAULT_PREFS;
+    return {
+      labelSize: isValidLabelSize(raw.labelSize) ? raw.labelSize : DEFAULT_PREFS.labelSize,
+      receiptColumns: raw.receiptColumns === 2 ? 2 : 1,
+      a4Orientation: raw.a4Orientation === "portrait" ? "portrait" : "landscape",
+      showShopName: typeof raw.showShopName === "boolean" ? raw.showShopName : true,
+      showPrice: typeof raw.showPrice === "boolean" ? raw.showPrice : true,
+      showSku: typeof raw.showSku === "boolean" ? raw.showSku : true,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function saveBarcodePreferences(prefs: BarcodePrintPreferences) {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
 
@@ -36,11 +98,23 @@ export function BarcodePrintModal({
     return init;
   });
 
-  const [labelSize, setLabelSize] = useState<LabelSize>("50x30");
-  const [a4Orientation, setA4Orientation] = useState<"portrait" | "landscape">("landscape");
-  const [showShopName, setShowShopName] = useState(true);
-  const [showPrice, setShowPrice] = useState(true);
-  const [showSku, setShowSku] = useState(true);
+  const [prefs, setPrefs] = useState<BarcodePrintPreferences>(readBarcodePreferences);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState("");
+
+  const updatePrefs = (patch: Partial<BarcodePrintPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveBarcodePreferences(next);
+      return next;
+    });
+  };
+
+  const { labelSize, receiptColumns, a4Orientation, showShopName, showPrice, showSku } = prefs;
+  const isReceiptMode = labelSize === "receipt-80" || labelSize === "receipt-58";
+  const receiptWidth: ReceiptBarcodeWidth = labelSize === "receipt-58" ? "58" : "80";
+  const effectiveReceiptColumns: ReceiptBarcodeColumns =
+    receiptWidth === "58" ? 1 : receiptColumns;
 
   const setAllQuantities = (qty: number) => {
     const next: Record<string, number> = {};
@@ -71,8 +145,54 @@ export function BarcodePrintModal({
   }, [variants, quantities]);
 
   const handlePrint = () => {
+    if (printableItems.length === 0) return;
+    setPrintError("");
+    if (isReceiptMode) {
+      const receiptSettings = readReceiptPreferences();
+      const options = {
+        width: receiptWidth,
+        columns: effectiveReceiptColumns,
+        shopName,
+        showShopName,
+        showSku,
+        showPrice,
+      };
+      if (receiptSettings.automatic) {
+        setPrinting(true);
+        void printBarcodeReceiptInFrame(printableItems, options)
+          .catch((error: unknown) => {
+            setPrintError(error instanceof Error ? error.message : "Không thể gửi in tem mã vạch. Vui lòng thử lại.");
+          })
+          .finally(() => setPrinting(false));
+        return;
+      }
+      try {
+        printBarcodeReceipt(printableItems, options);
+      } catch (error) {
+        setPrintError(error instanceof Error ? error.message : "Không thể mở cửa sổ in. Vui lòng thử lại.");
+      }
+      return;
+    }
     window.print();
   };
+
+  const sizeBadgeLabel =
+    labelSize === "receipt-80"
+      ? `Hóa đơn 80 mm (${effectiveReceiptColumns} tem/hàng)`
+      : labelSize === "receipt-58"
+        ? "Hóa đơn 58 mm"
+        : labelSize === "50x30"
+          ? "Cuộn 50 × 30 mm"
+          : labelSize === "35x22"
+            ? "Cuộn 35 × 22 mm"
+            : "Tờ A4 Tomy Grid";
+
+  const modeHint =
+    labelSize === "a4"
+      ? "Chế độ A4: In trên giấy Tomy nhiều tem"
+      : isReceiptMode
+        ? "In giống hệt luồng in bill bán hàng (cắt sát ngay sau tem cuối)"
+        : "Chế độ cuộn decal: Mỗi tem 1 trang giấy nhiệt";
 
   return (
     <>
@@ -90,7 +210,7 @@ export function BarcodePrintModal({
                   In Tem Mã Vạch Barcode (Chuẩn Code128 / EAN-13 Quét Cực Nhạy)
                 </h2>
                 <p className="text-[12px] text-gray-500">
-                  Hỗ trợ cả máy in nhiệt cuộn (Xprinter, Zebra) và máy in văn phòng giấy decal A4
+                  Hỗ trợ máy in hóa đơn (Epson 80mm / 58mm), máy in tem cuộn (Xprinter, Zebra) và giấy decal A4
                 </p>
               </div>
             </div>
@@ -108,20 +228,74 @@ export function BarcodePrintModal({
             <aside className="border-r border-gray-200 bg-[#f9fafb] p-5 overflow-y-auto space-y-5">
               <div>
                 <label className="text-[12.5px] font-bold text-gray-700 uppercase tracking-wide">
-                  1. Chọn Máy in &amp; Khổ tem decal
+                  1. Chọn Máy in &amp; Khổ giấy
                 </label>
                 <div className="mt-2 space-y-2">
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-80" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                    <input
+                      type="radio"
+                      name="labelsize"
+                      checked={labelSize === "receipt-80"}
+                      onChange={() => updatePrefs({ labelSize: "receipt-80" })}
+                      className="accent-[#0f4c3a]"
+                    />
+                    <div>
+                      <b className="block">Máy in hóa đơn: Cuộn 80mm</b>
+                      <span className="text-[11px] text-gray-500">Epson / Xprinter in bill, nối tiếp tiết kiệm giấy</span>
+                    </div>
+                  </label>
+
+                  {labelSize === "receipt-80" && (
+                    <div className="ml-6 space-y-1.5 text-[12px] bg-white p-2.5 rounded-lg border border-gray-200">
+                      <span className="block text-gray-500 font-medium">Bố cục trên cuộn 80mm:</span>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="receipt_cols"
+                          checked={receiptColumns === 1}
+                          onChange={() => updatePrefs({ receiptColumns: 1 })}
+                          className="accent-[#0f4c3a]"
+                        />
+                        <span>1 tem / hàng (Lớn, nét — rộng 72mm)</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="receipt_cols"
+                          checked={receiptColumns === 2}
+                          onChange={() => updatePrefs({ receiptColumns: 2 })}
+                          className="accent-[#0f4c3a]"
+                        />
+                        <span>2 tem / hàng (Tiết kiệm 50% giấy)</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-58" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                    <input
+                      type="radio"
+                      name="labelsize"
+                      checked={labelSize === "receipt-58"}
+                      onChange={() => updatePrefs({ labelSize: "receipt-58" })}
+                      className="accent-[#0f4c3a]"
+                    />
+                    <div>
+                      <b className="block">Máy in hóa đơn: Cuộn 58mm</b>
+                      <span className="text-[11px] text-gray-500">Máy in bill khổ nhỏ 58mm (rộng in 50mm)</span>
+                    </div>
+                  </label>
+
                   <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "50x30" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "50x30"}
-                      onChange={() => setLabelSize("50x30")}
+                      onChange={() => updatePrefs({ labelSize: "50x30" })}
                       className="accent-[#0f4c3a]"
                     />
                     <div>
                       <b className="block">Decal cuộn: 50mm × 30mm</b>
-                      <span className="text-[11px] text-gray-500">Máy in nhiệt Xprinter / Bixolon 1 hàng</span>
+                      <span className="text-[11px] text-gray-500">Máy in tem decal Xprinter / Bixolon 1 hàng</span>
                     </div>
                   </label>
 
@@ -130,12 +304,12 @@ export function BarcodePrintModal({
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "35x22"}
-                      onChange={() => setLabelSize("35x22")}
+                      onChange={() => updatePrefs({ labelSize: "35x22" })}
                       className="accent-[#0f4c3a]"
                     />
                     <div>
                       <b className="block">Decal cuộn: 35mm × 22mm</b>
-                      <span className="text-[11px] text-gray-500">Máy in nhiệt khổ nhỏ (mỹ phẩm, phụ kiện)</span>
+                      <span className="text-[11px] text-gray-500">Máy in tem decal khổ nhỏ (mỹ phẩm, phụ kiện)</span>
                     </div>
                   </label>
 
@@ -144,7 +318,7 @@ export function BarcodePrintModal({
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "a4"}
-                      onChange={() => setLabelSize("a4")}
+                      onChange={() => updatePrefs({ labelSize: "a4" })}
                       className="accent-[#0f4c3a]"
                     />
                     <div>
@@ -162,7 +336,7 @@ export function BarcodePrintModal({
                           name="a4_orient"
                           value="landscape"
                           checked={a4Orientation === "landscape"}
-                          onChange={() => setA4Orientation("landscape")}
+                          onChange={() => updatePrefs({ a4Orientation: "landscape" })}
                           className="accent-[#0f4c3a]"
                         />
                         <span>Khổ ngang (Landscape - 5 cột)</span>
@@ -173,7 +347,7 @@ export function BarcodePrintModal({
                           name="a4_orient"
                           value="portrait"
                           checked={a4Orientation === "portrait"}
-                          onChange={() => setA4Orientation("portrait")}
+                          onChange={() => updatePrefs({ a4Orientation: "portrait" })}
                           className="accent-[#0f4c3a]"
                         />
                         <span>Khổ dọc (4 cột)</span>
@@ -192,7 +366,7 @@ export function BarcodePrintModal({
                     <input
                       type="checkbox"
                       checked={showShopName}
-                      onChange={(e) => setShowShopName(e.target.checked)}
+                      onChange={(e) => updatePrefs({ showShopName: e.target.checked })}
                       className="rounded accent-[#0f4c3a]"
                     />
                     <span>Hiện tên doanh nghiệp ({shopName})</span>
@@ -201,7 +375,7 @@ export function BarcodePrintModal({
                     <input
                       type="checkbox"
                       checked={showSku}
-                      onChange={(e) => setShowSku(e.target.checked)}
+                      onChange={(e) => updatePrefs({ showSku: e.target.checked })}
                       className="rounded accent-[#0f4c3a]"
                     />
                     <span>Hiện mã SKU nội bộ</span>
@@ -210,7 +384,7 @@ export function BarcodePrintModal({
                     <input
                       type="checkbox"
                       checked={showPrice}
-                      onChange={(e) => setShowPrice(e.target.checked)}
+                      onChange={(e) => updatePrefs({ showPrice: e.target.checked })}
                       className="rounded accent-[#0f4c3a]"
                     />
                     <span>Hiện giá bán lẻ niêm yết (VNĐ)</span>
@@ -269,17 +443,22 @@ export function BarcodePrintModal({
               </div>
 
               <div className="pt-2">
+                {printError && (
+                  <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+                    {printError}
+                  </p>
+                )}
                 <button
                   type="button"
-                  disabled={printableItems.length === 0}
+                  disabled={printableItems.length === 0 || printing}
                   onClick={handlePrint}
                   className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0f4c3a] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 hover:bg-[#0a3528] disabled:opacity-50 transition-all cursor-pointer"
                 >
                   <Icon name="print" className="text-[20px]" />
-                  In {printableItems.length} con tem ngay
+                  {printing ? "Đang gửi máy in…" : `In ${printableItems.length} con tem ngay`}
                 </button>
-                <p className="mt-2 text-center text-[11px] text-gray-400">
-                  {labelSize === "a4" ? "Chế độ A4: In trên giấy Tomy nhiều tem" : "Chế độ cuộn: Mỗi tem 1 trang giấy nhiệt"}
+                <p className="mt-2 text-center text-[11px] text-gray-500">
+                  {modeHint}
                 </p>
               </div>
             </aside>
@@ -291,13 +470,107 @@ export function BarcodePrintModal({
                   Xem trước: Tổng cộng <b>{printableItems.length}</b> con tem
                 </span>
                 <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[#0f4c3a]">
-                  {labelSize === "50x30" ? "Cuộn 50 × 30 mm" : labelSize === "35x22" ? "Cuộn 35 × 22 mm" : "Tờ A4 Tomy Grid"}
+                  {sizeBadgeLabel}
                 </span>
               </div>
+
+              {isReceiptMode && (
+                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[#0f4c3a]">
+                  <strong>In giống hệt bill bán hàng (EPSON TM-T82III):</strong> Chọn máy in Epson, khổ giấy{" "}
+                  <b>{receiptWidth} mm</b>, tỷ lệ <b>100%</b> và <b>tắt Đầu &amp; chân trang (Headers and footers)</b>.
+                  Trong Print Preview của Chrome có thể hiện chiều dài cuộn mặc định của driver Epson, nhưng khi bấm{" "}
+                  <b>In</b> máy sẽ tự cắt gọn ngay sau tem cuối cùng.
+                </div>
+              )}
 
               {printableItems.length === 0 ? (
                 <div className="grid h-80 place-items-center rounded-2xl border-2 border-dashed border-gray-300 bg-white text-gray-400">
                   <p>Chưa chọn số lượng tem để in. Vui lòng tăng số lượng ở cột bên trái.</p>
+                </div>
+              ) : isReceiptMode ? (
+                <div className="flex justify-center">
+                  <div
+                    data-testid="receipt-barcode-preview"
+                    className={[
+                      "w-full bg-white text-black shadow-md border border-gray-300 px-3 py-2",
+                      receiptWidth === "58" ? "max-w-[236px]" : "max-w-[330px]",
+                      effectiveReceiptColumns === 2 ? "grid grid-cols-2" : "flex flex-col",
+                    ].join(" ")}
+                  >
+                    {printableItems.map((item, idx) => {
+                      const twoCol = effectiveReceiptColumns === 2;
+                      const isLastRow = twoCol
+                        ? idx >= (printableItems.length % 2 === 0 ? printableItems.length - 2 : printableItems.length - 1)
+                        : idx === printableItems.length - 1;
+                      const isLeftCol = twoCol && idx % 2 === 0;
+                      return (
+                        <div
+                          key={`${item.id}-${idx}`}
+                          className={[
+                            "flex flex-col items-center text-center overflow-hidden",
+                            twoCol ? "px-1.5 py-2" : "px-1 py-2.5",
+                            !isLastRow ? "border-b border-dashed border-gray-400" : "",
+                            isLeftCol ? "border-r border-dashed border-gray-400" : "",
+                          ].join(" ")}
+                        >
+                          {showShopName && (
+                            <p className={twoCol ? "text-[8px] font-bold uppercase tracking-wider text-black truncate w-full" : "text-[9.5px] font-bold uppercase tracking-wider text-black truncate w-full"}>
+                              {shopName}
+                            </p>
+                          )}
+                          <p
+                            className={twoCol ? "text-[10px] font-bold text-black leading-tight line-clamp-2" : "text-[12px] font-bold text-black leading-snug"}
+                            title={item.templateName}
+                          >
+                            {item.templateName}
+                          </p>
+                          {item.attributeText && (
+                            <span className={twoCol ? "text-[8.5px] font-semibold text-gray-800" : "text-[10px] font-semibold text-gray-800"}>
+                              {item.attributeText}
+                            </span>
+                          )}
+
+                          <div className="w-full flex justify-center items-center my-1.5 overflow-hidden">
+                            <BarcodeSvg
+                              value={item.barcode || item.sku}
+                              width={receiptWidth === "58" ? 1.5 : twoCol ? 1.2 : 2.0}
+                              height={receiptWidth === "58" ? 48 : twoCol ? 32 : 60}
+                              fontSize={receiptWidth === "58" ? 10.5 : twoCol ? 9 : 12}
+                              displayValue={true}
+                              margin={1}
+                              textMargin={1.5}
+                            />
+                          </div>
+
+                          {(showSku || showPrice) && (
+                            <div className="w-full flex items-baseline justify-between gap-2 pt-0.5 leading-none">
+                              {showSku && (
+                                <span
+                                  className={[
+                                    "font-mono font-bold text-black truncate flex-1 min-w-0 text-left",
+                                    twoCol ? "text-[8.5px]" : receiptWidth === "58" ? "text-[9.5px]" : "text-[10.5px]",
+                                  ].join(" ")}
+                                  title={item.sku}
+                                >
+                                  {item.sku}
+                                </span>
+                              )}
+                              {showPrice && (
+                                <span
+                                  className={[
+                                    "font-extrabold text-black shrink-0 ml-auto whitespace-nowrap",
+                                    twoCol ? "text-[10.5px]" : receiptWidth === "58" ? "text-[11.5px]" : "text-[13px]",
+                                  ].join(" ")}
+                                >
+                                  {vnd(item.price)}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-4 justify-start">
@@ -356,24 +629,28 @@ export function BarcodePrintModal({
         </div>
       </div>
 
-      {/* 2. Portal in ấn chuyên dụng vào document.body */}
-      {createPortal(
-        <div id="printable-barcode-portal">
-          <style>{`
-            @media screen {
-              #printable-barcode-portal {
-                display: none !important;
+      {/* 2. Portal in ấn chuyên dụng vào document.body (cho máy in tem decal cuộn & A4) */}
+      {!isReceiptMode &&
+        createPortal(
+          <div id="printable-barcode-portal">
+            <style>{`
+              @media screen {
+                #printable-barcode-portal {
+                  display: none !important;
+                }
               }
-            }
-            @media print {
-              html, body {
-                margin: 0 !important;
-                padding: 0 !important;
-                background: #ffffff !important;
-                width: 100% !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-              }
+              @media print {
+                html, body {
+                  margin: 0 !important;
+                  padding: 0 !important;
+                  background: #ffffff !important;
+                  width: 100% !important;
+                  min-width: 0 !important;
+                  min-height: 0 !important;
+                  height: auto !important;
+                  -webkit-print-color-adjust: exact !important;
+                  print-color-adjust: exact !important;
+                }
               body > *:not(#printable-barcode-portal) {
                 display: none !important;
               }
@@ -515,10 +792,10 @@ export function BarcodePrintModal({
                 </div>
               </div>
             ))}
-          </div>
-        </div>,
-        document.body,
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
