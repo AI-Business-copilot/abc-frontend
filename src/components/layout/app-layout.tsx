@@ -110,7 +110,6 @@ const navigation: NavigationGroup[] = [
       { to: "/hr/my-attendance", label: "Lịch ca của tôi", icon: CalendarDays },
       { to: "/hr/attendance", label: "Ca làm & Lịch chấm công", icon: CalendarDays, permission: "employees.read" },
       { to: "/hr/attendance-records", label: "Tổng hợp chấm công", icon: Clock3, permission: "attendance.manage" },
-      { to: "/hr/payroll-settings", label: "Cài đặt lương", icon: Settings2, permission: "payroll.read" },
       { to: "/hr/salary-templates", label: "Mẫu tính lương", icon: FileSpreadsheet, permission: "payroll.read" },
       { to: "/hr/salaries", label: "Lương nhân viên", icon: ClipboardList, permission: "payroll.read" },
       { to: "/hr/policies", label: "Phụ cấp & Giảm trừ", icon: ReceiptText, permission: "payroll.read" },

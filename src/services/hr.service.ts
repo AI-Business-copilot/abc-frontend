@@ -92,12 +92,6 @@ export interface AttendanceOccurrence {
 export interface PayrollSetting {
   startDayOfMonth: number;
   hasCommission: boolean;
-  paidHolidayIds: string[];
-  periodType: "MONTH" | "CUSTOM";
-  fromDate: string | null;
-  toDate: string | null;
-  applyToAll: boolean;
-  employeeIds: string[];
 }
 
 export interface CommissionTier {
@@ -111,11 +105,6 @@ export interface CommissionTier {
 export interface SalaryTemplate {
   id: string;
   name: string;
-  periodType: "MONTH" | "CUSTOM";
-  periodStartDay: number | null;
-  periodEndDay: number | null;
-  customFrom: string | null;
-  customTo: string | null;
   commissionEnabled: boolean;
   commissionType: "PERSONAL_REVENUE" | "GROSS_PROFIT" | "STORE_REVENUE" | null;
   revenueMode: "TOTAL" | "TIER" | "ABOVE_MIN" | null;
@@ -291,9 +280,8 @@ export const checkOut = (recordId: string, photo: Blob) => {
 };
 
 // Cai dat luong
-export const getPayrollSetting = () => apiRequest<{
-  setting: PayrollSetting; holidays: Holiday[]; employees: Array<{ id: string; code: string; fullName: string; email: string | null }>;
-}>("/hr/payroll-settings");
+export const getPayrollSetting = () =>
+  apiRequest<{ setting: PayrollSetting }>("/hr/payroll-settings");
 export const savePayrollSetting = (data: PayrollSetting) =>
   apiRequest<{ setting: PayrollSetting }>("/hr/payroll-settings", { method: "PUT", body: JSON.stringify(data) });
 export const listSalaryTemplates = () => apiRequest<{ templates: SalaryTemplate[] }>("/hr/salary-templates");
@@ -335,6 +323,34 @@ export const updateDeduction = (id: string, data: Record<string, unknown>) =>
   apiRequest<{ deduction: Deduction }>(`/hr/deductions/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteDeduction = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/deductions/${id}`, { method: "DELETE" });
+
+export type PolicyImportResult = {
+  created: number;
+  updated: number;
+  errors: Array<{ row: number; message: string }>;
+};
+
+export const importAllowances = async (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<PolicyImportResult>("/hr/allowances/import", { method: "POST", body: form });
+};
+
+export async function downloadAllowanceTemplate() {
+  const response = await fetchWithAuth("/hr/allowances/template");
+  return downloadWorkbook(response, "hr-allowance-template.xlsx");
+}
+
+export const importDeductions = async (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<PolicyImportResult>("/hr/deductions/import", { method: "POST", body: form });
+};
+
+export async function downloadDeductionTemplate() {
+  const response = await fetchWithAuth("/hr/deductions/template");
+  return downloadWorkbook(response, "hr-deduction-template.xlsx");
+}
 
 // Tong hop luong
 export const payrollSummary = (from = "", to = "") =>

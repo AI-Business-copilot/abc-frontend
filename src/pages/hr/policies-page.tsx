@@ -1,7 +1,7 @@
 import "@/styles/hr.css";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "react-toastify";
 
 import { useConfirm } from "@/components/common/confirm-provider";
@@ -16,6 +16,10 @@ import {
   createDeduction,
   deleteAllowance,
   deleteDeduction,
+  downloadAllowanceTemplate,
+  downloadDeductionTemplate,
+  importAllowances,
+  importDeductions,
   listAllowances,
   listDeductions,
   updateAllowance,
@@ -91,6 +95,7 @@ export function PoliciesPage() {
   const canManage = can("payroll.manage");
   const action = useAction((message) => toast.error(message));
   const confirm = useConfirm();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   // Tai ca hai danh sach khi vao trang va lam moi ca hai sau moi thao tac ghi.
   const allowances = useLoad(() => listAllowances(), []);
@@ -108,6 +113,34 @@ export function PoliciesPage() {
   const reloadAll = () => {
     allowances.reload();
     deductions.reload();
+  };
+
+  const downloadPolicyTemplate = () => {
+    void action.run(async () => {
+      await (tab === "allowance" ? downloadAllowanceTemplate() : downloadDeductionTemplate());
+      toast.success("Đã tải file mẫu Excel.");
+    });
+  };
+
+  const importPolicies = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !canManage) return;
+    void action.run(async () => {
+      const result = tab === "allowance"
+        ? await importAllowances(file)
+        : await importDeductions(file);
+      toast.success(
+        `Đã nhập Excel: tạo mới ${result.created}, cập nhật ${result.updated} chính sách.`,
+      );
+      if (result.errors.length) {
+        const preview = result.errors.slice(0, 3)
+          .map((item) => `dòng ${item.row}: ${item.message}`)
+          .join("; ");
+        toast.warning(`${result.errors.length} dòng lỗi, bỏ qua. ${preview}`);
+      }
+      reloadAll();
+    });
   };
 
   const openAllowanceForm = (item?: Allowance) => {
@@ -239,13 +272,39 @@ export function PoliciesPage() {
             <p className="hr-subtitle">Quản lý phụ cấp và giảm trừ dùng để tính lương. Chính sách chỉ áp dụng cho nhân viên được chọn ở trang Lương nhân viên.</p>
           </div>
           <div className="hr-head-actions">
+            <Button disabled={action.busy} onClick={downloadPolicyTemplate} type="button" variant="outline">
+              <Download size={16} /> Mẫu Excel
+            </Button>
             {canManage && (
-              <Button onClick={() => tab === "allowance" ? openAllowanceForm() : openDeductionForm()} type="button">
-                <Plus size={16} /> {tab === "allowance" ? "Thêm phụ cấp" : "Thêm giảm trừ"}
-              </Button>
+              <>
+                <Button
+                  disabled={action.busy}
+                  onClick={() => fileInput.current?.click()}
+                  type="button"
+                  variant="outline"
+                >
+                  <Upload size={16} /> Import Excel
+                </Button>
+                <Button
+                  disabled={action.busy}
+                  onClick={() => tab === "allowance" ? openAllowanceForm() : openDeductionForm()}
+                  type="button"
+                >
+                  <Plus size={16} /> {tab === "allowance" ? "Thêm phụ cấp" : "Thêm giảm trừ"}
+                </Button>
+              </>
             )}
           </div>
         </header>
+
+        <input
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          className="hr-input"
+          hidden
+          onChange={importPolicies}
+          ref={fileInput}
+          type="file"
+        />
 
         {!canManage && <Alert>Bạn chỉ có quyền xem chính sách lương. Liên hệ quản lý để thêm, sửa hoặc xóa.</Alert>}
         {error && <Alert variant="destructive">{error}</Alert>}
@@ -274,6 +333,11 @@ export function PoliciesPage() {
           <p className="hr-panel-note">
             Phụ cấp cố định được cộng một lần mỗi kỳ; phụ cấp theo ngày công nhân với số ngày công.
             Giảm trừ cố định trừ một lần mỗi kỳ; giảm trừ đi muộn/về sớm trừ mỗi lần vi phạm hoặc theo số khoảng phút vượt.
+          </p>
+          <p className="hr-panel-note">
+            {tab === "allowance"
+              ? "File Excel gồm: Tên phụ cấp, Đơn vị (Tiền/Phần trăm), Giá trị, Cách áp dụng (Cố định/Theo ngày công), Đang áp dụng (Có/Không)."
+              : "File Excel gồm: Tên giảm trừ, Đơn vị (Tiền/Phần trăm), Giá trị, Loại vi phạm (Đi muộn/Về sớm/Cố định), Điều kiện (Mỗi lần vi phạm/Theo số phút vượt), Số phút mỗi lần trừ, Đang áp dụng (Có/Không)."}
           </p>
 
           <div className="hr-toolbar">
