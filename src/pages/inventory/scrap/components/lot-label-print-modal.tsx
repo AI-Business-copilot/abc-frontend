@@ -3,6 +3,13 @@ import { createPortal } from "react-dom";
 
 import { QrSvg } from "@/components/barcode/qr-svg";
 import { Icon } from "@/pages/products/ui-icon";
+import { readReceiptPreferences } from "@/pages/sales/receipt-preferences";
+import {
+  printLotLabelReceipt,
+  printLotLabelReceiptInFrame,
+  type LotReceiptColumns,
+  type LotReceiptItem,
+} from "./lot-label-receipt";
 
 /** One lot item to print a label for. */
 export interface PrintableLotItem {
@@ -25,7 +32,47 @@ interface LotLabelPrintModalProps {
   onClose: () => void;
 }
 
-type LabelSize = "50x30" | "35x22" | "a4";
+type LabelSize = "receipt-80" | "50x30" | "35x22" | "a4";
+
+interface LotLabelPrintPreferences {
+  labelSize: LabelSize;
+  receiptColumns: LotReceiptColumns;
+  a4Orientation: "portrait" | "landscape";
+}
+
+const PREFS_STORAGE_KEY = "abc.lot-label-print-preferences.v1";
+
+const DEFAULT_PREFS: LotLabelPrintPreferences = {
+  labelSize: "50x30",
+  receiptColumns: 1,
+  a4Orientation: "landscape",
+};
+
+function isValidLabelSize(value: unknown): value is LabelSize {
+  return value === "receipt-80" || value === "50x30" || value === "35x22" || value === "a4";
+}
+
+function readLotLabelPreferences(): LotLabelPrintPreferences {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || "null");
+    if (!raw || typeof raw !== "object") return DEFAULT_PREFS;
+    return {
+      labelSize: isValidLabelSize(raw.labelSize) ? raw.labelSize : DEFAULT_PREFS.labelSize,
+      receiptColumns: raw.receiptColumns === 2 ? 2 : 1,
+      a4Orientation: raw.a4Orientation === "portrait" ? "portrait" : "landscape",
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function saveLotLabelPreferences(prefs: LotLabelPrintPreferences) {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
 
 /**
  * The label printed on the goods of a lot item.
@@ -46,8 +93,20 @@ export function LotLabelPrintModal({
     return init;
   });
 
-  const [labelSize, setLabelSize] = useState<LabelSize>("50x30");
-  const [a4Orientation, setA4Orientation] = useState<"portrait" | "landscape">("landscape");
+  const [prefs, setPrefs] = useState<LotLabelPrintPreferences>(readLotLabelPreferences);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState("");
+
+  const updatePrefs = (patch: Partial<LotLabelPrintPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveLotLabelPreferences(next);
+      return next;
+    });
+  };
+
+  const { labelSize, receiptColumns, a4Orientation } = prefs;
+  const isReceiptMode = labelSize === "receipt-80";
 
   const updateQuantity = (id: string, qty: number) => {
     setQuantities((prev) => ({
@@ -78,8 +137,66 @@ export function LotLabelPrintModal({
   }, [lots, quantities]);
 
   const handlePrint = () => {
+    if (printableItems.length === 0) return;
+    setPrintError("");
+    if (isReceiptMode) {
+      const receiptSettings = readReceiptPreferences();
+      const options = {
+        width: "80" as const,
+        columns: receiptColumns,
+        shopName,
+        showShopName: true,
+      };
+      const items: LotReceiptItem[] = printableItems.map((item) => ({
+        id: item.id,
+        barcode: item.barcode,
+        lotNumber: item.lotNumber,
+        productName: item.productName,
+        sku: item.sku,
+        attributeText: item.attributeText,
+      }));
+      if (receiptSettings.automatic) {
+        setPrinting(true);
+        void printLotLabelReceiptInFrame(items, options)
+          .catch((error: unknown) => {
+            setPrintError(
+              error instanceof Error ? error.message : "Không thể gửi in tem mã lô. Vui lòng thử lại.",
+            );
+          })
+          .finally(() => setPrinting(false));
+        return;
+      }
+      try {
+        void printLotLabelReceipt(items, options).catch((error: unknown) => {
+          setPrintError(
+            error instanceof Error ? error.message : "Không thể mở cửa sổ in. Vui lòng thử lại.",
+          );
+        });
+      } catch (error) {
+        setPrintError(
+          error instanceof Error ? error.message : "Không thể mở cửa sổ in. Vui lòng thử lại.",
+        );
+      }
+      return;
+    }
     window.print();
   };
+
+  const sizeBadgeLabel =
+    labelSize === "receipt-80"
+      ? `Hóa đơn 80 mm (${receiptColumns} tem/hàng)`
+      : labelSize === "50x30"
+        ? "Cuộn 50 × 30 mm"
+        : labelSize === "35x22"
+          ? "Cuộn 35 × 22 mm"
+          : "Tờ A4 Tomy Grid";
+
+  const modeHint =
+    labelSize === "a4"
+      ? "Chế độ A4: In trên giấy Tomy nhiều tem"
+      : isReceiptMode
+        ? "In giống hệt luồng in bill bán hàng (cắt sát ngay sau tem cuối)"
+        : "Chế độ cuộn decal: Mỗi tem 1 trang giấy nhiệt";
 
   return (
     <>
@@ -118,6 +235,55 @@ export function LotLabelPrintModal({
                   <label
                     className={[
                       "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
+                      labelSize === "receipt-80"
+                        ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
+                        : "border-gray-200 bg-white hover:border-gray-300",
+                    ].join(" ")}
+                  >
+                    <input
+                      checked={labelSize === "receipt-80"}
+                      className="accent-[#0f4c3a]"
+                      name="labelsize"
+                      onChange={() => updatePrefs({ labelSize: "receipt-80" })}
+                      type="radio"
+                    />
+                    <div>
+                      <b className="block">Máy in hóa đơn: Cuộn 80mm</b>
+                      <span className="text-[11px] text-gray-500">
+                        Epson / Xprinter in bill, nối tiếp tiết kiệm giấy
+                      </span>
+                    </div>
+                  </label>
+
+                  {isReceiptMode && (
+                    <div className="ml-6 space-y-1.5 rounded-lg border border-gray-200 bg-white p-2.5 text-[12px]">
+                      <span className="block font-medium text-gray-500">Bố cục trên cuộn 80mm:</span>
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          checked={receiptColumns === 1}
+                          className="accent-[#0f4c3a]"
+                          name="receipt_cols"
+                          onChange={() => updatePrefs({ receiptColumns: 1 })}
+                          type="radio"
+                        />
+                        <span>1 tem / hàng (Lớn, nét — rộng 72mm)</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          checked={receiptColumns === 2}
+                          className="accent-[#0f4c3a]"
+                          name="receipt_cols"
+                          onChange={() => updatePrefs({ receiptColumns: 2 })}
+                          type="radio"
+                        />
+                        <span>2 tem / hàng (Tiết kiệm 50% giấy)</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <label
+                    className={[
+                      "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
                       labelSize === "50x30"
                         ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
                         : "border-gray-200 bg-white hover:border-gray-300",
@@ -127,7 +293,7 @@ export function LotLabelPrintModal({
                       checked={labelSize === "50x30"}
                       className="accent-[#0f4c3a]"
                       name="labelsize"
-                      onChange={() => setLabelSize("50x30")}
+                      onChange={() => updatePrefs({ labelSize: "50x30" })}
                       type="radio"
                     />
                     <div>
@@ -148,7 +314,7 @@ export function LotLabelPrintModal({
                       checked={labelSize === "35x22"}
                       className="accent-[#0f4c3a]"
                       name="labelsize"
-                      onChange={() => setLabelSize("35x22")}
+                      onChange={() => updatePrefs({ labelSize: "35x22" })}
                       type="radio"
                     />
                     <div>
@@ -169,7 +335,7 @@ export function LotLabelPrintModal({
                       checked={labelSize === "a4"}
                       className="accent-[#0f4c3a]"
                       name="labelsize"
-                      onChange={() => setLabelSize("a4")}
+                      onChange={() => updatePrefs({ labelSize: "a4" })}
                       type="radio"
                     />
                     <div>
@@ -186,7 +352,7 @@ export function LotLabelPrintModal({
                           checked={a4Orientation === "landscape"}
                           className="accent-[#0f4c3a]"
                           name="a4_orient"
-                          onChange={() => setA4Orientation("landscape")}
+                          onChange={() => updatePrefs({ a4Orientation: "landscape" })}
                           type="radio"
                         />
                         <span>Khổ ngang (5 cột)</span>
@@ -196,7 +362,7 @@ export function LotLabelPrintModal({
                           checked={a4Orientation === "portrait"}
                           className="accent-[#0f4c3a]"
                           name="a4_orient"
-                          onChange={() => setA4Orientation("portrait")}
+                          onChange={() => updatePrefs({ a4Orientation: "portrait" })}
                           type="radio"
                         />
                         <span>Khổ dọc (4 cột)</span>
@@ -260,19 +426,25 @@ export function LotLabelPrintModal({
               </div>
 
               <div className="pt-2">
+                {printError && (
+                  <p
+                    className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700"
+                    role="alert"
+                  >
+                    {printError}
+                  </p>
+                )}
                 <button
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0f4c3a] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 transition-all hover:bg-[#0a3528] disabled:opacity-50"
-                  disabled={printableItems.length === 0}
+                  disabled={printableItems.length === 0 || printing}
                   onClick={handlePrint}
                   type="button"
                 >
                   <Icon name="print" className="text-[20px]" />
-                  In {printableItems.length} con tem ngay
+                  {printing ? "Đang gửi máy in…" : `In ${printableItems.length} con tem ngay`}
                 </button>
                 <p className="mt-2 text-center text-[11px] text-gray-400">
-                  {labelSize === "a4"
-                    ? "Chế độ A4: In trên giấy Tomy nhiều tem"
-                    : "Chế độ cuộn: Mỗi tem 1 trang giấy nhiệt"}
+                  {modeHint}
                 </p>
               </div>
             </aside>
@@ -284,13 +456,18 @@ export function LotLabelPrintModal({
                   Xem trước: Tổng cộng <b>{printableItems.length}</b> con tem
                 </span>
                 <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[#0f4c3a]">
-                  {labelSize === "50x30"
-                    ? "Cuộn 50 × 30 mm"
-                    : labelSize === "35x22"
-                      ? "Cuộn 35 × 22 mm"
-                      : "Tờ A4 Tomy Grid"}
+                  {sizeBadgeLabel}
                 </span>
               </div>
+
+              {isReceiptMode && (
+                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[#0f4c3a]">
+                  <strong>In giống hệt bill bán hàng (EPSON TM-T82III):</strong> Chọn máy in Epson, khổ giấy{" "}
+                  <b>80 mm</b>, tỷ lệ <b>100%</b> và <b>tắt Đầu &amp; chân trang (Headers and footers)</b>.
+                  Trong Print Preview của Chrome có thể hiện chiều dài cuộn mặc định của driver Epson, nhưng khi bấm{" "}
+                  <b>In</b> máy sẽ tự cắt gọn ngay sau tem cuối cùng.
+                </div>
+              )}
 
               {printableItems.length === 0 ? (
                 <div className="grid h-80 place-items-center rounded-2xl border-2 border-dashed border-gray-300 bg-white text-gray-400">
@@ -336,8 +513,9 @@ export function LotLabelPrintModal({
         </div>
       </div>
 
-      {/* 2. Portal in ấn chuyên dụng vào document.body */}
-      {createPortal(
+      {/* 2. Portal in ấn chuyên dụng vào document.body (cho máy in tem decal cuộn & A4) */}
+      {!isReceiptMode &&
+        createPortal(
         <div id="printable-lot-label-portal">
           <style>{`
             @media screen {
@@ -486,6 +664,7 @@ export function LotLabelPrintModal({
                   }}
                 >
                   <QrSvg
+                    renderScale={3}
                     size={labelSize === "35x22" ? 64 : 96}
                     value={item.barcode || ""}
                   />

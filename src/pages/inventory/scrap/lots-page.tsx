@@ -538,6 +538,7 @@ export function LotsPage() {
         <LotLabelPrintModal
           lots={printLots}
           onClose={() => setPrintLots(null)}
+          shopName={profile?.business?.name}
         />
       )}
     </div>
