@@ -28,11 +28,11 @@ export function ListFilters({ kind, onChange, initialSearch = "" }: { kind: "ord
 export function OrderList({ initialCreate = false }: { initialCreate?: boolean }) {
   const [params] = useSearchParams(); const initialSearch = params.get("search") || "";
   const { can } = usePermissions(); const [query, setQuery] = useState<Query>({ search: initialSearch }); const [page, setPage] = useState(1);
-  const result = useLoad(() => purchasesApi.orders({ ...query, page }), [query, page]);
+  const result = useLoad(() => purchasesApi.orderSummaries({ ...query, page }), [query, page]);
   // Orders the system just created (from the replenishment page) are marked, so it is clear they exist.
   const [highlight, setHighlight] = useState(() => parseCreatedIds(params.get("created")));
   const highlightKey = highlight.join(",");
-  const created = useLoad(() => (highlight.length ? purchasesApi.orders({ ids: highlightKey, pageSize: highlight.length }) : Promise.resolve(null)), [highlightKey]);
+  const created = useLoad(() => (highlight.length ? purchasesApi.orderSummaries({ ids: highlightKey, pageSize: highlight.length }) : Promise.resolve(null)), [highlightKey]);
   const navigate = useNavigate();
   const [creating, setCreating] = useState(initialCreate);
   const scrolled = useRef(false);
