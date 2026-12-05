@@ -50,7 +50,9 @@ export function SaleEditor() {
     if (current.length >= 500) return current;
     const unit = baseUnit(variant);
     const factor = Number(unit.factor) || 1;
-    const price = Number(unit.salePrice) || Number(variant.basePrice) || 0;
+    // API bán hàng chỉ nhận số lượng quy về đơn vị cơ sở, nên giá của đơn vị lớn
+    // phải là giá cơ sở nhân hệ số để tổng tiền khớp với backend.
+    const price = Number(variant.basePrice) * factor;
     return [...current, { variant, qty: "1", unitId: unit.unitId, unitName: unit.name, unitFactor: factor, unitPrice: price }];
   });
   if (!can("orders.create")) return <ErrorBox error="Bạn cần quyền tạo đơn bán để bán hàng tại quầy." />;
@@ -103,7 +105,7 @@ export function SaleEditor() {
                     const picked = units.find(unit => unit.unitId === event.target.value);
                     if (!picked) return;
                     const factor = Number(picked.factor) || 1;
-                    const price = Number(picked.salePrice) || Number(l.variant.basePrice) * factor;
+                    const price = Number(l.variant.basePrice) * factor;
                     setLines(current => current.map(row => row.variant.id === l.variant.id ? {
                       ...row,
                       unitId: picked.unitId,
