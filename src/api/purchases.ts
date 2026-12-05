@@ -2,9 +2,9 @@ import { apiRequest } from "@/services/api.service";
 
 export type Money = string;
 export type PurchaseUnits = { purchaseUnit?: string | null; purchaseQty?: number | null; unitsPerPurchase?: number | null; purchasePrice?: Money | null; purchaseGroup?: string | null; extraQty?: number | null; extraPrice?: Money | null };
-export type SupplierImportMapping = Partial<Record<"sku" | "name" | "price" | "supplierSku" | "unit" | "purchaseUnit" | "unitsPerPurchase", number>>;
+export type SupplierImportMapping = Partial<Record<"sku" | "name" | "price" | "supplierSku" | "unit" | "purchaseUnit" | "unitsPerPurchase" | "suggestedRetailPrice", number>>;
 export type SupplierImportPriceBasis = "base" | "purchase";
-export type SupplierImportPreview = { headers: string[]; mapping: SupplierImportMapping; priceBasis?: SupplierImportPriceBasis; issues: string[]; digest: string; valid: boolean; items: { row: number; sku: string; name: string; price: string; unit: string; basePrice?: string | null; purchaseUnit?: string | null; unitsPerPurchase?: number | null; purchasePrice?: string | null; action: string; currentName: string | null; error?: string }[] };
+export type SupplierImportPreview = { headers: string[]; mapping: SupplierImportMapping; priceBasis?: SupplierImportPriceBasis; issues: string[]; digest: string; valid: boolean; items: { row: number; sku: string; name: string; price: string; unit: string; basePrice?: string | null; suggestedRetailPrice?: Money | null; currentSellingPrice?: Money | null; purchaseUnit?: string | null; unitsPerPurchase?: number | null; purchasePrice?: string | null; action: string; currentName: string | null; error?: string }[] };
 export type Page<T> = { items: T[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
 export type Supplier = { id: string; name: string; phone: string | null; contactPerson: string | null; debtAmount: Money; supplierCode: string | null; email: string | null; address: string | null; taxCode: string | null; note: string | null; isActive: boolean };
 export type Variant = { id: string; sku: string; template: { name: string; unitOfMeasure: string | null; hasLotTracking: boolean } };
@@ -16,6 +16,7 @@ export type OrderStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "COMPLETE
 export type OrderItem = PurchaseUnits & { id: string; variantId: string; variant: Variant; orderedQty: number; receivedQty: number; remainingQty: number; unitPrice: Money; subtotal: Money };
 export type Receipt = { id: string; receiptCode: string; poId: string; status: "RECEIVED" | "CANCELLED"; receivedAt: string; totalAmount: Money; paidAmount: Money; debtAmount: Money; supplier: Pick<Supplier, "id" | "name">; po?: { id: string; poCode: string } };
 export type Order = { id: string; poCode: string; supplierId: string; supplier: Pick<Supplier, "id" | "name">; status: OrderStatus; orderDate: string; expectedDeliveryDate: string | null; purchaseOrderItems: OrderItem[]; purchaseReceipts: Receipt[]; totals: { orderedQty: number; receivedQty: number; orderedAmount: Money; receivedAmount: Money; paidAmount: Money; debtAmount: Money } };
+export type OrderSummary = Omit<Order, "purchaseOrderItems" | "purchaseReceipts">;
 export type ReceiptItem = PurchaseUnits & { id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { id?: string; lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
 export type ReceiptDocumentSnapshot = {
   version: number;
@@ -79,6 +80,7 @@ export const purchasesApi = {
     return apiRequest<{ created: number; linked: number; updated: number; total: number }>(`/purchases/suppliers/${id}/products/import/confirm`, { method: "POST", body });
   },
   orders: (params: Query) => read<Page<Order>>(`/orders?${query(params)}`),
+  orderSummaries: (params: Query) => read<Page<OrderSummary>>(`/orders?${query(params)}&view=summary`),
   order: (id: string) => read<Order>(`/orders/${id}`),
   saveOrder: (body: OrderPayload, id?: string) => write<{ id: string }>(id ? `/orders/${id}` : "/orders", body, id ? "PATCH" : "POST"),
   finishOrder: (id: string, action: "cancel" | "close") => write(`/orders/${id}/${action}`, {}),

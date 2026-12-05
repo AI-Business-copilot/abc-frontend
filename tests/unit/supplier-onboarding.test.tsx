@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SupplierImport } from "@/pages/purchases/supplier-import";
 import { SupplierForm } from "@/pages/purchases/supplier-form";
@@ -43,6 +43,44 @@ it("does not allow importing a preview containing errors", async () => {
   expect(screen.getByRole("button", { name: "Chỉnh cột Excel" })).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByRole("button", { name: "Nhập 1 sản phẩm" })).toBeDisabled();
   expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
+it("shows the applied retail price per product, the previous price and preserves blank recommendations", async () => {
+  const onSaved = vi.fn();
+  const retailPreview = { ...preview, headers: [...preview.headers, "Giá bán đề xuất của NCC"], mapping: { ...preview.mapping, suggestedRetailPrice: 4 },
+    items: [
+      { ...preview.items[0], sku: "UPDATE", unit: "Chai", action: "update", suggestedRetailPrice: "25000", currentSellingPrice: "20000", purchaseUnit: "Thùng", unitsPerPurchase: 12 },
+      { ...preview.items[0], sku: "KEEP", unit: "Cái", action: "link", suggestedRetailPrice: null, currentSellingPrice: "19000" },
+      { ...preview.items[0], sku: "ZERO", unit: "Cái", suggestedRetailPrice: "0.00", currentSellingPrice: null },
+      { ...preview.items[0], sku: "NEW", unit: "Cái", suggestedRetailPrice: null, currentSellingPrice: null },
+    ].map((item, i) => ({ ...item, row: i + 2 })) };
+  mocks.preview.mockResolvedValue(retailPreview);
+  mocks.confirm.mockResolvedValue({ created: 2, linked: 1, updated: 1, total: 4 });
+  render(<SupplierImport supplier={supplier} onClose={vi.fn()} onSaved={onSaved} />);
+  fireEvent.change(screen.getByLabelText("File danh sách sản phẩm"), { target: { files: [new File(["data"], "products.xlsx")] } });
+  expect(await screen.findByRole("columnheader", { name: "Giá bán sau nhập" })).toBeInTheDocument();
+  const update = within(screen.getByRole("row", { name: /UPDATE/ }));
+  expect(update.getByText(/25\.000/)).toBeInTheDocument();
+  expect(update.getByText(/Hiện tại: 20\.000/)).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /KEEP/ })).getByText("Giữ nguyên giá bán hiện tại")).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /ZERO/ })).getByText("Áp dụng giá NCC đề xuất")).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /NEW/ })).getByText("Chưa có giá đề xuất, dùng giá bán 0")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Chỉnh cột Excel" }));
+  expect(screen.getByLabelText("Giá bán đề xuất của NCC (tùy chọn)")).toHaveValue("4");
+  fireEvent.click(screen.getByRole("button", { name: "Nhập 4 sản phẩm" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.stringContaining("Đã áp dụng giá bán đề xuất cho 2 SKU.")));
+});
+
+it("changing the retail column requires a fresh preview before importing", async () => {
+  mocks.preview.mockResolvedValue({ ...preview, headers: [...preview.headers, "Retail"], mapping: { ...preview.mapping, suggestedRetailPrice: 4 } });
+  render(<SupplierImport supplier={supplier} onClose={vi.fn()} onSaved={vi.fn()} />);
+  const file = new File(["data"], "products.csv");
+  fireEvent.change(screen.getByLabelText("File danh sách sản phẩm"), { target: { files: [file] } });
+  fireEvent.click(await screen.findByRole("button", { name: "Chỉnh cột Excel" }));
+  fireEvent.change(screen.getByLabelText("Giá bán đề xuất của NCC (tùy chọn)"), { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "Nhập 1 sản phẩm" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra và xem trước lại" }));
+  await waitFor(() => expect(mocks.preview).toHaveBeenLastCalledWith("supplier", file, preview.mapping, "base"));
 });
 
 it("previews the package conversion and labels the quoted price per package", async () => {

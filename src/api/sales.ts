@@ -68,6 +68,8 @@ export type Sale = {
     paymentMethod: "CASH" | "BANK_TRANSFER" | "PROMOTION";
     amount: string;
     paymentReference: string | null;
+    cashReceived?: string | null;
+    changeAmount?: string | null;
     createdAt: string;
   }[];
 };
@@ -81,7 +83,7 @@ export type SaleDetail = Sale & {
     originalOrder: { id: string; orderCode: string } | null;
   } | null;
 };
-const query = (params: Query) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+const query = (params: Query & { compact?: boolean }) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 const read = <T>(path: string) => apiRequest<T>(`/sales${path}`);
 const write = <T>(path: string, body: unknown) => apiRequest<T>(`/sales${path}`, { method: "POST", body: JSON.stringify(body) });
 export type SaleListSummary = {
@@ -94,18 +96,21 @@ export type SaleListSummary = {
   netCompletedAmount: number;
 };
 
-export type SaleListResponse = Page<Sale> & { summary?: SaleListSummary };
+export type SaleListItem = Pick<Sale, "id" | "orderCode" | "status" | "createdAt" | "totalNetAmount" | "customer" | "cashier" | "itemsSummary" | "returnCount" | "returnedAmount"> & {
+  orderPayments: Pick<Sale["orderPayments"][number], "paymentMethod">[];
+};
+export type SaleListResponse = Page<SaleListItem> & { summary?: SaleListSummary };
 
 export const salesApi = {
-  orders: (params: Query) => read<SaleListResponse>(`/orders?${query(params)}`),
-  order: (id: string) => read<SaleDetail>(`/orders/${id}`),
+  orders: (params: Query) => read<SaleListResponse>(`/orders?${query({ ...params, compact: true })}`),
+  order: (id: string, options: { includeLedger?: boolean; signal?: AbortSignal } = {}) => apiRequest<SaleDetail>(`/sales/orders/${id}${options.includeLedger === false ? "?includeLedger=false" : ""}`, { signal: options.signal }),
   create: (body: { orderCode: string; customerId?: string; shiftId: string; items: { variantId: string; quantity: number }[] }) => write<Sale>("/orders", body),
   promotionPreview: (items: { variantId: string; quantity: number }[]) => promotionsApi.preview(items),
-  pay: (id: string, paymentMethod: "CASH" | "BANK_TRANSFER", amount: string, paymentReference: string) => write<Sale>(`/orders/${id}/payments`, { confirmed: true, paymentMethod, amount, ...(paymentReference.trim() ? { paymentReference: paymentReference.trim() } : {}) }),
+  pay: (id: string, paymentMethod: "CASH" | "BANK_TRANSFER", amount: string, paymentReference: string, cashReceived?: string) => write<Sale>(`/orders/${id}/payments`, { confirmed: true, paymentMethod, amount, ...(paymentReference.trim() ? { paymentReference: paymentReference.trim() } : {}), ...(paymentMethod === "CASH" && cashReceived !== undefined ? { cashReceived } : {}) }),
   cancel: (id: string) => write<Sale>(`/orders/${id}/cancel`, {}),
   shift: () => read<Shift | null>("/cash-shifts/current"),
   openShift: (openingCash: string) => write<Shift>("/cash-shifts", { openingCash }),
   customers: (params: Query) => read<Page<Customer>>(`/customers?${query(params)}`),
   createCustomer: (name: string, phone: string) => write<Customer>("/customers", { name: name.trim(), phone: phone.trim() }),
-  variants: (search: string, categoryId = "") => apiRequest<SearchVariantsResponse>(`/inventory/variants?${new URLSearchParams({ search, categoryId, limit: "100" })}`),
+  variants: (search: string, categoryId = "", options: { signal?: AbortSignal; includeCategories?: boolean } = {}) => apiRequest<SearchVariantsResponse>(`/inventory/variants?${new URLSearchParams({ search, categoryId, limit: "60", pricedOnly: "true", includeCategories: String(options.includeCategories !== false) })}`, { signal: options.signal }),
 };

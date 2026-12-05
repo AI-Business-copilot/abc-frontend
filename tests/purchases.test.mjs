@@ -157,6 +157,17 @@ test("API search encodes special characters and skips empty filters", async () =
   assert.equal(url.searchParams.has("status"), false);
 });
 
+test("order list requests summary data while full order APIs remain available", async () => {
+  await purchasesApi.orderSummaries({ search: "NCC & A/B", page: 2 });
+  const url = new URL(globalThis.purchaseApiCalls.at(-1).path, "http://localhost/api");
+  assert.equal(url.pathname, "/purchases/orders");
+  assert.equal(url.searchParams.get("view"), "summary");
+  assert.equal(url.searchParams.get("search"), "NCC & A/B");
+  assert.equal(url.searchParams.get("page"), "2");
+  await purchasesApi.orders({ page: 1 });
+  assert.equal(new URL(globalThis.purchaseApiCalls.at(-1).path, "http://localhost/api").searchParams.has("view"), false);
+});
+
 test("supplier catalog and receipt history stay separate and quoted prices retain decimals", async () => {
   await purchasesApi.supplierProducts("supplier-id", { search: "SKU & A/B", page: 2 }, "history");
   const url = new URL(globalThis.purchaseApiCalls.at(-1).path, "http://localhost/api");
