@@ -16,7 +16,11 @@ type StockRow = {
   groupValue: string;
   cost: number;
   safety: number;
+  /** Số lượng nhập theo đơn vị đang chọn (unitId). */
   quantity: number;
+  unitId: string;
+  unitName: string;
+  unitFactor: number;
   lotNumber: string;
   manufacturingDate: string;
   expirationDate: string;
@@ -83,6 +87,17 @@ export function ProductInventoryPage() {
           ? detail.productVariants.filter((v) => activeVariantIds.includes(v.id))
           : detail.productVariants;
 
+        // Đơn vị cơ sở luôn đứng đầu; đơn vị lớn chỉ hiện khi đã bật cho biến thể đó.
+        const baseUnit = (detail.units || []).find((unit) => unit.isBase);
+        const unitsForVariant = (variantId: string) =>
+          (detail.units || [])
+            .filter(
+              (unit) =>
+                unit.isBase ||
+                (unit.variantUnits || []).some((row) => row.variantId === variantId && row.isActive),
+            )
+            .map((unit) => ({ id: unit.id, name: unit.name, factor: unit.factor, isBase: unit.isBase }));
+
         setRows(
           filteredVariants.map((variant) => {
             const values = variant.variantAttributeValues || [];
@@ -91,6 +106,8 @@ export function ProductInventoryPage() {
               (sum: number, b: any) => sum + (Number(b.quantityOnHand) || 0),
               0,
             );
+            const variantUnits = unitsForVariant(variant.id);
+            const defaultUnit = variantUnits.find((unit) => unit.isBase) || variantUnits[0];
             return {
               id: variant.id,
               sku: variant.sku,
@@ -99,6 +116,9 @@ export function ProductInventoryPage() {
               cost: Number(variant.costPrice) || 0,
               safety: variant.safetyStockQty || 0,
               quantity: existingOnHand,
+              unitId: defaultUnit?.id || baseUnit?.id || "",
+              unitName: defaultUnit?.name || displayUnit(detail.unitOfMeasure),
+              unitFactor: defaultUnit?.factor || 1,
               lotNumber: "",
               manufacturingDate: "",
               expirationDate: "",
@@ -113,10 +133,22 @@ export function ProductInventoryPage() {
     };
   }, [templateId, navigate]);
 
+  // Quy đổi số lượng người dùng nhập về đơn vị cơ sở trước khi ghi tồn.
+  const baseQuantity = (row: StockRow) => Math.round(row.quantity * (row.unitFactor || 1));
+
+  const unitsOfVariant = (variantId: string) =>
+    (template?.units || [])
+      .filter(
+        (unit) =>
+          unit.isBase ||
+          (unit.variantUnits || []).some((row) => row.variantId === variantId && row.isActive),
+      )
+      .map((unit) => ({ id: unit.id, name: unit.name, factor: unit.factor, isBase: unit.isBase }));
+
   const totals = useMemo(
     () => ({
-      quantity: rows.reduce((sum, row) => sum + row.quantity, 0),
-      value: rows.reduce((sum, row) => sum + row.quantity * row.cost, 0),
+      quantity: rows.reduce((sum, row) => sum + baseQuantity(row), 0),
+      value: rows.reduce((sum, row) => sum + baseQuantity(row) * row.cost, 0),
     }),
     [rows],
   );
@@ -126,8 +158,8 @@ export function ProductInventoryPage() {
     for (const row of rows) {
       const key = chartBreakdown === "sku" ? row.sku : row.groupValue;
       const current = map.get(key) || { quantity: 0, value: 0 };
-      current.quantity += row.quantity;
-      current.value += row.quantity * row.cost;
+      current.quantity += baseQuantity(row);
+      current.value += baseQuantity(row) * row.cost;
       map.set(key, current);
     }
     return [...map.entries()]
@@ -147,9 +179,10 @@ export function ProductInventoryPage() {
           barcode: v?.barcode || undefined,
           name: template.name,
           attributeText: r.attributeText,
-          unit: displayUnit(template.unitOfMeasure),
+          unit: r.unitName,
           quantity: r.quantity,
-          cost: r.cost,
+          // Giá vốn trong danh mục là theo đơn vị cơ sở; quy đổi để thành tiền khớp.
+          cost: r.cost * (r.unitFactor || 1),
           lotNumber: r.lotNumber,
           expirationDate: r.expirationDate,
           manufacturingDate: r.manufacturingDate,
@@ -229,7 +262,7 @@ export function ProductInventoryPage() {
           apply: true,
           items: items.map((row) => ({
             variantId: row.id,
-            quantity: row.quantity,
+            quantity: baseQuantity(row),
             unitCost: row.cost,
             ...(template.hasLotTracking
               ? {
@@ -406,12 +439,62 @@ export function ProductInventoryPage() {
                           min={0}
                           value={row.quantity}
                           onChange={(event) => updateRow(row.id, { quantity: Math.max(0, Math.trunc(Number(event.target.value) || 0)) })}
-                          className="h-10 w-36 rounded-lg border-0 bg-[#ecfdf5] px-3 text-center text-[15px] outline-none focus:ring-2 focus:ring-[#a7f3d0]"
+                          className="h-10 w-28 rounded-lg border-0 bg-[#ecfdf5] px-3 text-center text-[15px] outline-none focus:ring-2 focus:ring-[#a7f3d0]"
                         />
-                        <span className="text-[#667085]">{unit}</span>
+                        <select
+                          value={row.unitId}
+                          onChange={(event) => {
+                            const allUnits = unitsOfVariant(row.id);
+                            const picked = allUnits.find((unit) => unit.id === event.target.value);
+                            if (!picked) return;
+                            updateRow(row.id, {
+                              unitId: picked.id,
+                              unitName: picked.name,
+                              unitFactor: picked.factor,
+                            });
+                          }}
+                          className="h-10 rounded-lg border border-[#d0d5dd] bg-white px-2 text-[12.5px] outline-none focus:border-[#0f4c3a]"
+                        >
+                          {unitsOfVariant(row.id).map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.name}
+                              {unit.factor > 1 ? ` (x${unit.factor})` : ""}
+                            </option>
+                          ))}
+                        </select>
                       </div>
+                      {row.unitFactor > 1 && (
+                        <div className="mt-1 text-right text-[11px] text-[#667085]">
+                          = <b>{baseQuantity(row)}</b> {unit}
+                        </div>
+                      )}
+                      {(() => {
+                        const variant = template?.productVariants.find((item) => item.id === row.id);
+                        const unitStock = (variant?.units || []).find((u) => u.unit?.id === row.unitId);
+                        if (!unitStock || !unitStock.onHand) return null;
+                        return (
+                          <div className="mt-1 text-right text-[11px] font-semibold text-[#067647]">
+                            Hiện có: {unitStock.onHand} {unitStock.unit?.name || row.unitName}
+                          </div>
+                        );
+                      })()}
+                      {template?.hasLotTracking && (() => {
+                        const variant = template.productVariants.find((item) => item.id === row.id);
+                        const lots = variant?.lots || [];
+                        if (lots.length === 0) return null;
+                        return (
+                          <div className="mt-1 text-right text-[10.5px] text-[#667085]">
+                            {lots.map((lot) => (
+                              <span key={lot.lotItemId} className="ml-1 rounded bg-[#f2f4f7] px-1.5 py-0.5">
+                                {lot.lotNumber || "Lô"}: {lot.quantityOnHand}
+                                {lot.shelf ? ` • ${lot.shelf.code}-${lot.shelf.level}-${lot.shelf.slot}` : ""}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
-                    <td className="px-4 text-right text-[15px] font-bold">{vnd(row.quantity * row.cost)}</td>
+                    <td className="px-4 text-right text-[15px] font-bold">{vnd(baseQuantity(row) * row.cost)}</td>
                   </tr>
                 ))}
               </tbody>

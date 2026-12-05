@@ -16,6 +16,7 @@ import { inventoryApi } from '@/api/inventory';
 import { BarcodeScannerModal, stopAllGlobalMediaStreams } from '@/pages/products/barcode-scanner-modal';
 import { BarcodePrintModal, type PrintableVariant } from '@/pages/products/barcode-print-modal';
 import { ProductEditModal } from '@/pages/products/product-edit-modal';
+import { ProductExcelModal } from '@/pages/products/product-excel-modal';
 
 const vnd = (value: number) => new Intl.NumberFormat('vi-VN').format(Math.round(value || 0)) + ' đ';
 const compactVnd = (value: number) => {
@@ -23,6 +24,23 @@ const compactVnd = (value: number) => {
   if (value >= 1_000_000_000) return (value / 1_000_000_000).toFixed(2).replace('.', ',') + ' tỷ';
   return new Intl.NumberFormat('vi-VN').format(Math.round(value)) + ' đ';
 };
+
+const qty = (value: number) => new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(value || 0)));
+
+// Hiển thị tồn theo đơn vị thật (hộp/thùng...) trước, kèm tồn đơn vị cơ sở để đối chiếu.
+function unitStockText(units: { name: string; isBase: boolean; onHand: number }[] | undefined, fallback: string) {
+  const list = units || [];
+  const base = list.find((unit) => unit.isBase);
+  const extras = list.filter((unit) => !unit.isBase && unit.onHand > 0);
+  const parts = extras.map((unit) => `${qty(unit.onHand)} ${unit.name}`);
+  if (base) parts.push(`${qty(base.onHand)} ${base.name}`);
+  return parts.length ? parts.join(' · ') : `0 ${fallback}`;
+}
+
+function shelfText(shelf: { code: string | null; level: number; slot: number } | null | undefined) {
+  if (!shelf) return 'Chưa gán kệ';
+  return `Kệ ${shelf.code || '—'} · T${shelf.level} · Ô ${shelf.slot}`;
+}
 
 function StatCard({
   label,
@@ -225,7 +243,7 @@ function ProductCard({
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <span className="inline-flex items-center gap-1 text-[11.5px] text-[#667085] whitespace-nowrap">
             <Icon name="inventory_2" className="text-[14px]" />
-            Tồn kho: <b className="font-semibold text-[#344054]">{new Intl.NumberFormat('vi-VN').format(product.stockQty)}</b> {product.unitOfMeasure}
+            Tồn kho: <b className="font-semibold text-[#344054]">{unitStockText(product.units, product.unitOfMeasure)}</b>
           </span>
 
           <div className="flex items-center gap-1.5 ml-auto">
@@ -392,6 +410,7 @@ function SkuModal({
                 <th className="text-left font-semibold px-3 py-2.5 w-16">Ảnh</th>
                 <th className="text-left font-semibold px-3 py-2.5">Mã SKU</th>
                 <th className="text-left font-semibold px-3 py-2.5">Mã vạch Barcode</th>
+                <th className="text-left font-semibold px-3 py-2.5">Vị trí kệ</th>
                 <th className="text-right font-semibold px-3 py-2.5">Giá vốn</th>
                 <th className="text-right font-semibold px-3 py-2.5">Giá bán</th>
                 <th className="text-right font-semibold px-4 py-2.5">Tồn kho</th>
@@ -459,12 +478,22 @@ function SkuModal({
                         <span className="text-gray-400 italic">—</span>
                       )}
                     </td>
+                    <td className="px-3 py-2 text-[11.5px] text-[#475467]">
+                      {sku.shelf ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#0f4c3a]">
+                          <Icon name="shelves" className="text-[14px]" />
+                          {shelfText(sku.shelf)}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 italic">Chưa gán kệ</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-right text-[#475467]">{vnd(sku.costPrice)}</td>
                     <td className="px-3 py-2 text-right font-bold text-[#0f4c3a]">{vnd(sku.basePrice)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="flex flex-col items-end">
                         <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11.5px]" : "text-gray-900"].join(" ")}>
-                          {sku.stockQty} {product.unitOfMeasure}
+                          {unitStockText(sku.units, sku.unitOfMeasure || product.unitOfMeasure)}
                         </span>
                         {product.hasLotTracking && (
                           <button
@@ -802,6 +831,7 @@ export default function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [showExcelModal, setShowExcelModal] = useState(false);
   const [quickCategoryProduct, setQuickCategoryProduct] = useState<ProductItem | null>(null);
   const [barcodeVariants, setBarcodeVariants] = useState<PrintableVariant[] | null>(null);
   const [viewingLots, setViewingLots] = useState<{ sku: ProductSku; product: ProductItem } | null>(null);
@@ -991,7 +1021,11 @@ export default function ProductsPage() {
               <Icon name="qr_code_scanner" className="text-[18px]" />
               Quét mã vạch
             </button>
-            <button className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white text-[#344054] text-[12.5px] font-semibold hover:bg-[#f9fafb]">
+            <button
+              type="button"
+              onClick={() => setShowExcelModal(true)}
+              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white text-[#344054] text-[12.5px] font-semibold hover:bg-[#f9fafb]"
+            >
               <Icon name="download" className="text-[18px]" />
               Nhập/Xuất Excel
               <Icon name="expand_more" className="text-[17px] text-[#98a2b3]" />
@@ -1338,6 +1372,17 @@ export default function ProductsPage() {
             setShowScannerModal(false);
           }}
           onSelectProduct={(p) => setSelected(p)}
+        />
+      )}
+
+      {showExcelModal && (
+        <ProductExcelModal
+          onClose={() => setShowExcelModal(false)}
+          onSaved={(message) => {
+            setShowExcelModal(false);
+            setNotice(message);
+            void fetchProducts();
+          }}
         />
       )}
 
