@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderList } from "@/pages/purchases/orders";
 import { MAX_CREATED_ORDERS, parseCreatedIds } from "@/pages/purchases/created-orders";
 
-const api = vi.hoisted(() => ({ orders: vi.fn() }));
+const api = vi.hoisted(() => ({ orderSummaries: vi.fn() }));
 vi.mock("@/api/purchases", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/purchases")>()), purchasesApi: api }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => false }) }));
 
@@ -19,7 +19,7 @@ const page = (items: unknown[]) => ({ items, pagination: { page: 1, pageSize: 20
 const renderList = (search: string) => render(<MemoryRouter initialEntries={[`/purchases${search}`]}><OrderList /></MemoryRouter>);
 
 beforeEach(() => {
-  api.orders.mockReset();
+  api.orderSummaries.mockReset();
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -37,7 +37,7 @@ describe("parseCreatedIds", () => {
 
 describe("order list after creating orders", () => {
   it("marks the new order, scrolls to it and lets the owner dismiss the notice", async () => {
-    api.orders.mockImplementation(async (query: { ids?: string }) => page(query.ids ? [order(NEW_ID, "PO-NEW")] : [order(NEW_ID, "PO-NEW"), order(OLD_ID, "PO-OLD")]));
+    api.orderSummaries.mockImplementation(async (query: { ids?: string }) => page(query.ids ? [order(NEW_ID, "PO-NEW")] : [order(NEW_ID, "PO-NEW"), order(OLD_ID, "PO-OLD")]));
     renderList(`?created=${NEW_ID}`);
 
     const row = (await screen.findByText("PO-NEW")).closest("tr")!;
@@ -47,7 +47,7 @@ describe("order list after creating orders", () => {
     expect(screen.getByText("PO-OLD").closest("tr")).not.toHaveClass("is-new");
     expect(screen.getByRole("status")).toHaveTextContent("Hệ thống vừa tạo 1 đơn đặt mua");
     await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1));
-    expect(api.orders).toHaveBeenCalledWith(expect.objectContaining({ ids: NEW_ID }));
+    expect(api.orderSummaries).toHaveBeenCalledWith(expect.objectContaining({ ids: NEW_ID }));
 
     fireEvent.click(screen.getByRole("button", { name: "Đã hiểu" }));
     expect(screen.queryByText("Mới tạo")).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("order list after creating orders", () => {
   });
 
   it("still shows a new order on top when the page of results does not include it", async () => {
-    api.orders.mockImplementation(async (query: { ids?: string }) => page(query.ids ? [order(NEW_ID, "PO-NEW")] : [order(OLD_ID, "PO-OLD")]));
+    api.orderSummaries.mockImplementation(async (query: { ids?: string }) => page(query.ids ? [order(NEW_ID, "PO-NEW")] : [order(OLD_ID, "PO-OLD")]));
     renderList(`?created=${NEW_ID}`);
     await screen.findByText("PO-OLD");
     const rows = screen.getAllByRole("row").slice(1);
@@ -64,10 +64,10 @@ describe("order list after creating orders", () => {
   });
 
   it("shows the plain list for a link with no valid order id", async () => {
-    api.orders.mockResolvedValue(page([order(OLD_ID, "PO-OLD")]));
+    api.orderSummaries.mockResolvedValue(page([order(OLD_ID, "PO-OLD")]));
     renderList("?created=oops");
     await screen.findByText("PO-OLD");
     expect(screen.queryByText("Mới tạo")).not.toBeInTheDocument();
-    expect(api.orders).not.toHaveBeenCalledWith(expect.objectContaining({ ids: expect.anything() }));
+    expect(api.orderSummaries).not.toHaveBeenCalledWith(expect.objectContaining({ ids: expect.anything() }));
   });
 });

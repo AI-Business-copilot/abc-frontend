@@ -76,6 +76,9 @@ function skuMatches(sku: ProductSkuLots, needle: string): boolean {
 
 export function LotsPage() {
   const navigate = useNavigate();
+  // An alert links here with ?focus=<lot item id>: the list opens on that lot and marks it.
+  const [params] = useSearchParams();
+  const focusId = params.get("focus") ?? undefined;
   const { can, isStaff, isOwner } = usePermissions();
   const { profile } = useAuth();
   const [keyword, setKeyword] = useState("");
@@ -90,9 +93,25 @@ export function LotsPage() {
   // records the explicit toggles, per product and per SKU.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const {
-    lots, total, summary, status, page, totalPages,
+    lots, total, summary, status, page, totalPages, focus,
     loading, error, setError, changeStatus, goToPage, refetch,
-  } = useExpiringLots();
+  } = useExpiringLots(focusId);
+  const highlightId = focus?.found ? focus.lotItemId : null;
+  const scrolledTo = useRef<string | null>(null);
+
+  // Once the row is on screen, bring it to the middle. It happens once per lot, so a refresh of
+  // the list after the staff acts does not pull the page back.
+  useEffect(() => {
+    if (!highlightId || loading || scrolledTo.current === highlightId) return;
+    const row = document.getElementById(`lot-row-${highlightId}`);
+    if (!row) return;
+    scrolledTo.current = highlightId;
+    row.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [highlightId, loading, lots]);
+
+  const highlightedLot = highlightId
+    ? lots.flatMap((product) => product.skus.flatMap((sku) => sku.lots)).find((lot) => lot.id === highlightId)
+    : undefined;
 
   // Only staff file scrap orders; the Owner reviews them instead.
   const canAct = isStaff && can("inventory.scrap.create");
@@ -313,6 +332,7 @@ export function LotsPage() {
                                   {sku.lots.map((lot) => {
                                     const scrapOrder = lot.scrapOrder;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
+                                    const marked = lot.id === highlightId;
                                     // The Owner may have handed this lot to one employee. A lot with a
                                     // task belongs to that employee, so the others cannot file the
                                     // order for it.
