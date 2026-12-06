@@ -15,7 +15,7 @@ vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ profile: { user: { id: "s
 
 const lot = (id: string, lotNumber: string, effectiveStatus: LotStatus, overrides: Partial<ExpiringLot> = {}): ExpiringLot => ({
   id, lotId: `lot-${id}`, variantId: "v1", lotNumber, expirationDate: "2026-11-20", dbStatus: effectiveStatus, calculatedStatus: effectiveStatus, effectiveStatus,
-  daysUntilExpiry: -5, quarantineQty: null, quarantinedAt: null, onHand: 4, damaged: 0, scrapOrder: null,
+  daysUntilExpiry: -5, quarantineQty: null, quarantinedAt: null, onHand: 4, damaged: 0, scrapOrder: null, scrapTask: null,
   variant: { id: "v1", sku: "MILK-1", template: { id: "p1", name: "Sữa tươi", imageUrl: null } },
   ...overrides,
 });

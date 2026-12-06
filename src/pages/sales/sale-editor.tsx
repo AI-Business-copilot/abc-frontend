@@ -40,6 +40,11 @@ export function SaleEditor() {
     return salesApi.promotionPreview(lines.map(line => ({ variantId: line.variant.id, quantity: Number(line.qty) * lineFactor(line) })));
   }, [previewKey]);
   const products = variants.data?.items.filter(v => Number(v.basePrice) > 0 && (!inStock || v.onHand > 0)) || [];
+  const baseUnit = (variant: SaleVariant) => {
+    const units = variant.units || [];
+    const base = units.find(unit => unit.isBase);
+    return base || { unitId: "", name: variant.unit || "Cái", factor: 1, isBase: true, onHand: variant.onHand };
+  };
   const add = (variant: SaleVariant) => setLines(current => {
     const existing = current.find(l => l.variant.id === variant.id);
     if (existing) return current.map(l => l.variant.id === variant.id ? { ...l, variant, qty: String(Math.min(lineStock(l), (Number(l.qty) || 0) + 1)) } : l);
@@ -74,7 +79,7 @@ export function SaleEditor() {
             const cartBase = lines.filter(l => l.variant.id === v.id).reduce((sum, l) => sum + (Number(l.qty) || 0) * lineFactor(l), 0);
             const unitText = (v.units || []).filter(unit => !unit.isBase && unit.onHand > 0).map(unit => `${unit.onHand} ${unit.name}`).join(" · ");
             return <article className={`sales-product-card ${qty ? "in-cart" : ""}`} key={v.id}>
-              <button className="sales-product" type="button" disabled={action.busy || v.onHand <= qty || (!qty && lines.length >= 500)} onClick={() => add(v)}>
+              <button className="sales-product" type="button" disabled={action.busy || v.onHand <= cartBase || (!qty && lines.length >= 500)} onClick={() => add(v)}>
                 <span className="sales-product-art">{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <ShoppingBag size={32} />}{qty > 0 && <span className="sales-product-count">{qty}</span>}</span>
                 <small>{v.sku}</small><strong>{v.productName}</strong><small>{v.attributeText || v.unit}</small>
                 <span className="sales-product-price">{money(v.basePrice)}<Plus size={18} /></span><small className={v.onHand > 0 ? "sales-stock" : "sales-out"}>{v.onHand > 0 ? `Tồn ${unitText || `${v.onHand} ${v.unit}`}` : "Hết hàng"}</small>
