@@ -4,6 +4,7 @@ import { emptyRow, rowsToAssignments, validateRows, type AuditRowDraft } from '@
 vi.mock('@/api/audit', () => ({ auditApi: {} }));
 const row = (overrides: Partial<AuditRowDraft> = {}): AuditRowDraft => ({
   ...emptyRow('staff'),
+  secondCounterUserId: 'checker',
   product: { id: 'product', name: 'Shirt', imageUrl: null, skuCount: 1, hasLotTracking: true },
   variant: { id: 'sku', sku: 'SKU', productName: 'Shirt', attributeText: '', onHand: 10 },
   lotItemId: 'lot-item', ...overrides,
@@ -19,24 +20,26 @@ describe('audit assignment rows', () => {
     expect(first.variant).toBeNull();
   });
   it('requires at least one row and all assignment selections', () => {
-    expect(validateRows([], 'NEW_LOTS')).toBeTruthy();
+    expect(validateRows([])).toBeTruthy();
     for (const incomplete of [{ assignedToUserId: '' }, { product: null }, { variant: null }]) {
-      expect(validateRows([row(incomplete)], 'NEW_LOTS')).toBeTruthy();
+      expect(validateRows([row(incomplete)])).toBeTruthy();
     }
   });
-  it('requires an existing lot for re-audits and allows new lots without one', () => {
-    expect(validateRows([row({ lotItemId: '' })], 'RE_AUDIT')).toBeTruthy();
-    expect(validateRows([row({ lotItemId: '' })], 'NEW_LOTS')).toBeNull();
-    expect(validateRows([row()], 'RE_AUDIT')).toBeNull();
+  it('requires a second counter who is not the assignee', () => {
+    expect(validateRows([row({ secondCounterUserId: '' })])).toMatch(/người kiểm kê thứ hai/);
+    expect(validateRows([row({ secondCounterUserId: 'staff' })])).toMatch(/phải khác người được giao/);
+    expect(validateRows([row()])).toBeNull();
   });
-  it('rejects the same SKU and lot assigned to different staff', () => {
-    expect(validateRows([row(), row({ assignedToUserId: 'other-staff' })], 'RE_AUDIT')).toBeTruthy();
-    expect(validateRows([row(), row({ lotItemId: 'other-lot' })], 'RE_AUDIT')).toBeNull();
+  it('requires an existing lot on every row', () => {
+    expect(validateRows([row({ lotItemId: '' })])).toMatch(/chọn một lô có sẵn/);
   });
-  it('sends variant and lot item IDs without leaking UI state', () => {
-    expect(rowsToAssignments([row(), row({ lotItemId: '' })])).toEqual([
-      { assignedToUserId: 'staff', variantId: 'sku', lotItemId: 'lot-item' },
-      { assignedToUserId: 'staff', variantId: 'sku', lotItemId: null },
+  it('rejects the same SKU and lot twice', () => {
+    expect(validateRows([row(), row({ assignedToUserId: 'other-staff' })])).toMatch(/trùng SKU và lô/);
+    expect(validateRows([row(), row({ lotItemId: 'other-lot' })])).toBeNull();
+  });
+  it('sends both counters with the variant and lot item IDs, without UI state', () => {
+    expect(rowsToAssignments([row()])).toEqual([
+      { assignedToUserId: 'staff', secondCounterUserId: 'checker', variantId: 'sku', lotItemId: 'lot-item' },
     ]);
   });
 });

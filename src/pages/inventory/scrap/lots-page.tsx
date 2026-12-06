@@ -358,7 +358,6 @@ export function LotsPage() {
                                       lot.calculatedStatus === "UNUSABLE" &&
                                       !scrapOrder &&
                                       !task;
-                                    const marked = lot.id === highlightId;
                                     return (
                                       <div
                                         aria-current={marked ? "true" : undefined}
