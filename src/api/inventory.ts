@@ -1,4 +1,5 @@
 import { apiJson } from "@/lib/api-client";
+import type { ProductUnitStock } from "@/api/products-list";
 
 export type OpeningStockItemDetail = {
   id: string;
@@ -16,6 +17,21 @@ export type OpeningStockItemDetail = {
   manufacturingDate?: string | null;
 };
 
+export type OpeningStockDocument = {
+  id: string;
+  sheetId: string;
+  lotId: string | null;
+  lotNumber: string | null;
+  name: string;
+  docType: string;
+  note: string | null;
+  mimeType: string;
+  fileSize: number;
+  uploadedBy: string;
+  createdAt: string | null;
+  url: string | null;
+};
+
 export type OpeningStockSheetDetail = {
   id: string;
   code: string;
@@ -30,6 +46,7 @@ export type OpeningStockSheetDetail = {
   totalQuantity: number;
   totalValue: number;
   items: OpeningStockItemDetail[];
+  documents?: OpeningStockDocument[];
 };
 
 export type OpeningStockSheetSummary = {
@@ -110,6 +127,7 @@ export type SearchVariantItem = {
   costPrice: number;
   basePrice: number;
   onHand: number;
+  units?: ProductUnitStock[];
   damagedQuantity?: number;
   attributeText: string;
 };
@@ -190,6 +208,34 @@ export const inventoryApi = {
 
   deleteSheet: (id: string) => {
     return apiJson<{ success: boolean }>(`/inventory/opening-sheets/${id}`, {
+      method: "DELETE",
+    });
+  },
+
+  listSheetDocuments: (sheetId: string) => {
+    return apiJson<{ items: OpeningStockDocument[] }>(`/inventory/opening-sheets/${sheetId}/documents`);
+  },
+
+  uploadSheetDocuments: (
+    sheetId: string,
+    files: File[],
+    meta: { name?: string; docType?: string; note?: string; lotId?: string; lotNumber?: string } = {},
+  ) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    if (meta.name) form.append("name", meta.name);
+    if (meta.docType) form.append("docType", meta.docType);
+    if (meta.note) form.append("note", meta.note);
+    if (meta.lotId) form.append("lotId", meta.lotId);
+    if (meta.lotNumber) form.append("lotNumber", meta.lotNumber);
+    return apiJson<{ items: OpeningStockDocument[] }>(`/inventory/opening-sheets/${sheetId}/documents`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  removeSheetDocument: (documentId: string) => {
+    return apiJson<{ id: string }>(`/inventory/opening-sheet-documents/${documentId}`, {
       method: "DELETE",
     });
   },

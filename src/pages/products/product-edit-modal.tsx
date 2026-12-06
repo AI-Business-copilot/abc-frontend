@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { type CategoryOption, type ProductItem } from "@/api/products-list";
-import { productWizardApi } from "@/api/product-wizard";
+import { productWizardApi, type TemplateDetail } from "@/api/product-wizard";
 import { getAllImages, serializeImages, uploadImageToStorage } from "@/lib/image-utils";
 import { Icon } from "@/pages/products/ui-icon";
 
@@ -12,6 +12,21 @@ interface ProductEditModalProps {
 }
 
 const units = ["Cái (Piece)", "Chai (Bottle)", "Hộp (Box)", "Đôi (Pair)", "Gói (Pack)", "Tuýp (Tube)", "Lọ (Jar)", "ml"];
+
+// Hiển thị tồn theo đơn vị thật (hộp/thùng...) kèm tồn đơn vị cơ sở.
+function formatUnitStock(
+  unitRows: Array<{ onHand?: number | null; unit?: { name?: string | null; isBase?: boolean | null } | null }> | undefined,
+  fallbackQty: number,
+  fallbackUnit: string,
+) {
+  const rows = unitRows || [];
+  if (!rows.length) return `${fallbackQty} ${fallbackUnit}`;
+  const base = rows.find((row) => row.unit?.isBase);
+  const extras = rows.filter((row) => !row.unit?.isBase && (row.onHand || 0) > 0);
+  const parts = extras.map((row) => `${row.onHand ?? 0} ${row.unit?.name || ""}`.trim());
+  if (base) parts.push(`${base.onHand ?? 0} ${base.unit?.name || fallbackUnit}`);
+  return parts.length ? parts.join(" · ") : `${fallbackQty} ${fallbackUnit}`;
+}
 
 export function ProductEditModal({
   product,
@@ -65,6 +80,19 @@ export function ProductEditModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
+
+  // Tai chi tiet ton theo don vi/lo de hien thi khi chinh sua.
+  const [detail, setDetail] = useState<TemplateDetail | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    productWizardApi
+      .getTemplate(product.id)
+      .then((data) => !cancelled && setDetail(data))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
 
   const handlePickImages = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -438,8 +466,10 @@ export function ProductEditModal({
                       const displayImg = s.image || images[0] || "";
                       const safetyLimit = typeof s.safetyStockQty === "number" ? s.safetyStockQty : 0;
                       const isLowStock = safetyLimit > 0 && s.stockQty <= safetyLimit;
+                      const variantDetail = detail?.productVariants.find((item) => item.id === s.id);
                       return (
-                        <tr key={s.id} className="hover:bg-gray-50/50">
+                        <Fragment key={s.id}>
+                        <tr className="hover:bg-gray-50/50">
                           <td className="px-3 py-2">
                             <button
                               type="button"
@@ -503,11 +533,58 @@ export function ProductEditModal({
                           </td>
                           <td className="px-3 py-2 text-right">
                             <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11px]" : "text-gray-900"].join(" ")}>
-                              {s.stockQty} {unitOfMeasure}
+                              {formatUnitStock(variantDetail?.units, s.stockQty, unitOfMeasure)}
                             </span>
                             {isLowStock && <span className="block text-[10px] text-red-500 font-semibold">Dưới mức tối thiểu</span>}
                           </td>
                         </tr>
+                        {(() => {
+                          if (!variantDetail) return null;
+                          const unitRows = (variantDetail.units || []).filter(
+                            (unitRow) => unitRow.unit?.isBase || unitRow.isActive,
+                          );
+                          const lots = variantDetail.lots || [];
+                          const hasExtra = unitRows.length > 1 || lots.length > 0 || variantDetail.defaultShelf;
+                          if (!hasExtra) return null;
+                          return (
+                            <tr className="bg-[#f8fbf9]">
+                              <td />
+                              <td colSpan={6} className="px-3 pb-2.5 pt-0">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                  {unitRows.map((unitRow) => (
+                                    <span
+                                      key={unitRow.id}
+                                      className="rounded-md border border-emerald-100 bg-white px-2 py-1 text-[#475467]"
+                                    >
+                                      <b className="text-[#0f4c3a]">{unitRow.onHand ?? 0}</b>{" "}
+                                      {unitRow.unit?.name || "Đơn vị"}
+                                      {unitRow.unit?.isBase
+                                        ? " (cơ sở)"
+                                        : ` (x${unitRow.unit?.factor || 1} • ${unitRow.onHandBase ?? 0} ${unitOfMeasure})`}
+                                    </span>
+                                  ))}
+                                  {lots.map((lot) => (
+                                    <span
+                                      key={lot.lotItemId}
+                                      className="rounded-md border border-sky-100 bg-sky-50 px-2 py-1 text-[#0b4a6f]"
+                                    >
+                                      Lô <b>{lot.lotNumber || "—"}</b>: {lot.quantityOnHand}
+                                      {lot.expirationDate ? ` • HSD ${String(lot.expirationDate).slice(0, 10)}` : ""}
+                                      {lot.shelf ? ` • Kệ ${lot.shelf.code}-${lot.shelf.level}-${lot.shelf.slot}` : ""}
+                                    </span>
+                                  ))}
+                                  {variantDetail.defaultShelf && (
+                                    <span className="rounded-md border border-amber-100 bg-amber-50 px-2 py-1 text-[#92400e]">
+                                      Kệ mặc định: {variantDetail.defaultShelf.code}-{variantDetail.defaultShelf.level}-
+                                      {variantDetail.defaultShelf.slot}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })()}
+                        </Fragment>
                       );
                     })}
                   </tbody>

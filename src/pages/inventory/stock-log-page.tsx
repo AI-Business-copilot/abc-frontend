@@ -134,6 +134,26 @@ export function StockLogPage() {
   const [previewSheet, setPreviewSheet] = useState<OpeningStockSheetDetail | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
+  const refreshPreview = async () => {
+    if (!previewSheet) return;
+    const detail = await inventoryApi.getSheet(previewSheet.id);
+    setPreviewSheet(detail);
+  };
+
+  const handleUploadDocuments = async (
+    files: File[],
+    meta: { name: string; docType: string; note: string },
+  ) => {
+    if (!previewSheet) return;
+    await inventoryApi.uploadSheetDocuments(previewSheet.id, files, meta);
+    await refreshPreview();
+  };
+
+  const handleDeleteDocument = async (id: string) => {
+    await inventoryApi.removeSheetDocument(id);
+    await refreshPreview();
+  };
+
   const openVoucherByCode = async (code: string) => {
     if (!code) return;
     setPreviewLoading(true);
@@ -540,6 +560,9 @@ export function StockLogPage() {
             expirationDate: it.expirationDate ? new Date(it.expirationDate).toLocaleDateString("vi-VN") : undefined,
           }))}
           hasLotTracking={previewSheet.items.some((it) => Boolean(it.lotNumber))}
+          documents={previewSheet.documents || []}
+          onUploadDocuments={handleUploadDocuments}
+          onDeleteDocument={handleDeleteDocument}
           onClose={() => setPreviewSheet(null)}
         />
       )}

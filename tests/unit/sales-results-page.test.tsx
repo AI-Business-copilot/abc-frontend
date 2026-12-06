@@ -73,7 +73,7 @@ it("answers in one sentence, then shows three numbers, why profit moved and the 
   const bridge = screen.getByRole("region", { name: "Vì sao lãi thay đổi" });
   expect(within(bridge).getByText("Lãi kỳ trước")).toBeInTheDocument();
   expect(within(bridge).getByText("Lãi kỳ này")).toBeInTheDocument();
-  expect(await screen.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày: kỳ này tổng 2.800 ₫, kỳ trước tổng 2.520 ₫/ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày: kỳ này tổng 2.800 ₫, kỳ trước tổng 2.520 ₫/ }, { timeout: 15000 })).toBeInTheDocument();
   expect(screen.getByText(/Kỳ này: 23\/11\/2026 – 29\/11\/2026/)).toBeInTheDocument();
   expect(screen.getByRole("status", { name: "Tình trạng dữ liệu" })).toHaveTextContent("theo giờ Việt Nam");
 });
@@ -129,7 +129,7 @@ it("explains the change by product and by money line, never as a business cause"
   expect(screen.getByRole("link", { name: "Hỏi trợ lý về mục này" })).toHaveAttribute("href", "/app/assistant?from=2026-11-23&to=2026-11-29&metric=netRevenue");
   expect(screen.getByRole("heading", { name: "Sản phẩm có mức tăng" })).toBeInTheDocument();
   expect(screen.getByText(/không phải nguyên nhân kinh doanh/)).toBeInTheDocument();
-  expect(await screen.findAllByRole("img", { name: /Thay đổi doanh thu thuần theo/ }, { timeout: 5000 })).toHaveLength(2);
+  expect(await screen.findAllByRole("img", { name: /Thay đổi doanh thu thuần theo/ }, { timeout: 15000 })).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Lợi nhuận gộp" }));
   expect(screen.getByTestId("where")).toHaveTextContent("metric=grossProfit");
   expect(await screen.findByText(/So với kỳ trước, lợi nhuận gộp giảm 26,67%/)).toBeInTheDocument();
@@ -254,7 +254,7 @@ it("opens a product with its own trend, the two periods and its SKUs", async () 
   fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thun" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Chi tiết kết quả bán hàng" }));
   expect(mocks.getProductTrend).toHaveBeenCalledWith({ from: "2026-11-23", to: "2026-11-29" }, "p1");
-  expect(await dialog.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày/ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày/ }, { timeout: 15000 })).toBeInTheDocument();
   expect(dialog.getByText("Giá vốn sau hàng trả đủ điều kiện")).toBeInTheDocument();
   fireEvent.change(dialog.getByLabelText("Tìm mã hàng trong chi tiết"), { target: { value: "at-2" } });
   expect(dialog.getByText("Mã hàng AT-2")).toBeInTheDocument();

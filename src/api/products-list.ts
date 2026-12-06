@@ -1,5 +1,24 @@
 import { apiJson } from "@/lib/api-client";
 
+export type ShelfLocation = {
+  code: string | null;
+  level: number;
+  slot: number;
+};
+
+export type ProductUnitStock = {
+  unitId: string;
+  name: string;
+  factor: number;
+  isBase: boolean;
+  /** Tồn theo chính đơn vị này (đã làm tròn xuống số đơn vị nguyên vẹn). */
+  onHand: number;
+  /** Chỉ có ở cấp SKU: barcode riêng của đơn vị trên biến thể. */
+  barcode?: string | null;
+  /** Chỉ có ở cấp SKU: giá bán riêng của đơn vị trên biến thể. */
+  salePrice?: number | null;
+};
+
 export type ProductSku = {
   id: string;
   sku: string;
@@ -7,6 +26,9 @@ export type ProductSku = {
   basePrice: number;
   costPrice: number;
   stockQty: number;
+  unitOfMeasure?: string;
+  units?: ProductUnitStock[];
+  shelf?: ShelfLocation | null;
   safetyStockQty?: number;
 };
 
@@ -24,6 +46,7 @@ export type ProductItem = {
   categoryPath: string | null;
   variantCount: number;
   stockQty: number;
+  units?: ProductUnitStock[];
   stockValue: number;
   retailValue: number;
   avgCost: number;

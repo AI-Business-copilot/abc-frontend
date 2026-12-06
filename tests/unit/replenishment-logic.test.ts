@@ -12,8 +12,8 @@ const details = {
 };
 const item = (overrides: Partial<ReplenishmentItem> = {}): ReplenishmentItem => ({
   id: "i1", variantId: "v1", sku: "A", productName: "Áo", category: null, status: "PENDING", urgency: "HIGH", confidence: "MEDIUM",
-  suggestedQty: 24, unitCost: 20000, amount: 480000, orderByDate: "2026-12-01", stockoutDate: "2026-12-02", snoozeUntil: null,
-  supplierId: "s1", supplierName: "NCC 1", poId: null, poCode: null, poStatus: null, details, ...overrides,
+  suggestedQty: 24, unitCost: 20000, amount: 480000, orderByDate: "2026-12-01", stockoutDate: "2026-12-02", hiddenUntil: null, hideId: null,
+  supplierId: "s1", supplierName: "NCC 1", poId: null, poCode: null, poStatus: null, details, supply: null, ...overrides,
 });
 const option = (overrides: Partial<ReplenishmentSupplierOption> = {}): ReplenishmentSupplierOption => ({
   supplierId: "s2", supplierName: "NCC 2", supplyPrice: 18000, minOrderQty: 10, orderMultiple: 5, leadTimeDays: 7, isPreferred: false, isSuggested: false, ...overrides,

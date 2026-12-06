@@ -4,11 +4,43 @@ import { ArrowLeft, ArrowRight, Banknote, CheckCircle2, CreditCard, LockKeyhole,
 import { salesApi, type Customer, type SaleVariant } from "@/api/sales";
 import { MoneyInput } from "@/pages/purchases/money-input";
 import { PurchaseForm } from "@/pages/purchases/purchase-form";
-import { Empty, ErrorBox, Field, money, total, useAction, useLoad, validateMoney, validateQty } from "@/pages/purchases/shared";
+import { Empty, ErrorBox, Field, money, total, useAction, useLoad, validateMoney } from "@/pages/purchases/shared";
 import { cashChange } from "./sale-money";
 import { submitSaleCheckout } from "./sale-checkout-submit";
 
-export type CartLine = { variant: SaleVariant; qty: string };
+export type CartLine = {
+  variant: SaleVariant;
+  /** Số lượng theo đơn vị đang chọn (unitId). */
+  qty: string;
+  unitId?: string;
+  unitName?: string;
+  unitFactor?: number;
+  /** Giá bán theo đơn vị đang chọn. */
+  unitPrice?: number;
+};
+
+export function lineFactor(line: CartLine) {
+  return Number(line.unitFactor) || 1;
+}
+
+export function lineUnitName(line: CartLine) {
+  return line.unitName || line.variant.unit || "Cái";
+}
+
+export function linePrice(line: CartLine) {
+  return Number(line.unitPrice) || Number(line.variant.basePrice) || 0;
+}
+
+export function lineStock(line: CartLine) {
+  const factor = lineFactor(line);
+  const unit = (line.variant.units || []).find((item) => item.unitId === line.unitId);
+  if (unit) return unit.onHand;
+  return Math.floor((Number(line.variant.onHand) || 0) / factor);
+}
+
+export function lineBaseQty(line: CartLine) {
+  return Math.round((Number(line.qty) || 0) * lineFactor(line));
+}
 type PromotionPreview = Awaited<ReturnType<typeof salesApi.promotionPreview>>;
 
 export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftId, shiftReady, preview, previewLoading, previewError, reloadPreview, onBusyChange }: {
@@ -31,11 +63,11 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 300); return () => clearTimeout(timer); }, [search]);
   const customers = useLoad(() => step === 2 && customerMode === "existing" ? salesApi.customers({ search: term, pageSize: 50 }) : Promise.resolve({ items: [], pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 } }), [term, step === 2, customerMode]);
-  const gross = total(lines.map(l => ({ qty: l.qty, price: String(l.variant.basePrice) })));
+  const gross = total(lines.map(l => ({ qty: l.qty, price: String(linePrice(l)) })));
   const due = preview?.totalNetAmount ?? gross;
   const freeOrder = Number(due) === 0;
   const change = cashChange(received, due);
-  const invalidQty = !lines.length || lines.some(l => !/^\d+$/.test(l.qty) || Number(l.qty) < 1 || Number(l.qty) > Math.min(l.variant.onHand, 2147483647));
+  const invalidQty = !lines.length || lines.some(l => !/^\d+$/.test(l.qty) || Number(l.qty) < 1 || Number(l.qty) > Math.min(lineStock(l), 2147483647));
   const activeCustomer = customerMode === "guest" ? null : customer;
   const previewReady = !previewLoading && !previewError && !!preview;
   const cashValid = freeOrder || method !== "CASH" || change !== null;
@@ -67,7 +99,7 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
         if (!freeOrder && method === "CASH") validateMoney(received);
         const result = await submitSaleCheckout(salesApi, {
           orderCode, shiftId, ...(activeCustomer ? { customerId: activeCustomer.id } : {}),
-          items: lines.map(l => ({ variantId: l.variant.id, quantity: validateQty(l.qty) })),
+          items: lines.map(l => ({ variantId: l.variant.id, quantity: lineBaseQty(l) })),
         }, { method, expectedAmount: due, reference: method === "BANK_TRANSFER" ? reference : "", ...(!freeOrder && method === "CASH" ? { cashReceived: received } : {}) });
         navigate(`/sales/${result.id}`, { replace: true, state: { checkoutNotice: result.notice, autoPrintReceipt: !result.notice } });
       });
@@ -79,9 +111,9 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
         {step === 1 && <>
           {!lines.length ? <Empty>Giỏ hàng trống. Quay lại để chọn sản phẩm.</Empty> : <div className="sales-review-lines">{lines.map(l => <div className="sales-review-line" key={l.variant.id}>
             <span className="sales-review-art">{l.variant.imageUrl ? <img src={l.variant.imageUrl} alt="" /> : <ShoppingBag size={25} />}</span>
-            <div className="sales-review-product"><strong>{l.variant.productName}</strong><small>{l.variant.sku} · {l.variant.unit}</small><span>{money(l.variant.basePrice)}</span><small className="sales-stock">Tồn hiện tại: {l.variant.onHand}</small></div>
-            <div className="sales-quantity"><button type="button" aria-label={`Giảm ${l.variant.sku}`} disabled={Number(l.qty) <= 1} onClick={() => changeQty(l.variant.id, String(Number(l.qty) - 1))}><Minus size={14} /></button><input required aria-label={`Số lượng ${l.variant.sku}`} type="number" min="1" max={Math.min(l.variant.onHand, 2147483647)} step="1" value={l.qty} onChange={e => changeQty(l.variant.id, e.target.value)} /><button type="button" aria-label={`Tăng ${l.variant.sku}`} disabled={Number(l.qty) >= l.variant.onHand} onClick={() => changeQty(l.variant.id, String((Number(l.qty) || 0) + 1))}><Plus size={14} /></button></div>
-            <div className="sales-review-end"><strong>{money(total([{ qty: l.qty, price: String(l.variant.basePrice) }]))}</strong><button type="button" aria-label={`Xóa ${l.variant.sku}`} onClick={() => setLines(current => current.filter(row => row.variant.id !== l.variant.id))}><Trash2 size={16} /></button></div>
+            <div className="sales-review-product"><strong>{l.variant.productName}</strong><small>{l.variant.sku} · {lineUnitName(l)}</small><span>{money(linePrice(l))}</span><small className="sales-stock">Tồn hiện tại: {lineStock(l)} {lineUnitName(l)}</small></div>
+            <div className="sales-quantity"><button type="button" aria-label={`Giảm ${l.variant.sku}`} disabled={Number(l.qty) <= 1} onClick={() => changeQty(l.variant.id, String(Number(l.qty) - 1))}><Minus size={14} /></button><input required aria-label={`Số lượng ${l.variant.sku}`} type="number" min="1" max={Math.min(lineStock(l), 2147483647)} step="1" value={l.qty} onChange={e => changeQty(l.variant.id, e.target.value)} /><button type="button" aria-label={`Tăng ${l.variant.sku}`} disabled={Number(l.qty) >= lineStock(l)} onClick={() => changeQty(l.variant.id, String((Number(l.qty) || 0) + 1))}><Plus size={14} /></button></div>
+            <div className="sales-review-end"><strong>{money(total([{ qty: l.qty, price: String(linePrice(l)) }]))}</strong><button type="button" aria-label={`Xóa ${l.variant.sku}`} onClick={() => setLines(current => current.filter(row => row.variant.id !== l.variant.id))}><Trash2 size={16} /></button></div>
           </div>)}</div>}
           {invalidQty && <ErrorBox error="Chọn ít nhất một sản phẩm. Số lượng phải là số nguyên dương và không vượt tồn hiển thị." />}
           <div className="sales-checkout-info"><CheckCircle2 size={18} /><p>Giá và khuyến mãi được tính lại theo số lượng. Tồn bán được sẽ được kiểm tra khi hoàn tất đơn.</p></div>
@@ -112,8 +144,8 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
         <div className="sales-checkout-actions"><button type="button" onClick={back}><ArrowLeft size={16} />{step === 1 ? "Chọn thêm sản phẩm" : "Quay lại"}</button><button type="submit" className="purchase-primary" disabled={invalidQty || (step === 3 && (!confirmed || !cashValid || !shiftReady || !previewReady))}>{action.busy ? "Đang xử lý…" : step === 1 ? <>Thông tin khách hàng <ArrowRight size={16} /></> : step === 2 ? <>{customerMode === "new" ? "Lưu khách & tiếp tục" : "Chọn thanh toán"}<ArrowRight size={16} /></> : <><CheckCircle2 size={17} />{freeOrder ? "Hoàn tất đơn miễn phí" : "Xác nhận thanh toán"}</>}</button></div>
       </fieldset>
     </PurchaseForm>
-    <aside className="purchase-panel sales-checkout-summary"><div className="sales-section-title"><div><h3>Tóm tắt đơn hàng</h3><p>{lines.length} SKU · {lines.reduce((sum, l) => sum + (Number(l.qty) || 0), 0)} sản phẩm</p></div><ShoppingBag size={21} /></div><div className="sales-order-code"><LockKeyhole size={13} /><span>{orderCode}</span><small>Tự động</small></div>
-      <div className="sales-summary-products">{lines.map(l => <div key={l.variant.id}><div><strong>{l.variant.productName}</strong><small>{l.qty || "0"} × {money(l.variant.basePrice)}</small></div><span>{money(total([{ qty: l.qty, price: String(l.variant.basePrice) }]))}</span></div>)}</div>
+    <aside className="purchase-panel sales-checkout-summary"><div className="sales-section-title"><div><h3>Tóm tắt đơn hàng</h3><p>{lines.length} SKU · {lines.reduce((sum, l) => sum + (Number(l.qty) || 0), 0)} đơn vị</p></div><ShoppingBag size={21} /></div><div className="sales-order-code"><LockKeyhole size={13} /><span>{orderCode}</span><small>Tự động</small></div>
+      <div className="sales-summary-products">{lines.map(l => <div key={l.variant.id}><div><strong>{l.variant.productName}</strong><small>{l.qty || "0"} {lineUnitName(l)} × {money(linePrice(l))}</small></div><span>{money(total([{ qty: l.qty, price: String(linePrice(l)) }]))}</span></div>)}</div>
       <div className="sales-summary-totals"><div><span>Tạm tính</span><strong>{money(preview?.totalGrossAmount ?? gross)}</strong></div>{preview && Number(preview.discountAmount) > 0 && <div className="sales-summary-discount"><span>{preview.promotion?.name || "Khuyến mãi"}</span><strong>−{money(preview.discountAmount)}</strong></div>}<div className="sales-summary-grand"><span>Tổng cần thu</span><strong>{money(due)}</strong></div></div>
       {previewLoading && <p className="purchase-hint" role="status">Đang tính khuyến mãi…</p>}<ErrorBox error={previewError} />{previewError && <button type="button" disabled={action.busy} onClick={reloadPreview}>Tính lại khuyến mãi</button>}
       {step === 3 && <div className="sales-summary-customer"><Users size={17} /><div><strong>{activeCustomer?.name || "Khách vãng lai"}</strong><small>{activeCustomer?.phone || "Không lưu thông tin liên hệ"}</small></div></div>}

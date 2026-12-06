@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/pages/products/ui-icon";
+import type { OpeningStockDocument } from "@/api/inventory";
 
 export interface VoucherItem {
   id: string;
@@ -29,6 +30,12 @@ interface OpeningStockVoucherModalProps {
   onClose: () => void;
   onConfirmPublish?: () => void;
   isPublishing?: boolean;
+  documents?: OpeningStockDocument[];
+  onUploadDocuments?: (
+    files: File[],
+    meta: { name: string; docType: string; note: string },
+  ) => Promise<void>;
+  onDeleteDocument?: (id: string) => Promise<void>;
 }
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
@@ -91,7 +98,32 @@ export function OpeningStockVoucherModal({
   onClose,
   onConfirmPublish,
   isPublishing = false,
+  documents,
+  onUploadDocuments,
+  onDeleteDocument,
 }: OpeningStockVoucherModalProps) {
+  const [docName, setDocName] = useState("");
+  const [docType, setDocType] = useState("INVOICE");
+  const [docNote, setDocNote] = useState("");
+  const [docFiles, setDocFiles] = useState<File[]>([]);
+  const [docBusy, setDocBusy] = useState(false);
+  const [docError, setDocError] = useState("");
+
+  const handleUploadDocuments = async () => {
+    if (!onUploadDocuments || docFiles.length === 0 || docBusy) return;
+    setDocBusy(true);
+    setDocError("");
+    try {
+      await onUploadDocuments(docFiles, { name: docName, docType, note: docNote });
+      setDocFiles([]);
+      setDocName("");
+      setDocNote("");
+    } catch (error: any) {
+      setDocError(error?.message || "Không tải được chứng từ.");
+    } finally {
+      setDocBusy(false);
+    }
+  };
   const totals = useMemo(() => {
     let totalQty = 0;
     let totalVal = 0;
@@ -306,6 +338,121 @@ export function OpeningStockVoucherModal({
             <div className="mx-auto max-w-[780px] bg-white p-8 shadow-sm rounded-xl border border-gray-200">
               {voucherDocumentBody}
             </div>
+
+            {documents && (documents.length > 0 || onUploadDocuments) && (
+              <div className="mx-auto mt-4 max-w-[780px] rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-[14px] font-bold text-gray-900">Chứng từ đính kèm lô nạp tồn</h3>
+                    <p className="mt-0.5 text-[11.5px] text-gray-500">
+                      Lưu hoá đơn, phiếu giao hàng, biên bản kiểm định… (ảnh hoặc PDF, tối đa 10 MB/file).
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#0f4c3a]">
+                    {documents.length} file
+                  </span>
+                </div>
+
+                {documents.length > 0 && (
+                  <ul className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+                    {documents.map((doc) => (
+                      <li key={doc.id} className="flex items-center gap-3 px-3 py-2.5">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f2f4f7] text-[#475467]">
+                          <Icon
+                            name={doc.mimeType === "application/pdf" ? "picture_as_pdf" : "image"}
+                            className="text-[19px]"
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12.5px] font-semibold text-gray-900">{doc.name}</p>
+                          <p className="text-[10.5px] text-gray-500">
+                            {doc.docType}
+                            {doc.lotNumber ? ` · Lô ${doc.lotNumber}` : ""} · {(doc.fileSize / 1024).toFixed(0)} KB
+                            {doc.note ? ` · ${doc.note}` : ""}
+                          </p>
+                        </div>
+                        {doc.url ? (
+                          <a
+                            href={doc.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0f4c3a] hover:bg-[#ecfdf5]"
+                          >
+                            Mở file
+                          </a>
+                        ) : (
+                          <span className="shrink-0 text-[11px] italic text-gray-400">Không tạo được link</span>
+                        )}
+                        {onDeleteDocument && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteDocument(doc.id)}
+                            className="shrink-0 rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                            aria-label={`Xoá ${doc.name}`}
+                          >
+                            <Icon name="delete" className="text-[18px]" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {onUploadDocuments && (
+                  <div className="mt-3 rounded-lg border border-dashed border-[#a7f3d0] bg-[#f6fef9] p-3">
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <input
+                        value={docName}
+                        onChange={(event) => setDocName(event.target.value)}
+                        placeholder="Tên chứng từ (tuỳ chọn)"
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                      />
+                      <select
+                        value={docType}
+                        onChange={(event) => setDocType(event.target.value)}
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                      >
+                        <option value="INVOICE">Hoá đơn nhập hàng</option>
+                        <option value="DELIVERY_NOTE">Phiếu giao hàng</option>
+                        <option value="QUALITY">Biên bản kiểm định</option>
+                        <option value="OTHER">Chứng từ khác</option>
+                      </select>
+                      <input
+                        value={docNote}
+                        onChange={(event) => setDocNote(event.target.value)}
+                        placeholder="Ghi chú (tuỳ chọn)"
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-[12px] font-semibold text-gray-700 hover:bg-gray-50">
+                        <Icon name="upload" className="text-[17px]" />
+                        Chọn file
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          onChange={(event) => setDocFiles(Array.from(event.target.files || []))}
+                          className="hidden"
+                        />
+                      </label>
+                      <span className="text-[11.5px] text-gray-500">
+                        {docFiles.length > 0 ? `${docFiles.length} file đã chọn` : "Chưa chọn file"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={docBusy || docFiles.length === 0}
+                        onClick={() => void handleUploadDocuments()}
+                        className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-3 text-[12px] font-bold text-white hover:bg-[#0a3528] disabled:opacity-40"
+                      >
+                        {docBusy ? "Đang tải..." : "Tải lên"}
+                      </button>
+                    </div>
+                    {docError && <p className="mt-1.5 text-[11.5px] font-semibold text-red-600">{docError}</p>}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Footer nút hành động */}

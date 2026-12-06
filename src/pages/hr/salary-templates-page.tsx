@@ -1,9 +1,10 @@
 import "@/styles/hr.css";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { Alert } from "@/components/ui/alert";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -17,21 +18,19 @@ import {
   getPayrollSetting,
   importCommissionTiers,
   listSalaryTemplates,
+  savePayrollSetting,
   updateSalaryTemplate,
   type CommissionTier,
+  type PayrollSetting,
   type SalaryTemplate,
 } from "@/services/hr.service";
 
-type PeriodType = SalaryTemplate["periodType"];
 type CommissionType = NonNullable<SalaryTemplate["commissionType"]>;
 type RevenueMode = NonNullable<SalaryTemplate["revenueMode"]>;
 type AboveMinimumBonusType = "FIXED" | "SALARY_PERCENT" | "EXCESS_REVENUE_PERCENT" | "LEGACY_COMBINED";
 
 interface TemplateForm {
   name: string;
-  periodType: PeriodType;
-  customFrom: string;
-  customTo: string;
   commissionEnabled: boolean;
   commissionType: CommissionType;
   revenueMode: RevenueMode;
@@ -49,9 +48,6 @@ interface TemplateForm {
 function emptyForm(): TemplateForm {
   return {
     name: "",
-    periodType: "MONTH",
-    customFrom: "",
-    customTo: "",
     commissionEnabled: false,
     commissionType: "PERSONAL_REVENUE",
     revenueMode: "TOTAL",
@@ -80,9 +76,6 @@ function formFromTemplate(template: SalaryTemplate): TemplateForm {
       : Number(firstTier?.amount ?? 0) > 0 ? "FIXED" : "EXCESS_REVENUE_PERCENT");
   return {
     name: template.name,
-    periodType: template.periodType,
-    customFrom: template.customFrom ?? "",
-    customTo: template.customTo ?? "",
     commissionEnabled: template.commissionEnabled,
     commissionType: template.commissionType ?? "PERSONAL_REVENUE",
     revenueMode: template.revenueMode ?? "TOTAL",
@@ -99,13 +92,14 @@ function formFromTemplate(template: SalaryTemplate): TemplateForm {
   };
 }
 
-function periodLabel(template: SalaryTemplate, startDayOfMonth: number): string {
-  return template.periodType === "MONTH"
-    ? `Theo kỳ chung · ngày ${startDayOfMonth}`
-    : `${template.customFrom ?? "…"} – ${template.customTo ?? "…"}`;
+function periodLabel(startDayOfMonth: number): string {
+  return `Theo kỳ chung · ngày ${startDayOfMonth}`;
 }
 
 function monthlyPeriodPreview(startDay: number) {
+  if (!Number.isInteger(startDay) || startDay < 1 || startDay > 28) {
+    return "Chọn ngày bắt đầu từ 1 đến 28.";
+  }
   const today = new Date();
   const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), startDay));
   if (today.getUTCDate() < startDay) start.setUTCMonth(start.getUTCMonth() - 1);
@@ -148,9 +142,17 @@ export function SalaryTemplatesPage() {
   const { can } = usePermissions();
   const canManage = can("payroll.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
   const templates = useLoad(() => listSalaryTemplates(), []);
   const payrollSetting = useLoad(() => getPayrollSetting(), []);
+  const [settingForm, setSettingForm] = useState<PayrollSetting | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (payrollSetting.data?.setting && !settingForm) setSettingForm(payrollSetting.data.setting);
+  }, [payrollSetting.data, settingForm]);
+
+  const commissionAllowed = payrollSetting.data?.setting.hasCommission ?? false;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<SalaryTemplate | null>(null);
   const [form, setForm] = useState<TemplateForm>(emptyForm);
@@ -166,13 +168,33 @@ export function SalaryTemplatesPage() {
 
   const openEdit = (template: SalaryTemplate) => {
     setEditing(template);
-    setForm(formFromTemplate(template));
+    const next = formFromTemplate(template);
+    // Hoa hồng toàn hệ thống đang tắt thì mẫu cũng phải tắt theo.
+    setForm({ ...next, commissionEnabled: commissionAllowed && next.commissionEnabled });
     setEditorOpen(true);
   };
 
   const closeEditor = () => {
     setEditorOpen(false);
     setEditing(null);
+  };
+
+  const saveSetting = () => {
+    if (!settingForm) return;
+    if (
+      !Number.isInteger(settingForm.startDayOfMonth)
+      || settingForm.startDayOfMonth < 1
+      || settingForm.startDayOfMonth > 28
+    ) {
+      toast.error("Ngày bắt đầu kỳ phải là số nguyên từ 1 đến 28.");
+      return;
+    }
+    void action.run(async () => {
+      const response = await savePayrollSetting(settingForm);
+      setSettingForm(response.setting);
+      toast.success("Đã lưu thiết lập kỳ lương.");
+      payrollSetting.reload();
+    });
   };
 
   const patchTier = (index: number, field: keyof CommissionTier, value: string) => {
@@ -246,17 +268,11 @@ export function SalaryTemplatesPage() {
       toast.error("Vui lòng nhập tên mẫu lương.");
       return;
     }
-    if (form.periodType === "CUSTOM" && (!form.customFrom || !form.customTo)) {
-      toast.error("Vui lòng chọn đầy đủ từ ngày và đến ngày cho kỳ tùy chỉnh.");
-      return;
-    }
-    if (form.periodType === "CUSTOM" && form.customTo < form.customFrom) {
-      toast.error("Đến ngày phải sau từ ngày.");
-      return;
-    }
 
+    // Hoa hồng chỉ được bật khi thiết lập chung đang bật.
+    const commissionEnabled = commissionAllowed && form.commissionEnabled;
     let commissionTiers = form.commissionTiers;
-    if (form.commissionEnabled) {
+    if (commissionEnabled) {
       if (form.commissionType === "PERSONAL_REVENUE" && form.revenueMode === "TIER") {
         commissionTiers = form.commissionTiers;
       } else if (form.commissionType === "PERSONAL_REVENUE" && form.revenueMode === "ABOVE_MIN") {
@@ -283,17 +299,12 @@ export function SalaryTemplatesPage() {
     }
     const payload = {
       name: form.name,
-      periodType: form.periodType,
-      periodStartDay: form.periodType === "MONTH" ? payrollSetting.data?.setting.startDayOfMonth ?? 1 : null,
-      periodEndDay: null,
-      customFrom: form.periodType === "CUSTOM" ? form.customFrom : null,
-      customTo: form.periodType === "CUSTOM" ? form.customTo : null,
-      commissionEnabled: form.commissionEnabled,
-      commissionType: form.commissionEnabled ? form.commissionType : null,
-      revenueMode: form.commissionEnabled && form.commissionType === "PERSONAL_REVENUE"
+      commissionEnabled,
+      commissionType: commissionEnabled ? form.commissionType : null,
+      revenueMode: commissionEnabled && form.commissionType === "PERSONAL_REVENUE"
         ? form.revenueMode
         : null,
-      minRevenue: form.commissionEnabled && form.commissionType === "PERSONAL_REVENUE"
+      minRevenue: commissionEnabled && form.commissionType === "PERSONAL_REVENUE"
         && form.revenueMode === "ABOVE_MIN"
         ? form.minRevenue
         : null,
@@ -311,13 +322,18 @@ export function SalaryTemplatesPage() {
   };
 
   const remove = (template: SalaryTemplate) => {
-    if (!window.confirm(`Xóa mẫu lương "${template.name}"? Mẫu đang được nhân viên sử dụng sẽ không xóa được.`)) {
-      return;
-    }
-    void action.run(async () => {
-      await deleteSalaryTemplate(template.id);
-      toast.success("Đã xóa mẫu lương.");
-      templates.reload();
+    void confirm({
+      title: "Xóa mẫu lương",
+      message: `Bạn có chắc muốn xóa mẫu lương "${template.name}"? Mẫu đang được nhân viên sử dụng sẽ không xóa được.`,
+      confirmLabel: "Xóa mẫu lương",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteSalaryTemplate(template.id);
+        toast.success("Đã xóa mẫu lương.");
+        templates.reload();
+      });
     });
   };
 
@@ -370,6 +386,60 @@ export function SalaryTemplatesPage() {
         )}
 
         <section className="hr-panel">
+          <h2 className="hr-panel-title">Thiết lập kỳ lương</h2>
+          <p className="hr-panel-note">
+            Ngày bắt đầu kỳ áp dụng chung cho bảng lương và mẫu lương. Khi tắt hoa hồng,
+            mọi mẫu lương đều không thể bật hoa hồng.
+          </p>
+          {settingForm ? (
+            <div className="hr-form-grid">
+              <div className="hr-field">
+                <label htmlFor="payroll-start-day">Ngày bắt đầu kỳ lương</label>
+                <input
+                  className="hr-input"
+                  disabled={action.busy || !canManage}
+                  id="payroll-start-day"
+                  max={28}
+                  min={1}
+                  onChange={(event) =>
+                    setSettingForm((current) => current
+                      ? { ...current, startDayOfMonth: Number(event.target.value) }
+                      : current)
+                  }
+                  type="number"
+                  value={settingForm.startDayOfMonth}
+                />
+                <span className="hr-hint">{monthlyPeriodPreview(settingForm.startDayOfMonth)}</span>
+              </div>
+              <label className="hr-check hr-field-full">
+                <input
+                  checked={settingForm.hasCommission}
+                  disabled={action.busy || !canManage}
+                  onChange={(event) =>
+                    setSettingForm((current) => current
+                      ? { ...current, hasCommission: event.target.checked }
+                      : current)
+                  }
+                  type="checkbox"
+                />
+                <span>Áp dụng hoa hồng cho toàn hệ thống</span>
+              </label>
+              {canManage && (
+                <div className="hr-field hr-field-full">
+                  <Button disabled={action.busy} onClick={saveSetting} type="button">
+                    Lưu thiết lập kỳ lương
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <span className="hr-hint">
+              {payrollSetting.loading ? "Đang tải thiết lập kỳ lương…" : payrollSetting.error}
+            </span>
+          )}
+        </section>
+
+        <section className="hr-panel">
           <h2 className="hr-panel-title">Danh sách mẫu lương</h2>
           <p className="hr-panel-note">
             Mẫu chỉ định cách tính hoa hồng; lương cơ bản vẫn lấy theo cấu hình của từng nhân viên.
@@ -398,7 +468,7 @@ export function SalaryTemplatesPage() {
                         <span className="hr-cell-main">{template.name}</span>
                         {template.note && <span className="hr-cell-sub">{template.note}</span>}
                       </td>
-                      <td>{periodLabel(template, payrollSetting.data?.setting.startDayOfMonth ?? 1)}</td>
+                      <td>{periodLabel(payrollSetting.data?.setting.startDayOfMonth ?? 1)}</td>
                       <td>
                         <span className={`hr-chip ${template.commissionEnabled ? "active" : ""}`}>
                           {commissionLabel(template)}
@@ -464,78 +534,26 @@ export function SalaryTemplatesPage() {
                 />
               </div>
 
-              <div className="hr-field">
-                <label htmlFor="template-period-type">Kỳ áp dụng</label>
-                <select
-                  className="hr-select"
-                  disabled={action.busy}
-                  id="template-period-type"
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      periodType: event.target.value as PeriodType,
-                    }))
-                  }
-                  value={form.periodType}
-                >
-                  <option value="MONTH">Theo tháng</option>
-                  <option value="CUSTOM">Tùy chỉnh</option>
-                </select>
-              </div>
-
-              {form.periodType === "MONTH" ? (
-                <div className="hr-field hr-field-full">
-                  <span className="hr-label">Kỳ lương tháng</span>
-                  {payrollSetting.data ? (
-                    <>
-                      <output className="hr-input">{monthlyPeriodPreview(payrollSetting.data.setting.startDayOfMonth)}</output>
-                      <span className="hr-hint">
-                        Dùng ngày bắt đầu kỳ chung (ngày {payrollSetting.data.setting.startDayOfMonth}) đến ngày trước kỳ kế tiếp.
-                      </span>
-                    </>
-                  ) : (
+              <div className="hr-field hr-field-full">
+                <span className="hr-label">Kỳ áp dụng</span>
+                {payrollSetting.data ? (
+                  <>
+                    <output className="hr-input">{monthlyPeriodPreview(payrollSetting.data.setting.startDayOfMonth)}</output>
                     <span className="hr-hint">
-                      {payrollSetting.loading ? "Đang tải thiết lập kỳ lương…" : payrollSetting.error}
+                      Dùng ngày bắt đầu kỳ chung (ngày {payrollSetting.data.setting.startDayOfMonth}) đến ngày trước kỳ kế tiếp.
                     </span>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="hr-field">
-                    <label htmlFor="template-custom-from">Từ ngày</label>
-                    <input
-                      className="hr-input"
-                      disabled={action.busy}
-                      id="template-custom-from"
-                      onChange={(event) =>
-                        setForm((current) => ({ ...current, customFrom: event.target.value }))
-                      }
-                      required
-                      type="date"
-                      value={form.customFrom}
-                    />
-                  </div>
-                  <div className="hr-field">
-                    <label htmlFor="template-custom-to">Đến ngày</label>
-                    <input
-                      className="hr-input"
-                      disabled={action.busy}
-                      id="template-custom-to"
-                      onChange={(event) =>
-                        setForm((current) => ({ ...current, customTo: event.target.value }))
-                      }
-                      required
-                      type="date"
-                      value={form.customTo}
-                    />
-                  </div>
-                </>
-              )}
+                  </>
+                ) : (
+                  <span className="hr-hint">
+                    {payrollSetting.loading ? "Đang tải thiết lập kỳ lương…" : payrollSetting.error}
+                  </span>
+                )}
+              </div>
 
               <label className="hr-check hr-field-full">
                 <input
                   checked={form.commissionEnabled}
-                  disabled={action.busy}
+                  disabled={action.busy || !commissionAllowed}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
@@ -546,9 +564,14 @@ export function SalaryTemplatesPage() {
                 />
                 <span>Mẫu này có tính hoa hồng</span>
               </label>
+              {!commissionAllowed && (
+                <p className="hr-hint hr-field-full">
+                  Hoa hồng đang tắt trong thiết lập kỳ lương. Bật hoa hồng ở phần trên trước khi cấu hình mẫu.
+                </p>
+              )}
             </div>
 
-            {form.commissionEnabled && (
+            {commissionAllowed && form.commissionEnabled && (
               <>
                 <div className="hr-divider" />
                 <div className="hr-form-grid">

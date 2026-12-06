@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Insight } from "@/api/ai-insights";
-import { filterInsights, fold, sortInsights, withHide, withoutHide } from "@/pages/ai-insights/today/insight-filter";
+import { filterInsights, fold, sortInsights, withHide, withoutHide, type InsightFilter } from "@/pages/ai-insights/today/insight-filter";
 
 const TODAY = "2026-12-03";
 const insight = (overrides: Partial<Insight>): Insight => ({
@@ -9,7 +9,7 @@ const insight = (overrides: Partial<Insight>): Insight => ({
   hiddenUntil: null, hideId: null, supply: null, firstDetectedAt: "2026-12-01T00:00:00Z", lastDetectedAt: "2026-12-02T00:00:00Z", variantId: "v1", sku: "SKU-1",
   productName: "Áo thun", category: null, lotItemId: null, lotNumber: null, expirationDate: null, ...overrides,
 });
-const none = { group: "" as const, severity: "" as const, search: "", showHidden: true };
+const none: InsightFilter = { group: "", severity: "", search: "", showHidden: true };
 
 describe("fold", () => {
   it("drops accents and case, including đ", () => {
@@ -23,7 +23,7 @@ describe("filterInsights", () => {
     insight({ id: "b", type: "EXPIRATION_RISK", severity: "MEDIUM", productName: "Sữa tươi", sku: "SUA-01", variantId: "v2", lotItemId: "lot-1" }),
     insight({ id: "c", type: "OVERSTOCK", severity: "LOW", productName: "Đầu ghi", sku: "DG-01", variantId: "v3", hiddenUntil: "2026-12-10", hideId: "h" }),
   ];
-  const ids = (filter: Partial<typeof none>) => filterInsights(items, { ...none, ...filter }, TODAY).map((item) => item.id);
+  const ids = (filter: Partial<InsightFilter>) => filterInsights(items, { ...none, ...filter }, TODAY).map((item) => item.id);
 
   it("keeps everything with no filter and keeps the order", () => {
     expect(ids({})).toEqual(["a", "b", "c"]);

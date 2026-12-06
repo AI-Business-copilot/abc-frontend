@@ -25,8 +25,15 @@ export interface Shift {
 export interface Holiday {
   id: string;
   name: string;
+  month: number;
+  day: number;
   date: string;
   isPaid: boolean;
+}
+
+/** Ngay le lap lai hang nam nen chi hien thi ngay/thang, khong hien thi nam luu. */
+export function holidayDateLabel(holiday: Pick<Holiday, "month" | "day">) {
+  return `${String(holiday.day).padStart(2, "0")}/${String(holiday.month).padStart(2, "0")} hằng năm`;
 }
 
 export interface ScheduleEmployee {
@@ -41,7 +48,7 @@ export interface WorkSchedule {
   name: string;
   startDate: string;
   endDate: string | null;
-  repeatUnit: "DAY" | "WEEK";
+  repeatUnit: "DAY" | "WEEK" | "MONTH" | "ONCE";
   repeatCount: number;
   repeatCycles: number | null;
   weekdays: number[];
@@ -77,6 +84,7 @@ export interface AttendanceOccurrence {
   earlyLeaveMinutes: number;
   canCheckIn: boolean;
   canCheckOut: boolean;
+  overlapBlocked: boolean;
   checkInPhotoUrl: string | null;
   checkOutPhotoUrl: string | null;
 }
@@ -84,12 +92,6 @@ export interface AttendanceOccurrence {
 export interface PayrollSetting {
   startDayOfMonth: number;
   hasCommission: boolean;
-  paidHolidayIds: string[];
-  periodType: "MONTH" | "CUSTOM";
-  fromDate: string | null;
-  toDate: string | null;
-  applyToAll: boolean;
-  employeeIds: string[];
 }
 
 export interface CommissionTier {
@@ -103,11 +105,6 @@ export interface CommissionTier {
 export interface SalaryTemplate {
   id: string;
   name: string;
-  periodType: "MONTH" | "CUSTOM";
-  periodStartDay: number | null;
-  periodEndDay: number | null;
-  customFrom: string | null;
-  customTo: string | null;
   commissionEnabled: boolean;
   commissionType: "PERSONAL_REVENUE" | "GROSS_PROFIT" | "STORE_REVENUE" | null;
   revenueMode: "TOTAL" | "TIER" | "ABOVE_MIN" | null;
@@ -220,7 +217,7 @@ export const updateShift = (id: string, data: Partial<ShiftInput>) =>
 export const deleteShift = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/shifts/${id}`, { method: "DELETE" });
 export const listHolidays = () => apiRequest<{ holidays: Holiday[] }>("/hr/holidays");
-export const createHoliday = (data: { name: string; date: string; isPaid?: boolean }) =>
+export const createHoliday = (data: { name: string; month: number; day: number; isPaid?: boolean }) =>
   apiRequest<{ holiday: Holiday }>("/hr/holidays", { method: "POST", body: JSON.stringify(data) });
 export const deleteHoliday = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/holidays/${id}`, { method: "DELETE" });
@@ -233,6 +230,24 @@ export const assignSchedule = (id: string, employeeIds: string[]) =>
   apiRequest<{ schedule: WorkSchedule }>(`/hr/schedules/${id}/assignments`, { method: "POST", body: JSON.stringify({ employeeIds }) });
 export const deleteSchedule = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/schedules/${id}`, { method: "DELETE" });
+
+export type AttendanceImportKind = "shifts" | "holidays" | "schedules";
+export interface AttendanceImportSummary {
+  created: number;
+  skipped: number;
+  errors: Array<{ row: number; message: string }>;
+}
+export async function downloadAttendanceTemplate(kind: AttendanceImportKind) {
+  const response = await fetchWithAuth(`/hr/attendance/import-template/${kind}`);
+  return downloadWorkbook(response, `hr-attendance-${kind}-template.xlsx`);
+}
+export const importAttendance = async (kind: AttendanceImportKind, file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<AttendanceImportSummary>(
+    `/hr/attendance/import/${kind}`, { method: "POST", body: form },
+  );
+};
 export const getAttendanceSettings = () =>
   apiRequest<{ settings: AttendanceWindowSettings }>("/hr/attendance/settings");
 export const saveAttendanceSettings = (settings: AttendanceWindowSettings) =>
@@ -265,9 +280,8 @@ export const checkOut = (recordId: string, photo: Blob) => {
 };
 
 // Cai dat luong
-export const getPayrollSetting = () => apiRequest<{
-  setting: PayrollSetting; holidays: Holiday[]; employees: Array<{ id: string; code: string; fullName: string; email: string | null }>;
-}>("/hr/payroll-settings");
+export const getPayrollSetting = () =>
+  apiRequest<{ setting: PayrollSetting }>("/hr/payroll-settings");
 export const savePayrollSetting = (data: PayrollSetting) =>
   apiRequest<{ setting: PayrollSetting }>("/hr/payroll-settings", { method: "PUT", body: JSON.stringify(data) });
 export const listSalaryTemplates = () => apiRequest<{ templates: SalaryTemplate[] }>("/hr/salary-templates");
@@ -309,6 +323,34 @@ export const updateDeduction = (id: string, data: Record<string, unknown>) =>
   apiRequest<{ deduction: Deduction }>(`/hr/deductions/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteDeduction = (id: string) =>
   apiRequest<{ ok: boolean }>(`/hr/deductions/${id}`, { method: "DELETE" });
+
+export type PolicyImportResult = {
+  created: number;
+  updated: number;
+  errors: Array<{ row: number; message: string }>;
+};
+
+export const importAllowances = async (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<PolicyImportResult>("/hr/allowances/import", { method: "POST", body: form });
+};
+
+export async function downloadAllowanceTemplate() {
+  const response = await fetchWithAuth("/hr/allowances/template");
+  return downloadWorkbook(response, "hr-allowance-template.xlsx");
+}
+
+export const importDeductions = async (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<PolicyImportResult>("/hr/deductions/import", { method: "POST", body: form });
+};
+
+export async function downloadDeductionTemplate() {
+  const response = await fetchWithAuth("/hr/deductions/template");
+  return downloadWorkbook(response, "hr-deduction-template.xlsx");
+}
 
 // Tong hop luong
 export const payrollSummary = (from = "", to = "") =>

@@ -182,7 +182,10 @@ export function MyAttendancePage() {
                           <Camera size={14} /> Kết thúc ca
                         </Button>
                       )}
-                      {!occurrence.canCheckIn && !occurrence.canCheckOut && <span className="hr-cell-sub">—</span>}
+                      {occurrence.overlapBlocked && (
+                        <span className="hr-cell-sub">Trùng khung giờ với ca khác — chỉ một ca trong nhóm trùng giờ được chấm công.</span>
+                      )}
+                      {!occurrence.canCheckIn && !occurrence.canCheckOut && !occurrence.overlapBlocked && <span className="hr-cell-sub">—</span>}
                     </td>
                   </tr>
                 ))}

@@ -32,7 +32,7 @@ it("names the closed days, drops past events, labels Christmas and says when an 
   render(<ForecastExplain today="2026-12-04" showRange={false} closedRanges={[{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }]} forecast={forecast({
     drivers: [{ key: "closure", effect: -0.16 }],
     events: [{ id: "singles_day", date: "2026-11-11", daysFromOrigin: -20 }, { id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }],
-    backtest: { count: 4, model: { wape: 0.09, bias: 0.092 } },
+    backtest: { count: 4, model: { wape: 0.09, bias: 0.092 }, mean28: null },
   })} />);
   expect(screen.getByText("Cửa hàng nghỉ 15–18/12 (Nghỉ kiểm kê kho): những ngày đó dự kiến không bán, làm lượng bán 4 tuần tới giảm khoảng 16%.")).toBeTruthy();
   const note = screen.getByText(/Sự kiện trong 4 tuần tới/);

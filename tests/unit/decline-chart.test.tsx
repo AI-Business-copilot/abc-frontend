@@ -20,7 +20,7 @@ const history = (overrides: Partial<SalesHistory> = {}): SalesHistory => ({
 const calm = () => history({ stockAvailable: 8, days: history().days.map((day) => ({ ...day, outOfStock: false })) });
 const promotion = (overrides: Partial<PromotionNote> = {}): PromotionNote => ({
   id: "p", name: "Sale cuối tuần", discountType: "PERCENTAGE", discountValue: 15, scope: "STORE", categoryNames: [], productCount: 0,
-  startsOn: "2026-11-07", endsOn: "2026-11-10", state: "ENDED", usageLimitReached: false, ...overrides,
+  startsOn: "2026-11-07", endsOn: "2026-11-10", state: "ENDED", usageLimitReached: false, lotItemId: null, ...overrides,
 });
 const finding = (metrics: Record<string, unknown> = {}): Insight => ({
   id: "d", type: "DECLINING_SALES", severity: "HIGH", current: true, reasonCode: "SALES_DROP", suggestedAction: "INVESTIGATE",

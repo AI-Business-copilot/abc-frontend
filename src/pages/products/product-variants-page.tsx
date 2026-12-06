@@ -37,6 +37,15 @@ function readSelections(templateId: string): Selection[] {
 // Tránh gọi sinh biến thể hai lần khi React StrictMode chạy lại effect.
 const pendingLoads = new Map<string, Promise<TemplateDetail>>();
 
+function buildUnitSelection(detail: TemplateDetail): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  for (const unit of detail.units || []) {
+    if (unit.isBase) continue;
+    map[unit.id] = (unit.variantUnits || []).map((row) => row.variantId);
+  }
+  return map;
+}
+
 function loadTemplateWithVariants(templateId: string, selections: Selection[]): Promise<TemplateDetail> {
   const key = `${templateId}|${selections.map((selection) => `${selection.attributeId}:${selection.valueIds.join(",")}`).join(";")}`;
   const existing = pendingLoads.get(key);
@@ -81,6 +90,8 @@ export function ProductVariantsPage() {
   const [skuPrefix, setSkuPrefix] = useState("");
   const [showPrefixHelper, setShowPrefixHelper] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [unitSelection, setUnitSelection] = useState<Record<string, string[]>>({});
+  const [unitBusy, setUnitBusy] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -120,6 +131,7 @@ export function ProductVariantsPage() {
         const detail = await loadTemplateWithVariants(templateId, selections);
         if (cancelled) return;
         setTemplate(detail);
+        setUnitSelection(buildUnitSelection(detail));
         const mapped = mapRows(detail, selections);
         setRows(mapped);
 
@@ -181,6 +193,54 @@ export function ProductVariantsPage() {
   const dimensionCount =
     readSelections(templateId).length || template?.productVariants[0]?.variantAttributeValues.length || 0;
   const totalMargin = totals.price > 0 ? ((totals.price - totals.cost) / totals.price) * 100 : 0;
+  const nonBaseUnits = (template?.units || []).filter((unit) => !unit.isBase);
+  const baseUnitName = (template?.unitOfMeasure || "Cái").split(" (")[0];
+
+  const printableVariants = useMemo(() => {
+    if (!template) return [];
+    return rows.flatMap((row) => {
+      const variant = template.productVariants.find((item) => item.id === row.id);
+      const baseRow = {
+        id: row.id,
+        sku: row.sku,
+        barcode: row.barcode || row.sku,
+        templateName: template.name,
+        attributeText: row.attributeText,
+        price: row.price,
+      };
+      // Tem cho các đơn vị lớn (thùng/hộp) đã bật cho riêng biến thể này.
+      const unitRows = (variant?.units || [])
+        .filter((unitRow) => unitRow.isActive && unitRow.barcode)
+        .map((unitRow) => {
+          const factor = unitRow.unit?.factor || 1;
+          return {
+            id: `${row.id}:${unitRow.unit?.id || unitRow.id}`,
+            sku: `${row.sku} / ${unitRow.unit?.name || "Đơn vị"}`,
+            barcode: unitRow.barcode as string,
+            templateName: template.name,
+            attributeText: `${row.attributeText} • ${unitRow.unit?.name || "Đơn vị"} (x${factor})`,
+            price: unitRow.salePrice != null ? Number(unitRow.salePrice) : row.price * factor,
+          };
+        });
+      return [baseRow, ...unitRows];
+    });
+  }, [rows, template]);
+
+  const saveUnitSelection = async (unitId: string) => {
+    setUnitBusy(unitId);
+    setError("");
+    try {
+      await productWizardApi.setUnitVariants(templateId, unitId, unitSelection[unitId] || []);
+      const detail = await productWizardApi.getTemplate(templateId);
+      setTemplate(detail);
+      setUnitSelection(buildUnitSelection(detail));
+      setNotice("Đã cập nhật danh sách biến thể áp dụng cho đơn vị quy đổi.");
+    } catch (err: any) {
+      setError(err?.message || "Lỗi lưu đơn vị quy đổi.");
+    } finally {
+      setUnitBusy("");
+    }
+  };
 
   const updateRow = (id: string, patch: Partial<PriceRow>) => {
     setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -202,6 +262,7 @@ export function ProductVariantsPage() {
       );
       const detail = await productWizardApi.getTemplate(templateId);
       setTemplate(detail);
+      setUnitSelection(buildUnitSelection(detail));
       const mapped = mapRows(detail, selections);
       setRows(mapped);
       setSelectedIds(mapped.map((row) => row.id));
@@ -624,6 +685,117 @@ export function ProductVariantsPage() {
             </table>
           </div>
         </section>
+
+        {/* Cấu hình đơn vị quy đổi áp dụng riêng cho từng biến thể */}
+        <section className="mt-4 rounded-xl bg-white p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[16px] font-bold">
+                <span className="mr-2 text-[#067647]">●</span>Đơn vị quy đổi &amp; Mã vạch theo biến thể
+              </h2>
+              <p className="mt-1 text-[11px] text-[#667085]">
+                Đơn vị cơ bản: <b>{baseUnitName}</b>. Bật đơn vị lớn cho từng biến thể — mỗi biến thể có thể áp dụng riêng (ví dụ
+                “1 thùng của riêng biến thể đó”) với giá bán và barcode riêng.
+              </p>
+            </div>
+            <span className="rounded-lg bg-[#f2f4f7] px-3 py-2 text-[11px] text-[#667085]">
+              <Icon name="scale" className="mr-1 align-middle text-[15px]" />
+              {nonBaseUnits.length} đơn vị quy đổi
+            </span>
+          </div>
+
+          {nonBaseUnits.length === 0 ? (
+            <p className="mt-3 rounded-lg bg-[#f8f9fc] px-4 py-6 text-center text-[12.5px] text-[#667085]">
+              Chưa cấu hình đơn vị quy đổi nào. Quay lại Bước 1 để thêm đơn vị lớn (thùng/hộp/lốc…) nếu sản phẩm bán theo đơn vị đóng gói.
+            </p>
+          ) : (
+            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              {nonBaseUnits.map((unit) => {
+                const selected = unitSelection[unit.id] || [];
+                const unitRows = unit.variantUnits || [];
+                return (
+                  <div key={unit.id} className="rounded-xl border border-[#eaecf0] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <b className="text-[13px]">{unit.name}</b>
+                        <span className="ml-2 rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[11px] text-[#0a3528]">
+                          1 {unit.name} = {unit.factor} {baseUnitName}
+                        </span>
+                        {unit.salePrice != null && Number(unit.salePrice) > 0 && (
+                          <span className="ml-2 text-[11px] text-[#667085]">Giá gợi ý: {vnd(Number(unit.salePrice))}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={unitBusy === unit.id}
+                        onClick={() => void saveUnitSelection(unit.id)}
+                        className="rounded-lg bg-[#0f4c3a] px-3 py-1.5 text-[11.5px] font-bold text-white hover:bg-[#0a3528] disabled:opacity-60"
+                      >
+                        {unitBusy === unit.id ? "Đang lưu..." : "Lưu áp dụng"}
+                      </button>
+                    </div>
+                    <div className="mt-2 max-h-64 space-y-1 overflow-y-auto pr-1">
+                      {(template?.productVariants || []).map((variant) => {
+                        const checked = selected.includes(variant.id);
+                        const savedUnit = unitRows.find((row) => row.variantId === variant.id);
+                        const label =
+                          (variant.variantAttributeValues || []).map((value) => value.attributeValue.value).join(" • ") ||
+                          variant.sku;
+                        return (
+                          <label
+                            key={variant.id}
+                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] hover:bg-[#f8f9fc]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(event) => {
+                                const isChecked = event.target.checked;
+                                setUnitSelection((current) => {
+                                  const list = current[unit.id] || [];
+                                  return {
+                                    ...current,
+                                    [unit.id]: isChecked
+                                      ? [...list.filter((id) => id !== variant.id), variant.id]
+                                      : list.filter((id) => id !== variant.id),
+                                  };
+                                });
+                              }}
+                            />
+                            <span className="flex-1">
+                              <b>{label}</b>
+                              <span className="ml-2 font-mono text-[10.5px] text-[#98a2b3]">{variant.sku}</span>
+                            </span>
+                            {savedUnit ? (
+                              <div className="flex flex-col items-end gap-0.5">
+                                {savedUnit.barcode && (
+                                  <span className="rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[10.5px] text-[#0a3528]">
+                                    {savedUnit.barcode}
+                                  </span>
+                                )}
+                                <span className="text-[10.5px] text-[#667085]">
+                                  {savedUnit.salePrice != null && Number(savedUnit.salePrice) > 0
+                                    ? `Giá: ${vnd(Number(savedUnit.salePrice))}`
+                                    : "Chưa đặt giá"}
+                                  {" • "}
+                                  <b className={savedUnit.onHand ? "text-[#067647]" : "text-[#98a2b3]"}>
+                                    Còn {savedUnit.onHand ?? 0} {unit.name}
+                                  </b>
+                                </span>
+                              </div>
+                            ) : checked ? (
+                              <span className="text-[10.5px] text-[#98a2b3]">Barcode tự sinh khi lưu</span>
+                            ) : null}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </main>
 
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eaecf0] bg-white px-5 py-3">
@@ -651,14 +823,7 @@ export function ProductVariantsPage() {
       {showPrintModal && (
         <BarcodePrintModal
           shopName={businessName}
-          variants={rows.map((r) => ({
-            id: r.id,
-            sku: r.sku,
-            barcode: r.barcode,
-            templateName: template?.name || "Sản phẩm",
-            attributeText: r.attributeText,
-            price: r.price,
-          }))}
+          variants={printableVariants}
           onClose={() => setShowPrintModal(false)}
         />
       )}

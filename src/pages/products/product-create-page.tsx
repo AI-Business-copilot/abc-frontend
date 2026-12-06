@@ -16,11 +16,19 @@ const steps = [
 
 const units = ["Chai (Bottle)", "Cái (Piece)", "Hộp (Box)", "Đôi (Pair)", "Gói (Pack)", "Tuýp (Tube)", "Lọ (Jar)", "ml"];
 
+type UnitDraft = {
+  key: string;
+  name: string;
+  factor: number;
+  salePrice: number;
+};
+
 type FormDraft = {
   code?: string;
   name: string;
   categoryId: string;
   unit: string;
+  extraUnits?: UnitDraft[];
   manageExpiry: boolean;
   description: string;
   images: string[];
@@ -29,6 +37,20 @@ type FormDraft = {
 };
 
 const getDraftKey = (tId: string) => (tId ? `abc:wizard:draft:${tId}` : "abc:wizard:draft:new");
+
+const newUnitKey = () => `u_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+const unitDraftsFromRecord = (record: {
+  units?: { id: string; name: string; factor: number; isBase: boolean; salePrice: string | number | null }[];
+}): UnitDraft[] =>
+  (record.units || [])
+    .filter((item) => !item.isBase)
+    .map((item) => ({
+      key: item.id,
+      name: item.name,
+      factor: item.factor,
+      salePrice: Number(item.salePrice || 0),
+    }));
 
 export function ProductCreatePage() {
   const navigate = useNavigate();
@@ -54,6 +76,7 @@ export function ProductCreatePage() {
   const [name, setName] = useState(initialDraft.name || "");
   const [categoryId, setCategoryId] = useState(initialDraft.categoryId || "");
   const [unit, setUnit] = useState(initialDraft.unit || "Chai (Bottle)");
+  const [extraUnits, setExtraUnits] = useState<UnitDraft[]>(initialDraft.extraUnits || []);
   const [manageExpiry, setManageExpiry] = useState(initialDraft.manageExpiry ?? true);
   const [description, setDescription] = useState(initialDraft.description || "");
   const [images, setImages] = useState<string[]>(initialDraft.images || []);
@@ -75,6 +98,7 @@ export function ProductCreatePage() {
       name,
       categoryId,
       unit,
+      extraUnits,
       manageExpiry,
       description,
       images,
@@ -84,7 +108,7 @@ export function ProductCreatePage() {
     try {
       sessionStorage.setItem(draftKey, JSON.stringify(draft));
     } catch {}
-  }, [draftKey, customCode, name, categoryId, unit, manageExpiry, description, images, activeAfterCreate, industry]);
+  }, [draftKey, customCode, name, categoryId, unit, extraUnits, manageExpiry, description, images, activeAfterCreate, industry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +140,7 @@ export function ProductCreatePage() {
             setName(parsed.name ?? result.name);
             setCategoryId(parsed.categoryId ?? (result.categoryId || ""));
             setUnit(parsed.unit ?? (result.unitOfMeasure || "Cái"));
+            setExtraUnits(Array.isArray(parsed.extraUnits) ? parsed.extraUnits : unitDraftsFromRecord(result));
             setManageExpiry(parsed.manageExpiry ?? Boolean(result.hasLotTracking));
             setDescription(parsed.description ?? (result.description || ""));
             setImages(parsed.images && parsed.images.length > 0 ? parsed.images : getAllImages(result.imageUrl));
@@ -129,6 +154,7 @@ export function ProductCreatePage() {
         setName(result.name);
         setCategoryId(result.categoryId || "");
         setUnit(result.unitOfMeasure || "Cái");
+        setExtraUnits(unitDraftsFromRecord(result));
         setManageExpiry(Boolean(result.hasLotTracking));
         setDescription(result.description || "");
         const parsedImages = getAllImages(result.imageUrl);
@@ -187,12 +213,44 @@ export function ProductCreatePage() {
     hasLotTracking: manageExpiry,
     description: description.trim() || null,
     imageUrl: serializeImages(images),
+    units: extraUnits
+      .filter((row) => row.name.trim())
+      .map((row) => ({
+        name: row.name.trim(),
+        factor: Math.max(2, Math.trunc(Number(row.factor) || 2)),
+        salePrice: Number(row.salePrice) > 0 ? Number(row.salePrice) : null,
+      })),
   });
 
   const validate = () => {
     if (!name.trim()) return "Vui lòng nhập tên mẫu sản phẩm.";
     if (!categoryId) return "Vui lòng chọn danh mục sản phẩm.";
+    const baseUnit = (unit || "").split(" (")[0].trim().toLowerCase();
+    const seen = new Set<string>();
+    for (const row of extraUnits) {
+      const unitName = row.name.trim();
+      if (!unitName) continue;
+      const key = unitName.toLowerCase();
+      if (key === baseUnit) return `Đơn vị "${unitName}" trùng với đơn vị cơ sở.`;
+      if (seen.has(key)) return `Đơn vị "${unitName}" bị lặp.`;
+      seen.add(key);
+      if (!Number.isFinite(Number(row.factor)) || Number(row.factor) < 2) {
+        return `Đơn vị "${unitName}" phải quy đổi từ 2 đơn vị cơ sở trở lên.`;
+      }
+    }
     return "";
+  };
+
+  const addUnitRow = () => {
+    setExtraUnits((prev) => [...prev, { key: newUnitKey(), name: "", factor: 10, salePrice: 0 }]);
+  };
+
+  const updateUnitRow = (key: string, patch: Partial<UnitDraft>) => {
+    setExtraUnits((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  };
+
+  const removeUnitRow = (key: string) => {
+    setExtraUnits((prev) => prev.filter((row) => row.key !== key));
   };
 
   const resetAllProgress = () => {
@@ -266,6 +324,7 @@ export function ProductCreatePage() {
         name: name.trim(),
         categoryId,
         unit,
+        extraUnits,
         manageExpiry,
         description,
         images,
@@ -656,6 +715,83 @@ export function ProductCreatePage() {
                 </select>
                 <span className="mt-1 block text-[10.5px] font-normal text-[#98a2b3]">Đơn vị chuẩn nhỏ nhất dùng tính định lượng tồn kho.</span>
               </label>
+            </div>
+
+            {/* Đơn vị quy đổi: thùng/hộp/lốc… quy về đơn vị cơ sở */}
+            <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-[13px] font-bold text-gray-800">
+                    <Icon name="scale" className="text-[17px] text-[#0f4c3a]" />
+                    Đơn vị quy đổi (thùng, hộp, lốc…)
+                  </h3>
+                  <p className="mt-1 text-[11px] leading-[1.4] text-[#667085]">
+                    Mỗi dòng là một đơn vị lớn hơn đơn vị cơ sở. Tồn kho vẫn tính theo đơn vị cơ sở; giá bán và mã vạch
+                    riêng của từng đơn vị được gán cho biến thể ở Bước 3.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addUnitRow}
+                  className="shrink-0 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[12px] font-semibold text-[#0f4c3a] shadow-sm hover:bg-emerald-50"
+                >
+                  <Icon name="add" className="mr-1 align-middle text-[16px]" />
+                  Thêm đơn vị
+                </button>
+              </div>
+
+              {extraUnits.length === 0 ? (
+                <p className="mt-3 rounded-lg bg-white/70 px-3 py-2 text-[11.5px] text-[#98a2b3]">
+                  Chưa có đơn vị lớn — sản phẩm chỉ bán theo {(unit || "Cái").split(" (")[0]}.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {extraUnits.map((row) => (
+                    <div
+                      key={row.key}
+                      className="grid grid-cols-[1.4fr_1.1fr_1fr_auto] items-center gap-2 rounded-lg bg-white p-2 shadow-sm"
+                    >
+                      <input
+                        value={row.name}
+                        placeholder="Tên đơn vị, vd: Thùng"
+                        onChange={(event) => updateUnitRow(row.key, { name: event.target.value })}
+                        className="h-9 rounded-lg border border-[#d0d5dd] px-2.5 text-[12.5px] outline-none focus:border-[#0f4c3a]"
+                      />
+                      <label className="flex items-center gap-1.5 text-[11.5px] text-[#475467]">
+                        <span className="whitespace-nowrap">1 =</span>
+                        <input
+                          type="number"
+                          min={2}
+                          value={row.factor}
+                          onChange={(event) =>
+                            updateUnitRow(row.key, { factor: Math.max(2, Math.trunc(Number(event.target.value) || 2)) })
+                          }
+                          className="h-9 w-16 rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[#0f4c3a]"
+                        />
+                        <span className="truncate">{((unit || "Cái").split(" (")[0] || "Cái")}</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11.5px] text-[#475467]">
+                        <span className="whitespace-nowrap">Giá bán</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={row.salePrice}
+                          onChange={(event) => updateUnitRow(row.key, { salePrice: Math.max(0, Number(event.target.value) || 0) })}
+                          className="h-9 w-full rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[#0f4c3a]"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => removeUnitRow(row.key)}
+                        title="Xóa đơn vị này"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-[#d92d20] hover:bg-[#fef3f2]"
+                      >
+                        <Icon name="delete" className="text-[18px]" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="mt-5 rounded-xl bg-[#ecfdf5] p-4">
