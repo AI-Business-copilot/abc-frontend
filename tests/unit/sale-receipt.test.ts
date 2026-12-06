@@ -12,6 +12,39 @@ function sale(): SaleDetail {
 }
 
 describe("thermal sales receipt", () => {
+  it.each(["58", "80"] as const)("prints saved cash tender and change when reprinting a %s mm bill", width => {
+    const saved = sale();
+    saved.orderPayments[0].cashReceived = "200000.00";
+    saved.orderPayments[0].changeAmount = "110000.00";
+    const reloaded = JSON.parse(JSON.stringify(saved)) as SaleDetail;
+    const doc = document.implementation.createHTMLDocument();
+    renderSaleReceipt(doc, reloaded, width);
+    const rows = [...doc.querySelectorAll(".payments .line")].map(row => row.textContent);
+    expect(rows).toEqual(expect.arrayContaining([expect.stringContaining("Tiền mặt90.000"), expect.stringContaining("Tiền khách đưa200.000"), expect.stringContaining("Tiền thối lại110.000")]));
+    expect(doc.querySelector(".grand")?.textContent).toContain("90.000");
+  });
+
+  it("prints zero change for exact cash tender", () => {
+    const order = sale();
+    order.orderPayments[0].cashReceived = "90000.00";
+    order.orderPayments[0].changeAmount = "0.00";
+    const doc = document.implementation.createHTMLDocument();
+    renderSaleReceipt(doc, order, "80");
+    expect(doc.querySelector(".payments")?.textContent).toContain("Tiền thối lại0");
+  });
+
+  it("does not invent cash tender/change for historical receipts or bank payments", () => {
+    for (const paymentMethod of ["CASH", "BANK_TRANSFER", "PROMOTION"] as const) {
+      const order = sale();
+      order.orderPayments[0].paymentMethod = paymentMethod;
+      order.orderPayments[0].cashReceived = null;
+      order.orderPayments[0].changeAmount = null;
+      const doc = document.implementation.createHTMLDocument();
+      renderSaleReceipt(doc, order, "80");
+      expect(doc.querySelector(".payments")?.textContent).not.toMatch(/Tiền khách đưa|Tiền thối lại/);
+    }
+  });
+
   it("keeps gross items, discount, final total and payment together on the bill", () => {
     const doc = document.implementation.createHTMLDocument();
     renderSaleReceipt(doc, sale(), "80");

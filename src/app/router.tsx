@@ -19,7 +19,6 @@ import { SignupPage } from "@/pages/auth/signup-page";
 import { DashboardPage } from "@/pages/dashboard/dashboard-page";
 import { CreateBusinessPage } from "@/pages/onboarding/create-business-page";
 import { HomePage } from "@/pages/public/home-page";
-import ProductsPage from "@/pages/products/products-page";
 import CategoriesPage from "@/pages/products/categories-page";
 import { OperationsPage } from "@/pages/products/operations-page";
 import { ProductCreatePage } from "@/pages/products/product-create-page";
@@ -34,15 +33,17 @@ import { StockLogPage } from "@/pages/inventory/stock-log-page";
 import { OrdersOperationsPage } from "@/pages/purchases/orders-operations-page";
 import { AuditListPage } from "@/pages/inventory/audit/audit-list-page";
 import { AuditCreatePage } from "@/pages/inventory/audit/audit-create-page";
-import { AuditDetailPage } from "@/pages/inventory/audit/audit-detail-page";
-import { AuditCountPage } from "@/pages/inventory/audit/audit-count-page";
 import { AuditItemDetailPage } from "@/pages/inventory/audit/audit-item-detail-page";
-import { LotsPage } from "@/pages/inventory/scrap/lots-page";
 import { ShelvesPage } from "@/pages/inventory/shelves-page";
 import { ScrapListPage } from "@/pages/inventory/scrap/scrap-list-page";
-import { ScrapDetailPage } from "@/pages/inventory/scrap/scrap-detail-page";
 import { CashShiftsPage } from "@/pages/cash-shifts/cash-shifts-page";
 
+// Camera scanners and the PDF renderer belong to their own screens, not POS startup.
+const ProductsPage = lazy(() => import("@/pages/products/products-page"));
+const AuditDetailPage = lazy(() => import("@/pages/inventory/audit/audit-detail-page").then((module) => ({ default: module.AuditDetailPage })));
+const AuditCountPage = lazy(() => import("@/pages/inventory/audit/audit-count-page").then((module) => ({ default: module.AuditCountPage })));
+const LotsPage = lazy(() => import("@/pages/inventory/scrap/lots-page").then((module) => ({ default: module.LotsPage })));
+const ScrapDetailPage = lazy(() => import("@/pages/inventory/scrap/scrap-detail-page").then((module) => ({ default: module.ScrapDetailPage })));
 const PurchasesPage = lazy(() => import("@/pages/purchases/purchases-page").then((module) => ({ default: module.PurchasesPage })));
 const SalesPage = lazy(() => import("@/pages/sales/sales-page").then((module) => ({ default: module.SalesPage })));
 const PromotionsPage = lazy(() => import("@/pages/promotions/promotions-page").then((module) => ({ default: module.PromotionsPage })));
@@ -70,14 +71,6 @@ const SalaryTemplatesPage = lazy(() => import("@/pages/hr/salary-templates-page"
 const SalariesPage = lazy(() => import("@/pages/hr/salaries-page").then((module) => ({ default: module.SalariesPage })));
 const PoliciesPage = lazy(() => import("@/pages/hr/policies-page").then((module) => ({ default: module.PoliciesPage })));
 const PayrollPage = lazy(() => import("@/pages/hr/payroll-page").then((module) => ({ default: module.PayrollPage })));
-
-function RequireSession({ children }: { children: ReactNode }) {
-  const { session, loading } = useAuth();
-  const location = useLocation();
-  if (loading) return <LoadingScreen />;
-  if (!session) return <Navigate replace state={{ from: location.pathname }} to="/login" />;
-  return <>{children}</>;
-}
 
 function LegacyPurchaseRedirect() {
   const location = useLocation();
@@ -145,7 +138,7 @@ function RequireBusiness({ children }: { children: ReactNode }) {
   if (profile.business.status !== "ACTIVE" || profile.business.membershipStatus !== "ACTIVE") {
     return <BusinessUnavailable />;
   }
-  return <>{children}</>;
+  return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
 }
 
 function BusinessUnavailable() {
@@ -175,7 +168,7 @@ export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password", element: <RequireSession><ResetPasswordPage /></RequireSession> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
   { path: "/auth/callback", element: <CallbackPage /> },
   {
     element: <RequireProfile />,

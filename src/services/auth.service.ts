@@ -1,4 +1,4 @@
-import { requireSupabaseConfig, supabase } from "@/lib/supabase";
+import { getPasswordRecoveryAuth, requireSupabaseConfig, supabase } from "@/lib/supabase";
 import { apiRequest } from "@/services/api.service";
 import type { AuthProfile } from "@/types/auth.types";
 
@@ -66,11 +66,11 @@ export async function signUpWithEmail(
 
 export async function sendPasswordReset(email: string) {
   requireSupabaseConfig();
-  const redirectTo = new URL(callbackUrl);
-  redirectTo.searchParams.set("mode", "recovery");
-  const { error } = await supabase.auth.resetPasswordForEmail(
+  const { error } = await getPasswordRecoveryAuth().resetPasswordForEmail(
     email.trim().toLowerCase(),
-    { redirectTo: redirectTo.toString() },
+    // Use the same exact URL as OAuth/email confirmation in the allowlist.
+    // Supabase supplies type=recovery in the returned fragment.
+    { redirectTo: callbackUrl },
   );
   if (error) throw error;
 }

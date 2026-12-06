@@ -332,6 +332,7 @@ export function LotsPage() {
                                   {sku.lots.map((lot) => {
                                     const scrapOrder = lot.scrapOrder;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
+                                    const marked = lot.id === highlightId;
                                     // The Owner may have handed this lot to one employee. A lot with a
                                     // task belongs to that employee, so the others cannot file the
                                     // order for it.
@@ -538,6 +539,7 @@ export function LotsPage() {
         <LotLabelPrintModal
           lots={printLots}
           onClose={() => setPrintLots(null)}
+          shopName={profile?.business?.name}
         />
       )}
     </div>

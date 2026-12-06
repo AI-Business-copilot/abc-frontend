@@ -67,6 +67,9 @@ export function renderSaleReceipt(doc: Document, order: SaleDetail, width: Recei
   for (const payment of order.orderPayments) {
     const label = payment.paymentMethod === "CASH" ? "Tiền mặt" : payment.paymentMethod === "PROMOTION" ? "Khuyến mãi thanh toán" : "Chuyển khoản";
     payments.append(row(label, money(payment.amount)), element("p", `Thanh toán: ${dateTime(payment.createdAt)}`));
+    if (payment.paymentMethod === "CASH" && payment.cashReceived != null && payment.changeAmount != null) {
+      payments.append(row("Tiền khách đưa", money(payment.cashReceived)), row("Tiền thối lại", money(payment.changeAmount)));
+    }
   }
   receipt.append(items, totals, payments, element("footer", "Cảm ơn quý khách!"));
   doc.body.append(toolbar, receipt);

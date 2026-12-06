@@ -7,6 +7,10 @@ import { shelfApi } from '../../../../api/shelves';
 import { categoriesApi } from '../../../../api/categories';
 import type { Shelf } from '../../../../types/shelf';
 import type { AuditScopeType, CreateAuditRequest } from '../../../../types/audit';
+import {
+  ManualScopePicker,
+  type ManualSelection,
+} from './manual-scope-picker';
 
 /** The limit the server enforces on the audit note. */
 const MAX_NOTE_LENGTH = 1000;
@@ -45,6 +49,11 @@ const SCOPE_OPTIONS: { value: AuditScopeType; label: string; hint: string }[] = 
     label: 'Theo kệ',
     hint: 'Tự sinh dòng cho mọi lô hàng đang nằm trong ô kệ đã chọn, bỏ qua lô đã hủy hàng và lô đang cách ly.',
   },
+  {
+    value: 'MANUAL',
+    label: 'Tự chọn dòng kiểm kê',
+    hint: 'Bạn tự chọn mặt hàng, SKU và lô cần kiểm kê. Chọn mặt hàng mà không chọn SKU thì lấy hết SKU và lô của mặt hàng đó.',
+  },
 ];
 
 interface AuditFormProps {
@@ -74,6 +83,14 @@ export function AuditForm({
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string; parentId: string | null }[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
+  // The rows the owner picked by hand, for the manual scope.
+  const [manualSelection, setManualSelection] = useState<ManualSelection>({
+    productIds: [],
+    variantIds: [],
+    lotItemIds: [],
+  });
+  // True while the SKUs and the lots of the picked products are still being read.
+  const [manualBusy, setManualBusy] = useState(false);
 
   // The two pickers are only needed for their scope, so they load when that scope is chosen.
   useEffect(() => {
@@ -122,6 +139,15 @@ export function AuditForm({
       setLocalError('Hãy chọn ô kệ cần kiểm kê.');
       return;
     }
+    if (
+      scopeType === 'MANUAL' &&
+      manualSelection.productIds.length === 0 &&
+      manualSelection.variantIds.length === 0 &&
+      manualSelection.lotItemIds.length === 0
+    ) {
+      setLocalError('Hãy chọn ít nhất một mặt hàng cần kiểm kê.');
+      return;
+    }
 
     try {
       await onSubmit({
@@ -129,6 +155,13 @@ export function AuditForm({
         scopeType,
         ...(scopeType === 'CATEGORY' ? { categoryId } : {}),
         ...(scopeType === 'SHELF' ? { shelfCellId } : {}),
+        ...(scopeType === 'MANUAL'
+          ? {
+              productIds: manualSelection.productIds,
+              variantIds: manualSelection.variantIds,
+              lotItemIds: manualSelection.lotItemIds,
+            }
+          : {}),
       });
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'Không tạo được đợt kiểm kê');
@@ -215,6 +248,14 @@ export function AuditForm({
           </div>
         )}
 
+        {scopeType === 'MANUAL' && (
+          <ManualScopePicker
+            onChange={setManualSelection}
+            onBusyChange={setManualBusy}
+            disabled={loading}
+          />
+        )}
+
         <div>
           <Label htmlFor="note" className="font-semibold">
             Ghi chú (không bắt buộc)
@@ -236,7 +277,7 @@ export function AuditForm({
 
         <Button
           type="submit"
-          disabled={loading}
+          disabled={loading || manualBusy}
           className="w-full flex items-center justify-center gap-2"
         >
           {loading && <Spinner className="h-4 w-4" />}
