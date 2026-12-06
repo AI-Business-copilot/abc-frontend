@@ -119,6 +119,9 @@ function TodayWorkspace() {
     refresh();
   });
 
+  // A lot was quarantined from an alert: say so, and read the alerts again so they show the new counts.
+  const lotChanged = (message: string) => { setNotice(message); refresh(); };
+
   const openSettings = () => action.run(async () => setSettings(await aiInsightsApi.settings()));
   const settingsSaved = ({ message }: SettingsSaved) => {
     setSettings(null);
@@ -136,7 +139,7 @@ function TodayWorkspace() {
   const priorityItems = showPriority ? visibleItems.slice(0, PRIORITY_COUNT) : [];
   const restItems = showPriority ? openItems.filter((item) => !priorityItems.includes(item)) : openItems;
   const capital = summary.data?.capital;
-  const card = (item: Insight) => <FindingCard busy={action.busy} canManage={canManage} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onOpen={setDetail} onUnhide={(entry) => void unhide(entry)} />;
+  const card = (item: Insight) => <FindingCard busy={action.busy} canManage={canManage} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onLotChanged={lotChanged} onOpen={setDetail} onUnhide={(entry) => void unhide(entry)} />;
 
   return (
     <main className="bd-page today-page">
@@ -236,7 +239,7 @@ function TodayWorkspace() {
         )}
       </section>
 
-      <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
+      <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onLotChanged={lotChanged} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
       <SettingsDialog onClose={() => setSettings(null)} onSaved={settingsSaved} screen={settings} />
     </main>
   );
@@ -255,14 +258,14 @@ export function TodayPage() {
   );
 }
 
-/** What staff see here: only the lots that have expired, so they can deal with them quickly. */
+/** What staff see here: only the lots that have expired or reached their near-expiry mark, so they can deal with them quickly. */
 function StaffExpiryView() {
   return (
     <main className="bd-page today-page">
       <header className="ai-header">
         <div className="ai-header-main">
-          <h1>Lô hàng hết hạn cần xử lý</h1>
-          <p>Những lô đã hết hạn còn tồn trong kho. Mở lô để kiểm tra, ngừng bán và lập phiếu hủy hàng.</p>
+          <h1>Lô hàng cận date và hết hạn cần xử lý</h1>
+          <p>Lô đến mốc cận date: tạo phiếu trả nhà cung cấp nếu đủ điều kiện, nếu không thì cách ly khỏi kệ. Lô đã hết hạn: ngừng bán và lập phiếu hủy hàng.</p>
         </div>
       </header>
       <ExpiredLotsPanel />

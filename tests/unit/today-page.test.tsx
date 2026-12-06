@@ -811,7 +811,7 @@ it("tells the owner a lot at its handling mark that the supplier does not take b
   const terms = within(card.getByRole("note", { name: "Đổi trả với nhà cung cấp" }));
   expect(terms.getByText("Đã đến mốc xử lý (14/11): cách ly lô")).toBeInTheDocument();
   expect(terms.getByText("Nhà cung cấp NCC A không nhận trả hàng cận date (theo phiếu nhập của lô), nên phần còn lại sẽ cách ly và hủy khi hết hạn.")).toBeInTheDocument();
-  expect(terms.queryByRole("link")).not.toBeInTheDocument();
+  expect(terms.getByRole("link", { name: "Xem hoặc sửa điều kiện đổi trả" })).toHaveAttribute("href", "/purchases/receipts/r-1");
   expect(card.getByText(/Đã đến mốc xử lý \(còn 30 ngày trở xuống\): ngừng bán và cách ly lô, hủy khi hết hạn\./)).toBeInTheDocument();
   expect(card.getByRole("link", { name: "Cách ly lô Sữa thử" })).toHaveAttribute("href", "/inventory/lots?focus=li-5");
   fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
@@ -972,8 +972,8 @@ it("shows staff only the expired lots, with no analysis or alerts", async () => 
   ], { awaitingApproval: 1, needsAction: 1 }));
   renderPage();
 
-  expect(await screen.findByRole("heading", { name: "Lô hàng hết hạn cần xử lý", level: 1 })).toBeInTheDocument();
-  expect(await screen.findByText(/Có 1 lô đã hết hạn và 1 lô không còn được bán còn tồn trong kho\. 1 lô đã lập phiếu hủy, đang chờ chủ cửa hàng duyệt\./)).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Lô hàng cận date và hết hạn cần xử lý", level: 1 })).toBeInTheDocument();
+  expect(await screen.findByText(/Có 1 lô đã hết hạn còn tồn, 1 lô không còn được bán\. 1 lô đã lập phiếu hủy, đang chờ chủ cửa hàng duyệt\./)).toBeInTheDocument();
   expect(screen.getByText("Quá hạn 5 ngày")).toBeInTheDocument();
   expect(screen.getByText("Ngừng bán, kiểm tra và lập phiếu hủy.", { exact: false })).toBeInTheDocument();
   const links = screen.getAllByRole("link", { name: "Xem lô hàng" });
@@ -990,7 +990,7 @@ it("says so when no lot has expired", async () => {
   mocks.permissions = new Set(["inventory.lot.read"]);
   mocks.scrap.getLotAttention.mockResolvedValue(attention([]));
   renderPage();
-  expect(await screen.findByText("Không có lô hàng nào đã hết hạn còn tồn trong kho.")).toBeInTheDocument();
+  expect(await screen.findByText("Không có lô hàng nào đã hết hạn hoặc đến mốc cận date cần xử lý.")).toBeInTheDocument();
   expect(screen.getByText("Không có lô hàng nào cần xử lý")).toBeInTheDocument();
 });
 
@@ -1004,7 +1004,7 @@ it("keeps the owner on the alert list: expired and expiring lots come from the a
 
   const card = within((await screen.findByRole("heading", { name: "Đã hết hạn nhưng còn tồn", level: 3 })).closest("article")!);
   expect(card.getByRole("link", { name: "Xem lô hàng Sữa thử" })).toHaveAttribute("href", "/inventory/lots?focus=li-9");
-  expect(screen.queryByRole("heading", { name: "Lô hàng đã hết hạn cần xử lý" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Lô hàng cần xử lý" })).not.toBeInTheDocument();
   expect(mocks.scrap.getLotAttention).not.toHaveBeenCalled();
 });
 

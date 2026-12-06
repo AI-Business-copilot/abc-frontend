@@ -9,6 +9,7 @@ import { FilterField, PaginationSize } from "@/pages/business-data/shared";
 import { posMoney } from "../pos-format";
 import { groupByCategory, productTags } from "./describe-results";
 import { centsOf, changeChip, direction } from "./format";
+import { mainReason } from "./profit-bridge";
 
 type SortKey = "revenue" | "profit" | "units" | "change";
 type View = "product" | "category";
@@ -98,7 +99,8 @@ export function ProductsTab({ data, focusVariant = null, onClearFocus, onOpen }:
       {pageRows.length ? <>
         <div className="sl-product-list">
           {pageRows.map((item) => {
-            const tags = view === "product" ? productTags(item, data.totals) : [];
+            const tags = view === "product" ? productTags(item, data.totals, data.lotImpact) : [];
+            const reason = view === "product" ? mainReason(item, data.lotImpact) : null;
             const revenue = centsOf(item.current.netRevenue);
             const width = topRevenue > 0n && revenue > 0n ? Number((revenue * 100n) / topRevenue) : 0;
             const isLinked = item.id === linkedId;
@@ -107,6 +109,7 @@ export function ProductsTab({ data, focusVariant = null, onClearFocus, onOpen }:
                 <div className="sl-product-name">
                   <strong>{item.name}</strong>
                   {view === "product" && item.category && <small>{item.category}</small>}
+                  {reason && <small className={`sl-reason ${reason.tone}`}>Lý do chính: {reason.label}</small>}
                   {(isLinked || tags.length > 0) && <div className="sl-tags">{isLinked && <span className="sl-linked-chip">Từ cảnh báo</span>}{tags.map((tag) => <span className={`sl-tag ${tag.tone}`} key={tag.id} title={tag.hint}>{tag.label}</span>)}</div>}
                 </div>
                 <div className="sl-product-units"><strong>{item.current.unitsSold.toLocaleString("vi-VN")} đã bán</strong><small>{item.current.unitsReturned.toLocaleString("vi-VN")} đã trả</small></div>

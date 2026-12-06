@@ -121,6 +121,43 @@ describe("describeFinding", () => {
     expect(describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "NO_DEMAND_BEFORE_EXPIRY", metrics: { lotQuantity: 5, daysToExpiry: 9, avgDaily30: 0 } })).bar).toBeNull();
   });
 
+  it("uses the lot's handling for the supplier's window, deadline, cap, quarantine and next step", () => {
+    const lotHandling = {
+      lotItemId: "li-3", today: "2026-12-06", daysToExpiry: 40, clearanceDays: 30, markDays: 45, markDate: "2026-11-30", markBy: "SUPPLIER",
+      stage: "AT_MARK", stock: 60, quarantined: 20, quarantine: "PARTIAL", handling: "RETURN", nextAction: "RETURN",
+      return: {
+        status: "ELIGIBLE", source: "RECEIPT", supplier: { id: "s1", name: "NCC A" }, receipt: { id: "r-1", code: "PN-1" }, refundPct: 40,
+        minDaysLeft: 20, maxDaysLeft: 45, windowStated: true, opensOn: "2026-11-30", deadline: "2026-12-26", minOrderQty: null, orderedQty: 60,
+        cap: { maxQty: 100, cycle: "MONTH", used: 70, remaining: 30, cycleStart: "2026-12-01" }, returnableQty: 30,
+      },
+    };
+    const view = describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "AT_HANDLING_MARK", lotNumber: "L3", lotItemId: "li-3", metrics: { lotQuantity: 60, daysToExpiry: 40, clearanceDays: 45, stage: "CLEARANCE", atRiskQty: 60, lotHandling } }));
+    // The card says it briefly: the terms, the cap when it limits the return, and the counts. Both ways stay open.
+    expect(view.title).toBe("Đã đến mốc xử lý: trả NCC hoặc cách ly");
+    expect(view.primary).toEqual({ label: "Lập phiếu trả nhà cung cấp", to: "/purchases/returns?lotItemId=li-3" });
+    expect(view.returnInfo?.tone).toBe("return");
+    expect(view.returnInfo?.title).toMatch(/: trả NCC hoặc cách ly$/);
+    expect(view.returnInfo?.text).toBe("NCC A nhận trả 40% · hạn chót 26/12/2026. Hạn mức trả kỳ này chỉ còn 30. Đã cách ly 20 · còn 40 trên kệ · trả được thêm 30.");
+    expect(view.returnInfo?.link).toEqual({ label: "Xem chính sách đổi trả", to: "/purchases/suppliers?focus=s1" });
+    expect(view.facts).toContainEqual({ label: "Nhà cung cấp", value: "NCC A" });
+
+    const waiting = describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "AT_HANDLING_MARK", lotItemId: "li-3", metrics: { lotQuantity: 60, stage: "CLEARANCE", lotHandling: { ...lotHandling, quarantine: "FULL", quarantined: 60, nextAction: "WAIT_RETURN", return: { ...lotHandling.return, status: "NOT_YET" } } } }));
+    expect(waiting.title).toBe("Đã cách ly, chờ trả nhà cung cấp");
+    expect(waiting.todo).toBe("Đã cách ly, chờ tới khoảng được trả NCC");
+    expect(waiting.primary.label).toBe("Xem lô hàng");
+
+    // Part of the lot went back since the analysis: the alert shows what was returned and what is left.
+    const partly = describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "AT_HANDLING_MARK", lotNumber: "L3", lotItemId: "li-3", metrics: {
+      lotQuantity: 60, daysToExpiry: 40, clearanceDays: 45, stage: "CLEARANCE", atRiskQty: 60,
+      lotHandling: { ...lotHandling, stock: 25, quarantined: 5, defective: 5, returned: { quantity: 35, slips: 2, lastAt: "2026-12-05T03:00:00.000Z" }, return: { ...lotHandling.return, returnableQty: 20 } },
+    } }));
+    expect(partly.facts).toContainEqual({ label: "Đã trả NCC", value: "35 (2 phiếu)" });
+    expect(partly.facts).toContainEqual({ label: "Còn lại trong lô", value: "25" });
+    expect(partly.facts).toContainEqual({ label: "Hàng lỗi đã cách ly", value: "5" });
+    expect(partly.summary).toContain("còn 25 sản phẩm (đã trả NCC 35)");
+    expect(partly.returnInfo?.text).toBe("NCC A nhận trả 40% · hạn chót 26/12/2026. Đã trả NCC 35 · đã cách ly 5 (5 lỗi) · còn 20 trên kệ · trả được thêm 20.");
+  });
+
   it("describes slow, overstocked, and declining products without inventing numbers", () => {
     expect(describeFinding(input({ type: "SLOW_MOVING", metrics: { neverSold: true, stockAvailable: 3 } })).title).toBe("Chưa ghi nhận lần bán");
     const slow = describeFinding(input({ type: "SLOW_MOVING", metrics: { daysWithoutSale: 45, sold30: 0, stockAvailable: 9 } }));

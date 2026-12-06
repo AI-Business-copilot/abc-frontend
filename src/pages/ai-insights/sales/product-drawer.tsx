@@ -12,6 +12,9 @@ import { posMoney } from "../pos-format";
 import { AmountTable } from "./amount-table";
 import { METRIC_LABELS, type TrendMetric } from "./chart-data";
 import { productTags } from "./describe-results";
+import { centsOf, compactMoney } from "./format";
+import { EMPTY_IMPACT, impactOf, lotNoteText, productImpact } from "./lot-impact-text";
+import { buildProfitBridge, signedMoney } from "./profit-bridge";
 
 const TrendChart = lazy(() => import("./trend-chart").then((module) => ({ default: module.TrendChart })));
 const METRICS: TrendMetric[] = ["netRevenue", "grossProfit", "unitsSold"];
@@ -38,7 +41,13 @@ function Body({ item, data, askHref }: { item: PerformanceProduct; data: SalesRe
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const trend = useLoad(() => getProductTrend({ from: data.ranges.current.from, to: data.ranges.current.to }, item.id), [item.id, data.ranges.current.from, data.ranges.current.to]);
-  const tags = productTags(item, data.totals);
+  const tags = productTags(item, data.totals, data.lotImpact);
+  const lots = productImpact(impactOf(data), item.id);
+  // The same factors as the overview, for this product alone.
+  const bridge = buildProfitBridge({
+    totals: item, items: [item],
+    lotImpact: lots ? { loss: lots.loss, vendorReturn: lots.vendorReturn ?? EMPTY_IMPACT.vendorReturn, products: [lots] } : EMPTY_IMPACT,
+  });
   const needle = search.trim().toLocaleLowerCase("vi");
   const variants = item.variants.filter((variant) => variant.sku.toLocaleLowerCase("vi").includes(needle));
   const totalPages = Math.max(1, Math.ceil(variants.length / VARIANT_PAGE));
@@ -47,6 +56,15 @@ function Body({ item, data, askHref }: { item: PerformanceProduct; data: SalesRe
     <div className="bd-modal-content sl-drawer">
       <div className="bd-modal-intro"><div><h3>{item.name}</h3>{item.category && <p>{item.category}</p>}</div></div>
       {tags.length > 0 && <div className="sl-tags">{tags.map((tag) => <span className={`sl-tag ${tag.tone}`} key={tag.id} title={tag.hint}>{tag.label} <small>· {tag.hint}</small></span>)}</div>}
+      <section className="td-detail-section">
+        <h4>Vì sao lãi của sản phẩm thay đổi</h4>
+        <p className="bd-modal-note">Lãi còn lại kỳ trước {compactMoney(bridge.before)} → kỳ này {compactMoney(bridge.after)} ({signedMoney(centsOf(bridge.change))}).</p>
+        {bridge.factors.length
+          ? <ul className="sl-bridge-mini">{bridge.factors.map((factor) => (
+            <li className={factor.cents > 0n ? "good" : "bad"} key={factor.key}><span>{factor.label}{factor.text ? ` — ${factor.text.replace(`${item.name}: `, "").replace(`${item.name} `, "")}` : ""}</span><strong>{signedMoney(factor.cents)}</strong></li>
+          ))}</ul>
+          : <p className="bd-modal-note">Lãi của sản phẩm không đổi giữa hai kỳ.</p>}
+      </section>
       <section className="td-detail-section">
         <div className="sl-section-head">
           <h4>Xu hướng của sản phẩm</h4>
@@ -62,6 +80,17 @@ function Body({ item, data, askHref }: { item: PerformanceProduct; data: SalesRe
         <h4>So sánh hai kỳ</h4>
         <AmountTable comparison={item} />
       </section>
+      {lots && (lots.lots.length > 0 || lots.loss.current.orders > 0 || lots.loss.previous.orders > 0 || (lots.vendorReturn?.current.slips ?? 0) > 0) && (
+        <section className="td-detail-section">
+          <h4>Lô cận date, trả NCC và hủy hàng</h4>
+          {lots.lots.length > 0 && <ul className="td-basis">{lots.lots.map((lot) => <li key={lot.lotItemId}>{lotNoteText(lot)}.</li>)}</ul>}
+          <p className="bd-modal-note">
+            Hủy hàng: kỳ này mất {compactMoney(lots.loss.current.value)} ({lots.loss.current.units.toLocaleString("vi-VN")} sản phẩm), kỳ trước {compactMoney(lots.loss.previous.value)}.
+            {lots.vendorReturn && lots.vendorReturn.current.units > 0 ? ` Trả NCC kỳ này: ${lots.vendorReturn.current.units.toLocaleString("vi-VN")} sản phẩm, hoàn ${compactMoney(lots.vendorReturn.current.refund)} trên giá vốn ${compactMoney(lots.vendorReturn.current.cost)}.` : ""}
+            {" "}Hàng đang cách ly chưa tính. Phần mất này không nằm trong lợi nhuận gộp ở bảng dưới.
+          </p>
+        </section>
+      )}
       <section className="td-detail-section">
         <h4>Theo từng mã hàng</h4>
         {item.variants.length > 1 && <label className="bd-search"><Search aria-hidden="true" size={17} /><input aria-label="Tìm mã hàng trong chi tiết" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tìm mã hàng…" value={search} /></label>}

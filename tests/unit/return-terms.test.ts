@@ -5,23 +5,29 @@ import { CATALOG_CHOICE, choiceOf, returnTermsText, termsOf } from "@/pages/purc
 
 describe("near-expiry return terms in forms", () => {
   it("reads stored terms into a choice and back", () => {
-    expect(choiceOf({ nearExpiryReturnable: true, nearExpiryRefundPct: "45.50" })).toEqual({ mode: "YES", pct: "45.5" });
+    expect(choiceOf({ nearExpiryReturnable: true, nearExpiryRefundPct: "45.50" })).toEqual({ mode: "YES", pct: "45.5", minDays: "", maxDays: "" });
+    expect(choiceOf({ nearExpiryReturnable: true, nearExpiryRefundPct: 50, nearExpiryMinDays: 14, nearExpiryMaxDays: 30 })).toMatchObject({ minDays: "14", maxDays: "30" });
     expect(choiceOf({ nearExpiryReturnable: false, nearExpiryRefundPct: null })).toEqual({ mode: "NO", pct: "" });
     expect(choiceOf(null)).toEqual({ mode: "UNKNOWN", pct: "" });
-    expect(termsOf({ mode: "YES", pct: "45,5" })).toEqual({ nearExpiryReturnable: true, nearExpiryRefundPct: 45.5 });
-    expect(termsOf({ mode: "NO", pct: "30" })).toEqual({ nearExpiryReturnable: false, nearExpiryRefundPct: null });
-    expect(termsOf({ mode: "UNKNOWN", pct: "" })).toEqual({ nearExpiryReturnable: null, nearExpiryRefundPct: null });
+    expect(termsOf({ mode: "YES", pct: "45,5" })).toEqual({ nearExpiryReturnable: true, nearExpiryRefundPct: 45.5, nearExpiryMinDays: null, nearExpiryMaxDays: null });
+    expect(termsOf({ mode: "YES", pct: "50", minDays: "14", maxDays: "30" })).toMatchObject({ nearExpiryMinDays: 14, nearExpiryMaxDays: 30 });
+    expect(termsOf({ mode: "NO", pct: "30" })).toEqual({ nearExpiryReturnable: false, nearExpiryRefundPct: null, nearExpiryMinDays: null, nearExpiryMaxDays: null });
+    expect(termsOf({ mode: "UNKNOWN", pct: "" })).toEqual({ nearExpiryReturnable: null, nearExpiryRefundPct: null, nearExpiryMinDays: null, nearExpiryMaxDays: null });
     expect(termsOf(CATALOG_CHOICE)).toBeUndefined();
   });
 
   it("refuses a refund outside 0-100%", () => {
     for (const pct of ["", "101", "-5", "abc", "1.234"]) expect(() => termsOf({ mode: "YES", pct }, "SKU A")).toThrow(/SKU A: tỷ lệ hoàn/);
+    expect(() => termsOf({ mode: "YES", pct: "10", minDays: "14" })).toThrow(/nhập đủ khoảng ngày/);
+    expect(() => termsOf({ mode: "YES", pct: "10", minDays: "30", maxDays: "14" })).toThrow(/không được lớn hơn tối đa/);
   });
 
   it("describes terms for the owner", () => {
     expect(returnTermsText({ nearExpiryReturnable: true, nearExpiryRefundPct: 50 })).toBe("Nhận trả cận date, hoàn 50% giá vốn");
     expect(returnTermsText({ nearExpiryReturnable: false })).toBe("Không nhận trả cận date");
     expect(returnTermsText(undefined)).toBe("Chưa khai đổi trả cận date");
+    expect(returnTermsText({ nearExpiryReturnable: true, nearExpiryRefundPct: 50, nearExpiryMinDays: 14, nearExpiryMaxDays: 30 })).toBe("Nhận trả cận date khi lô còn 14–30 ngày, hoàn 50% giá vốn");
+    expect(returnTermsText({ nearExpiryReturnable: false, nearExpiryMinOrderQty: 24 })).toContain("đơn đặt dưới mức tối thiểu 24");
   });
 
   it("sends a lot line's own terms, and none when it follows the supplier's catalog", () => {

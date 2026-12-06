@@ -8,6 +8,10 @@ export type PerformanceAmounts = {
   refundAmount: string;
   netRevenue: string;
   netCogs: string;
+  /** Cost of the units sold, before customer returns (absent from older servers: then netCogs). */
+  salesCogs?: string;
+  /** Cost of the units customers brought back to stock (absent from older servers: then 0). */
+  returnedCogs?: string;
   grossProfit: string;
   marginPercent: string | null;
 };

@@ -63,16 +63,16 @@ beforeEach(() => {
   mocks.getProductTrend.mockResolvedValue({ ranges: results().ranges, today: "2026-11-30", trend });
 });
 
-it("answers in one sentence, then shows indicators, highlights and the trend of both periods", async () => {
+it("answers in one sentence, then shows three numbers, why profit moved and the trend of both periods", async () => {
   renderPage();
-  const headline = await screen.findByRole("heading", { name: /Doanh thu thuần 7,2 triệu ₫/ });
-  expect(norm(headline.textContent)).toBe("Doanh thu thuần 7,2 triệu ₫, tăng 2,86% so với 7 ngày liền trước. Lợi nhuận gộp 2,2 triệu ₫, giảm 26,67%.");
+  const headline = await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu ₫/ });
+  expect(norm(headline.textContent)).toMatch(/^Kỳ này lãi 2,2 triệu ₫, giảm 800\.000 ₫ so với 7 ngày liền trước\. Giảm chủ yếu vì /);
   expect(mocks.getSalesResults).toHaveBeenCalledWith({ from: "2026-11-23", to: "2026-11-29" });
-  const highlights = within(screen.getByRole("list", { name: "Điểm đáng chú ý" }));
-  expect(highlights.getByText(/Áo thun góp nhiều nhất vào mức tăng doanh thu/)).toBeInTheDocument();
-  expect(highlights.getByText(/Quần jeans làm giảm doanh thu nhiều nhất/)).toBeInTheDocument();
-  expect(screen.getByText("Doanh thu thuần", { selector: "article header span" })).toBeInTheDocument();
-  expect(screen.getByText("Hàng trả", { selector: "article header span" })).toBeInTheDocument();
+  for (const label of ["Doanh thu", "Lãi còn lại", "Mất do hàng tồn"]) expect(screen.getByText(label, { selector: "article header span" })).toBeInTheDocument();
+  expect(screen.queryByText("Hàng trả", { selector: "article header span" })).not.toBeInTheDocument();
+  const bridge = screen.getByRole("region", { name: "Vì sao lãi thay đổi" });
+  expect(within(bridge).getByText("Lãi kỳ trước")).toBeInTheDocument();
+  expect(within(bridge).getByText("Lãi kỳ này")).toBeInTheDocument();
   expect(await screen.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày: kỳ này tổng 2.800 ₫, kỳ trước tổng 2.520 ₫/ }, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.getByText(/Kỳ này: 23\/11\/2026 – 29\/11\/2026/)).toBeInTheDocument();
   expect(screen.getByRole("status", { name: "Tình trạng dữ liệu" })).toHaveTextContent("theo giờ Việt Nam");
@@ -80,21 +80,21 @@ it("answers in one sentence, then shows indicators, highlights and the trend of 
 
 it("reloads for another period and keeps the old result visible while it loads", async () => {
   renderPage();
-  await screen.findByRole("heading", { name: /Doanh thu thuần 7,2 triệu/ });
+  await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu/ });
   let release: (value: SalesResults) => void = () => undefined;
   mocks.getSalesResults.mockReturnValueOnce(new Promise<SalesResults>((resolve) => { release = resolve; }));
   fireEvent.click(screen.getByRole("button", { name: "30 ngày qua" }));
   expect(await screen.findByText(/Đang cập nhật kết quả cho kỳ mới/)).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: /Doanh thu thuần 7,2 triệu/ })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /Kỳ này lãi 2,2 triệu/ })).toBeInTheDocument();
   expect(mocks.getSalesResults).toHaveBeenLastCalledWith({ from: "2026-10-31", to: "2026-11-29" });
   expect(screen.getByTestId("where")).toHaveTextContent("from=2026-10-31&to=2026-11-29");
   release(results({ totals: compare(amounts({ gross: "100000.00", sold: 1 }), amounts()) }));
-  expect(await screen.findByRole("heading", { name: /Doanh thu thuần 100\.000\s₫/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Kỳ này lãi 100\.000\s₫/ })).toBeInTheDocument();
 });
 
 it("validates a custom period before asking the server", async () => {
   renderPage();
-  await screen.findByRole("heading", { name: /Doanh thu thuần/ });
+  await screen.findByRole("heading", { name: /Kỳ này lãi/ });
   fireEvent.click(screen.getByRole("button", { name: "Tùy chọn" }));
   fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-12-05" } });
   fireEvent.click(screen.getByRole("button", { name: "Xem kết quả" }));
@@ -119,6 +119,11 @@ it("states when the period is unfinished or records were skipped", async () => {
 
 it("explains the change by product and by money line, never as a business cause", async () => {
   renderPage("/app/sales-results?tab=why&from=2026-11-23&to=2026-11-29");
+  const highlights = within(await screen.findByRole("list", { name: "Điểm đáng chú ý" }));
+  expect(highlights.getByText(/Áo thun góp nhiều nhất vào mức tăng doanh thu/)).toBeInTheDocument();
+  expect(highlights.getByText(/Quần jeans làm giảm doanh thu nhiều nhất/)).toBeInTheDocument();
+  expect(screen.getByText("Hàng trả", { selector: "article header span" })).toBeInTheDocument();
+  expect(screen.getByText("Từ tiền hàng ra lãi còn lại")).toBeInTheDocument();
   expect(await screen.findByText(/So với kỳ trước, doanh thu thuần tăng 2,86%/)).toBeInTheDocument();
   expect(screen.getByText(/chưa cho biết lý do kinh doanh thực tế/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hỏi trợ lý về mục này" })).toHaveAttribute("href", "/app/assistant?from=2026-11-23&to=2026-11-29&metric=netRevenue");
@@ -128,7 +133,7 @@ it("explains the change by product and by money line, never as a business cause"
   fireEvent.click(screen.getByRole("button", { name: "Lợi nhuận gộp" }));
   expect(screen.getByTestId("where")).toHaveTextContent("metric=grossProfit");
   expect(await screen.findByText(/So với kỳ trước, lợi nhuận gộp giảm 26,67%/)).toBeInTheDocument();
-  expect(screen.getByText(/Lợi nhuận gộp = doanh thu thuần − giá vốn/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Lợi nhuận gộp = doanh thu thuần − giá vốn/).length).toBeGreaterThan(0);
 });
 
 it("totals the contributors outside the top five", async () => {
@@ -269,9 +274,9 @@ it("shows a load error with a retry and does not invent numbers", async () => {
   mocks.getSalesResults.mockRejectedValueOnce(new Error("Không tải được kết quả"));
   renderPage();
   expect(await screen.findByText("Không tải được kết quả")).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: /Doanh thu thuần/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /Kỳ này lãi/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-  expect(await screen.findByRole("heading", { name: /Doanh thu thuần 7,2 triệu/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu/ })).toBeInTheDocument();
 });
 
 it("does not fetch financial data without both permissions", () => {

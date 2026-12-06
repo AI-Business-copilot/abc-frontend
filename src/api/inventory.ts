@@ -203,6 +203,8 @@ export const inventoryApi = {
         expirationDate: string | null;
         quantityOnHand: number;
         damagedQuantity?: number;
+        /** Why the till no longer sells from the lot (quarantined, at its near-expiry mark, expired), or null. */
+        saleBlock?: string | null;
         status: string;
       }>;
     }>(`/inventory/variants/${variantId}/lots`);

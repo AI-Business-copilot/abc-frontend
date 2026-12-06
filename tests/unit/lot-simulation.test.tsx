@@ -53,7 +53,7 @@ describe("lot model", () => {
     expect(handlingText(phases)).toBe("trả nhà cung cấp, hoàn 50% giá vốn");
     expect(handlingText({ ...phases, handling: "QUARANTINE", returnTerms: unstated })).toBe("cách ly, hủy khi hết hạn");
     expect(termsText(phases)).toBe("Nhà cung cấp NCC A nhận trả hàng cận date, hoàn 50% giá vốn (theo phiếu nhập PN-1).");
-    expect(termsText({ returnTerms: { ...returnable, returnable: false, refundPct: null, source: "CATALOG" } })).toMatch(/không nhận trả hàng cận date \(theo điều kiện của nhà cung cấp\)/);
+    expect(termsText({ returnTerms: { ...returnable, returnable: false, refundPct: null, source: "POLICY" } })).toMatch(/không nhận trả hàng cận date \(theo chính sách đổi trả của nhà cung cấp\)/);
     expect(termsText({ returnTerms: unstated })).toMatch(/chưa khai điều kiện đổi trả cận date/);
     expect(termsLinkFor(phases)).toBe("/purchases/receipts/r1");
     expect(termsLinkFor({ returnTerms: { ...unstated, receiptId: null } })).toBe("/purchases/suppliers");
@@ -88,7 +88,7 @@ describe("lot simulation screen", () => {
     const facts = within(screen.getByRole("region", { name: "Lô hàng" }));
     expect(facts.getByText("Trả nhà cung cấp")).toBeInTheDocument();
     expect(facts.getByText(/Nhà cung cấp NCC A nhận trả hàng cận date, hoàn 50% giá vốn \(theo phiếu nhập PN-1\)/)).toBeInTheDocument();
-    expect(facts.getByRole("link", { name: "Xem hoặc sửa điều kiện" })).toHaveAttribute("href", "/purchases/receipts/r1");
+    expect(facts.getByRole("link", { name: "Xem hoặc sửa chính sách" })).toHaveAttribute("href", "/purchases/receipts/r1");
 
     expect(table().getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["Giữ giá", "Giảm 20%", "Giảm 40%"]);
     expect(table().getByRole("radio", { name: "Giảm 20%" })).toBeChecked();
@@ -131,7 +131,7 @@ describe("lot simulation screen", () => {
     renderView();
     expect(await screen.findByText(/còn khoảng 10 sẽ cách ly, hủy khi hết hạn/)).toBeInTheDocument();
     expect(screen.getByText(/chưa khai điều kiện đổi trả cận date, nên đang tính như không trả được/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Khai điều kiện đổi trả" })).toHaveAttribute("href", "/purchases/receipts/r1");
+    expect(screen.getByRole("link", { name: "Khai chính sách đổi trả" })).toHaveAttribute("href", "/purchases/receipts/r1");
     expect(table().getByRole("columnheader", { name: "Vốn mất khi cách ly" })).toBeInTheDocument();
     expect(conclusion().getByText(/khi đó cách ly lô theo số tồn thật/)).toBeInTheDocument();
   });

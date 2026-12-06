@@ -72,6 +72,8 @@ export function calculateProfitSimulation(body: { variantId: string; days: numbe
 
 /** What a way of selling the lot comes to in money, the handling of what is left at the mark included (worked out by the server). */
 export type LotMoney = {
+  /** Units the supplier takes back at the mark, within its return cap for the cycle; older answers leave it out. */
+  returnedUnits?: number;
   /** Takings from the units sold, at the full price and at the discount. */
   revenue: number;
   /** What the discount takes off the price of the units sold during it. */
@@ -99,13 +101,14 @@ export type LotSimulationLot = {
   earlierLots: Array<{ lotNumber: string; expirationDate: string; quantity: number }>;
 };
 /** The expiry thresholds that apply to the product, and whether it sets them itself. */
-export type LotThresholds = { planDays: number; discountDays: number; clearanceDays: number; custom: boolean };
+/** clearanceDays is the lot's mark; skuClearanceDays the SKU's own, which the supplier's return window can move up. */
+export type LotThresholds = { planDays: number; discountDays: number; clearanceDays: number; custom: boolean; skuClearanceDays?: number };
 /**
- * The near-expiry return terms the lot was bought on. RECEIPT: stated on its receipt line; CATALOG: taken from the
- * supplier's catalog; NONE: nobody stated them, and the lot is treated as not returnable.
+ * The near-expiry return terms the lot was bought on. RECEIPT: stated on its receipt line; POLICY: taken from the
+ * supplier's current return policy; NONE: nobody stated them, and the lot is treated as not returnable.
  */
 export type LotReturnTerms = {
-  returnable: boolean | null; refundPct: number | null; source: "RECEIPT" | "CATALOG" | "NONE";
+  returnable: boolean | null; refundPct: number | null; source: "RECEIPT" | "POLICY" | "NONE";
   supplierName: string | null; receiptId: string | null; receiptCode: string | null;
 };
 type LotPhases = {
@@ -113,6 +116,12 @@ type LotPhases = {
   /** The last day the lot sells, as days from tomorrow and as a date; below 1 the lot is already at or past the handling mark. */
   markDay: number; markDate: string;
   returnTerms: LotReturnTerms;
+  /** SUPPLIER when the supplier's return window moved the mark up from the SKU's. */
+  markBy?: "SKU" | "SUPPLIER";
+  /** The most units the supplier takes back at the mark under its return cap for that cycle; null when it has no cap. */
+  refundCap?: number | null;
+  /** The lot's return status in full: window, deadline, cap and what is left of it. */
+  returnInfo?: import("@/types/scrap").LotReturnInfo | null;
   /** What happens to what is left at the mark: returned to the supplier, or quarantined and scrapped once expired. */
   handling: "RETURN" | "QUARANTINE";
 };

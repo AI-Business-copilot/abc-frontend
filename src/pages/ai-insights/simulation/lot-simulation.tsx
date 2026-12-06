@@ -10,7 +10,7 @@ import { defaultStart, discountsAt, handlingText, lotLinkFor, promotionLinkFor, 
 
 type Ready = Extract<LotSimulationData, { status: "READY" }>;
 type AtMark = Extract<LotSimulationData, { status: "AT_MARK" }>;
-type Phases = Pick<LotSimulationData, "thresholds" | "markDay" | "markDate" | "returnTerms" | "handling">;
+type Phases = Pick<LotSimulationData, "thresholds" | "markDay" | "markDate" | "returnTerms" | "handling" | "markBy" | "returnInfo">;
 
 const money = (value: number) => posMoney(`${Math.round(value)}.00`);
 const units = (value: number) => Math.round(value).toLocaleString("vi-VN");
@@ -31,14 +31,14 @@ function LotFacts({ lot, phases }: { lot: LotSimulationLot; phases: Phases }) {
         <div><dt>Hạn dùng</dt><dd>{fullDate(lot.expirationDate)}<small>{lot.daysToExpiry >= 0 ? `Còn ${units(lot.daysToExpiry)} ngày` : "Đã hết hạn"}</small></dd></div>
         <div><dt>Giá bán / giá vốn</dt><dd>{money(Number(lot.unitPrice))}<small>vốn {money(Number(lot.unitCost))}</small></dd></div>
         <div><dt>Vốn đang giữ</dt><dd>{money(lot.quantity * Number(lot.unitCost))}</dd></div>
-        <div><dt>Mốc xử lý</dt><dd>{shortDate(phases.markDate)}<small>còn {thresholds.clearanceDays} ngày hạn{thresholds.custom ? " · mốc riêng của sản phẩm" : ""}</small></dd></div>
+        <div><dt>Mốc xử lý</dt><dd>{shortDate(phases.markDate)}<small>còn {thresholds.clearanceDays} ngày hạn{phases.markBy === "SUPPLIER" ? ` · sớm hơn mốc SKU (${thresholds.skuClearanceDays ?? "?"} ngày) để kịp trả NCC` : thresholds.custom ? " · mốc riêng của sản phẩm" : ""}</small></dd></div>
         <div><dt>Tại mốc xử lý</dt><dd>{phases.handling === "RETURN" ? "Trả nhà cung cấp" : "Cách ly lô"}<small>{handlingText(phases)}</small></dd></div>
       </dl>
       <p className="bd-modal-note" role="status">
         Từ mốc xử lý cửa hàng ngừng bán lô này. {termsText(phases)}{" "}
         {phases.returnTerms.source === "NONE"
-          ? <Link to={termsLinkFor(phases)}>Khai điều kiện đổi trả</Link>
-          : <Link to={termsLinkFor(phases)}>Xem hoặc sửa điều kiện</Link>}
+          ? <Link to={termsLinkFor(phases)}>Khai chính sách đổi trả</Link>
+          : <Link to={termsLinkFor(phases)}>Xem hoặc sửa chính sách</Link>}
       </p>
       {lot.earlierLots.length > 0 && (
         <p className="bd-modal-note" role="status">
@@ -102,7 +102,10 @@ function BreakdownTable({ scenario, sim }: { scenario: LotScenario; sim: Ready }
           {b.fullPriceUnits >= 0.05 && <tr><th scope="row">Bán giá đầy đủ trước mốc xử lý</th><td>{units(b.fullPriceUnits)}</td><td>{money(fullRevenue)}</td><td>—</td></tr>}
           {b.discountedUnits >= 0.05 && <tr><th scope="row">Khuyến mãi giảm {scenario.discountPercent}% đến mốc xử lý</th><td>{units(b.discountedUnits)}</td><td>{money(b.revenue - fullRevenue)}</td><td>{money(b.discountGiven)}</td></tr>}
           {b.leftover >= 0.05 && (sim.handling === "RETURN"
-            ? <tr><th scope="row">Trả nhà cung cấp tại mốc (tiền hoàn {(sim.returnTerms.refundPct ?? 0).toLocaleString("vi-VN")}%)</th><td>{units(b.leftover)}</td><td>{money(b.refund)}</td><td>—</td></tr>
+            ? <>
+              <tr><th scope="row">Trả nhà cung cấp tại mốc (tiền hoàn {(sim.returnTerms.refundPct ?? 0).toLocaleString("vi-VN")}%{sim.refundCap != null ? `, hạn mức còn ${units(sim.refundCap)}` : ""})</th><td>{units(b.returnedUnits ?? b.leftover)}</td><td>{money(b.refund)}</td><td>—</td></tr>
+              {b.leftover - (b.returnedUnits ?? b.leftover) >= 0.05 && <tr><th scope="row">Vượt hạn mức trả: cách ly, hủy khi hết hạn</th><td>{units(b.leftover - (b.returnedUnits ?? b.leftover))}</td><td>{money(0)}</td><td>—</td></tr>}
+            </>
             : <tr><th scope="row">Cách ly tại mốc, hủy khi hết hạn</th><td>{units(b.leftover)}</td><td>{money(0)}</td><td>—</td></tr>)}
         </tbody>
         <tfoot>
@@ -231,7 +234,7 @@ function AtMarkView({ sim }: { sim: AtMark }) {
         </div>
       </div>
       <dl className="lot-stats">
-        {returns && <div className="lot-stat"><dt>Nhà cung cấp hoàn</dt><dd>{money(sim.now.refund)}</dd></div>}
+        {returns && <div className="lot-stat"><dt>Nhà cung cấp hoàn</dt><dd>{money(sim.now.refund)}{sim.now.returnedUnits !== undefined && sim.now.returnedUnits < sim.lot.quantity && <small>trả {units(sim.now.returnedUnits)}/{units(sim.lot.quantity)} theo hạn mức kỳ này</small>}</dd></div>}
         <div className="lot-stat down"><dt>Vốn mất</dt><dd>{money(sim.now.writeOff)}</dd></div>
       </dl>
       <div className="td-detail-actions">

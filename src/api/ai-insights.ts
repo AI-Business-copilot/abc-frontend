@@ -68,6 +68,8 @@ export type Insight = {
   category: string | null;
   lotItemId: string | null;
   lotNumber: string | null;
+  /** The batch of the lot item, so the alert can quarantine it in place. Absent from older servers. */
+  lotId?: string | null;
   expirationDate: string | null;
 };
 
