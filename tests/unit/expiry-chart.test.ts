@@ -16,7 +16,7 @@ describe("expiry chart", () => {
     expect(model.keyDates).toContain("Để bán hết kịp cần bán khoảng 6 sản phẩm mỗi ngày.");
   });
 
-  it("marks today, the discount mark, the handling mark and the expiry day with what is left then, and bands the three stages", () => {
+  it("stops selling at the handling mark: the line reaches what is left there and stays flat to the expiry day", () => {
     const model = buildExpiryChart(withStages)!;
     expect(model.bands).toEqual([
       { key: "PLAN", title: "Lên kế hoạch", from: "04/12", to: "06/12" },
@@ -25,13 +25,18 @@ describe("expiry chart", () => {
     ]);
     expect(model.milestones.map((item) => [item.key, item.day, item.value])).toEqual([
       ["now", "2026-12-04", "Còn 60 sản phẩm"],
-      ["discount", "2026-12-07", "Còn khoảng 54"],
-      ["clearance", "2026-12-11", "Còn khoảng 46"],
+      ["discount", "2026-12-07", "Còn khoảng 51"],
+      ["clearance", "2026-12-11", "Còn khoảng 40"],
       ["expiry", "2026-12-14", "Còn khoảng 40"],
     ]);
     expect(model.milestones[0].note).toBe("Đang ở giai đoạn lên kế hoạch");
-    expect(model.marks.map((mark) => [mark.label, mark.left])).toEqual([["04/12", 60], ["07/12", 54], ["11/12", 46], ["14/12", 40]]);
-    expect(model.keyDates).toContain("Mốc xử lý ngày 11/12: còn khoảng 46 sản phẩm.");
+    expect(model.milestones[2].note).toBe("ngừng bán, trả nhà cung cấp hoặc cách ly");
+    expect(model.milestones[3].note).toBe("không bán sau mốc xử lý");
+    expect(model.marks.map((mark) => [mark.label, mark.left])).toEqual([["04/12", 60], ["07/12", 51.4], ["11/12", 40], ["14/12", 40]]);
+    expect(model.rows.slice(7).map((row) => row.expected)).toEqual([40, 40, 40, 40]);
+    expect(model.keyDates).toContain("Mốc xử lý ngày 11/12: còn khoảng 40 sản phẩm.");
+    expect(model.keyDates).toContain("Nếu bán như hiện nay, đến mốc xử lý còn khoảng 40 sản phẩm chưa bán được.");
+    expect(model.keyDates).toContain("Để bán hết trước mốc xử lý cần bán khoảng 9 sản phẩm mỗi ngày.");
   });
 
   it("leaves out the marks a lot has already passed and starts the bands where the lot stands", () => {
@@ -40,9 +45,9 @@ describe("expiry chart", () => {
     expect(model.bands[0].from).toBe("04/12");
     expect(model.milestones.map((item) => item.key)).toEqual(["now", "clearance", "expiry"]);
     expect(model.milestones[0].note).toBe("Đang ở giai đoạn giảm giá");
-    const inClearance = buildExpiryChart({ ...input, thresholds: { discountDays: 30, clearanceDays: 15 } })!;
-    expect(inClearance.bands.map((band) => band.key)).toEqual(["CLEARANCE"]);
-    expect(inClearance.milestones.map((item) => item.key)).toEqual(["now", "expiry"]);
+    // At or past the handling mark the lot no longer sells, so there is no line to draw.
+    expect(buildExpiryChart({ ...input, thresholds: { discountDays: 30, clearanceDays: 15 } })).toBeNull();
+    expect(buildExpiryChart({ ...input, thresholds: { discountDays: 30, clearanceDays: 10 } })).toBeNull();
   });
 
   it("draws no stages when the thresholds are missing or out of order", () => {

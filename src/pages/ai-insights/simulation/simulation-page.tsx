@@ -12,11 +12,11 @@ import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { dayOffset } from "../pos-format";
 import { BasisCard } from "./basis-card";
 import { LotSimulation } from "./lot-simulation";
-import { PriceResponseCard } from "./price-response-card";
+import { PriceResponseCard, priceRows, tableQuantities } from "./price-response-card";
 import { ResultView } from "./result-view";
 import { ScenarioForm } from "./scenario-form";
 import {
-  HORIZONS, PRESETS, SOURCE_TEXT, parseDraft, parseExtraCost, presetActive, systemBaseline, toInputs,
+  HORIZONS, PRESETS, SOURCE_TEXT, capToStock, formatNumber, parseDraft, parseExtraCost, presetActive, systemBaseline, tableMismatch, toInputs,
   type Draft, type FieldKey, type Horizon, type PresetId,
 } from "./scenario";
 import { VariantPicker } from "./variant-picker";
@@ -30,17 +30,21 @@ import "./simulation.css";
 const DEBOUNCE_MS = 350;
 const parseDays = (value: string | null): Horizon => HORIZONS.find((days) => String(days) === value) ?? 7;
 
-type Shown = { result: SimulationResult; baseline: Draft; scenario: Draft; days: Horizon };
+/** `requested` is the quantity the owner asked for in the scenario, before it was limited to the sellable stock. */
+type Shown = { result: SimulationResult; baseline: Draft; scenario: Draft; requested: string; days: Horizon };
 
 function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; days: Horizon; onDays: (days: Horizon) => void; onReload: () => void }) {
-  const info = useMemo(() => systemBaseline(basis, days), [basis, days]);
+  const response = useLoad(() => getPriceResponse(basis.variant.id, days), [basis.variant.id, basis.asOf, days]);
+  // What the price table expects to sell at each discount within the stock; its no-discount row is the reference.
+  const table = useMemo(() => (response.data?.status === "READY" ? tableQuantities(priceRows(response.data.levels, null, null, basis.stock.sellable)) : []), [response.data, basis.stock.sellable]);
+  const zeroUnits = table.find((row) => row.discountPercent === 0)?.quantity ?? null;
+  const info = useMemo(() => systemBaseline(basis, days, zeroUnits), [basis, days, zeroUnits]);
   const [baselineEdits, setBaselineEdits] = useState<Partial<Draft>>({});
   const [overrides, setOverrides] = useState<Partial<Draft>>({});
   const [extraCost, setExtraCost] = useState("");
   const [shown, setShown] = useState<Shown | null>(null);
   const [calc, setCalc] = useState({ loading: false, error: "" });
   const [retry, setRetry] = useState(0);
-  const response = useLoad(() => getPriceResponse(basis.variant.id, days), [basis.variant.id, basis.asOf, days]);
 
   const baseline: Draft = { ...info.draft, ...baselineEdits };
   const scenario: Draft = { ...baseline, ...overrides };
@@ -51,12 +55,15 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
 
   const request = useMemo(() => {
     if (!baselineParsed.ok || !scenarioParsed.ok || !extra.ok) return null;
+    // Nothing is sold beyond the stock that can be sold now: both sides are worked out on at most that much.
+    const baselineValues = capToStock(baselineParsed.values, basis.stock.sellable).values;
+    const scenarioValues = capToStock(scenarioParsed.values, basis.stock.sellable).values;
     const body = {
       variantId: basis.variant.id, days, start,
-      baseline: toInputs(baselineParsed.values, extra.value === null ? null : "0.00"),
-      scenario: toInputs(scenarioParsed.values, extra.value),
+      baseline: toInputs(baselineValues, extra.value === null ? null : "0.00"),
+      scenario: toInputs(scenarioValues, extra.value),
     };
-    return { key: JSON.stringify(body), body, baseline: baselineParsed.values, scenario: scenarioParsed.values };
+    return { key: JSON.stringify(body), body, baseline: baselineValues, scenario: scenarioValues, requested: scenarioParsed.values.quantity };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(baseline), JSON.stringify(scenario), extraCost, days, basis.variant.id, start]);
 
@@ -66,7 +73,7 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
     setCalc({ loading: true, error: "" });
     const timer = window.setTimeout(() => {
       calculateProfitSimulation(request.body)
-        .then((result) => { if (active) { setShown({ result, baseline: request.baseline, scenario: request.scenario, days }); setCalc({ loading: false, error: "" }); } })
+        .then((result) => { if (active) { setShown({ result, baseline: request.baseline, scenario: request.scenario, requested: request.requested, days }); setCalc({ loading: false, error: "" }); } })
         .catch((error: unknown) => { if (active) { setShown(null); setCalc({ loading: false, error: error instanceof Error ? error.message : "Không thể tính kịch bản." }); } });
     }, DEBOUNCE_MS);
     return () => { active = false; window.clearTimeout(timer); };
@@ -93,23 +100,22 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
     if (!baselineParsed.ok) return;
     const changes = PRESETS.find((preset) => preset.id === id)!.apply(baselineParsed.values);
     if (presetActive(id, baselineParsed, scenarioParsed)) {
-      setOverrides((previous) => { const next = { ...previous }; for (const key of Object.keys(changes) as FieldKey[]) delete next[key]; return next; });
-    } else setOverrides((previous) => ({ ...previous, ...changes }));
+      setOverrides((previous) => { const next = { ...previous }; for (const key of [...Object.keys(changes), "quantity"] as FieldKey[]) delete next[key]; return next; });
+      return;
+    }
+    // A discount the price table knows brings its expected quantity along, so the result follows the estimate.
+    const row = changes.discountPercent === undefined ? undefined : table.find((item) => item.discountPercent === Number(changes.discountPercent));
+    setOverrides((previous) => ({ ...previous, ...changes, ...(row ? { quantity: String(row.quantity) } : {}) }));
   };
+  const mismatch = tableMismatch(scenarioParsed, table);
 
   const inputProblem = !baselineParsed.ok ? baselineParsed.message : !scenarioParsed.ok ? scenarioParsed.message : !extra.ok ? extra.message : "";
   const sourceText = baselineEdits.quantity !== undefined ? "Mốc do bạn nhập" : SOURCE_TEXT[info.source];
+  const typedQuantity = scenarioParsed.ok ? formatNumber(scenarioParsed.values.quantity) : "";
 
   return (
     <>
       <BasisCard basis={basis} days={days} info={info} onDays={changeDays} />
-      <PriceResponseCard
-        activeDiscount={scenarioParsed.ok ? Number(scenarioParsed.values.discountPercent) : null}
-        basis={basis} cost={baselineParsed.ok ? Number(baselineParsed.values.unitCost) : null} days={days}
-        onApply={applyResponse} onRetry={response.reload}
-        price={baselineParsed.ok ? Number(baselineParsed.values.price) : null}
-        state={{ loading: response.loading, error: response.error ?? "", data: response.data ?? null }}
-      />
       <ScenarioForm
         baseline={baseline} baselineEdited={Object.keys(baselineEdits).length > 0} baselineParsed={baselineParsed}
         extraCost={extraCost} extraError={extra.ok ? "" : extra.message}
@@ -118,7 +124,24 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
         onResetBaseline={() => setBaselineEdits({})}
         onResetScenario={() => { setOverrides({}); setExtraCost(""); }}
         onScenario={changeScenario} scenario={scenario} scenarioParsed={scenarioParsed} sourceText={sourceText}
-      />
+      >
+        <PriceResponseCard
+          activeDiscount={scenarioParsed.ok ? Number(scenarioParsed.values.discountPercent) : null}
+          basis={basis} cost={baselineParsed.ok ? Number(baselineParsed.values.unitCost) : null} days={days} embedded
+          onApply={applyResponse} onRetry={response.reload}
+          price={baselineParsed.ok ? Number(baselineParsed.values.price) : null}
+          state={{ loading: response.loading, error: response.error ?? "", data: response.data ?? null }}
+        />
+      </ScenarioForm>
+      {mismatch && (
+        <div className="bd-notice warning sim-mismatch" role="status">
+          <span>
+            Số lượng {typedQuantity} cái khác với bảng ước lượng cho mức {mismatch.discountPercent === 0 ? "không giảm giá" : `giảm ${mismatch.discountPercent}%`} (khoảng {mismatch.quantity.toLocaleString("vi-VN")} cái),
+            nên kết quả theo số bạn nhập chứ không theo ước lượng.
+          </span>
+          <Button onClick={() => setOverrides((previous) => ({ ...previous, quantity: String(mismatch.quantity) }))} size="sm" type="button" variant="outline">Lấy lại theo bảng</Button>
+        </div>
+      )}
       {calc.error && (
         <div className="sim-calc-error">
           <ErrorBox error={calc.error} />
@@ -132,7 +155,7 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
           <p>{inputProblem || "Nhập số lượng dự kiến bán để xem lợi nhuận gộp của kịch bản."}</p>
         </div>
       )}
-      {shown && <ResultView basis={basis} baseline={shown.baseline} days={shown.days} result={shown.result} scenario={shown.scenario} updating={calc.loading} />}
+      {shown && <ResultView basis={basis} baseline={shown.baseline} days={shown.days} requestedQuantity={shown.requested} result={shown.result} scenario={shown.scenario} updating={calc.loading} />}
     </>
   );
 }
@@ -173,7 +196,7 @@ function Workspace() {
         <header className="ai-header">
           <div className="ai-header-main">
             <h1><FlaskConical aria-hidden="true" size={22} /> Mô phỏng khuyến mãi cho lô hàng</h1>
-            <p>So sánh các mức giảm giá và thời điểm bắt đầu cho một lô sắp hết hạn: giảm nhiều thì bán nhanh hơn, ít hàng hết hạn hơn nhưng tốn tiền giảm giá. Chỉ là phép thử: không thay đổi giá, tồn kho hay đơn hàng thật.</p>
+            <p>So sánh giữ giá với các mức giảm giá cho một lô sắp hết hạn, đến mốc xử lý: giảm nhiều thì bán được nhiều hơn nhưng tốn tiền giảm giá; phần còn lại ở mốc sẽ trả nhà cung cấp hoặc cách ly. Chỉ là phép thử: không thay đổi giá, tồn kho hay đơn hàng thật.</p>
           </div>
         </header>
         <LotSimulation key={lotItemId} lotItemId={lotItemId} />
@@ -194,7 +217,7 @@ function Workspace() {
       />
       {variantId
         ? <SelectedVariant days={days} id={variantId} key={variantId} onDays={(next) => update({ days: String(next) })} onLabel={setLabel} />
-        : <div className="bd-empty-state compact"><h3>Chọn một mã hàng để bắt đầu</h3><p>Sau đó bấm gợi ý nhanh như “Giảm giá 10%” để xem lợi nhuận gộp thay đổi thế nào.</p></div>}
+        : <div className="bd-empty-state compact"><h3>Chọn một mã hàng để bắt đầu</h3><p>Sau đó chọn một mức giảm trong bảng ước lượng để xem lợi nhuận gộp thay đổi thế nào.</p></div>}
     </main>
   );
 }

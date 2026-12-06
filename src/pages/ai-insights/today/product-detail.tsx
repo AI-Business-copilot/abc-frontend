@@ -44,23 +44,24 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, childr
 }
 
 /** The evidence of an alert, laid out for the kind of problem it is about. */
-function Evidence({ finding, canManage }: { finding: Insight; canManage: boolean }) {
+function Evidence({ finding, canManage, onLotChanged }: { finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void }) {
   switch (GROUP_OF_TYPE[finding.type]) {
     case "out_of_stock": return <StockDetail finding={finding} />;
     case "declining": return <DeclineDetail finding={finding} />;
     case "excess": return <ExcessDetail finding={finding} />;
-    case "expiry": return <ExpiryDetail canManage={canManage} finding={finding} />;
+    case "expiry": return <ExpiryDetail canManage={canManage} finding={finding} onLotChanged={onLotChanged} />;
   }
 }
 
-export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide }: {
+export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide, onLotChanged }: {
   finding: Insight | null; canManage: boolean; busy: boolean; error: string; onClose: () => void;
+  onLotChanged?: (message: string) => void;
 } & HideHandlers) {
   return (
     <Modal onClose={onClose} open={finding !== null} size="wide" title="Căn cứ của cảnh báo">
       {finding && (
         <DetailFrame busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}>
-          <Evidence canManage={canManage} finding={finding} />
+          <Evidence canManage={canManage} finding={finding} onLotChanged={onLotChanged} />
         </DetailFrame>
       )}
     </Modal>

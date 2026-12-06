@@ -1,6 +1,7 @@
 import type { ForecastDetail, ForecastDriver } from "@/api/ai-insights";
 import { shopToday } from "../hide-utils";
 import { periodText } from "../today/demand-table";
+import { correctionSentence } from "../replenishment/forecast-check";
 
 type Forecast = ForecastDetail["forecast"];
 type ClosedRanges = NonNullable<ForecastDetail["closedRanges"]>;
@@ -82,6 +83,7 @@ export function ForecastExplain({ forecast, closedRanges = [], showRange = true,
       {drivers.length > 0
         ? <ul className="fc-drivers">{drivers.map((text) => <li key={text}>{text}</li>)}</ul>
         : details.selectionReason === "MODEL" && <p className="bd-modal-note">Không có khuyến mãi, ngày lễ hay ngày nghỉ nào làm dự báo thay đổi đáng kể.</p>}
+      {details.correction?.reason === "APPLIED" && <p className="fc-correction">{correctionSentence(details.correction, details.correction.windows)}</p>}
       {events.length > 0 && (
         <p className="bd-modal-note">
           Sự kiện trong 4 tuần tới: {events.join("; ")}.

@@ -98,7 +98,7 @@ const navigation: NavigationGroup[] = [
       },
       { to: "/app/replenishment", label: "Gợi ý nhập hàng", icon: PackagePlus, permission: "analytics.read" },
       { to: "/app/sales-results", label: "Kết quả bán hàng", icon: BarChart3, permissionGroups: [["analytics.read", "finance.read"]] },
-      { to: "/app/scenarios", label: "Thử kịch bản", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
+      { to: "/app/scenarios", label: "Mô phỏng lợi nhuận", icon: CircleDollarSign, permissionGroups: [["analytics.read", "finance.read"]] },
       { to: "/app/assistant", label: "Hỏi đáp dữ liệu", icon: CircleHelp, permissionGroups: [["analytics.read"], ["inventory.read"], ["products.read"]] },
     ],
   },

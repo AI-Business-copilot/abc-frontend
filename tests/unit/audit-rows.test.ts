@@ -25,15 +25,20 @@ describe('audit assignment rows', () => {
       expect(validateRows([row(incomplete)])).toBeTruthy();
     }
   });
-  it('requires a lot that already exists on every row', () => {
-    expect(validateRows([row({ lotItemId: '' })])).toBeTruthy();
+  it('requires a second counter who is not the assignee', () => {
+    expect(validateRows([row({ secondCounterUserId: '' })])).toMatch(/người kiểm kê thứ hai/);
+    expect(validateRows([row({ secondCounterUserId: 'staff' })])).toMatch(/phải khác người được giao/);
     expect(validateRows([row()])).toBeNull();
   });
-  it('rejects the same SKU and lot assigned to different staff', () => {
-    expect(validateRows([row(), row({ assignedToUserId: 'other-staff' })])).toBeTruthy();
+  it('requires a lot that already exists on every row', () => {
+    expect(validateRows([row({ lotItemId: '' })])).toMatch(/chọn một lô có sẵn/);
+    expect(validateRows([row()])).toBeNull();
+  });
+  it('rejects the same SKU and lot twice, even for different staff', () => {
+    expect(validateRows([row(), row({ assignedToUserId: 'other-staff' })])).toMatch(/trùng SKU và lô/);
     expect(validateRows([row(), row({ lotItemId: 'other-lot' })])).toBeNull();
   });
-  it('sends variant and lot item IDs without leaking UI state', () => {
+  it('sends both counters with the variant and lot item IDs, without UI state', () => {
     expect(rowsToAssignments([row(), row({ lotItemId: '' })])).toEqual([
       { assignedToUserId: 'staff', secondCounterUserId: 'second-staff', variantId: 'sku', lotItemId: 'lot-item' },
       { assignedToUserId: 'staff', secondCounterUserId: 'second-staff', variantId: 'sku', lotItemId: '' },

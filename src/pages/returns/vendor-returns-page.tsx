@@ -244,7 +244,7 @@ export function VendorReturnsPage() {
           setError(`Không tìm thấy sản phẩm ${source.sku} trong kho.`);
           return;
         }
-        await addVariantLine(variant, { unitCost: plan.unitPrice, preferredLotNumber: source.lotNumber, maxSuggestedQty: source.quantityOnHand });
+        await addVariantLine(variant, { unitCost: plan.unitPrice, preferredLotNumber: source.lotNumber, maxSuggestedQty: plan.qty });
       } catch (err: any) {
         setError(err?.message || "Không tải được thông tin lô hàng.");
       }
@@ -372,6 +372,11 @@ export function VendorReturnsPage() {
         {lotPrefill && (
           <div className="rounded-xl border border-[#b2ddff] bg-[#eff8ff] px-4 py-3 text-[13px] font-medium text-[#175cd3]" role="status">
             {lotPrefill.plan.note}
+          </div>
+        )}
+        {lotPrefill?.plan.warning && (
+          <div className="rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[13px] font-medium text-[#b54708]" role="alert">
+            {lotPrefill.plan.warning}
           </div>
         )}
         {error && (

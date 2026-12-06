@@ -24,10 +24,11 @@ import "../today/today.css";
 import "./sales.css";
 
 type Tab = "overview" | "why" | "products";
+// "why" keeps its id so older links still open it; it now holds every detail behind the overview.
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Tổng quan" },
-  { id: "why", label: "Vì sao thay đổi" },
   { id: "products", label: "Sản phẩm" },
+  { id: "why", label: "Chi tiết" },
 ];
 const isTab = (value: string | null): value is Tab => TABS.some((tab) => tab.id === value);
 const isFlow = (value: string | null): value is FlowMetric => value === "netRevenue" || value === "grossProfit";
@@ -92,8 +93,8 @@ function Workspace() {
               ))}
             </div>
             <div role="tabpanel">
-              {tab === "overview" && <OverviewTab data={data} days={days} />}
-              {tab === "why" && <WhyTab askHref={askHref} data={data} metric={metric} onMetric={(next) => update({ metric: next })} onOpen={setDetail} />}
+              {tab === "overview" && <OverviewTab data={data} days={days} onOpen={setDetail} />}
+              {tab === "why" && <WhyTab askHref={askHref} data={data} days={days} metric={metric} onMetric={(next) => update({ metric: next })} onOpen={setDetail} />}
               {tab === "products" && <ProductsTab data={data} focusVariant={params.get("variant")} onClearFocus={() => update({ variant: undefined })} onOpen={setDetail} />}
             </div>
           </>

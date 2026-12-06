@@ -1,5 +1,7 @@
 import type { PerformanceAmounts, PerformanceComparison, PerformanceProduct } from "@/api/product-performance";
+import type { LotImpact } from "@/api/sales-results";
 import { centsOf, changeOf, changePhrase, compactMoney, fromCents, unitsChange } from "./format";
+import { hasLotNotes, productImpact, profitAfterLoss } from "./lot-impact-text";
 
 /** Defaults for what counts as "worth noticing"; they are judgement calls, not facts about the store. */
 export const THRESHOLDS = {
@@ -26,7 +28,7 @@ function profitText(value: string) {
   return centsOf(value) < 0n ? `Lỗ gộp ${compactMoney(value.slice(1))}` : `Lợi nhuận gộp ${compactMoney(value)}`;
 }
 
-export function describeResults(data: { totals: PerformanceComparison; items: PerformanceProduct[] }, days: number) {
+export function describeResults(data: { totals: PerformanceComparison; items: PerformanceProduct[]; lotImpact?: LotImpact }, days: number) {
   const { current, previous, changes } = data.totals;
   if (data.items.length === 0) return { empty: true as const, headline: null, highlights: [] as Highlight[] };
 
@@ -38,7 +40,26 @@ export function describeResults(data: { totals: PerformanceComparison; items: Pe
   const riser = [...data.items].sort((a, b) => (diff(b) > diff(a) ? 1 : diff(b) < diff(a) ? -1 : 0))[0];
   const faller = [...data.items].sort((a, b) => (diff(a) > diff(b) ? 1 : diff(a) < diff(b) ? -1 : 0))[0];
   if (riser && diff(riser) > 0n) highlights.push({ id: "riser", tone: "good", text: `${riser.name} góp nhiều nhất vào mức tăng doanh thu (+${compactMoney(riser.changes.netRevenue.difference)}).` });
-  if (faller && diff(faller) < 0n) highlights.push({ id: "faller", tone: "bad", text: `${faller.name} làm giảm doanh thu nhiều nhất (-${compactMoney(faller.changes.netRevenue.difference.slice(1))}).` });
+  const impact = data.lotImpact;
+  if (faller && diff(faller) < 0n) {
+    const lots = impact && hasLotNotes(productImpact(impact, faller.id)) ? "; sản phẩm này có lô ngừng bán hoặc đã trả NCC vì cận date" : "";
+    highlights.push({ id: "faller", tone: "bad", text: `${faller.name} làm giảm doanh thu nhiều nhất (-${compactMoney(faller.changes.netRevenue.difference.slice(1))})${lots}.` });
+  }
+  // Products whose sales fell while some of their lots stopped selling (near-expiry mark) or were returned: the drop
+  // may come from that, not from demand.
+  const lotFallers = impact ? data.items.filter((item) => diff(item) < 0n && hasLotNotes(productImpact(impact, item.id))) : [];
+  if (lotFallers.length > 0) {
+    highlights.push({ id: "lots", tone: "info", text: `${lotFallers.length} sản phẩm giảm doanh thu có lô ngừng bán vì đến mốc cận date hoặc đã trả NCC (${lotFallers.slice(0, 2).map((item) => item.name).join(", ")}${lotFallers.length > 2 ? "…" : ""}); xem tab "Vì sao".` });
+  }
+  const scrapLoss = impact ? centsOf(impact.loss.current.value) : 0n;
+  const vendorLoss = impact?.vendorReturn ? centsOf(impact.vendorReturn.current.loss) : 0n;
+  if (impact && scrapLoss + vendorLoss > 0n) {
+    const parts = [
+      scrapLoss > 0n ? `hủy ${impact.loss.current.units.toLocaleString("vi-VN")} sản phẩm mất ${compactMoney(impact.loss.current.value)}` : null,
+      vendorLoss > 0n ? `trả NCC được hoàn ${compactMoney(impact.vendorReturn!.current.refund)} trên giá vốn ${compactMoney(impact.vendorReturn!.current.cost)}` : null,
+    ].filter(Boolean).join(", ");
+    highlights.push({ id: "scrap-loss", tone: "bad", text: `Hàng tồn bị mất ${compactMoney(fromCents(scrapLoss + vendorLoss))} trong kỳ (${parts}); lãi còn lại ${compactMoney(profitAfterLoss(current.grossProfit, fromCents(scrapLoss + vendorLoss)))}.` });
+  }
 
   const now = margin(current);
   const before = margin(previous);
@@ -62,8 +83,11 @@ export function describeResults(data: { totals: PerformanceComparison; items: Pe
   return { empty: false as const, headline, highlights: highlights.slice(0, 4) };
 }
 
-export function productTags(item: PerformanceProduct, totals: PerformanceComparison): ProductTag[] {
+export function productTags(item: PerformanceProduct, totals: PerformanceComparison, impact?: LotImpact): ProductTag[] {
   const tags: ProductTag[] = [];
+  const lots = impact ? productImpact(impact, item.id) : null;
+  if (lots && hasLotNotes(lots)) tags.push({ id: "lots", label: "Lô cận date", tone: "info", hint: "Có lô ngừng bán vì đến mốc cận date, hoặc đã trả NCC, cách ly hay hủy trong kỳ." });
+  if (lots && centsOf(lots.loss.current.value) > 0n) tags.push({ id: "scrap-loss", label: "Có hủy hàng", tone: "bad", hint: `Thiệt hại hủy hàng ${compactMoney(lots.loss.current.value)} trong kỳ.` });
   const { current, previous } = item;
   if (centsOf(current.grossProfit) < 0n) tags.push({ id: "loss", label: "Lỗ gộp", tone: "bad", hint: "Giá vốn cao hơn doanh thu thuần trong kỳ." });
   if (previous.unitsSold === 0 && current.unitsSold > 0) tags.push({ id: "new", label: "Mới có doanh thu", tone: "good", hint: "Kỳ trước chưa bán được sản phẩm này." });

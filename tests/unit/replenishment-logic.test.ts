@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastHistory, ReplenishmentItem, ReplenishmentSupplierOption } from "@/api/ai-insights";
-import { accuracySentence, summarizeAccuracy } from "@/pages/ai-insights/replenishment/accuracy";
+import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "@/pages/ai-insights/replenishment/forecast-check";
 import { cartLines, groupBySupplier, lineWarnings, quantityForSupplier, roundOrderQty, violatesSupplierTerms } from "@/pages/ai-insights/replenishment/cart";
 import { explainReplenishment, incomingOrders } from "@/pages/ai-insights/replenishment/explain-replenishment";
 
@@ -95,25 +95,54 @@ describe("cart", () => {
   });
 });
 
-describe("summarizeAccuracy", () => {
-  const evaluation = (days: 7 | 14 | 28, predicted: number, actual: number | null, status: ForecastHistory["items"][number]["evaluations"][number]["status"] = "COMPARABLE") =>
-    ({ days, start: "2026-11-01", end: "2026-11-07", predicted, actual, absoluteError: actual === null ? null : Math.abs(predicted - actual), status, partialStart: false, stockoutDays: 0, unknownDays: 0 });
-  const history = (...evaluations: ReturnType<typeof evaluation>[]): ForecastHistory => ({
-    items: [{ id: "h", asOf: "2026-10-31", issuedAt: "", finishedAt: null, model: null, modelVersion: null, evaluations }],
+describe("forecast check", () => {
+  type Week = { start: string; end: string; predicted: number; raw?: number; actual: number | null; status: "COMPARABLE" | "STOCKOUT" | "PENDING" | "PARTIAL_START"; scale?: number; asOf: string };
+  const history = (...weeks: Week[]): ForecastHistory => ({
+    items: weeks.map((week, index) => ({
+      id: `h${index}`, asOf: week.asOf, issuedAt: "", finishedAt: null, model: null, modelVersion: null, calibrationScale: week.scale ?? 1,
+      evaluations: [{
+        days: 7 as const, start: week.start, end: week.end, predicted: week.predicted, rawPredicted: week.raw ?? week.predicted, actual: week.actual,
+        absoluteError: week.actual === null ? null : Math.abs(week.predicted - week.actual), status: week.status, partialStart: false, stockoutDays: 0, unknownDays: 0,
+      }],
+    })),
+  });
+  const w = (asOf: string, predicted: number, actual: number | null, extra: Partial<Week> = {}): Week =>
+    ({ asOf, start: asOf, end: asOf, predicted, actual, status: "COMPARABLE", ...extra });
+
+  it("keeps one forecast per week, oldest first, and counts only the finished weeks without a stockout", () => {
+    const weeks = checkWeeks(history(w("2026-11-01", 10, 10), w("2026-11-03", 11, 10), w("2026-11-08", 10, 12, { status: "STOCKOUT" }), w("2026-11-15", 10, 11), w("2026-11-22", 10, null, { status: "PENDING" })));
+    expect(weeks.map((week) => week.from)).toEqual(["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22"]);
+    expect(comparable(weeks).map((week) => week.from)).toEqual(["2026-11-01", "2026-11-15"]);
   });
 
-  it("compares only comparable windows and reports error and bias", () => {
-    const summary = summarizeAccuracy(history(evaluation(7, 12, 10), evaluation(7, 8, 10), evaluation(7, 50, 10, "STOCKOUT"), evaluation(14, 30, 20)));
-    expect(summary).toMatchObject({ count: 2, horizonDays: 7 });
-    expect(summary?.errorPct).toBeCloseTo(20);
-    expect(summary?.biasPct).toBeCloseTo(0);
-    expect(accuracySentence(summary)).toBe("Trong 2 lần dự báo 7 ngày gần đây đã kết thúc, dự báo lệch trung bình 20% so với số thực bán và không lệch hẳn về phía nào.");
+  it("measures the error and the lean, and how much better the correction made it", () => {
+    const summary = summarizeCheck(checkWeeks(history(w("2026-11-01", 100, 160, { raw: 100 }), w("2026-11-08", 140, 160, { raw: 100, scale: 1.4 }))));
+    expect(summary?.count).toBe(2);
+    expect(summary?.errorPct).toBeCloseTo((60 + 20) / 320 * 100);
+    expect(summary?.rawErrorPct).toBeCloseTo(60 + 60 > 0 ? (120 / 320) * 100 : 0);
+    expect(summary?.corrected).toBe(true);
+    expect(checkSentence(summary)).toBe("Trong 2 tuần gần đây đã kết thúc, dự báo 7 ngày lệch trung bình 25% so với số thực bán và thường thấp hơn thực tế. Nếu chưa điều chỉnh, sẽ lệch khoảng 38%.");
+    expect(checkSentence(null)).toContain("Chưa có đủ tuần dự báo đã kết thúc");
+    expect(checkSentence(summarizeCheck(checkWeeks(history(w("2026-11-01", 10, 10), w("2026-11-08", 10.3, 10)))))).toContain("không lệch hẳn về phía nào");
   });
 
-  it("falls back to a longer horizon and says when nothing can be compared", () => {
-    expect(summarizeAccuracy(history(evaluation(14, 30, 20)))?.horizonDays).toBe(14);
-    expect(summarizeAccuracy(history(evaluation(7, 5, 0), evaluation(7, 5, null, "PENDING")))).toBeNull();
-    expect(accuracySentence(null)).toContain("Chưa có đủ lần dự báo");
-    expect(accuracySentence(summarizeAccuracy(history(evaluation(7, 15, 10))))).toContain("thường cao hơn thực tế");
+  it("says in words why the forecast was or was not moved", () => {
+    const applied = correctionSentence({ scale: 1.4, reason: "APPLIED", windows: 3, medianRatio: 1.6 }, 3);
+    expect(applied).toBe("Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì 3 tuần gần đây liên tiếp bán cao hơn dự báo gốc (thực bán trung bình bằng 1,6 lần dự báo gốc).");
+    expect(correctionSentence({ scale: 0.7, reason: "APPLIED", windows: 2, medianRatio: 0.5 }, 2)).toContain("điều chỉnh giảm khoảng 30%");
+    expect(correctionSentence({ scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1.1 }, 3)).toContain("không cùng một chiều");
+    expect(correctionSentence({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: 1.5 }, 1)).toContain("ít nhất 2 tuần");
+    expect(correctionSentence({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 0, medianRatio: null }, 0)).toBeNull();
+    expect(correctionSentence(undefined, 3)).toBeNull();
+  });
+
+  it("describes each week for the owner", () => {
+    const [stockout, corrected] = checkWeeks(history(w("2026-11-01", 10, 12, { status: "STOCKOUT" }), w("2026-11-08", 14, 10, { raw: 10, scale: 1.4 })));
+    expect(weekNote(stockout)).toBe("Có ngày hết hàng nên không so sánh");
+    expect(weekNote(corrected)).toBe("Đã điều chỉnh +40%");
+    expect(deviationText(14, 10)).toBe("cao hơn 40%");
+    expect(deviationText(8, 10)).toBe("thấp hơn 20%");
+    expect(deviationText(10.1, 10)).toBe("sát thực tế");
+    expect(deviationText(5, null)).toBe("—");
   });
 });

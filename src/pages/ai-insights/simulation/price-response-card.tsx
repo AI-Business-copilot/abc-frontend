@@ -4,16 +4,16 @@ import { TrendingUp } from "lucide-react";
 import type { PriceResponse, SimulationBasis } from "@/api/profit-simulation";
 import { Button } from "@/components/ui/button";
 import { posMoney } from "../pos-format";
-import type { Horizon } from "./scenario";
+import type { Horizon, TableQuantity } from "./scenario";
 
 type Ready = Extract<PriceResponse, { status: "READY" }>;
 export type PriceRow = {
   discountPercent: number; units: number; low: number; high: number; upliftPercent: number;
-  /** Units that can really be sold from the stock on hand and on order. */
+  /** Units that can really be sold from the stock on hand (goods on the way are not counted). */
   sellable: number; capped: boolean; profit: number | null;
 };
 
-/** Gross profit of each discount level, limited by the stock the shop has or has ordered; null when price or cost is unknown. */
+/** Gross profit of each discount level, limited by the stock the shop can sell now; null when price or cost is unknown. */
 export function priceRows(levels: Ready["levels"], price: number | null, cost: number | null, stock: number): PriceRow[] {
   return levels.map((level) => {
     const sellable = Math.min(level.units, stock);
@@ -21,6 +21,9 @@ export function priceRows(levels: Ready["levels"], price: number | null, cost: n
     return { ...level, sellable, capped: level.units > stock, profit };
   });
 }
+
+/** What “Thử mức này” fills in for each row: the discount and the units within the stock. */
+export const tableQuantities = (rows: readonly PriceRow[]): TableQuantity[] => rows.map((row) => ({ discountPercent: row.discountPercent, quantity: Math.round(row.sellable) }));
 
 export function bestRow(rows: PriceRow[]): PriceRow | null {
   const priced = rows.filter((row) => row.profit !== null);
@@ -35,24 +38,28 @@ type Props = {
   state: { loading: boolean; error: string; data: PriceResponse | null };
   onRetry: () => void;
   onApply: (discountPercent: number, quantity: number, referenceQuantity: number) => void;
+  /** Shown inside the scenario form rather than as a section of its own. */
+  embedded?: boolean;
 };
 
 /** "How much more will sell if I cut the price by X%?": the table the discount presets cannot give. */
-export function PriceResponseCard({ basis, days, price, cost, activeDiscount, state, onRetry, onApply }: Props) {
+export function PriceResponseCard({ basis, days, price, cost, activeDiscount, state, onRetry, onApply, embedded = false }: Props) {
   const uid = useId();
   const { data } = state;
   const ready = data?.status === "READY" ? data : null;
-  const stock = basis.stock.sellable + basis.stock.incoming;
+  const stock = basis.stock.sellable;
   const rows = ready ? priceRows(ready.levels, price, cost, stock) : [];
   const best = bestRow(rows);
   const reference = rows.find((row) => row.discountPercent === 0);
 
+  const Heading = embedded ? "h4" : "h3";
+  const Wrapper = embedded ? "div" : "section";
   return (
-    <section aria-labelledby={`${uid}-title`} className="sl-section sim-response">
+    <Wrapper aria-labelledby={`${uid}-title`} className={embedded ? "sim-response embedded" : "sl-section sim-response"} role={embedded ? "group" : undefined}>
       <div className="sl-section-head">
         <div>
-          <h3 id={`${uid}-title`}><TrendingUp aria-hidden="true" size={16} /> Giảm bao nhiêu thì bán thêm bao nhiêu?</h3>
-          <p>Ước lượng số bán trong {days} ngày tới nếu giảm giá đồng đều cả kỳ, tính theo lịch sử bán, ngày lễ và ngày nghỉ của mã hàng này. Bấm “Thử mức này” để đưa vào kịch bản bên dưới.</p>
+          <Heading id={`${uid}-title`}><TrendingUp aria-hidden="true" size={16} /> Giảm bao nhiêu thì bán thêm bao nhiêu?</Heading>
+          <p>Ước lượng số bán trong {days} ngày tới nếu giảm giá đồng đều cả kỳ, tính theo lịch sử bán, ngày lễ và ngày nghỉ của mã hàng này. Bấm “Thử mức này” để dùng mức giảm và số bán đó.</p>
         </div>
       </div>
       {state.loading && <p className="bd-modal-note" role="status">Đang ước lượng theo từng mức giảm…</p>}
@@ -77,11 +84,11 @@ export function PriceResponseCard({ basis, days, price, cost, activeDiscount, st
                       <td>
                         <strong>{count(row.units)} cái</strong>
                         {row.discountPercent > 0 && <small>khoảng {count(row.low)}–{count(row.high)}</small>}
-                        {row.capped && <small className="sim-over-stock">vượt tồn ({count(stock)} cái)</small>}
+                        {row.capped && <small className="sim-over-stock">vượt tồn, chỉ tính {count(stock)} cái</small>}
                       </td>
                       <td>{row.discountPercent === 0 ? "—" : `+${row.upliftPercent.toLocaleString("vi-VN")}%`}</td>
                       <td>{row.profit === null ? "—" : posMoney(`${Math.round(row.profit)}.00`)}</td>
-                      <td><Button onClick={() => onApply(row.discountPercent, Math.round(row.units), Math.round(reference.units))} size="sm" type="button" variant="outline">Thử mức này</Button></td>
+                      <td><Button onClick={() => onApply(row.discountPercent, Math.round(row.sellable), Math.round(reference.sellable))} size="sm" type="button" variant="outline">Thử mức này</Button></td>
                     </tr>
                   );
                 })}
@@ -90,11 +97,11 @@ export function PriceResponseCard({ basis, days, price, cost, activeDiscount, st
           </div>
           <p className="bd-modal-note">
             Đây là mức tăng điển hình khi giảm giá, mỗi mặt hàng có thể nhạy giá hơn hoặc kém hơn; khoảng nêu là mức có khả năng cao (khoảng 80%).
-            Lợi nhuận gộp chưa trừ chi phí khác và đã giới hạn theo tồn hiện có và đang về. Mức giảm dưới 10% không được ước lượng vì ít có dữ liệu để tin cậy.
+            Lợi nhuận gộp chưa trừ chi phí khác và đã giới hạn theo tồn có thể bán ({count(stock)} cái){basis.stock.incoming > 0 ? `; ${count(basis.stock.incoming)} cái đang về chưa được tính` : ""}. Chỉ ước lượng được mức giảm 10–50%.
             {ready.clipped && " Mức giảm trên 50% được tính như 50%."}
           </p>
         </>
       )}
-    </section>
+    </Wrapper>
   );
 }

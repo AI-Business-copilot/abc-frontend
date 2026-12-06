@@ -8,7 +8,7 @@ import { ReceiveForm } from "@/pages/purchases/receive-form";
 import { minimumPurchaseQty, supplierOrderLine } from "@/pages/purchases/supplier-purchase-defaults";
 import type { SupplierProduct } from "@/api/purchases";
 
-const mocks = vi.hoisted(() => ({ suppliers: vi.fn(), supplierProducts: vi.fn(), saveOrder: vi.fn(), preview: vi.fn(), confirm: vi.fn(), shift: vi.fn() }));
+const mocks = vi.hoisted(() => ({ suppliers: vi.fn(), supplierProducts: vi.fn(), saveOrder: vi.fn(), preview: vi.fn(), confirm: vi.fn(), shift: vi.fn(), returnPolicies: vi.fn(async () => ({ policies: [] })) }));
 vi.mock("@/api/purchases", () => ({ purchasesApi: mocks }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer}</div> }));

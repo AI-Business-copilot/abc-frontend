@@ -18,6 +18,8 @@ import {
   type ProductSkuLots,
 } from "@/types/scrap";
 import { CreateScrapDialog, lotStock } from "./components/lot-dialogs";
+import { LotHandlingOverview, LotHandlingPills, QuarantineDialog } from "./components/lot-handling";
+import { canQuarantine, canReturnNow, NEXT_ACTION, quarantineButtonText, vendorReturnLink } from "@/lib/lot-handling-text";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
 import { ScrapTaskDialog } from "./components/scrap-task-dialog";
 import {
@@ -84,6 +86,9 @@ export function LotsPage() {
   const [keyword, setKeyword] = useState("");
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);
+  // The lot whose units are being pulled off the shelf, and the lots whose handling details are open.
+  const [quarantineLotItem, setQuarantineLotItem] = useState<ExpiringLot | null>(null);
+  const [details, setDetails] = useState<Record<string, boolean>>({});
   // The lot the Owner is handing over to an employee.
   const [taskLot, setTaskLot] = useState<ExpiringLot | null>(null);
   // The lot items whose label is being printed.
@@ -121,6 +126,9 @@ export function LotsPage() {
   // Putting goods on a shelf is a floor job, so the Owner can do it too. It is a separate
   // permission from the scrap order: putting a lot on a shelf never touches the stock.
   const canPlaceOnShelf = can("inventory.shelf.manage") || can("inventory.scrap.create");
+  // Pulling a lot off the shelf and sending it back to the supplier, at its near-expiry mark.
+  const canQuarantineLots = can("inventory.scrap.create");
+  const canReturnVendor = isOwner || can("vendor_returns.create");
   const myUserId = profile?.user.id;
   const needle = keyword.trim().toLowerCase();
 
@@ -224,6 +232,7 @@ export function LotsPage() {
               Lô {highlightedLot.lotNumber} (SKU {highlightedLot.variant.sku}) được đánh dấu từ cảnh báo.
               {highlightedLot.effectiveStatus === "SCRAPPED" ? " Lô này đã được hủy." : ""}
               {highlightedLot.effectiveStatus === "QUARANTINED" ? " Lô này đang được cách ly." : ""}
+              {highlightedLot.handling && highlightedLot.handling.nextAction !== "NONE" ? ` Việc cần làm: ${NEXT_ACTION[highlightedLot.handling.nextAction]}.` : ""}
             </Alert>
           )}
 
@@ -358,14 +367,18 @@ export function LotsPage() {
                                       lot.calculatedStatus === "UNUSABLE" &&
                                       !scrapOrder &&
                                       !task;
+                                    const handling = lot.handling ?? null;
+                                    const showReturnSlip = canReturnVendor && !blocked && canReturnNow(handling);
+                                    const showQuarantine = canQuarantineLots && !blocked && scrapOrder?.status !== "PENDING" && canQuarantine(handling);
+                                    const detailsOpen = Boolean(details[lot.id]);
                                     return (
+                                      <div key={lot.id}>
                                       <div
                                         aria-current={marked ? "true" : undefined}
                                         className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm${
                                           marked ? " bg-amber-50 ring-2 ring-inset ring-amber-400" : ""
                                         }`}
                                         id={`lot-row-${lot.id}`}
-                                        key={lot.id}
                                       >
                                         <span className="font-mono font-semibold text-slate-700">
                                           Lô {lot.lotNumber}
@@ -395,12 +408,41 @@ export function LotsPage() {
                                         >
                                           {shelfLocationText(lot.shelfCell)}
                                         </span>
-                                        {lot.effectiveStatus === "QUARANTINED" && lot.quarantineQty ? (
+                                        {handling ? (
+                                          <LotHandlingPills handling={handling} />
+                                        ) : lot.effectiveStatus === "QUARANTINED" && lot.quarantineQty ? (
                                           <span className="text-xs text-amber-700">Cách ly: {lot.quarantineQty}</span>
                                         ) : null}
                                         <LotStatusBadge status={lot.effectiveStatus} />
 
-                                        <span className="ml-auto flex items-center gap-2">
+                                        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                          {showReturnSlip && (
+                                            <Link
+                                              className="inline-flex h-8 items-center rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+                                              to={vendorReturnLink(lot.id)}
+                                            >
+                                              Tạo phiếu trả NCC
+                                            </Link>
+                                          )}
+                                          {showQuarantine && (
+                                            <Button
+                                              onClick={() => setQuarantineLotItem(lot)}
+                                              size="sm"
+                                              variant={handling?.nextAction === "QUARANTINE" ? "default" : "outline"}
+                                            >
+                                              {quarantineButtonText(handling)}
+                                            </Button>
+                                          )}
+                                          {handling && (
+                                            <Button
+                                              aria-expanded={detailsOpen}
+                                              onClick={() => setDetails((current) => ({ ...current, [lot.id]: !detailsOpen }))}
+                                              size="sm"
+                                              variant="ghost"
+                                            >
+                                              {detailsOpen ? "Ẩn xử lý" : "Xử lý cận date"}
+                                            </Button>
+                                          )}
                                           {canPlaceOnShelf && !blocked && (
                                             <Button
                                               onClick={() => setShelfLot(lot)}
@@ -478,6 +520,12 @@ export function LotsPage() {
                                           )}
                                         </span>
                                       </div>
+                                      {detailsOpen && handling && (
+                                        <div className="bg-slate-50 px-6 py-3">
+                                          <LotHandlingOverview canEditPolicy={can("inventory.receive")} handling={handling} lotId={lot.lotId} lotItemId={lot.id} />
+                                        </div>
+                                      )}
+                                      </div>
                                     );
                                   })}
                                 </div>
@@ -510,6 +558,18 @@ export function LotsPage() {
           lot={scrapLot}
           onClose={() => setScrapLot(null)}
           onCreated={(orderId) => navigate(`/inventory/scrap/${orderId}`)}
+        />
+      )}
+      {quarantineLotItem?.handling && (
+        <QuarantineDialog
+          handling={quarantineLotItem.handling}
+          lot={{ id: quarantineLotItem.id, lotId: quarantineLotItem.lotId, lotNumber: quarantineLotItem.lotNumber, sku: quarantineLotItem.variant.sku }}
+          onClose={() => setQuarantineLotItem(null)}
+          onDone={(text) => {
+            setQuarantineLotItem(null);
+            setMessage(text);
+            void refetch({ silent: true });
+          }}
         />
       )}
       {shelfLot && (

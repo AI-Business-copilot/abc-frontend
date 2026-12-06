@@ -40,6 +40,8 @@ type Props = {
   onResetScenario: () => void;
   onResetBaseline: () => void;
   onExtraCost: (value: string) => void;
+  /** The price table, shown first: picking a row is the usual way to set the discount and the quantity. */
+  children?: ReactNode;
 };
 
 export function ScenarioForm(props: Props) {
@@ -56,10 +58,11 @@ export function ScenarioForm(props: Props) {
       <div className="sl-section-head">
         <div>
           <h3 id={`${uid}-title`}>Bạn muốn thử điều gì?</h3>
-          <p>Bấm một gợi ý nhanh hoặc tự sửa các số. Kết quả tự cập nhật. Đây chỉ là phép thử, không đổi giá hay tồn kho thật.</p>
+          <p>Chọn một mức giảm trong bảng, bấm gợi ý nhanh hoặc tự sửa các số. Kết quả tự cập nhật. Đây chỉ là phép thử, không đổi giá hay tồn kho thật.</p>
         </div>
         <Button onClick={props.onResetScenario} size="sm" type="button" variant="outline"><RotateCcw aria-hidden="true" size={14} /> Đặt lại</Button>
       </div>
+      {props.children}
       <div aria-label="Gợi ý nhanh" className="sim-presets" role="group">
         {PRESETS.map((preset) => (
           <button aria-pressed={presetActive(preset.id, baselineParsed, scenarioParsed)} disabled={!presetAvailable(preset.id, baselineParsed)} key={preset.id} onClick={() => props.onPreset(preset.id)} type="button">{preset.label}</button>

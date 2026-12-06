@@ -11,6 +11,7 @@ import { validateDeliveryDate, convertPurchaseLine, purchaseUnitInput, type Purc
 import { AddExtraUnits, ExtraUnitFields, PurchaseGroupFields, PurchaseUnitFields, PurchaseUnitSummary } from "./purchase-units";
 import { minimumPurchaseQty, purchaseDefault, supplierOrderLine, type PurchaseDefault } from "./supplier-purchase-defaults";
 import { ReceiveForm } from "./receive-form";
+import { minOrderWarning, policyFor } from "./return-policy-model";
 import { PaymentDialog } from "./payment-dialog";
 import { PurchaseDialog } from "./purchase-dialog";
 import { createdOrdersNotice, parseCreatedIds } from "./created-orders";
@@ -106,6 +107,7 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
   const supplierSelectId = useId(); const supplierSearchId = useId(); const skuSearchId = useId();
   const suppliers = useLoad(() => purchasesApi.suppliers({ search: supplierTerm, pageSize: 100, isActive: "true" }), [supplierTerm]);
   const [skuSearch, setSkuSearch] = useState(""); const [skuTerm, setSkuTerm] = useState("");
+  const returnPolicies = useLoad(() => supplierId ? purchasesApi.returnPolicies(supplierId) : Promise.resolve(null), [supplierId]);
   const variants = useLoad(() => supplierId ? purchasesApi.supplierProducts(supplierId, { search: skuTerm, pageSize: 100 }) : Promise.resolve(null), [supplierId, skuTerm]);
   const change = (index: number, patch: Partial<EditorLine>) => setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   const add = (variant: SupplierProduct) => {
@@ -213,7 +215,7 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
           </div>
           <PurchaseUnitFields expanded label={line.sku} baseUnit={line.baseUnit} value={line} defaultPurchase={line.defaultPurchase} loosePrice={line.loosePrice} looseQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple)} defaultQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple, line.defaultPurchase?.unitsPerPurchase)} onChange={patch => change(index, patch)} />
           <div className="purchase-editor-line-main">
-            <Field label={`Số lượng (${line.unitsPerPurchase === undefined ? line.baseUnit || "sản phẩm" : line.purchaseUnit || "thùng/lô"})`}><input aria-label={`Số lượng ${line.sku}`} type="number" min={line.unitsPerPurchase === undefined ? "1" : "0"} max="2147483647" step="1" required placeholder="Nhập số lượng" value={line.qty} onChange={(e) => change(index, { qty: e.target.value })} /><AddExtraUnits label={line.sku} value={line} basePrice={line.loosePrice} onChange={patch => change(index, patch)} /></Field>
+            <Field label={`Số lượng (${line.unitsPerPurchase === undefined ? line.baseUnit || "sản phẩm" : line.purchaseUnit || "thùng/lô"})`}><input aria-label={`Số lượng ${line.sku}`} type="number" min={line.unitsPerPurchase === undefined ? "1" : "0"} max="2147483647" step="1" required placeholder="Nhập số lượng" value={line.qty} onChange={(e) => change(index, { qty: e.target.value })} /><AddExtraUnits label={line.sku} value={line} basePrice={line.loosePrice} onChange={patch => change(index, patch)} />{(() => { const units = Number(line.qty || 0) * (line.unitsPerPurchase === undefined ? 1 : Number(line.unitsPerPurchase) || 0) + Number(line.extraQty || 0); const warning = minOrderWarning(policyFor(returnPolicies.data?.policies ?? [], line.variantId), units); return warning && <small className="purchase-line-warning" role="note">Đổi trả cận date: {warning}</small>; })()}</Field>
             <Field label="Đơn giá (đ)"><MoneyInput aria-label={`Đơn giá ${line.sku}`} min="0" max="9999999999.99" required placeholder="Nhập đơn giá" value={line.price} onValueChange={(value) => change(index, { price: value })} /><small>Giá cho {line.unitsPerPurchase === undefined ? line.baseUnit || "1 sản phẩm" : `1 ${line.purchaseUnit || "đơn vị mua"}`}{line.purchaseGroup ? " · phần SKU này" : ""}</small></Field>
             <div className="purchase-editor-subtotal"><span>Thành tiền</span><strong>{money(total([line]))}</strong></div>
           </div>

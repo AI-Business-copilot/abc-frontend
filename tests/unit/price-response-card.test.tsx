@@ -30,7 +30,7 @@ it("picks the discount with the highest gross profit", () => {
   expect(bestRow(priceRows(levels, null, null, 10))).toBeNull();
 });
 
-const basis = { stock: { sellable: 30, incoming: 0 }, variant: { id: "v" } } as unknown as SimulationBasis;
+const basis = { stock: { sellable: 30, incoming: 12 }, variant: { id: "v" } } as unknown as SimulationBasis;
 const ready: Ready = { status: "READY", start: "2026-12-03", days: 7, model: "LIGHTGBM_V2", selectionReason: "MODEL", clipped: false, plannedPromotion: false, levels };
 
 it("renders the table, flags the stock limit and hands the chosen discount and quantity to the form", () => {
@@ -39,9 +39,10 @@ it("renders the table, flags the stock limit and hands the chosen discount and q
     onRetry={() => undefined} price={100_000} state={{ loading: false, error: "", data: ready }} />);
   expect(screen.getByText("Giảm 20%")).toBeTruthy();
   expect(screen.getByText("Lợi nhuận cao nhất")).toBeTruthy();
-  expect(screen.getAllByText(/vượt tồn/).length).toBeGreaterThan(0); // 40 and 70 units against 30 in stock
+  expect(screen.getAllByText("vượt tồn, chỉ tính 30 cái")).toHaveLength(2); // 40 and 70 units against 30 that can be sold; the 12 on the way do not count
+  expect(screen.getByText(/12 cái đang về chưa được tính/)).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Thử mức này" })[2]);
-  expect(onApply).toHaveBeenCalledWith(20, 40, 20);
+  expect(onApply).toHaveBeenCalledWith(20, 30, 20);
   expect(container.textContent).not.toMatch(/mô phỏng dữ liệu|giả lập|synthetic/i);
 });
 

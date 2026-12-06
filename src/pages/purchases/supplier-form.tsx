@@ -1,14 +1,16 @@
 ﻿import { toast } from "react-toastify";
-import { Building2, ContactRound, Info, LockKeyhole, Save, Settings2 } from "lucide-react";
+import { Building2, ContactRound, Info, LockKeyhole, Save, Settings2, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { purchasesApi, type Supplier, type SupplierPayload } from "@/api/purchases";
 import { code, Field, useAction } from "./shared";
 import { PurchaseDialog } from "./purchase-dialog";
 import { PurchaseForm } from "./purchase-form";
+import { ReturnPolicyEditor } from "./return-policy-editor";
+import { draftOf, policiesOf, type PolicyDraft } from "./return-policy-model";
 
 const editableFields = ["name", "phone", "contactPerson", "email", "taxCode", "address", "note"] as const;
 
-export function SupplierForm({ supplier, onSaved, onClose }: { supplier?: Supplier; onSaved: () => void; onClose: () => void }) {
+export function SupplierForm({ supplier, onSaved, onClose, openReturns = false }: { supplier?: Supplier; onSaved: () => void; onClose: () => void; /** Scroll to the return policy once it is loaded. */ openReturns?: boolean }) {
   const [data, setData] = useState<SupplierPayload>(supplier ?? { name: "", isActive: true });
   const [supplierCode] = useState(() => supplier ? supplier.supplierCode ?? "" : code("NCC"));
   const formId = useId();
@@ -18,6 +20,21 @@ export function SupplierForm({ supplier, onSaved, onClose }: { supplier?: Suppli
   const [lookupMessage, setLookupMessage] = useState("");
   const [retryLookup, setRetryLookup] = useState(0);
   const taxCode = data.taxCode?.trim() ?? "";
+  // The supplier's near-expiry return policy. On edit it is loaded first; if that fails it is left alone when saving.
+  const [policies, setPolicies] = useState<PolicyDraft[]>([]);
+  const [policyState, setPolicyState] = useState<"loading" | "ready" | "failed">(supplier ? "loading" : "ready");
+  const [policyError, setPolicyError] = useState("");
+  useEffect(() => {
+    if (!supplier) return;
+    let active = true;
+    void purchasesApi.returnPolicies(supplier.id).then(result => { if (active) { setPolicies(result.policies.map(draftOf)); setPolicyState("ready"); } })
+      .catch((error: unknown) => { if (active) { setPolicyError(error instanceof Error ? error.message : "Không tải được chính sách đổi trả."); setPolicyState("failed"); } });
+    return () => { active = false; };
+  }, [supplier]);
+  const returnsSection = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (openReturns && policyState !== "loading") returnsSection.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [openReturns, policyState]);
   const currentData = useRef(data);
   currentData.current = data;
   useEffect(() => {
@@ -58,6 +75,7 @@ export function SupplierForm({ supplier, onSaved, onClose }: { supplier?: Suppli
       void action.run(async () => {
         const payload = Object.fromEntries(editableFields.map(key => [key, data[key]?.trim() || null])) as SupplierPayload;
         payload.isActive = data.isActive;
+        if (policyState === "ready") payload.returnPolicies = policiesOf(policies);
         if (supplier) await purchasesApi.updateSupplier(supplier.id, payload);
         else await purchasesApi.createSupplier({ ...payload, supplierCode });
         onSaved();
@@ -83,6 +101,12 @@ export function SupplierForm({ supplier, onSaved, onClose }: { supplier?: Suppli
               <Field label="Số điện thoại"><input type="tel" maxLength={20} value={data.phone ?? ""} onChange={e => update("phone", e.target.value)} placeholder="Nhập số điện thoại" autoComplete="tel" /></Field>
               <div className="supplier-field-wide"><Field label="Email"><input type="email" maxLength={255} value={data.email ?? ""} onChange={e => update("email", e.target.value)} placeholder="ten@congty.vn" autoComplete="email" /></Field></div>
             </div>
+          </section>
+          <section ref={returnsSection} className="supplier-form-section" aria-labelledby={`${formId}-returns`}>
+            <div className="supplier-section-heading"><span className="supplier-section-icon"><ShieldCheck size={18} aria-hidden="true" /></span><div><h3 id={`${formId}-returns`}>Chính sách đổi trả cận date</h3><p>Không lấy được từ mã số thuế — nhập theo chính sách nhà cung cấp gửi.</p></div></div>
+            {policyState === "loading" && <p className="purchase-hint" role="status">Đang tải chính sách đổi trả…</p>}
+            {policyState === "failed" && <p className="purchase-error" role="alert">{policyError} Chính sách hiện có được giữ nguyên khi lưu.</p>}
+            {policyState === "ready" && <ReturnPolicyEditor value={policies} onChange={setPolicies} disabled={action.busy} headingId={`${formId}-returns`} />}
           </section>
         </div>
         <aside className="supplier-profile-aside">

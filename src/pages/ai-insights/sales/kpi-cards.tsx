@@ -15,10 +15,10 @@ export function Delta({ change, badWhenUp = false }: { change: Change; badWhenUp
 
 export function KpiCards({ data }: { data: SalesResults }) {
   const { current, previous, changes } = data.totals;
-  const loss = centsOf(current.grossProfit) < 0n;
+  const grossLoss = centsOf(current.grossProfit) < 0n;
   const cards = [
     { key: "revenue", icon: CircleDollarSign, label: "Doanh thu thuần", value: compactMoney(current.netRevenue), title: posMoney(current.netRevenue), before: `Kỳ trước: ${compactMoney(previous.netRevenue)}`, change: changes.netRevenue, spark: sparkValues(data.trend, "netRevenue"), tone: "#2563eb" },
-    { key: "profit", icon: BarChart3, label: loss ? "Lỗ gộp" : "Lợi nhuận gộp", value: compactMoney(loss ? current.grossProfit.slice(1) : current.grossProfit), title: posMoney(current.grossProfit), before: `Kỳ trước: ${compactMoney(previous.grossProfit)}`, change: changes.grossProfit, spark: sparkValues(data.trend, "grossProfit"), tone: "#16a34a", note: current.marginPercent === null ? "Chưa tính được biên lợi nhuận" : `Biên ${Number(current.marginPercent).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%` },
+    { key: "profit", icon: BarChart3, label: grossLoss ? "Lỗ gộp" : "Lợi nhuận gộp", value: compactMoney(grossLoss ? current.grossProfit.slice(1) : current.grossProfit), title: posMoney(current.grossProfit), before: `Kỳ trước: ${compactMoney(previous.grossProfit)}`, change: changes.grossProfit, spark: sparkValues(data.trend, "grossProfit"), tone: "#16a34a", note: current.marginPercent === null ? "Chưa tính được biên lợi nhuận" : `Biên ${Number(current.marginPercent).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%` },
     { key: "units", icon: ShoppingBag, label: "Đã bán (chưa trừ hàng trả)", value: current.unitsSold.toLocaleString("vi-VN"), title: undefined, before: `Kỳ trước: ${previous.unitsSold.toLocaleString("vi-VN")}`, change: changes.unitsSold, spark: sparkValues(data.trend, "unitsSold"), tone: "#7c3aed" },
     { key: "returns", icon: Boxes, label: "Hàng trả", value: current.unitsReturned.toLocaleString("vi-VN"), title: undefined, before: `Kỳ trước: ${previous.unitsReturned.toLocaleString("vi-VN")}`, change: changes.unitsReturned, spark: [] as number[], tone: "#dc2626", badWhenUp: true },
   ];

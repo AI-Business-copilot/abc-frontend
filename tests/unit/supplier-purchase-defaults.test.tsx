@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { Supplier, SupplierProduct } from "@/api/purchases";
 import { SupplierProducts } from "@/pages/purchases/supplier-products";
 
-const mocks = vi.hoisted(() => ({ supplierProducts: vi.fn(), variants: vi.fn(), saveSupplierProduct: vi.fn() }));
+const mocks = vi.hoisted(() => ({ supplierProducts: vi.fn(), variants: vi.fn(), saveSupplierProduct: vi.fn(), returnPolicies: vi.fn(async () => ({ policies: [] })) }));
 vi.mock("@/api/purchases", () => ({ purchasesApi: mocks }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children }: { children: ReactNode }) => <div>{children}</div> }));

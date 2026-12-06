@@ -782,14 +782,15 @@ it("draws the last sale and the quiet days for a slow product, against the limit
 
 const riskLot: Insight = {
   ...expiring, lotItemId: "li-5", expirationDate: "2026-12-14", valueAtRisk: 400000,
-  metrics: { lotQuantity: 60, daysToExpiry: 10, avgDaily30: 2, rateSource: "FORECAST", projectedSellableQty: 20, atRiskQty: 40, costPrice: 10000, stage: "CLEARANCE" },
+  metrics: { lotQuantity: 60, daysToExpiry: 10, avgDaily30: 2, rateSource: "FORECAST", projectedSellableQty: 20, atRiskQty: 40, costPrice: 10000, stage: "CLEARANCE", discountDays: 90, clearanceDays: 30, sellDays: 0 },
 };
 
-const discountLot: Insight = { ...riskLot, metrics: { ...riskLot.metrics, stage: "DISCOUNT" } };
+// A lot still before its handling mark: it sells for 7 more days, then what is left is returned or quarantined.
+const discountLot: Insight = { ...riskLot, metrics: { ...riskLot.metrics, stage: "DISCOUNT", discountDays: 7, clearanceDays: 3, sellDays: 7 } };
 
 it("labels each lot alert with its stage and gives the advice of that stage", async () => {
   const plan: Insight = { ...riskLot, id: "plan", severity: "LOW", productName: "Kem dưỡng", metrics: { ...riskLot.metrics, daysToExpiry: 150, stage: "PLAN", atRiskQty: 40 } };
-  const discount: Insight = { ...riskLot, id: "disc", severity: "MEDIUM", productName: "Sữa rửa mặt", metrics: { ...riskLot.metrics, daysToExpiry: 60, stage: "DISCOUNT" } };
+  const discount: Insight = { ...riskLot, id: "disc", severity: "MEDIUM", productName: "Sữa rửa mặt", metrics: { ...riskLot.metrics, daysToExpiry: 60, stage: "DISCOUNT", sellDays: 30 } };
   mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 3, items: [riskLot, discount, plan] });
   mocks.api.salesHistory.mockResolvedValue({ history: dropHistory });
   renderPage();
@@ -799,26 +800,52 @@ it("labels each lot alert with its stage and gives the advice of that stage", as
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText("Lên kế hoạch")).toBeInTheDocument();
   expect(await dialog.findByText(/ngừng nhập thêm sản phẩm này/)).toBeInTheDocument();
-  expect(dialog.queryByText(/So sánh xả rẻ theo lô với trả nhà cung cấp/)).not.toBeInTheDocument();
+  expect(dialog.queryByText(/Nên giảm giá ngay/)).not.toBeInTheDocument();
 });
 
-it("tells the owner the lot reached its handling mark, and the button compares how to handle it", async () => {
-  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...riskLot, metrics: { ...riskLot.metrics, clearanceDays: 30 } }] });
+it("tells the owner a lot at its handling mark that the supplier does not take back must be quarantined", async () => {
+  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...riskLot, metrics: { ...riskLot.metrics, returnable: false, returnSource: "RECEIPT", supplierName: "NCC A", receiptId: "r-1" } }] });
   mocks.api.salesHistory.mockResolvedValue({ history: dropHistory });
   renderPage();
-  const card = within((await screen.findByRole("heading", { name: "Có thể không bán hết trước hạn", level: 3 })).closest("article")!);
-  expect(card.getByText(/Đã đến mốc xử lý \(còn 30 ngày trở xuống\): không giảm giá thường nữa, nên xả rẻ hoặc trả nhà cung cấp phần chưa bán kịp\./)).toBeInTheDocument();
-  expect(card.getByRole("link", { name: "So sánh cách xử lý Sữa thử" })).toHaveAttribute("href", "/app/scenarios?lot=li-5");
+  const card = within((await screen.findByRole("heading", { name: "Đã đến mốc xử lý: cách ly lô", level: 3 })).closest("article")!);
+  const terms = within(card.getByRole("note", { name: "Đổi trả với nhà cung cấp" }));
+  expect(terms.getByText("Đã đến mốc xử lý (14/11): cách ly lô")).toBeInTheDocument();
+  expect(terms.getByText("Nhà cung cấp NCC A không nhận trả hàng cận date (theo phiếu nhập của lô), nên phần còn lại sẽ cách ly và hủy khi hết hạn.")).toBeInTheDocument();
+  expect(terms.getByRole("link", { name: "Xem hoặc sửa điều kiện đổi trả" })).toHaveAttribute("href", "/purchases/receipts/r-1");
+  expect(card.getByText(/Đã đến mốc xử lý \(còn 30 ngày trở xuống\): ngừng bán và cách ly lô, hủy khi hết hạn\./)).toBeInTheDocument();
+  expect(card.getByRole("link", { name: "Cách ly lô Sữa thử" })).toHaveAttribute("href", "/inventory/lots?focus=li-5");
+  fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText(/Ngừng bán và cách ly lô này/)).toBeInTheDocument();
+  expect(dialog.queryByRole("heading", { name: "Các mốc đến ngày hết hạn" })).not.toBeInTheDocument();
+  const section = within(dialog.getByRole("heading", { name: "Nên làm gì tiếp theo" }).closest("section")!);
+  expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cách ly lô"]);
+  expect(dialog.getByRole("link", { name: "Xem hoặc sửa điều kiện đổi trả" })).toHaveAttribute("href", "/purchases/receipts/r-1");
+});
+
+it("sends the owner to a prefilled supplier return when the lot was bought returnable", async () => {
+  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...riskLot, metrics: { ...riskLot.metrics, returnable: true, refundPct: 60, returnSource: "CATALOG", supplierName: "NCC A" } }] });
+  mocks.api.salesHistory.mockResolvedValue({ history: dropHistory });
+  renderPage();
+  const card = within((await screen.findByRole("heading", { name: "Đã đến mốc xử lý: trả nhà cung cấp", level: 3 })).closest("article")!);
+  expect(card.getByText("Nhà cung cấp NCC A nhận trả hàng cận date, hoàn 60% giá vốn (theo điều kiện trong danh mục của nhà cung cấp).")).toBeInTheDocument();
+  expect(card.getByText(/ngừng bán và trả nhà cung cấp \(hoàn 60% giá vốn\)\./)).toBeInTheDocument();
+  expect(card.getByRole("link", { name: "Lập phiếu trả nhà cung cấp Sữa thử" })).toHaveAttribute("href", "/purchases/returns?lotItemId=li-5");
 });
 
 it("shows an expiring lot as one conclusion with the days, the bars and the price-cut button", async () => {
   mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [discountLot] });
   renderPage();
-  const card = within((await screen.findByRole("heading", { name: "Có thể không bán hết trước hạn", level: 3 })).closest("article")!);
-  expect(card.getByText("Lô L1 hết hạn ngày 14/12/2026 (còn 10 ngày), còn 60 sản phẩm. Bán khoảng 2/ngày thì chỉ bán được khoảng 20 trước hạn, khoảng 40 có thể không kịp.")).toBeInTheDocument();
-  expect(card.getByRole("group", { name: /Còn đến hạn so với Cần để bán hết lô/ })).toBeInTheDocument();
+  const card = within((await screen.findByRole("heading", { name: "Có thể không bán hết trước mốc xử lý", level: 3 })).closest("article")!);
+  expect(card.getByText("Lô L1 hết hạn ngày 14/12/2026 (còn 10 ngày), còn 60 sản phẩm. Bán khoảng 2/ngày thì đến mốc xử lý chỉ bán được khoảng 20, còn khoảng 40 sẽ phải cách ly lô, hủy khi hết hạn (chưa khai điều kiện đổi trả với nhà cung cấp).")).toBeInTheDocument();
+  expect(card.getByRole("group", { name: /Còn đến mốc xử lý so với Cần để bán hết lô/ })).toBeInTheDocument();
   expect(card.queryByText(/Nên cân nhắc/)).not.toBeInTheDocument();
-  expect(card.getAllByRole("link")).toHaveLength(1);
+  // No terms were stated for the lot, so the card says it will be quarantined and asks for the terms.
+  const terms = within(card.getByRole("note", { name: "Đổi trả với nhà cung cấp" }));
+  expect(terms.getByText("Tại mốc xử lý (11/12): cách ly lô")).toBeInTheDocument();
+  expect(terms.getByText(/Chưa khai điều kiện đổi trả cận date với nhà cung cấp/)).toBeInTheDocument();
+  expect(terms.getByRole("link", { name: "Khai điều kiện đổi trả" })).toHaveAttribute("href", "/purchases/suppliers");
+  expect(card.getAllByRole("link")).toHaveLength(2);
   expect(card.getByRole("link", { name: "Mô phỏng khuyến mãi Sữa thử" })).toHaveAttribute("href", "/app/scenarios?lot=li-5");
 });
 
@@ -837,35 +864,36 @@ it("tells the owner when the lot already has a promotion and offers to see it in
   expect(dialog.queryByRole("link", { name: "Tạo khuyến mãi cho lô" })).not.toBeInTheDocument();
 });
 
-it("reads an expiring lot in order, draws what is left until expiry and mentions a promotion that already runs", async () => {
-  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [riskLot] });
+it("reads an expiring lot in order, draws what is left until the handling mark and mentions a promotion that already runs", async () => {
+  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [discountLot] });
   mocks.api.salesHistory.mockResolvedValue({ history: { ...dropHistory, promotions: [{ ...endedSale, name: "Sữa mùa hè", state: "ACTIVE", startsOn: "2026-12-01", endsOn: "2026-12-12" }] } });
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByRole("img", { name: /Biểu đồ số lượng còn lại của lô đến ngày hết hạn\. Lô còn 60 sản phẩm, hết hạn ngày 14\/12\./ }, { timeout: 5000 })).toBeInTheDocument();
-  expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Có thể không bán hết trước hạn", "Ba căn cứ", "Các mốc đến ngày hết hạn", "Nên làm gì tiếp theo"]);
+  expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Có thể không bán hết trước mốc xử lý", "Ba căn cứ", "Các mốc đến ngày hết hạn", "Nên làm gì tiếp theo"]);
   const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
   expect(dates.getByText("Hôm nay")).toBeInTheDocument();
   expect(dates.getByText("Hết hạn")).toBeInTheDocument();
-  expect(dates.getByText("Còn khoảng 40")).toBeInTheDocument();
+  expect(dates.getByText("Mốc xử lý")).toBeInTheDocument();
+  expect(dates.getAllByText("Còn khoảng 40")).toHaveLength(2);
   expect(within(dialog.getByRole("article", { name: "Tốc độ bán" })).getByText("Khoảng 2 sản phẩm/ngày")).toBeInTheDocument();
-  expect(within(dialog.getByRole("article", { name: "Tốc độ bán" })).getByText("Để bán hết lô kịp hạn cần khoảng 6 sản phẩm/ngày.")).toBeInTheDocument();
-  expect(within(dialog.getByRole("article", { name: "Dự kiến đến hạn" })).getByText("Còn khoảng 40 sản phẩm chưa bán")).toBeInTheDocument();
+  expect(within(dialog.getByRole("article", { name: "Tốc độ bán" })).getByText("Để bán hết lô trước mốc xử lý cần khoảng 8,6 sản phẩm/ngày.")).toBeInTheDocument();
+  expect(within(dialog.getByRole("article", { name: "Dự kiến tại mốc xử lý" })).getByText("Còn khoảng 40 sản phẩm chưa bán")).toBeInTheDocument();
   expect(await dialog.findByText(/Đang có khuyến mãi “Sữa mùa hè” đến 12\/12/)).toBeInTheDocument();
-  expect(dialog.getByText(/So sánh xả rẻ theo lô với trả nhà cung cấp/)).toBeInTheDocument();
+  expect(dialog.getByText(/từ mốc xử lý cửa hàng ngừng bán lô này/)).toBeInTheDocument();
   const section = within(dialog.getByRole("heading", { name: "Nên làm gì tiếp theo" }).closest("section")!);
-  expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual(["So sánh cách xử lý", "Xem lô hàng"]);
+  expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual(["Mô phỏng khuyến mãi", "Xem lô hàng"]);
   expect(section.queryByRole("link", { name: "Tạo khuyến mãi cho lô" })).not.toBeInTheDocument();
   expect(section.getByRole("link", { name: "Xem lô hàng" })).toHaveAttribute("href", "/inventory/lots?focus=li-5");
 });
 
 it("says there is no demand for a lot that nothing is expected to sell, instead of drawing a flat chart", async () => {
-  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...riskLot, reasonCode: "NO_DEMAND_BEFORE_EXPIRY", metrics: { ...riskLot.metrics, avgDaily30: 0, projectedSellableQty: 0, atRiskQty: 60 } }] });
+  mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...discountLot, reasonCode: "NO_DEMAND_BEFORE_EXPIRY", metrics: { ...discountLot.metrics, avgDaily30: 0, projectedSellableQty: 0, atRiskQty: 60 } }] });
   mocks.api.salesHistory.mockResolvedValue({ history: dropHistory });
   renderPage();
-  const card = within((await screen.findByRole("heading", { name: "Có thể không bán hết trước hạn", level: 3 })).closest("article")!);
-  expect(card.getByText(/Gần đây chưa có nhu cầu bán, khoảng 60 có thể không bán kịp\./)).toBeInTheDocument();
+  const card = within((await screen.findByRole("heading", { name: "Có thể không bán hết trước mốc xử lý", level: 3 })).closest("article")!);
+  expect(card.getByText(/Gần đây chưa có nhu cầu bán, khoảng 60 sẽ phải cách ly lô, hủy khi hết hạn/)).toBeInTheDocument();
   fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText(/chưa vẽ được biểu đồ/)).toBeInTheDocument();
@@ -902,7 +930,7 @@ it("lets the owner change the thresholds of the product from the alert, and says
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText("Sản phẩm này dùng mốc riêng: lên kế hoạch ≤60 ngày · giảm giá ≤30 · xử lý ≤14.")).toBeInTheDocument();
   fireEvent.click(dialog.getByRole("button", { name: "Chỉnh mốc cho sản phẩm này" }));
-  expect(await dialog.findByLabelText("Cần xử lý khi còn")).toHaveValue("14");
+  expect(await dialog.findByLabelText("Mốc xử lý khi còn")).toHaveValue("14");
   expect(mocks.api.skuThreshold).toHaveBeenCalledWith("variant-2");
 });
 
@@ -944,8 +972,8 @@ it("shows staff only the expired lots, with no analysis or alerts", async () => 
   ], { awaitingApproval: 1, needsAction: 1 }));
   renderPage();
 
-  expect(await screen.findByRole("heading", { name: "Lô hàng hết hạn cần xử lý", level: 1 })).toBeInTheDocument();
-  expect(await screen.findByText(/Có 1 lô đã hết hạn và 1 lô không còn được bán còn tồn trong kho\. 1 lô đã lập phiếu hủy, đang chờ chủ cửa hàng duyệt\./)).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Lô hàng cận date và hết hạn cần xử lý", level: 1 })).toBeInTheDocument();
+  expect(await screen.findByText(/Có 1 lô đã hết hạn còn tồn, 1 lô không còn được bán\. 1 lô đã lập phiếu hủy, đang chờ chủ cửa hàng duyệt\./)).toBeInTheDocument();
   expect(screen.getByText("Quá hạn 5 ngày")).toBeInTheDocument();
   expect(screen.getByText("Ngừng bán, kiểm tra và lập phiếu hủy.", { exact: false })).toBeInTheDocument();
   const links = screen.getAllByRole("link", { name: "Xem lô hàng" });
@@ -962,7 +990,7 @@ it("says so when no lot has expired", async () => {
   mocks.permissions = new Set(["inventory.lot.read"]);
   mocks.scrap.getLotAttention.mockResolvedValue(attention([]));
   renderPage();
-  expect(await screen.findByText("Không có lô hàng nào đã hết hạn còn tồn trong kho.")).toBeInTheDocument();
+  expect(await screen.findByText("Không có lô hàng nào đã hết hạn hoặc đến mốc cận date cần xử lý.")).toBeInTheDocument();
   expect(screen.getByText("Không có lô hàng nào cần xử lý")).toBeInTheDocument();
 });
 
@@ -976,7 +1004,7 @@ it("keeps the owner on the alert list: expired and expiring lots come from the a
 
   const card = within((await screen.findByRole("heading", { name: "Đã hết hạn nhưng còn tồn", level: 3 })).closest("article")!);
   expect(card.getByRole("link", { name: "Xem lô hàng Sữa thử" })).toHaveAttribute("href", "/inventory/lots?focus=li-9");
-  expect(screen.queryByRole("heading", { name: "Lô hàng đã hết hạn cần xử lý" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Lô hàng cần xử lý" })).not.toBeInTheDocument();
   expect(mocks.scrap.getLotAttention).not.toHaveBeenCalled();
 });
 

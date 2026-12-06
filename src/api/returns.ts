@@ -189,7 +189,17 @@ export interface VendorReturnLotSource {
   quantityOnHand: number;
   unitCost: number;
   supplier: { id: string; name: string; isActive: boolean } | null;
+  /** RECEIPT: from the lot's receipt; CATALOG: the SKU's preferred supplier, for a lot no receipt holds. */
+  supplierFrom?: "RECEIPT" | "CATALOG" | null;
   receipt: { id: string; code: string; unitCost: number } | null;
+  /** The near-expiry return terms the lot was bought on. returnable null: never stated (treated as no return). */
+  returnTerms?: { returnable: boolean | null; refundPct: number | null; source: "RECEIPT" | "POLICY" | "NONE" };
+  /** Whether the lot can go back today under its terms (window, cap, minimum order), and how many units. */
+  returnInfo?: import("@/types/scrap").LotReturnInfo | null;
+  /** How much of the lot is quarantined. Quarantined units can still go back. */
+  quarantine?: { state: "NONE" | "PARTIAL" | "FULL"; quantity: number; stock: number; /** Defective quarantined units: they do not go back. */ defective?: number } | null;
+  /** What earlier return slips already took back from the lot (cancelled slips left out). */
+  returned?: { quantity: number; slips: number; lastAt: string | null };
 }
 
 export const returnsApi = {

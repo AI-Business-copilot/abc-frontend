@@ -2,6 +2,23 @@ import type { InsightType, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
 import { shopToday } from "../hide-utils";
 import { ACTION_LABELS, EXPIRY_STAGE_LABELS, METRIC_LABELS, type ExpiryStageKey } from "./labels";
+import { canQuarantine, canReturnNow, handlingCounts, NEXT_ACTION, progressBrief, termsBrief, supplierPolicyLink } from "@/lib/lot-handling-text";
+import type { LotHandling } from "@/types/scrap";
+
+/** The lot's handling the analysis stored with the alert; older analyses have none. */
+/** What can be done with the lot now: "trả NCC hoặc cách ly" · "trả nhà cung cấp" · "cách ly lô" · "đã xử lý xong". */
+function lotChoice(h: LotHandling): string {
+  const back = canReturnNow(h);
+  const pull = canQuarantine(h);
+  if (back && pull) return "trả NCC hoặc cách ly";
+  if (back) return "trả nhà cung cấp";
+  if (pull) return h.return.status === "NOT_YET" ? "cách ly, chờ trả NCC" : "cách ly lô";
+  return h.quarantine === "FULL" ? "đã cách ly hết" : "cách ly lô";
+}
+
+export function handlingOf(value: unknown): LotHandling | null {
+  return value && typeof value === "object" && "nextAction" in value && "return" in value ? (value as LotHandling) : null;
+}
 
 /** The fields of a finding that the plain-language description needs; both list rows and outlook signals fit. */
 export interface FindingInput {
@@ -28,6 +45,17 @@ export interface CompareBar {
   verdict: string;
 }
 export interface FindingAction { label: string; to: string }
+/**
+ * What happens to a lot at its handling mark, from the near-expiry terms it was bought on: returned to the supplier
+ * for a refund, or quarantined (the supplier does not take it back, or nobody stated it yet).
+ */
+export interface ReturnInfo {
+  tone: "return" | "quarantine" | "unknown";
+  title: string;
+  text: string;
+  /** Where the owner states or changes the terms: the lot's receipt, else the supplier catalog. */
+  link: FindingAction;
+}
 export interface FindingView {
   title: string;
   summary: string;
@@ -35,6 +63,8 @@ export interface FindingView {
   conclusion?: string;
   /** The two periods an alert about falling sales compares, for the small bars on its card. */
   periods?: { days: number; recent: number; previous: number; dropPct: number | null };
+  /** For a lot that may not sell in time: what happens to it at the handling mark. */
+  returnInfo?: ReturnInfo;
   /** The stage of a lot alert (plan, discount, clearance, or handling an expired lot). */
   stage?: { key: ExpiryStageKey; label: string };
   notes: string[];
@@ -328,6 +358,11 @@ function describeBase(input: FindingInput): FindingView {
       // sell in time keeps the days of the analysis, which its sales figures were worked out for.
       const expiryDay = (input.expirationDate ?? (typeof m.expirationDate === "string" ? m.expirationDate : null))?.slice(0, 10) ?? null;
       const liveDays = expiryDay ? daysUntil(expiryDay, shopToday()) : daysLeft;
+      // Who the lot came from, for every lot card: from the analysis' handling, or the name older analyses kept.
+      const lotSupplier = handlingOf(m.lotHandling)?.return;
+      const supplierFact: Fact[] = lotSupplier
+        ? [{ label: "Nhà cung cấp", value: lotSupplier.supplier ? `${lotSupplier.supplier.name}${lotSupplier.supplierFrom === "CATALOG" ? " (NCC ưu tiên của SKU)" : ""}` : "Chưa rõ" }]
+        : typeof m.supplierName === "string" && m.supplierName ? [{ label: "Nhà cung cấp", value: m.supplierName }] : [];
       if (input.reasonCode === "EXPIRED_IN_STOCK") {
         const over = liveDays === null ? null : Math.abs(liveDays);
         return {
@@ -340,6 +375,7 @@ function describeBase(input: FindingInput): FindingView {
             { label: "Số lượng trong lô", value: qty(lotQty) },
             { label: "Hạn dùng", value: expiry },
             { label: "Tình trạng", value: daysLeft === null ? "Đã quá hạn" : `Quá hạn ${qty(Math.abs(daysLeft))} ngày` },
+            ...supplierFact,
           ],
           bar: null, primary: lotsLink, valueLabel: valueLabel(input.type),
         };
@@ -355,36 +391,95 @@ function describeBase(input: FindingInput): FindingView {
             { label: "Số lượng trong lô", value: qty(lotQty) },
             { label: "Hạn dùng", value: expiry },
             { label: "Tình trạng", value: "Không thể bán" },
+            ...supplierFact,
           ],
           bar: null, primary: lotsLink, valueLabel: valueLabel(input.type),
         };
       }
       const needDays = rate !== null && rate > 0 && lotQty !== null ? Math.ceil(lotQty / rate) : null;
-      const lead = `${lot} hết hạn ngày ${expiry}${daysLeft === null ? "" : ` (còn ${qty(daysLeft)} ngày)`}, còn ${qty(lotQty)} sản phẩm.`;
       const handling = m.stage === "CLEARANCE";
+      // At the mark, the lot's handling is read as it is now: what returns and quarantines left of it.
+      const liveStock = handling ? handlingOf(m.lotHandling)?.stock ?? null : null;
+      const lead = `${lot} hết hạn ngày ${expiry}${daysLeft === null ? "" : ` (còn ${qty(daysLeft)} ngày)`}, còn ${qty(liveStock ?? lotQty)} sản phẩm.`;
       const clearanceDays = num(m, "clearanceDays");
+      // Selling stops at the handling mark; older analyses did not store the days to it, so they are worked out.
+      const sellDays = num(m, "sellDays") ?? (daysLeft !== null && clearanceDays !== null ? Math.max(0, daysLeft - clearanceDays) : null);
+      // What happens to the lot at the handling mark, from the return terms it was bought on.
+      const h = handlingOf(m.lotHandling);
+      const returns = h ? h.handling === "RETURN" : m.returnable === true;
+      const refundPct = h ? h.return.refundPct : num(m, "refundPct");
+      const atMark = returns
+        ? `trả nhà cung cấp${refundPct === null ? "" : ` (hoàn ${qty(refundPct)}% giá vốn)`}`
+        : `cách ly lô, hủy khi hết hạn${(h ? h.return.status !== "NOT_STATED" : m.returnable === false) ? "" : " (chưa khai điều kiện đổi trả với nhà cung cấp)"}`;
       const sale = rate !== null && rate > 0 && projected !== null && risk !== null
-        ? `${lead} Bán khoảng ${paceText(rate)}/ngày thì chỉ bán được khoảng ${qty(projected)} trước hạn, khoảng ${qty(risk)} có thể không kịp.`
-        : `${lead} Gần đây chưa có nhu cầu bán${risk === null ? "" : `, khoảng ${qty(risk)} có thể không bán kịp`}.`;
+        ? `${lead} Bán khoảng ${paceText(rate)}/ngày thì đến mốc xử lý chỉ bán được khoảng ${qty(projected)}, còn khoảng ${qty(risk)} sẽ phải ${atMark}.`
+        : `${lead} Gần đây chưa có nhu cầu bán${risk === null ? "" : `, khoảng ${qty(risk)} sẽ phải ${atMark}`}.`;
       const conclusion = handling
-        ? `${sale} Đã đến mốc xử lý${clearanceDays === null ? "" : ` (còn ${qty(clearanceDays)} ngày trở xuống)`}: không giảm giá thường nữa, nên xả rẻ hoặc trả nhà cung cấp phần chưa bán kịp.`
+        ? `${lead} Đã đến mốc xử lý${clearanceDays === null ? "" : ` (còn ${qty(clearanceDays)} ngày trở xuống)`}: ngừng bán và ${atMark}.`
         : sale;
+      // The mark is `clearanceDays` before expiry; a lot at it is handled now.
+      const markDay = h?.markDate ?? (expiryDay && clearanceDays !== null ? new Date(Date.parse(`${expiryDay}T00:00:00Z`) - clearanceDays * 86_400_000).toISOString().slice(0, 10) : null);
+      const supplier = typeof m.supplierName === "string" && m.supplierName ? `Nhà cung cấp ${m.supplierName}` : "Nhà cung cấp";
+      const where = m.returnSource === "CATALOG" ? " (theo điều kiện trong danh mục của nhà cung cấp)" : m.returnSource === "RECEIPT" ? " (theo phiếu nhập của lô)" : "";
+      const termsLink: FindingAction = {
+        label: m.returnable === true || m.returnable === false ? "Xem hoặc sửa điều kiện đổi trả" : "Khai điều kiện đổi trả",
+        to: typeof m.receiptId === "string" && m.receiptId ? `/purchases/receipts/${m.receiptId}` : "/purchases/suppliers",
+      };
+      const when = handling ? `Đã đến mốc xử lý${markDay ? ` (${shortDate(markDay)})` : ""}` : `Tại mốc xử lý${markDay ? ` (${shortDate(markDay)})` : ""}`;
+      const returnInfo: ReturnInfo = returns
+        ? { tone: "return", title: `${when}: trả nhà cung cấp`, text: `${supplier} nhận trả hàng cận date, hoàn ${qty(refundPct ?? 0)}% giá vốn${where}.`, link: termsLink }
+        : m.returnable === false
+          ? { tone: "quarantine", title: `${when}: cách ly lô`, text: `${supplier} không nhận trả hàng cận date${where}, nên phần còn lại sẽ cách ly và hủy khi hết hạn.`, link: termsLink }
+          : { tone: "unknown", title: `${when}: cách ly lô`, text: "Chưa khai điều kiện đổi trả cận date với nhà cung cấp, nên đang tính như không trả được: phần còn lại sẽ cách ly và mất toàn bộ vốn.", link: termsLink };
+      const returnSlip: FindingAction = { label: "Lập phiếu trả nhà cung cấp", to: `/purchases/returns?${new URLSearchParams({ lotItemId: input.lotItemId ?? "" })}` };
+      const handleAction: FindingAction = h
+        ? h.nextAction === "RETURN" ? returnSlip : { ...lotsLink, label: h.nextAction === "QUARANTINE" ? "Cách ly lô" : "Xem lô hàng" }
+        : returns ? returnSlip : { ...lotsLink, label: "Cách ly lô" };
+      // With the lot's handling, in a few words: the supplier's terms, and what went back, what is off the shelf and what
+      // is left. The whole of it is in the evidence ("Xem căn cứ").
+      const choice = h ? lotChoice(h) : null;
+      const counts = h ? handlingCounts(h) : null;
+      const capShort = h?.return.cap && counts && h.return.status === "ELIGIBLE" && h.return.cap.remaining < counts.stock - counts.defective
+        ? ` Hạn mức trả kỳ này chỉ còn ${qty(h.return.cap.remaining)}.` : "";
+      const handlingInfo: ReturnInfo | null = h ? {
+        tone: h.handling === "RETURN" ? "return" : h.return.status === "NOT_STATED" ? "unknown" : "quarantine",
+        title: `${when}: ${choice}`,
+        text: `${termsBrief(h.return)}.${capShort} ${progressBrief(h)}.`,
+        link: {
+          label: h.return.status === "NOT_STATED" ? "Khai chính sách đổi trả" : "Xem chính sách đổi trả",
+          to: supplierPolicyLink(h.return.supplier?.id),
+        },
+      } : null;
+      const handlingTitle = h
+        ? h.nextAction === "WAIT_RETURN" ? "Đã cách ly, chờ trả nhà cung cấp"
+          : h.nextAction === "WAIT_EXPIRY" ? "Đã cách ly, chờ hết hạn để hủy" : `Đã đến mốc xử lý: ${choice}`
+        : returns ? "Đã đến mốc xử lý: trả nhà cung cấp" : "Đã đến mốc xử lý: cách ly lô";
       return {
-        title: "Có thể không bán hết trước hạn",
+        title: handling ? handlingTitle : "Có thể không bán hết trước mốc xử lý",
         conclusion,
-        summary: `${lot}${daysLeft === null ? "" : ` còn ${qty(daysLeft)} ngày đến hạn`}${lotQty === null ? "" : `, còn ${qty(lotQty)} sản phẩm`}.${projected === null ? "" : ` Dự kiến bán được khoảng ${qty(projected)} trước hạn.`}${risk === null ? "" : ` Ước tính ${qty(risk)} sản phẩm có nguy cơ không bán kịp.`}`,
+        returnInfo: handlingInfo ?? returnInfo,
+        summary: handling
+          ? `${lot}${daysLeft === null ? "" : ` còn ${qty(daysLeft)} ngày đến hạn`}${(liveStock ?? lotQty) === null ? "" : `, còn ${qty(liveStock ?? lotQty)} sản phẩm`}${(h?.returned?.quantity ?? 0) > 0 ? ` (đã trả NCC ${qty(h!.returned!.quantity)})` : ""}. Đã đến mốc xử lý: ${atMark}.`
+          : `${lot}${daysLeft === null ? "" : ` còn ${qty(daysLeft)} ngày đến hạn`}${lotQty === null ? "" : `, còn ${qty(lotQty)} sản phẩm`}.${projected === null ? "" : ` Dự kiến bán được khoảng ${qty(projected)} trước mốc xử lý.`}${risk === null ? "" : ` Ước tính ${qty(risk)} sản phẩm sẽ phải ${atMark}.`}`,
         notes: [],
-        todo: handling ? "Xả rẻ hoặc trả nhà cung cấp phần còn lại" : fallbackTodo("Giảm giá để bán trước hạn"),
+        todo: handling ? (h ? NEXT_ACTION[h.nextAction] : returns ? "Trả nhà cung cấp phần còn lại" : "Cách ly lô, hủy khi hết hạn") : fallbackTodo("Giảm giá để bán trước mốc xử lý"),
         facts: [
-          { label: "Số lượng trong lô", value: qty(lotQty) },
+          ...(handling && h && (h.returned?.quantity ?? 0) > 0
+            ? [
+              { label: "Đã trả NCC", value: `${qty(h.returned!.quantity)} (${qty(h.returned!.slips)} phiếu)` },
+              { label: "Còn lại trong lô", value: qty(h.stock) },
+            ]
+            : [{ label: "Số lượng trong lô", value: qty(handling && h ? h.stock : lotQty) }]),
           { label: "Hạn dùng", value: expiry },
-          { label: "Có nguy cơ còn lại", value: qty(risk) },
+          { label: handling ? "Cần xử lý" : "Còn lại tại mốc xử lý", value: qty(handling && h ? h.stock : risk) },
+          ...(handling && h?.defective ? [{ label: "Hàng lỗi đã cách ly", value: qty(h.defective) }] : []),
+          ...supplierFact,
         ],
-        bar: daysLeft !== null && needDays !== null && daysLeft >= 0 ? {
-          a: { label: "Còn đến hạn", days: daysLeft }, b: { label: "Cần để bán hết lô", days: needDays }, short: daysLeft < needDays,
-          verdict: daysLeft < needDays ? "Với tốc độ bán hiện tại, lô này không bán hết kịp" : "Tốc độ bán hiện tại đủ để bán hết lô",
+        bar: sellDays !== null && needDays !== null && !handling ? {
+          a: { label: "Còn đến mốc xử lý", days: sellDays }, b: { label: "Cần để bán hết lô", days: needDays }, short: sellDays < needDays,
+          verdict: sellDays < needDays ? "Với tốc độ bán hiện tại, lô này không bán hết trước mốc xử lý" : "Tốc độ bán hiện tại đủ để bán hết lô trước mốc xử lý",
         } : null,
-        primary: input.lotItemId ? lotSimulationLink(input.lotItemId, handling ? "So sánh cách xử lý" : undefined) : scenarioLink(input.variantId),
+        primary: handling && input.lotItemId ? handleAction : input.lotItemId ? lotSimulationLink(input.lotItemId) : scenarioLink(input.variantId),
         valueLabel: valueLabel(input.type),
       };
     }

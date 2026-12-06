@@ -64,6 +64,89 @@ export const MAX_SCRAP_IMAGES = 10;
 export const MAX_SCRAP_IMAGE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_SCRAP_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+/**
+ * What happens to a lot near its expiry, as the server works it out for every screen. At its handling mark (the SKU's
+ * mark, or earlier when the supplier's return window opens earlier) the lot goes back to the supplier if its return
+ * terms allow it now; otherwise it is quarantined and waits for the window or for its expiry.
+ */
+export type ReturnStatus = "ELIGIBLE" | "NOT_YET" | "WINDOW_PASSED" | "CAP_REACHED" | "BELOW_MIN_ORDER" | "NOT_RETURNABLE" | "NOT_STATED";
+export type QuarantineState = "NONE" | "PARTIAL" | "FULL";
+export type HandlingStage = "BEFORE_MARK" | "AT_MARK" | "EXPIRED";
+export type NextAction = "NONE" | "RETURN" | "QUARANTINE" | "WAIT_RETURN" | "WAIT_EXPIRY" | "SCRAP";
+
+export interface LotReturnInfo {
+  status: ReturnStatus;
+  source: "RECEIPT" | "POLICY" | "NONE";
+  supplier: { id: string; name: string } | null;
+  /** RECEIPT: the supplier on the lot's receipt; CATALOG: the SKU's supplier in the catalog, for a lot no receipt holds. */
+  supplierFrom?: "RECEIPT" | "CATALOG" | null;
+  receipt: { id: string; code: string } | null;
+  refundPct: number | null;
+  minDaysLeft: number | null;
+  maxDaysLeft: number | null;
+  windowStated: boolean;
+  opensOn: string | null;
+  deadline: string | null;
+  minOrderQty: number | null;
+  orderedQty: number | null;
+  cap: { maxQty: number; cycle: "DAYS_7" | "DAYS_14" | "MONTH" | "YEAR"; used: number; remaining: number; cycleStart: string } | null;
+  returnableQty: number;
+}
+
+export interface LotHandling {
+  lotItemId: string;
+  today: string;
+  daysToExpiry: number;
+  clearanceDays: number;
+  markDays: number;
+  markDate: string;
+  markBy: "SKU" | "SUPPLIER";
+  stage: HandlingStage;
+  stock: number;
+  quarantined: number;
+  /** Of the quarantined units, those pulled off as defective: they do not go back to the supplier. Absent in old analyses. */
+  defective?: number;
+  /** Units still on the shelf (stock − quarantined). Absent in old analyses. */
+  onShelf?: number;
+  /** What return slips already took back from the lot (cancelled slips left out). Absent in old analyses. */
+  returned?: LotReturned;
+  quarantine: QuarantineState;
+  handling: "RETURN" | "QUARANTINE";
+  return: LotReturnInfo;
+  nextAction: NextAction;
+}
+
+export interface LotReturned {
+  quantity: number;
+  slips: number;
+  lastAt: string | null;
+}
+
+/** Why units were quarantined: near expiry, or defective (those do not go back to the supplier). */
+export type QuarantineReason = "NEAR_EXPIRY" | "DEFECTIVE";
+
+export interface QuarantineEvent {
+  id: string;
+  quantity: number;
+  totalAfter: number;
+  note: string | null;
+  reason?: QuarantineReason;
+  createdAt: string;
+  createdBy: { id: string; fullName: string };
+}
+
+/** A return slip that took units of the lot back to the supplier. */
+export interface LotReturnEvent {
+  id: string;
+  returnId: string;
+  returnCode: string;
+  status: string;
+  quantity: number;
+  supplier: { id: string; name: string } | null;
+  createdAt: string;
+  createdBy: { id: string; fullName: string };
+}
+
 export interface LotVariant {
   id: string;
   sku: string;
@@ -112,6 +195,8 @@ export interface ExpiringLot {
     assignedToUserName: string;
     assignedAt: string | null;
   } | null;
+  /** Its handling at the mark: return terms and status, quarantine progress, next step. */
+  handling?: LotHandling | null;
 }
 
 /** One batch (product_lots row) with only the variant items that matched the filter. */
@@ -175,8 +260,11 @@ export interface ExpiringProductsResponse {
   focus?: LotFocus;
 }
 
-/** EXPIRED: expires today or earlier. UNSELLABLE: not expired yet, but too close to expiry to sell. */
-export type LotAttentionKind = "EXPIRED" | "UNSELLABLE";
+/**
+ * EXPIRED: expires today or earlier. AT_MARK: reached its handling mark and is still to be returned or quarantined.
+ * UNSELLABLE: not expired yet, but too close to expiry to sell.
+ */
+export type LotAttentionKind = "EXPIRED" | "AT_MARK" | "UNSELLABLE";
 /** NONE: no scrap order yet. PENDING: waiting for the Owner. REDO: the last order was rejected or cancelled. */
 export type LotAttentionHandling = "NONE" | "PENDING" | "REDO";
 
@@ -195,12 +283,13 @@ export interface LotAttentionItem {
   shelfCell: ShelfCellLocation | null;
   handling: LotAttentionHandling;
   scrapOrder: { id: string; scrapCode: string; status: ScrapStatus } | null;
+  lotHandling?: LotHandling | null;
 }
 
 export interface LotAttentionResponse {
   items: LotAttentionItem[];
   total: number;
-  summary: { expired: number; unsellable: number; awaitingApproval: number; needsAction: number };
+  summary: { expired: number; atMark?: number; unsellable: number; awaitingApproval: number; needsAction: number };
 }
 
 export interface ScrapUser {

@@ -8,7 +8,11 @@ import type {
   ExpiringLotsResponse,
   ExpiringProductsResponse,
   LotAttentionResponse,
+  LotHandling,
+  LotReturnEvent,
   LotStatus,
+  QuarantineEvent,
+  QuarantineReason,
   RejectionReasonCode,
   ScrapCauseCode,
   ScrapOrder,
@@ -55,6 +59,32 @@ export const scrapApi = {
   /** Expired and unsellable lots still in stock, with what has been done about each. */
   getLotAttention(params: { skip?: number; take?: number } = {}) {
     return apiRequest<LotAttentionResponse>(`${base}/lots/attention${query(params)}`);
+  },
+
+  /**
+   * Confirms that `quantity` more units of the lot item were pulled off the shelf. Counts add up to the lot's stock;
+   * quarantined units can still go back to the supplier on a return slip.
+   */
+  quarantineLot(lotId: string, lotItemId: string, body: { quantity: number; note?: string; reason?: QuarantineReason }) {
+    return apiRequest<{ id: string; quarantineQty: number | null; quarantine: { quantity: number; stock: number; defective?: number; reason?: QuarantineReason; state: "PARTIAL" | "FULL" } }>(
+      `${base}/lots/${lotId}/items/${lotItemId}/quarantine`,
+      { method: "POST", body: JSON.stringify({ quantity: body.quantity, note: body.note?.trim() || undefined, reason: body.reason ?? "NEAR_EXPIRY" }) },
+    );
+  },
+
+  /** The lot item's handling history, newest first: quarantine confirmations and the return slips that took units back. */
+  quarantineHistory(lotId: string, lotItemId: string) {
+    return apiRequest<{ items: QuarantineEvent[]; returns?: LotReturnEvent[] }>(`${base}/lots/${lotId}/items/${lotItemId}/quarantine`);
+  },
+
+  /** The current handling of several lot items, keyed by id: the alerts use it to show what changed since the analysis. */
+  lotItemsHandling(lotItemIds: string[]) {
+    return apiRequest<{ handling: Record<string, LotHandling | null> }>(`${base}/lot-items/handling?ids=${lotItemIds.map(encodeURIComponent).join(",")}`);
+  },
+
+  /** A lot item's handling at its mark. */
+  lotHandling(lotId: string, lotItemId: string) {
+    return apiRequest<{ handling: LotHandling | null }>(`${base}/lots/${lotId}/items/${lotItemId}/handling`);
   },
 
   listScrapOrders(params: { status?: ScrapStatus; skip?: number; take?: number } = {}) {

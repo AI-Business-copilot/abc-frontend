@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, LockKeyhole, Star } from "lucide-react";
+import { ArrowLeft, Check, LockKeyhole, ShieldCheck, Star } from "lucide-react";
 import { toast } from "react-toastify";
 import { PurchaseDialog } from "./purchase-dialog";
 import { PurchaseForm } from "./purchase-form";
@@ -12,12 +12,16 @@ import { Editor, type EditorLine } from "./orders";
 import { convertPurchaseLine } from "./purchase-input";
 import { supplierOrderLine } from "./supplier-purchase-defaults";
 import { date, Empty, ErrorBox, Field, Heading, money, Pager, useAction, useLoad, validateMoney } from "./shared";
+import { ReturnPolicyEditor } from "./return-policy-editor";
+import { draftOf, policiesOf, policyFor, policyText, type PolicyDraft } from "./return-policy-model";
 
 export function SupplierProducts({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
   const [importing, setImporting] = useState(false);
   const { can } = usePermissions(); const writable = can("inventory.receive") && supplier.isActive; const navigate = useNavigate();
   const [active, setActive] = useState<"true" | "false" | "all">("true");
   const [conditions, setConditions] = useState<Partial<SupplierCatalog>>({});
+  const policies = useLoad(() => purchasesApi.returnPolicies(supplier.id), [supplier.id]);
+  const [editingPolicies, setEditingPolicies] = useState<PolicyDraft[] | null>(null);
   const [kind, setKind] = useState<"catalog" | "history">("catalog");
   const [search, setSearch] = useState(""); const [term, setTerm] = useState(""); const [page, setPage] = useState(1);
   const result = useLoad(() => purchasesApi.supplierProducts(supplier.id, { search: term, page, isActive: active }, kind), [supplier.id, term, page, kind, active]);
@@ -57,9 +61,20 @@ export function SupplierProducts({ supplier, onClose }: { supplier: Supplier; on
     <Heading title={supplier.name} description="Quản lý SKU nhà cung cấp đang bán và tham khảo các lần nhập trước.">
       {writable && can("products.manage") && <button onClick={() => setImporting(true)}>Nhập Excel / CSV</button>}
       {writable && <button className="purchase-primary" onClick={() => { setAdding(true); setCandidate(null); setSkuSearch(""); setSkuTerm(""); setPrice(""); setConditions({}); }}> + Thêm sản phẩm NCC</button>}
-      <button disabled={action.busy} onClick={result.reload}>Tải lại</button>
+      <button disabled={action.busy || policies.loading || !!policies.error} onClick={() => setEditingPolicies((policies.data?.policies ?? []).map(draftOf))}><ShieldCheck size={16} aria-hidden="true" />{writable ? "Chính sách đổi trả" : "Xem chính sách đổi trả"}</button>
+      <button disabled={action.busy} onClick={() => { result.reload(); policies.reload(); }}>Tải lại</button>
     </Heading>
     <ErrorBox error={result.error} />
+    <ErrorBox error={policies.error} />
+    {policies.data && <p className="purchase-hint return-policy-overview"><ShieldCheck size={15} aria-hidden="true" />{policies.data.policies.length === 0 ? "Chưa khai chính sách đổi trả cận date: lô của nhà cung cấp này sẽ phải cách ly khi đến mốc xử lý." : `Chính sách đổi trả cận date: ${policies.data.policies.find((p) => !p.variantId) ? `mọi sản phẩm — ${policyText(policies.data.policies.find((p) => !p.variantId)!)}` : "chưa có chính sách chung"}; ${policies.data.policies.filter((p) => p.variantId).length} SKU có chính sách riêng.`}</p>}
+    {editingPolicies && <PurchaseDialog title="Chính sách đổi trả cận date" description={supplier.name} busy={action.busy} toastContainerId="supplier-return-policy" onClose={() => setEditingPolicies(null)}>
+      <ReturnPolicyEditor value={editingPolicies} onChange={setEditingPolicies} disabled={action.busy || !writable} />
+      {writable && <div className="purchase-actions"><button className="purchase-primary" disabled={action.busy} onClick={() => void action.run(async () => {
+        let rows; try { rows = policiesOf(editingPolicies); } catch (error) { toast.error(error instanceof Error ? error.message : "Chính sách chưa hợp lệ.", { containerId: "supplier-return-policy" }); return; }
+        await purchasesApi.saveReturnPolicies(supplier.id, rows);
+        setEditingPolicies(null); policies.reload(); toast.success("Đã lưu chính sách đổi trả. Áp dụng cho các lần nhận hàng từ nay.");
+      })}>{action.busy ? "Đang lưu…" : "Lưu chính sách"}</button></div>}
+    </PurchaseDialog>}
     {importing && writable && can("products.manage") && <SupplierImport supplier={supplier} onClose={() => setImporting(false)} onSaved={message => { setImporting(false); setSelected([]); setKind("catalog"); setActive("true"); setPage(1); result.reload(); toast.success(message); }} />}
     <div className="purchase-actions" role="group" aria-label="Danh sách sản phẩm nhà cung cấp">
       <button className={kind === "catalog" ? "purchase-primary" : ""} aria-pressed={kind === "catalog"} onClick={() => { setKind("catalog"); setPage(1); }}>Sản phẩm cung cấp</button>
@@ -93,6 +108,7 @@ export function SupplierProducts({ supplier, onClose }: { supplier: Supplier; on
           {([['minOrderQty', `Đặt tối thiểu (${candidate.unitOfMeasure || 'sản phẩm'})`, 1], ['orderMultiple', `Bội số đặt (${candidate.unitOfMeasure || 'sản phẩm'})`, 1], ['leadTimeDays', 'Số ngày giao', 0]] as const).map(([key, label, min]) => <Field key={key} label={label}><input type="number" required={key !== 'leadTimeDays'} min={min} max={2147483647} step={1} value={conditions[key] ?? (key === 'leadTimeDays' ? '' : 1)} onChange={event => setConditions(current => ({ ...current, [key]: event.target.value === '' ? null : Number(event.target.value) }))} /></Field>)}
           <Field label="Ghi chú"><input maxLength={5000} value={conditions.note ?? ''} onChange={event => setConditions(current => ({ ...current, note: event.target.value }))} /></Field>
         </div>
+        {candidate.hasLotTracking && <p className="purchase-hint">Đổi trả cận date của SKU này: {(() => { const p = policyFor(policies.data?.policies ?? [], candidate.id); return p ? policyText(p) : "chưa khai — lô sẽ phải cách ly khi đến mốc xử lý"; })()}. Sửa ở nút “Chính sách đổi trả”.</p>}
         {conditions.purchaseUnit != null && <p className="purchase-hint">Mỗi lần NCC gửi: 1 {conditions.purchaseUnit || "thùng/lô"} = {conditions.unitsPerPurchase ?? "…"} {candidate.unitOfMeasure || "sản phẩm"}. Giá chào ở trên là giá cho cả {conditions.purchaseUnit || "thùng/lô"}. Khi đặt hoặc nhận hàng, bấm Thêm hàng lẻ nếu có sản phẩm ngoài số thùng/lô này. Mã lô sản xuất và hạn dùng được khai báo riêng khi nhận.</p>}
         <button type="button" role="switch" aria-checked={conditions.isPreferred ?? false} aria-label="Đặt làm nhà cung cấp ưu tiên cho sản phẩm" aria-describedby="supplier-preferred-description" className="supplier-preferred-choice" onClick={() => setConditions(current => ({ ...current, isPreferred: !current.isPreferred }))}>
           <span className="supplier-preferred-icon"><Star size={21} fill={conditions.isPreferred ? 'currentColor' : 'none'} aria-hidden="true" /></span>
@@ -108,7 +124,7 @@ export function SupplierProducts({ supplier, onClose }: { supplier: Supplier; on
     {writable && <div className="purchase-actions"><span>Đã chọn {selected.length} SKU</span><button className="purchase-primary" disabled={!selected.length || selected.length > 500} onClick={() => setCreating(selected.map(supplierOrderLine))}>Tạo đơn mua từ SKU đã chọn</button>{selected.length > 0 && <button onClick={() => setSelected([])}>Bỏ chọn tất cả</button>}</div>}
     {result.loading ? <Empty>Đang tải sản phẩm…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr>{writable && <th>Chọn</th>}<th>SKU / Sản phẩm</th><th>Tồn kho</th><th>Giá chào</th><th>Lần nhập gần nhất</th>{writable && <th>Thao tác</th>}</tr></thead><tbody>{result.data.items.map((item) => <tr key={item.id}>
       {writable && <td><input className="supplier-product-checkbox" type="checkbox" aria-label={`Chọn ${item.sku}`} disabled={!item.isActive || !item.catalog?.isActive} checked={selected.some((product) => product.id === item.id)} onChange={() => toggle(item)} /></td>}
-      <td><strong>{item.sku}</strong><small>{item.productName}{!item.isActive && " · Ngừng kinh doanh"}</small><small>{item.catalog?.supplierSku} · {item.catalog?.isActive ? "Đang cung cấp" : "Chưa / ngừng cung cấp"}{item.catalog?.isPreferred ? " · NCC ưu tiên" : ""}</small><small>Đơn vị tồn: {item.unitOfMeasure || "—"} · Tối thiểu: {item.catalog?.minOrderQty ?? "—"} · Bội số: {item.catalog?.orderMultiple ?? "—"} · Giao: {item.catalog?.leadTimeDays ?? "Mặc định SKU"}</small>{item.catalog?.purchaseUnit && <small>Mặc định: 1 {item.catalog.purchaseUnit} = {item.catalog.unitsPerPurchase} {item.unitOfMeasure || "sản phẩm"}</small>}</td><td>{item.onHand}</td><td>{item.supplyPrice === null ? "Chưa có giá chào" : <>{money(item.catalog?.purchasePrice ?? item.supplyPrice)}<small>/ {item.catalog?.purchaseUnit || item.unitOfMeasure || "sản phẩm"}</small></>}</td>
+      <td><strong>{item.sku}</strong><small>{item.productName}{!item.isActive && " · Ngừng kinh doanh"}</small><small>{item.catalog?.supplierSku} · {item.catalog?.isActive ? "Đang cung cấp" : "Chưa / ngừng cung cấp"}{item.catalog?.isPreferred ? " · NCC ưu tiên" : ""}</small><small>Đơn vị tồn: {item.unitOfMeasure || "—"} · Tối thiểu: {item.catalog?.minOrderQty ?? "—"} · Bội số: {item.catalog?.orderMultiple ?? "—"} · Giao: {item.catalog?.leadTimeDays ?? "Mặc định SKU"}</small>{item.catalog?.purchaseUnit && <small>Mặc định: 1 {item.catalog.purchaseUnit} = {item.catalog.unitsPerPurchase} {item.unitOfMeasure || "sản phẩm"}</small>}{item.hasLotTracking && <small>{(() => { const p = policyFor(policies.data?.policies ?? [], item.id); return p ? `Đổi trả: ${policyText(p)}${p.variantId ? "" : " (chính sách chung)"}` : "Đổi trả: chưa khai chính sách"; })()}</small>}</td><td>{item.onHand}</td><td>{item.supplyPrice === null ? "Chưa có giá chào" : <>{money(item.catalog?.purchasePrice ?? item.supplyPrice)}<small>/ {item.catalog?.purchaseUnit || item.unitOfMeasure || "sản phẩm"}</small></>}</td>
       <td>{item.lastPurchase ? <><Link to={`/purchases/receipts/${item.lastPurchase.id}`}>{item.lastPurchase.receiptCode}</Link><small>{date(item.lastPurchase.receivedAt)} · Giá {money(item.lastPurchase.actualCost)} · SL {item.lastPurchase.receivedQty}</small></> : "Chưa nhập hàng"}</td>
       {writable && <td><div className="purchase-actions"><button disabled={action.busy || !item.isActive} onClick={() => beginEdit(item, item.supplyPrice ?? "")}>{item.supplyPrice === null ? "Thêm vào danh sách cung cấp" : "Sửa điều kiện / kích hoạt"}</button>{item.catalog?.isActive && <button disabled={action.busy} onClick={() => void action.run(async () => { await purchasesApi.removeSupplierProduct(supplier.id, item.id); setSelected((current) => current.filter((product) => product.id !== item.id)); toast.success("Đã bỏ SKU khỏi danh sách cung cấp. Lịch sử nhập hàng vẫn được giữ."); result.reload(); })}>Bỏ cung cấp</button>}</div></td>}
     </tr>)}</tbody></table>{!result.data.items.length && <Empty>{kind === "catalog" ? "Chưa có SKU cung cấp. Thêm SKU từ danh mục cửa hàng hoặc từ hàng đã mua." : "Chưa có phiếu nhận hàng còn hiệu lực từ nhà cung cấp này."}</Empty>}</div><Pager data={result.data} page={page} setPage={setPage} /></>}

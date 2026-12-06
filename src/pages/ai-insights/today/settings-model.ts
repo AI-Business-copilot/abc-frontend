@@ -78,7 +78,7 @@ export const SETTING_GROUPS: GroupDef[] = [
         example: (value) => `Ví dụ: lô còn ${value} ngày đến hạn mà bán chậm sẽ được báo sớm để chuẩn bị khuyến mãi.`,
       },
       { path: "expiry.discountDays", label: "Nên giảm giá khi còn", unit: "ngày", hint: "Phải ít hơn mốc lên kế hoạch. Mức cảnh báo Trung bình." },
-      { path: "expiry.clearanceDays", label: "Cần xử lý khi còn", unit: "ngày", hint: "Phải ít hơn mốc giảm giá. Mức cảnh báo Cao; không giảm giá thường nữa mà xả rẻ hoặc trả nhà cung cấp." },
+      { path: "expiry.clearanceDays", label: "Mốc xử lý khi còn", unit: "ngày", hint: "Phải ít hơn mốc giảm giá. Từ mốc này ngừng bán lô: trả nhà cung cấp nếu được nhận trả, không thì cách ly và hủy khi hết hạn." },
     ],
   },
 ];

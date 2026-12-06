@@ -8,7 +8,8 @@ import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { SupplyPanel } from "../supply/supply-panel";
 import { noSuggestionNote, supplyActions } from "../supply/supply-text";
-import { describeFinding, valueNote, type CompareBar } from "./describe-finding";
+import { LotHandlingActions } from "@/pages/inventory/scrap/components/lot-handling";
+import { describeFinding, handlingOf, valueNote, type CompareBar, type ReturnInfo } from "./describe-finding";
 import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 import { PeriodBars } from "./period-bars";
 
@@ -37,10 +38,29 @@ export function CompareBars({ bar }: { bar: CompareBar }) {
   );
 }
 
+/** What happens to the lot at its handling mark, so the owner knows before it gets there whether it goes back or is lost. */
+export function ReturnInfoBox({ info }: { info: ReturnInfo }) {
+  return (
+    <div aria-label="Đổi trả với nhà cung cấp" className={`td-return td-return-${info.tone}`} role="note">
+      <strong>{info.title}</strong>
+      <span>{info.text}</span>
+      <Link className="td-return-link" to={info.link.to}>{info.link.label}</Link>
+    </div>
+  );
+}
+
 type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 
-export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }: {
+/** The lot's handling when the alert is about a lot at its mark: the card then offers both the return slip and quarantine. */
+export function lotAtMark(item: Insight) {
+  const handling = item.type === "EXPIRATION_RISK" && item.metrics.stage === "CLEARANCE" && item.lotItemId ? handlingOf(item.metrics.lotHandling) : null;
+  return handling && handling.stage === "AT_MARK" ? handling : null;
+}
+
+export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, onLotChanged }: {
   item: Insight; canManage: boolean; busy: boolean; onOpen: (item: Insight) => void;
+  /** After the lot was quarantined from the card: the message to show, and the alerts are read again. */
+  onLotChanged?: (message: string) => void;
 } & HideHandlers) {
   const view = describeFinding(item);
   const today = shopToday();
@@ -54,6 +74,8 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
   const stock = group === "out_of_stock";
   const action = stock && supply ? supplyActions(supply, item.variantId)[0] ?? null : view.primary;
   const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
+  const lotHandling = lotAtMark(item);
+  const lot = { id: item.lotItemId ?? "", lotId: item.lotId, lotNumber: item.lotNumber ?? "", sku: item.sku };
   return (
     <article className={`td-card sev-${(covered ? "low" : item.severity.toLowerCase())}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}`}>
       <header className="td-card-head">
@@ -69,6 +91,7 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
       </header>
       <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
       {!covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
+      {!covered && view.returnInfo && <ReturnInfoBox info={view.returnInfo} />}
       {!covered && view.bar && <CompareBars bar={view.bar} />}
       {!covered && view.periods && <PeriodBars periods={view.periods} />}
       {!covered && !stock && view.notes.map((note) => <p className="td-no-suggestion" key={note}>{note}</p>)}
@@ -79,8 +102,10 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
       )}
       {reminder && !covered && <p className="td-hide-reminder" role="status">{reminder}</p>}
       <footer className="td-card-actions">
-        {action && <Button asChild size="sm"><Link aria-label={`${action.label} ${item.productName}`} to={action.to}>{action.label}</Link></Button>}
-        <Button aria-label={`Xem căn cứ ${item.productName}`} onClick={() => onOpen(item)} size="sm" type="button" variant={action ? "outline" : "default"}>Xem căn cứ</Button>
+        {lotHandling
+          ? <LotHandlingActions fallback={<Button asChild size="sm"><Link to={`/inventory/lots?focus=${encodeURIComponent(lot.id)}`}>Xem lô hàng</Link></Button>} handling={lotHandling} lot={lot} onDone={onLotChanged} />
+          : action && <Button asChild size="sm"><Link aria-label={`${action.label} ${item.productName}`} to={action.to}>{action.label}</Link></Button>}
+        <Button aria-label={`Xem căn cứ ${item.productName}`} onClick={() => onOpen(item)} size="sm" type="button" variant={action || lotHandling ? "outline" : "default"}>Xem căn cứ</Button>
         {canManage && (!covered || hidden) && (
           <HideControl busy={busy} hiddenUntil={hidden ? item.hiddenUntil : null} name={item.productName} onHide={(days) => onHide(item, days)} onUnhide={() => onUnhide(item)} />
         )}

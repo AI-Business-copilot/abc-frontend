@@ -5,7 +5,7 @@ import { promotionPrefill } from "@/pages/promotions/prefill";
 import { bridgeSteps, curveMarkers } from "@/pages/ai-insights/simulation/charts";
 import {
   PRESETS, promotionLink, breakEvenNote, buildWarnings, describeChanges, formatNumber, headline, marginPoints, parseDraft, parseExtraCost,
-  parseNumber, presetActive, presetAvailable, systemBaseline, toInputText, type Draft,
+  parseNumber, presetActive, presetAvailable, systemBaseline, toInputText, capToStock, tableMismatch, type Draft,
 } from "@/pages/ai-insights/simulation/scenario";
 
 const norm = (text: string) => text.replace(/\u00a0/g, " ");
@@ -99,6 +99,28 @@ describe("the starting point", () => {
     if (huge.forecast.status === "READY") huge.forecast = { ...huge.forecast, totals: { d7: "2000000.00", d14: "2000000.00", d28: "2000000.00" } };
     expect(systemBaseline(huge, 7)).toMatchObject({ source: "recent", forecastTooLarge: true, draft: { quantity: "14" } });
   });
+  it("takes the price table's no-discount row as the reference when it is ready, without a discount", () => {
+    const withDiscount = basis({ recent: { ...basis().recent, discountPercent: "2.60" } });
+    expect(systemBaseline(withDiscount, 7, 41)).toMatchObject({ source: "response", draft: { quantity: "41", discountPercent: "0" } });
+    expect(systemBaseline(withDiscount, 7, null)).toMatchObject({ source: "forecast", draft: { discountPercent: "2,6" } });
+  });
+});
+
+describe("stock and the price table", () => {
+  it("never works out more than the stock that can be sold now", () => {
+    const values = { quantity: "60.00", price: "100000.00", discountPercent: "0.00", unitCost: "60000.00" };
+    expect(capToStock(values, 50)).toEqual({ values: { ...values, quantity: "50.00" }, capped: true });
+    expect(capToStock(values, 60)).toEqual({ values, capped: false });
+    expect(capToStock(values, -3).values.quantity).toBe("0.00");
+  });
+  it("points out a quantity that no longer follows the table for the chosen discount", () => {
+    const table = [{ discountPercent: 0, quantity: 45 }, { discountPercent: 20, quantity: 74 }];
+    expect(tableMismatch(parseDraft(draft({ discountPercent: "20", quantity: "60" })), table)).toEqual({ discountPercent: 20, quantity: 74 });
+    expect(tableMismatch(parseDraft(draft({ discountPercent: "20", quantity: "70" })), table)).toBeNull();
+    expect(tableMismatch(parseDraft(draft({ discountPercent: "15", quantity: "1" })), table)).toBeNull();
+    expect(tableMismatch(parseDraft(draft({ discountPercent: "0", quantity: "44" })), table)).toBeNull();
+    expect(tableMismatch(parseDraft(draft({ quantity: "" })), table)).toBeNull();
+  });
 });
 
 describe("quick suggestions", () => {
@@ -107,15 +129,15 @@ describe("quick suggestions", () => {
     if (!base.ok) throw new Error("baseline");
     const values = Object.fromEntries(PRESETS.map((preset) => [preset.id, preset.apply(base.values)]));
     expect(values.discount10).toEqual({ discountPercent: "10" });
+    expect(values.discount20).toEqual({ discountPercent: "20" });
     expect(values.price5).toEqual({ price: "105000" });
-    expect(values.quantity20).toEqual({ quantity: "54" });
+    expect(PRESETS.map((preset) => preset.label)).toEqual(["Giảm giá 10%", "Giảm giá 20%", "Tăng giá 5%"]);
   });
-  it("are active only when the scenario already matches them, and need a quantity to scale", () => {
+  it("are active only when the scenario already matches them", () => {
     const scenario = parseDraft(draft({ discountPercent: "10" }));
     expect(presetActive("discount10", base, scenario)).toBe(true);
-    expect(presetActive("discount5", base, scenario)).toBe(false);
-    expect(presetAvailable("quantity20", parseDraft(draft({ quantity: "0" })))).toBe(false);
-    expect(presetAvailable("discount5", parseDraft(draft({ quantity: "" })))).toBe(false);
+    expect(presetActive("discount20", base, scenario)).toBe(false);
+    expect(presetAvailable("discount10", parseDraft(draft({ quantity: "" })))).toBe(false);
   });
 });
 
@@ -157,12 +179,18 @@ describe("reading the result", () => {
 
 describe("warnings", () => {
   const scenario = { quantity: "54.00", price: "100000.00", discountPercent: "10.00", unitCost: "60000.00" };
-  it("warns when the planned quantity is more than the sellable stock, with a link to replenishment", () => {
-    const [warning] = buildWarnings(basis(), result(), scenario);
+  it("says the result was limited to the sellable stock, leaves goods on the way out, and links to replenishment", () => {
+    const [warning] = buildWarnings(basis(), result(), { ...scenario, quantity: "50.00" }, "54.00");
     expect(warning).toMatchObject({ id: "stock", action: { to: "/app/replenishment?variant=v1" } });
-    expect(warning.text).toContain("vượt tồn có thể bán (50, đang về thêm 10)");
-    expect(warning.text).toContain("thêm ít nhất 4 cái");
+    expect(warning.text).toContain("Số lượng dự kiến (54) vượt tồn có thể bán (50), nên kết quả chỉ tính trên 50 cái.");
+    expect(warning.text).toContain("Hàng đang về (10 cái) chưa được tính");
     expect(buildWarnings(basis(), result(), { ...scenario, quantity: "50.00" })).toEqual([]);
+  });
+  it("says the quantity is the owner's guess for a discount the model cannot estimate", () => {
+    const enough = basis({ stock: { sellable: 100, incoming: 0 } });
+    expect(buildWarnings(enough, result(), { ...scenario, discountPercent: "5.00" }).map((warning) => warning.id)).toEqual(["range"]);
+    expect(buildWarnings(enough, result(), { ...scenario, discountPercent: "60.00" })[0].text).toContain("Mức giảm 60% nằm ngoài khoảng hệ thống ước lượng được (10–50%)");
+    expect(buildWarnings(enough, result(), { ...scenario, discountPercent: "0.00" })).toEqual([]);
   });
   it("warns about a loss per item with the lowest price that avoids it", () => {
     const losing = result({ analysis: { ...result().analysis, scenario: { unitNetPrice: "50000.00", unitProfit: "-10000.00", marginPercent: null }, floorPrice: "66666.67" } });
@@ -199,22 +227,25 @@ describe("discount already given", () => {
     expect(systemBaseline(basis({ recent: { ...basis().recent, unitsSold: 0, discountPercent: "5.00" } }), 7).draft.discountPercent).toBe("0");
   });
   it("makes a discount suggestion unavailable when it is not bigger than the current one", () => {
-    expect(presetAvailable("discount5", parseDraft(draft({ discountPercent: "5" })))).toBe(false);
+    expect(presetAvailable("discount10", parseDraft(draft({ discountPercent: "10" })))).toBe(false);
     expect(presetAvailable("discount10", parseDraft(draft({ discountPercent: "5" })))).toBe(true);
     expect(presetAvailable("price5", parseDraft(draft({ discountPercent: "50" })))).toBe(true);
   });
 });
 
 describe("promotion link", () => {
-  it("is built only for a bigger discount, for the product and the tested period", () => {
-    const href = promotionLink(basis(), canon(), canon({ discountPercent: "7,5" }), 14)!;
+  it("is built only for a bigger discount the model can estimate that improves profit, for the product and the tested period", () => {
+    const href = promotionLink(basis(), canon(), canon({ discountPercent: "12,5" }), 14)!;
     const url = new URL(href, "http://x");
     expect(url.pathname).toBe("/promotions");
-    expect(url.searchParams.get("value")).toBe("7.5");
-    expect(url.searchParams.get("name")).toBe("Giảm 7,5% Áo thun");
+    expect(url.searchParams.get("value")).toBe("12.5");
+    expect(url.searchParams.get("name")).toBe("Giảm 12,5% Áo thun");
     expect([url.searchParams.get("from"), url.searchParams.get("to")]).toEqual(["2026-12-01", "2026-12-14"]);
     expect(promotionLink(basis(), canon({ discountPercent: "10" }), canon({ discountPercent: "10" }), 7)).toBeNull();
     expect(promotionLink(basis(), canon(), canon(), 7)).toBeNull();
+    expect(promotionLink(basis(), canon(), canon({ discountPercent: "5" }), 7), "below what the model estimates").toBeNull();
+    expect(promotionLink(basis(), canon(), canon({ discountPercent: "60" }), 7), "above what the model estimates").toBeNull();
+    expect(promotionLink(basis(), canon(), canon({ discountPercent: "20" }), 7, false), "it does not earn more").toBeNull();
   });
   it("round-trips through the promotions form and ignores anything unexpected", () => {
     const href = promotionLink(basis(), canon(), canon({ discountPercent: "10" }), 7)!;
