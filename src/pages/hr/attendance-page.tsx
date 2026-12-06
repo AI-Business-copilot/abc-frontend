@@ -1,15 +1,16 @@
 import "@/styles/hr.css";
 
-import { useState } from "react";
-import { CalendarClock, Clock, Pencil, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { usePermissions } from "@/hooks/use-permissions";
-import { date, today, useAction, useLoad } from "@/pages/purchases/shared";
+import { today, useAction, useLoad } from "@/pages/purchases/shared";
 import {
   assignSchedule,
   createHoliday,
@@ -18,12 +19,16 @@ import {
   deleteHoliday,
   deleteSchedule,
   deleteShift,
+  downloadAttendanceTemplate,
+  holidayDateLabel,
+  importAttendance,
   listEmployees,
   listHolidays,
   listSchedules,
   listShifts,
   updateSchedule,
   updateShift,
+  type AttendanceImportSummary,
   type Employee,
   type Holiday,
   type Shift,
@@ -31,6 +36,8 @@ import {
 } from "@/services/hr.service";
 
 type Tab = "shifts" | "holidays" | "schedules";
+type ScheduleView = "list" | "timetable";
+type TimetableRange = "week" | "month" | "year";
 
 // Backend dung getUTCDay(): CN = 0, T2 = 1 ... T7 = 6.
 const weekdayOptions = [
@@ -62,20 +69,228 @@ function calculatedShiftDuration(startTime: string, endTime: string) {
   return `${Math.floor(durationMinutes / 60)} giờ ${durationMinutes % 60} phút`;
 }
 
-function endDateForCycles(startDate: string, repeatUnit: "DAY" | "WEEK", interval: number, cycles: number) {
-  if (!startDate || !Number.isInteger(interval) || interval < 1 || !Number.isInteger(cycles) || cycles < 1) return "";
+function endDateForCycles(startDate: string, repeatUnit: "WEEK" | "MONTH" | "ONCE", cycles: number) {
+  if (!startDate || !Number.isInteger(cycles) || cycles < 1) return "";
   const start = new Date(`${startDate}T00:00:00.000Z`);
-  const days = repeatUnit === "WEEK"
-    ? ((cycles - 1) * interval + 1) * 7 - 1
-    : (cycles - 1) * interval;
-  start.setUTCDate(start.getUTCDate() + days);
+  if (Number.isNaN(start.getTime())) return "";
+  if (repeatUnit === "ONCE") return startDate;
+  if (repeatUnit === "MONTH") {
+    return new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + cycles, 0))
+      .toISOString()
+      .slice(0, 10);
+  }
+  start.setUTCDate(start.getUTCDate() + cycles * 7 - 1);
   return start.toISOString().slice(0, 10);
+}
+
+function scheduleRepeatLabel(schedule: WorkSchedule) {
+  if (schedule.repeatUnit === "ONCE") return `Một lần · ${schedule.startDate}`;
+  if (schedule.repeatUnit === "DAY") {
+    return `Lịch cũ · ngày ${schedule.monthDays.length ? schedule.monthDays.join(", ") : "chưa chọn"}`;
+  }
+  if (schedule.repeatUnit === "MONTH") {
+    return `Hằng tháng · ngày ${schedule.monthDays.length ? schedule.monthDays.join(", ") : "chưa chọn"}`;
+  }
+  return `Hằng tuần · ${schedule.weekdays.length ? weekdayLabels(schedule.weekdays) : "chưa chọn thứ"}`;
+}
+
+const DAY_MS = 86_400_000;
+
+function parseDateKey(value: string) {
+  const result = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(result.getTime()) ? null : result;
+}
+
+function dateKey(value: Date) {
+  return value.toISOString().slice(0, 10);
+}
+
+function addDays(value: Date, days: number) {
+  const result = new Date(value.getTime());
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+}
+
+function startOfWeek(value: Date) {
+  return addDays(value, -((value.getUTCDay() + 6) % 7));
+}
+
+function startOfMonth(value: Date) {
+  return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), 1));
+}
+
+function daysInMonth(year: number, month: number) {
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+}
+
+function weekdayShort(value: Date) {
+  return ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][value.getUTCDay()];
+}
+
+function formatDay(value: Date) {
+  return `${String(value.getUTCDate()).padStart(2, "0")}/${String(value.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatFullDay(value: Date) {
+  return `${formatDay(value)}/${value.getUTCFullYear()}`;
+}
+
+function scheduleOccursOn(schedule: WorkSchedule, value: Date, holidayId?: string) {
+  if (schedule.status !== "ACTIVE") return false;
+  const key = dateKey(value);
+  if (key < schedule.startDate) return false;
+  if (schedule.endDate && key > schedule.endDate) return false;
+  if (holidayId && !schedule.workingHolidayIds.includes(holidayId)) return false;
+  if (schedule.repeatUnit === "ONCE") return key === schedule.startDate;
+
+  const start = parseDateKey(schedule.startDate);
+  if (!start) return false;
+  const interval = Math.max(1, schedule.repeatCount || 1);
+  const dayOffset = Math.round((Date.UTC(
+    value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate(),
+  ) - Date.UTC(
+    start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(),
+  )) / DAY_MS);
+
+  if (schedule.repeatUnit === "MONTH") {
+    const monthOffset = (value.getUTCFullYear() - start.getUTCFullYear()) * 12
+      + value.getUTCMonth() - start.getUTCMonth();
+    return monthOffset >= 0
+      && monthOffset % interval === 0
+      && schedule.monthDays.includes(value.getUTCDate());
+  }
+  if (schedule.repeatUnit === "WEEK") {
+    return Math.floor(dayOffset / 7) % interval === 0
+      && schedule.weekdays.includes(value.getUTCDay());
+  }
+
+  // Kieu lap cu: moi N ngay, giu de hien thi dung du lieu da tao truoc day.
+  return dayOffset % interval === 0 && schedule.monthDays.includes(value.getUTCDate());
+}
+
+function scheduleTone(id: string) {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
+  }
+  return hash % 4;
+}
+
+function TimetableGrid({
+  days,
+  shifts,
+  schedules,
+  holidays,
+  compact = false,
+}: {
+  days: Date[];
+  shifts: Shift[];
+  schedules: WorkSchedule[];
+  holidays: Holiday[];
+  compact?: boolean;
+}) {
+  const activeSchedules = useMemo(
+    () => schedules.filter((schedule) => schedule.status === "ACTIVE"),
+    [schedules],
+  );
+  const holidayByDay = useMemo(() => {
+    const map = new Map<string, Holiday>();
+    for (const holiday of holidays) map.set(`${holiday.month}-${holiday.day}`, holiday);
+    return map;
+  }, [holidays]);
+  const entries = useMemo(() => {
+    const map = new Map<string, WorkSchedule[]>();
+    for (const shift of shifts) {
+      const shiftSchedules = activeSchedules.filter((schedule) => schedule.shiftId === shift.id);
+      for (const day of days) {
+        const holiday = holidayByDay.get(`${day.getUTCMonth() + 1}-${day.getUTCDate()}`);
+        const matched = shiftSchedules.filter((schedule) => scheduleOccursOn(schedule, day, holiday?.id));
+        if (matched.length) map.set(`${shift.id}:${dateKey(day)}`, matched);
+      }
+    }
+    return map;
+  }, [activeSchedules, days, holidayByDay, shifts]);
+  const todayKey = today();
+  const limit = compact ? 2 : 3;
+
+  return (
+    <div className={`hr-timetable-wrap${compact ? " compact" : ""}`}>
+      <table className="hr-timetable">
+        <thead>
+          <tr>
+            <th className="hr-timetable-corner" scope="col">Ca làm việc</th>
+            {days.map((day) => {
+              const holiday = holidayByDay.get(`${day.getUTCMonth() + 1}-${day.getUTCDate()}`);
+              const classes = [
+                dateKey(day) === todayKey ? "is-today" : "",
+                holiday ? "is-holiday" : "",
+              ].filter(Boolean).join(" ");
+              return (
+                <th className={classes} key={dateKey(day)} scope="col" title={holiday?.name}>
+                  <span className="hr-timetable-day">{day.getUTCDate()}</span>
+                  <span className="hr-timetable-weekday">{weekdayShort(day)}</span>
+                  {holiday && <span className="hr-timetable-holiday">{holiday.name}</span>}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {shifts.map((shift) => (
+            <tr className={shift.isActive ? "" : "is-inactive"} key={shift.id}>
+              <th className="hr-timetable-shift" scope="row">
+                <strong>{shift.name}</strong>
+                <small>{shift.startTime}–{shift.endTime}</small>
+              </th>
+              {days.map((day) => {
+                const holiday = holidayByDay.get(`${day.getUTCMonth() + 1}-${day.getUTCDate()}`);
+                const matched = entries.get(`${shift.id}:${dateKey(day)}`) ?? [];
+                const classes = [
+                  dateKey(day) === todayKey ? "is-today" : "",
+                  holiday ? "is-holiday" : "",
+                ].filter(Boolean).join(" ");
+                return (
+                  <td className={classes} key={`${shift.id}-${dateKey(day)}`}>
+                    <div className="hr-timetable-cell">
+                      {matched.slice(0, limit).map((schedule) => {
+                        const names = schedule.employees.map((employee) => employee.fullName);
+                        const shortNames = names.slice(0, 2)
+                          .map((name) => name.split(/\s+/).slice(-1)[0])
+                          .join(", ");
+                        return (
+                          <span
+                            className={`hr-timetable-event tone-${scheduleTone(schedule.id)}`}
+                            key={schedule.id}
+                            title={`${schedule.name}${names.length ? ` · ${names.join(", ")}` : " · Chưa gán nhân viên"}`}
+                          >
+                            <strong>{schedule.name}</strong>
+                            {names.length > 0 && (
+                              <small>{shortNames}{names.length > 2 ? ` +${names.length - 2}` : ""}</small>
+                            )}
+                          </span>
+                        );
+                      })}
+                      {matched.length > limit && (
+                        <span className="hr-timetable-more">+{matched.length - limit} lịch</span>
+                      )}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function AttendancePage() {
   const { can } = usePermissions();
   const canManage = can("attendance.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("shifts");
   const [creatingShift, setCreatingShift] = useState(false);
   const [editingShift, setEditingShift] = useState<Shift | null>(null);
@@ -83,6 +298,10 @@ export function AttendancePage() {
   const [creatingSchedule, setCreatingSchedule] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<WorkSchedule | null>(null);
   const [assignmentTarget, setAssignmentTarget] = useState<WorkSchedule | null>(null);
+  const [summary, setSummary] = useState<AttendanceImportSummary | null>(null);
+  const [scheduleView, setScheduleView] = useState<ScheduleView>("list");
+  const [timetableRange, setTimetableRange] = useState<TimetableRange>("week");
+  const [timetableAnchor, setTimetableAnchor] = useState(() => today());
 
   const result = useLoad(async () => {
     const [shiftData, holidayData, scheduleData, employeeData] = await Promise.all([
@@ -104,6 +323,79 @@ export function AttendancePage() {
   const schedules = result.data?.schedules ?? [];
   const employees = result.data?.employees ?? [];
 
+  const timetableDate = parseDateKey(timetableAnchor) ?? parseDateKey(today())!;
+  const timetableDays = useMemo(() => {
+    const anchor = parseDateKey(timetableAnchor) ?? parseDateKey(today())!;
+    if (timetableRange === "week") {
+      const start = startOfWeek(anchor);
+      return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+    }
+    if (timetableRange === "month") {
+      const start = startOfMonth(anchor);
+      return Array.from(
+        { length: daysInMonth(start.getUTCFullYear(), start.getUTCMonth()) },
+        (_, index) => addDays(start, index),
+      );
+    }
+    return [];
+  }, [timetableAnchor, timetableRange]);
+  const timetableYearMonths = useMemo(() => {
+    if (timetableRange !== "year") return [];
+    const anchor = parseDateKey(timetableAnchor) ?? parseDateKey(today())!;
+    const year = anchor.getUTCFullYear();
+    return Array.from({ length: 12 }, (_, month) => {
+      const days = Array.from(
+        { length: daysInMonth(year, month) },
+        (_, index) => new Date(Date.UTC(year, month, index + 1)),
+      );
+      return { month, days };
+    });
+  }, [timetableAnchor, timetableRange]);
+  const timetableLabel = timetableRange === "week"
+    ? `Tuần ${formatFullDay(startOfWeek(timetableDate))} – ${formatFullDay(addDays(startOfWeek(timetableDate), 6))}`
+    : timetableRange === "month"
+      ? `Tháng ${timetableDate.getUTCMonth() + 1}/${timetableDate.getUTCFullYear()}`
+      : `Năm ${timetableDate.getUTCFullYear()}`;
+
+  const moveTimetable = (direction: -1 | 1) => {
+    const anchor = parseDateKey(timetableAnchor) ?? parseDateKey(today())!;
+    if (timetableRange === "week") {
+      setTimetableAnchor(dateKey(addDays(anchor, direction * 7)));
+      return;
+    }
+    if (timetableRange === "month") {
+      setTimetableAnchor(dateKey(new Date(Date.UTC(
+        anchor.getUTCFullYear(),
+        anchor.getUTCMonth() + direction,
+        1,
+      ))));
+      return;
+    }
+    setTimetableAnchor(dateKey(new Date(Date.UTC(anchor.getUTCFullYear() + direction, 0, 1))));
+  };
+
+  useEffect(() => {
+    if (!summary) return;
+    const timer = window.setTimeout(() => setSummary(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [summary]);
+
+  const downloadTemplate = () => void action.run(async () => {
+    await downloadAttendanceTemplate(tab);
+    toast.success("Đã tải file mẫu Excel.");
+  });
+
+  const handleImport = (file: File | undefined) => {
+    if (!file) return;
+    setSummary(null);
+    void action.run(async () => {
+      const data = await importAttendance(tab, file);
+      setSummary(data);
+      toast.success(`Đã nhập ${data.created} dòng từ ${file.name}.`);
+      result.reload();
+    });
+  };
+
   const closeShiftEditor = () => {
     setCreatingShift(false);
     setEditingShift(null);
@@ -115,29 +407,50 @@ export function AttendancePage() {
   };
 
   const removeShift = (shift: Shift) => {
-    if (!window.confirm(`Xóa ca làm việc "${shift.name}"?`)) return;
-    void action.run(async () => {
-      await deleteShift(shift.id);
-      toast.success("Đã xóa ca làm việc.");
-      result.reload();
+    void confirm({
+      title: "Xóa ca làm việc",
+      message: `Bạn có chắc muốn xóa ca "${shift.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa ca làm việc",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteShift(shift.id);
+        toast.success("Đã xóa ca làm việc.");
+        result.reload();
+      });
     });
   };
 
   const removeHoliday = (holiday: Holiday) => {
-    if (!window.confirm(`Xóa ngày lễ "${holiday.name}"?`)) return;
-    void action.run(async () => {
-      await deleteHoliday(holiday.id);
-      toast.success("Đã xóa ngày lễ.");
-      result.reload();
+    void confirm({
+      title: "Xóa ngày lễ",
+      message: `Bạn có chắc muốn xóa ngày lễ "${holiday.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa ngày lễ",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteHoliday(holiday.id);
+        toast.success("Đã xóa ngày lễ.");
+        result.reload();
+      });
     });
   };
 
   const removeSchedule = (schedule: WorkSchedule) => {
-    if (!window.confirm(`Xóa lịch làm việc "${schedule.name}"?`)) return;
-    void action.run(async () => {
-      await deleteSchedule(schedule.id);
-      toast.success("Đã xóa lịch làm việc.");
-      result.reload();
+    void confirm({
+      title: "Xóa lịch làm việc",
+      message: `Bạn có chắc muốn xóa lịch "${schedule.name}"? Thao tác này không thể khôi phục.`,
+      confirmLabel: "Xóa lịch làm việc",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteSchedule(schedule.id);
+        toast.success("Đã xóa lịch làm việc.");
+        result.reload();
+      });
     });
   };
 
@@ -157,7 +470,32 @@ export function AttendancePage() {
           </div>
         </header>
 
+        {summary && (
+          <Alert variant={summary.errors.length ? "destructive" : "success"}>
+            <span>
+              Nhập xong: tạo mới <strong>{summary.created}</strong>, bỏ qua <strong>{summary.skipped}</strong>, lỗi <strong>{summary.errors.length}</strong>.
+            </span>
+            {summary.errors.length > 0 && (
+              <div className="hr-hint">
+                {summary.errors.slice(0, 20).map((error) => (
+                  <div key={`${error.row}-${error.message}`}>Dòng {error.row}: {error.message}</div>
+                ))}
+              </div>
+            )}
+          </Alert>
+        )}
         {result.error && <Alert variant="destructive">{result.error}</Alert>}
+
+        <input
+          accept=".xlsx"
+          onChange={(event) => {
+            handleImport(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+          ref={fileRef}
+          style={{ display: "none" }}
+          type="file"
+        />
 
         <div aria-label="Phân mục chấm công" className="hr-tabs" role="tablist">
           <button aria-current={tab === "shifts" ? "page" : undefined} className="hr-tab" onClick={() => setTab("shifts")} type="button">Ca làm việc</button>
@@ -176,11 +514,21 @@ export function AttendancePage() {
                 <span className="hr-toolbar-label">Danh sách ca làm việc</span>
                 <span className="hr-chip">{shifts.length} ca</span>
               </div>
-              {canManage && (
-                <Button onClick={() => { setEditingShift(null); setCreatingShift(true); }} type="button">
-                  <Plus size={15} /> Thêm ca làm việc
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => { setEditingShift(null); setCreatingShift(true); }} type="button">
+                      <Plus size={15} /> Thêm ca làm việc
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="hr-table-wrap">
               <table className="hr-table">
@@ -251,11 +599,21 @@ export function AttendancePage() {
                 <span className="hr-toolbar-label">Danh sách ngày lễ</span>
                 <span className="hr-chip">{holidays.length} ngày</span>
               </div>
-              {canManage && (
-                <Button onClick={() => setCreatingHoliday(true)} type="button">
-                  <Plus size={15} /> Thêm ngày lễ
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => setCreatingHoliday(true)} type="button">
+                      <Plus size={15} /> Thêm ngày lễ
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="hr-panel">
               <h2 className="hr-panel-title">Ngày lễ trong kỳ</h2>
@@ -265,7 +623,7 @@ export function AttendancePage() {
                   <div className="hr-list-item" key={holiday.id}>
                     <div className="hr-list-item-main">
                       <strong>{holiday.name}</strong>
-                      <p>{date(holiday.date)}</p>
+                      <p>{holidayDateLabel(holiday)}</p>
                     </div>
                     <div className="hr-actions-row">
                       <span className={`hr-chip ${holiday.isPaid ? "active" : ""}`}>
@@ -301,107 +659,228 @@ export function AttendancePage() {
           <>
             <div className="hr-toolbar">
               <div className="hr-toolbar-group">
-                <span className="hr-toolbar-label">Danh sách lịch làm việc</span>
+                <span className="hr-toolbar-label">Lịch làm việc</span>
                 <span className="hr-chip">{schedules.length} lịch</span>
+                <div aria-label="Chế độ xem lịch" className="hr-segmented" role="group">
+                  <button
+                    aria-pressed={scheduleView === "list"}
+                    className="hr-segmented-btn"
+                    onClick={() => setScheduleView("list")}
+                    type="button"
+                  >
+                    Danh sách
+                  </button>
+                  <button
+                    aria-pressed={scheduleView === "timetable"}
+                    className="hr-segmented-btn"
+                    onClick={() => setScheduleView("timetable")}
+                    type="button"
+                  >
+                    Thời khóa biểu
+                  </button>
+                </div>
               </div>
-              {canManage && (
-                <Button onClick={() => { setEditingSchedule(null); setCreatingSchedule(true); }} type="button">
-                  <Plus size={15} /> Thêm lịch làm việc
+              <div className="hr-toolbar-group">
+                <Button disabled={action.busy} onClick={downloadTemplate} type="button" variant="outline">
+                  <Download size={15} /> Mẫu Excel
                 </Button>
-              )}
+                {canManage && (
+                  <>
+                    <Button disabled={action.busy} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                      <Upload size={15} /> Import Excel
+                    </Button>
+                    <Button onClick={() => { setEditingSchedule(null); setCreatingSchedule(true); }} type="button">
+                      <Plus size={15} /> Thêm lịch làm việc
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="hr-table-wrap">
-              <table className="hr-table">
-                <thead>
-                  <tr>
-                    <th>Tên lịch</th>
-                    <th>Khoảng thời gian</th>
-                    <th>Lặp lại</th>
-                    <th>Ca làm việc</th>
-                    <th>Nhân viên</th>
-                    <th>Trạng thái</th>
-                    {canManage && <th />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {schedules.map((schedule) => (
-                    <tr key={schedule.id}>
-                      <td className="hr-cell-main">{schedule.name}</td>
-                      <td>
-                        {schedule.startDate} – {schedule.endDate ?? "∞"}
-                      </td>
-                      <td>
-                        {schedule.repeatUnit === "DAY"
-                          ? `Mỗi ${schedule.repeatCount} ngày · ${schedule.monthDays.join(", ")}`
-                          : `Mỗi ${schedule.repeatCount} tuần · ${weekdayLabels(schedule.weekdays)}`}
-                        {schedule.repeatCycles ? ` · ${schedule.repeatCycles} chu kỳ` : ""}
-                      </td>
-                      <td>
-                        <span className="hr-chip">
-                          <Clock size={13} /> {schedule.shift.name} {schedule.shift.startTime}–{schedule.shift.endTime}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="hr-pill-group">
-                          {schedule.employees.length
-                            ? schedule.employees.map((employee) => (
-                              <span className="hr-chip" key={employee.id}>{employee.fullName}</span>
-                            ))
-                            : <span className="hr-hint">Chưa gán</span>}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`hr-chip ${schedule.status === "ACTIVE" ? "active" : "warn"}`}>
-                          {schedule.status === "ACTIVE" ? "Đang áp dụng" : "Ngừng áp dụng"}
-                        </span>
-                      </td>
-                      {canManage && (
+
+            {scheduleView === "list" ? (
+              <div className="hr-table-wrap">
+                <table className="hr-table">
+                  <thead>
+                    <tr>
+                      <th>Tên lịch</th>
+                      <th>Khoảng thời gian</th>
+                      <th>Lặp lại</th>
+                      <th>Ca làm việc</th>
+                      <th>Nhân viên</th>
+                      <th>Trạng thái</th>
+                      {canManage && <th />}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {schedules.map((schedule) => (
+                      <tr key={schedule.id}>
+                        <td className="hr-cell-main">{schedule.name}</td>
                         <td>
-                          <div className="hr-actions-row">
-                            <button
-                              aria-label={`Gán nhân viên vào ${schedule.name}`}
-                              className="hr-icon-btn"
-                              disabled={action.busy}
-                              onClick={() => setAssignmentTarget(schedule)}
-                              title="Gán nhân viên"
-                              type="button"
-                            >
-                              <Users size={15} />
-                            </button>
-                            <button
-                              aria-label={`Sửa lịch ${schedule.name}`}
-                              className="hr-icon-btn"
-                              disabled={action.busy}
-                              onClick={() => setEditingSchedule(schedule)}
-                              title="Sửa lịch làm việc"
-                              type="button"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              aria-label={`Xóa lịch ${schedule.name}`}
-                              className="hr-icon-btn danger"
-                              disabled={action.busy}
-                              onClick={() => removeSchedule(schedule)}
-                              title="Xóa lịch làm việc"
-                              type="button"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                          {schedule.startDate} – {schedule.endDate ?? "∞"}
+                        </td>
+                        <td>
+                          {scheduleRepeatLabel(schedule)}
+                          {schedule.repeatCycles ? ` · ${schedule.repeatCycles} kỳ` : ""}
+                        </td>
+                        <td>
+                          <span className="hr-chip">
+                            <Clock size={13} /> {schedule.shift.name} {schedule.shift.startTime}–{schedule.shift.endTime}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="hr-pill-group">
+                            {schedule.employees.length
+                              ? schedule.employees.map((employee) => (
+                                <span className="hr-chip" key={employee.id}>{employee.fullName}</span>
+                              ))
+                              : <span className="hr-hint">Chưa gán</span>}
                           </div>
                         </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!schedules.length && (
-                <div className="hr-empty">
-                  <strong>Chưa có lịch làm việc</strong>
-                  <p>Thêm lịch lặp theo ngày hoặc theo tuần, sau đó gán nhân viên vào lịch.</p>
+                        <td>
+                          <span className={`hr-chip ${schedule.status === "ACTIVE" ? "active" : "warn"}`}>
+                            {schedule.status === "ACTIVE" ? "Đang áp dụng" : "Ngừng áp dụng"}
+                          </span>
+                        </td>
+                        {canManage && (
+                          <td>
+                            <div className="hr-actions-row">
+                              <button
+                                aria-label={`Gán nhân viên vào ${schedule.name}`}
+                                className="hr-icon-btn"
+                                disabled={action.busy}
+                                onClick={() => setAssignmentTarget(schedule)}
+                                title="Gán nhân viên"
+                                type="button"
+                              >
+                                <Users size={15} />
+                              </button>
+                              <button
+                                aria-label={`Sửa lịch ${schedule.name}`}
+                                className="hr-icon-btn"
+                                disabled={action.busy}
+                                onClick={() => setEditingSchedule(schedule)}
+                                title="Sửa lịch làm việc"
+                                type="button"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                aria-label={`Xóa lịch ${schedule.name}`}
+                                className="hr-icon-btn danger"
+                                disabled={action.busy}
+                                onClick={() => removeSchedule(schedule)}
+                                title="Xóa lịch làm việc"
+                                type="button"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!schedules.length && (
+                  <div className="hr-empty">
+                    <strong>Chưa có lịch làm việc</strong>
+                    <p>Thêm lịch lặp theo tuần, theo tháng hoặc chỉ một lần, sau đó gán nhân viên vào lịch.</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="hr-toolbar">
+                  <div className="hr-toolbar-group">
+                    <div aria-label="Khoảng thời gian" className="hr-segmented" role="group">
+                      {([
+                        ["week", "Tuần"],
+                        ["month", "Tháng"],
+                        ["year", "Năm"],
+                      ] as const).map(([value, label]) => (
+                        <button
+                          aria-pressed={timetableRange === value}
+                          className="hr-segmented-btn"
+                          key={value}
+                          onClick={() => setTimetableRange(value)}
+                          type="button"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="hr-toolbar-group">
+                    <Button
+                      aria-label="Khoảng trước"
+                      onClick={() => moveTimetable(-1)}
+                      size="sm"
+                      title="Khoảng trước"
+                      type="button"
+                      variant="outline"
+                    >
+                      <ChevronLeft size={16} />
+                    </Button>
+                    <span className="hr-timetable-period">{timetableLabel}</span>
+                    <Button
+                      onClick={() => setTimetableAnchor(today())}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Hôm nay
+                    </Button>
+                    <Button
+                      aria-label="Khoảng sau"
+                      onClick={() => moveTimetable(1)}
+                      size="sm"
+                      title="Khoảng sau"
+                      type="button"
+                      variant="outline"
+                    >
+                      <ChevronRight size={16} />
+                    </Button>
+                  </div>
                 </div>
-              )}
-            </div>
+
+                {shifts.length ? (
+                  timetableRange === "year" ? (
+                    <div className="hr-timetable-year">
+                      {timetableYearMonths.map(({ month, days }) => (
+                        <section className="hr-timetable-month" key={month}>
+                          <h3>Tháng {month + 1} / {timetableDate.getUTCFullYear()}</h3>
+                          <TimetableGrid
+                            compact
+                            days={days}
+                            holidays={holidays}
+                            schedules={schedules}
+                            shifts={shifts}
+                          />
+                        </section>
+                      ))}
+                    </div>
+                  ) : (
+                    <TimetableGrid
+                      days={timetableDays}
+                      holidays={holidays}
+                      schedules={schedules}
+                      shifts={shifts}
+                    />
+                  )
+                ) : (
+                  <div className="hr-empty">
+                    <strong>Chưa có ca làm việc</strong>
+                    <p>Thêm ca làm việc để hiển thị thời khóa biểu.</p>
+                  </div>
+                )}
+
+                <div className="hr-timetable-note">
+                  <span><i className="hr-timetable-swatch" /> Lịch làm việc</span>
+                  <span><i className="hr-timetable-swatch holiday" /> Ngày lễ</span>
+                  <span>Rê chuột lên từng lịch để xem nhân viên được phân.</span>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
@@ -484,11 +963,38 @@ function ShiftEditor({
         </div>
         <div className="hr-field">
           <label htmlFor="shift-start">Giờ bắt đầu</label>
-          <input className="hr-input" id="shift-start" lang="en-GB" onChange={(event) => setStartTime(event.target.value)} required step={60} type="time" value={startTime} />
+          <input
+            autoComplete="off"
+            className="hr-input"
+            id="shift-start"
+            inputMode="numeric"
+            maxLength={5}
+            onChange={(event) => setStartTime(event.target.value)}
+            pattern="^([01]\d|2[0-3]):[0-5]\d$"
+            placeholder="HH:mm"
+            required
+            title="Định dạng 24 giờ, ví dụ 08:00 hoặc 17:30"
+            type="text"
+            value={startTime}
+          />
         </div>
         <div className="hr-field">
           <label htmlFor="shift-end">Giờ kết thúc</label>
-          <input className="hr-input" id="shift-end" lang="en-GB" onChange={(event) => setEndTime(event.target.value)} required step={60} type="time" value={endTime} />
+          <input
+            autoComplete="off"
+            className="hr-input"
+            id="shift-end"
+            inputMode="numeric"
+            maxLength={5}
+            onChange={(event) => setEndTime(event.target.value)}
+            pattern="^([01]\d|2[0-3]):[0-5]\d$"
+            placeholder="HH:mm"
+            required
+            title="Định dạng 24 giờ, ví dụ 08:00 hoặc 17:30"
+            type="text"
+            value={endTime}
+          />
+          <span className="hr-hint">Dùng đồng hồ 24 giờ (00:00–23:59), không dùng AM/PM.</span>
         </div>
         <div className="hr-field">
           <label htmlFor="shift-hours">Tổng giờ làm</label>
@@ -526,14 +1032,23 @@ function HolidayEditor({
 }) {
   const action = useAction((message) => toast.error(message));
   const [name, setName] = useState("");
-  const [holidayDate, setHolidayDate] = useState(today);
+  const [holidayDay, setHolidayDay] = useState(today().slice(8, 10));
+  const [holidayMonth, setHolidayMonth] = useState(today().slice(5, 7));
   const [isPaid, setIsPaid] = useState(true);
 
-  const save = () => void action.run(async () => {
-    await createHoliday({ name, date: holidayDate, isPaid });
-    toast.success("Đã thêm ngày lễ.");
-    onSaved();
-  });
+  const save = () => {
+    const day = Number(holidayDay);
+    const month = Number(holidayMonth);
+    if (!Number.isInteger(day) || day < 1 || day > 31 || !Number.isInteger(month) || month < 1 || month > 12) {
+      toast.error("Ngày và tháng không hợp lệ.");
+      return;
+    }
+    void action.run(async () => {
+      await createHoliday({ name, month, day, isPaid });
+      toast.success("Đã thêm ngày lễ.");
+      onSaved();
+    });
+  };
 
   return (
     <form
@@ -546,8 +1061,15 @@ function HolidayEditor({
           <input className="hr-input" id="holiday-name" maxLength={150} onChange={(event) => setName(event.target.value)} required type="text" value={name} />
         </div>
         <div className="hr-field">
-          <label htmlFor="holiday-date">Ngày</label>
-          <input className="hr-input" id="holiday-date" onChange={(event) => setHolidayDate(event.target.value)} required type="date" value={holidayDate} />
+          <label htmlFor="holiday-day">Ngày</label>
+          <input className="hr-input" id="holiday-day" max={31} min={1} onChange={(event) => setHolidayDay(event.target.value)} required type="number" value={holidayDay} />
+        </div>
+        <div className="hr-field">
+          <label htmlFor="holiday-month">Tháng</label>
+          <input className="hr-input" id="holiday-month" max={12} min={1} onChange={(event) => setHolidayMonth(event.target.value)} required type="number" value={holidayMonth} />
+        </div>
+        <div className="hr-field hr-field-full">
+          <span className="hr-hint">Ngày lễ được lặp lại hằng năm, chỉ cần nhập ngày và tháng; không cần nhập năm.</span>
         </div>
         <div className="hr-field">
           <span className="hr-label">Tính lương</span>
@@ -585,26 +1107,28 @@ function ScheduleEditor({
   const [endMode, setEndMode] = useState<"DATE" | "CYCLES" | "OPEN">(
     schedule?.repeatCycles ? "CYCLES" : schedule?.endDate ? "DATE" : "OPEN",
   );
-  const [repeatUnit, setRepeatUnit] = useState<"DAY" | "WEEK">(schedule?.repeatUnit ?? "WEEK");
-  const [repeatCount, setRepeatCount] = useState(String(schedule?.repeatCount ?? 1));
+  const [repeatUnit, setRepeatUnit] = useState<"WEEK" | "MONTH" | "ONCE">(
+    schedule?.repeatUnit === "MONTH" || schedule?.repeatUnit === "DAY"
+      ? "MONTH"
+      : schedule?.repeatUnit === "ONCE"
+        ? "ONCE"
+        : "WEEK",
+  );
   const [repeatCycles, setRepeatCycles] = useState(String(schedule?.repeatCycles ?? ""));
   const [weekdays, setWeekdays] = useState<number[]>(() => schedule?.weekdays ?? [1]);
-  const [monthDaysText, setMonthDaysText] = useState(() => (schedule?.monthDays ?? []).join(", "));
+  const [monthDays, setMonthDays] = useState<number[]>(() => schedule?.monthDays ?? []);
   const [workingHolidayIds, setWorkingHolidayIds] = useState<string[]>(() => schedule?.workingHolidayIds ?? []);
   const [shiftId, setShiftId] = useState(() => schedule?.shiftId ?? shifts[0]?.id ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">(schedule?.status ?? "ACTIVE");
 
-  const interval = repeatCount.trim() ? Number(repeatCount) : 1;
   const cycles = Number(repeatCycles);
-  const calculatedEndDate = endDateForCycles(startDate, repeatUnit, interval, cycles);
-  // Nguoi dung nhap danh sach ngay cach nhau bang dau phay; backend chi nhan so nguyen 1..31.
-  const monthDays = monthDaysText
-    .split(",")
-    .map((part) => Number(part.trim()))
-    .filter((value) => Number.isInteger(value) && value >= 1 && value <= 31);
-
+  const calculatedEndDate = endDateForCycles(startDate, repeatUnit, cycles);
   const toggleWeekday = (value: number) => setWeekdays((current) =>
     current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+  );
+
+  const toggleMonthDay = (value: number) => setMonthDays((current) =>
+    current.includes(value) ? current.filter((item) => item !== value) : [...current, value].sort((a, b) => a - b),
   );
 
   const toggleHoliday = (id: string) => setWorkingHolidayIds((current) =>
@@ -613,26 +1137,30 @@ function ScheduleEditor({
 
   const save = () => {
     if (!name.trim()) { toast.error("Nhập tên lịch làm việc."); return; }
-    if (!Number.isInteger(interval) || interval < 1 || interval > 31) { toast.error("Chu kỳ lặp phải từ 1 đến 31."); return; }
-    if (endMode === "DATE" && (!endDate || endDate < startDate)) { toast.error("Ngày kết thúc phải từ ngày bắt đầu trở đi."); return; }
-    if (endMode === "CYCLES" && (!Number.isInteger(cycles) || cycles < 1 || cycles > 5200 || !calculatedEndDate)) {
-      toast.error("Số chu kỳ phải từ 1 đến 5.200.");
+    if (repeatUnit !== "ONCE" && endMode === "DATE" && (!endDate || endDate < startDate)) {
+      toast.error("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+      return;
+    }
+    if (repeatUnit !== "ONCE" && endMode === "CYCLES" && (!Number.isInteger(cycles) || cycles < 1 || cycles > 5200 || !calculatedEndDate)) {
+      toast.error("Số kỳ lặp phải từ 1 đến 5.200.");
       return;
     }
     if (repeatUnit === "WEEK" && !weekdays.length) { toast.error("Chọn ít nhất một thứ trong tuần."); return; }
-    if (repeatUnit === "DAY" && !monthDays.length) { toast.error("Chọn ít nhất một ngày trong tháng."); return; }
+    if (repeatUnit === "MONTH" && !monthDays.length) { toast.error("Chọn ít nhất một ngày trong tháng."); return; }
     if (!shiftId) { toast.error("Chọn ca làm việc."); return; }
 
     void action.run(async () => {
       const payload = {
         name,
         startDate,
-        endDate: endMode === "DATE" ? endDate : null,
+        endDate: repeatUnit === "ONCE"
+          ? startDate
+          : endMode === "DATE" ? endDate : null,
         repeatUnit,
-        repeatCount: interval,
-        repeatCycles: endMode === "CYCLES" ? cycles : null,
+        repeatCount: 1,
+        repeatCycles: repeatUnit !== "ONCE" && endMode === "CYCLES" ? cycles : null,
         weekdays: repeatUnit === "WEEK" ? weekdays : [],
-        monthDays: repeatUnit === "DAY" ? monthDays : [],
+        monthDays: repeatUnit === "MONTH" ? monthDays : [],
         workingHolidayIds,
         shiftId,
         status,
@@ -659,47 +1187,37 @@ function ScheduleEditor({
           <input className="hr-input" id="schedule-start" onChange={(event) => setStartDate(event.target.value)} required type="date" value={startDate} />
         </div>
         <div className="hr-field">
-          <label htmlFor="schedule-end-mode">Giới hạn lịch</label>
-          <select className="hr-select" id="schedule-end-mode" onChange={(event) => setEndMode(event.target.value as "DATE" | "CYCLES" | "OPEN")} value={endMode}>
-            <option value="DATE">Đến ngày kết thúc</option>
-            <option value="CYCLES">Theo số chu kỳ</option>
-            <option value="OPEN">Không giới hạn</option>
+          <label htmlFor="schedule-unit">Lặp theo</label>
+          <select
+            className="hr-select"
+            id="schedule-unit"
+            onChange={(event) => setRepeatUnit(event.target.value as "WEEK" | "MONTH" | "ONCE")}
+            value={repeatUnit}
+          >
+            <option value="WEEK">Hàng tuần</option>
+            <option value="MONTH">Hàng tháng (theo ngày trong tháng)</option>
+            <option value="ONCE">Không lặp (chỉ một ngày)</option>
           </select>
         </div>
-        {endMode === "DATE" && (
+        {repeatUnit !== "ONCE" && (
+          <div className="hr-field">
+            <label htmlFor="schedule-end-mode">Giới hạn lịch</label>
+            <select className="hr-select" id="schedule-end-mode" onChange={(event) => setEndMode(event.target.value as "DATE" | "CYCLES" | "OPEN")} value={endMode}>
+              <option value="DATE">Đến ngày kết thúc</option>
+              <option value="CYCLES">Theo số kỳ lặp</option>
+              <option value="OPEN">Không giới hạn</option>
+            </select>
+          </div>
+        )}
+        {repeatUnit !== "ONCE" && endMode === "DATE" && (
           <div className="hr-field">
             <label htmlFor="schedule-end">Ngày kết thúc</label>
             <input className="hr-input" id="schedule-end" min={startDate} onChange={(event) => setEndDate(event.target.value)} required type="date" value={endDate} />
           </div>
         )}
-        <div className="hr-field">
-          <label htmlFor="schedule-unit">Lặp theo</label>
-          <select
-            className="hr-select"
-            id="schedule-unit"
-            onChange={(event) => setRepeatUnit(event.target.value as "DAY" | "WEEK")}
-            value={repeatUnit}
-          >
-            <option value="WEEK">Theo tuần</option>
-            <option value="DAY">Theo ngày trong tháng</option>
-          </select>
-        </div>
-        <div className="hr-field">
-          <label htmlFor="schedule-count">Lặp lại mỗi (ngày/tuần)</label>
-          <input
-            className="hr-input"
-            id="schedule-count"
-            max={31}
-            min={1}
-            onChange={(event) => setRepeatCount(event.target.value)}
-            type="number"
-            value={repeatCount}
-          />
-          <span className="hr-hint">Để trống tương đương mỗi 1 {repeatUnit === "WEEK" ? "tuần" : "ngày"}.</span>
-        </div>
-        {endMode === "CYCLES" && (
+        {repeatUnit !== "ONCE" && endMode === "CYCLES" && (
           <div className="hr-field">
-            <label htmlFor="schedule-cycles">Số chu kỳ</label>
+            <label htmlFor="schedule-cycles">{repeatUnit === "WEEK" ? "Số tuần lặp" : "Số tháng lặp"}</label>
             <input
               className="hr-input"
               id="schedule-cycles"
@@ -710,7 +1228,7 @@ function ScheduleEditor({
               type="number"
               value={repeatCycles}
             />
-            <span className="hr-hint">Ngày kết thúc tự tính: {calculatedEndDate || "nhập ngày bắt đầu và số chu kỳ"}.</span>
+            <span className="hr-hint">Ngày kết thúc tự tính: {calculatedEndDate || "nhập ngày bắt đầu và số kỳ"}.</span>
           </div>
         )}
 
@@ -731,18 +1249,27 @@ function ScheduleEditor({
               ))}
             </div>
           </div>
+        ) : repeatUnit === "MONTH" ? (
+          <div className="hr-field hr-field-full">
+            <span className="hr-label">Ngày trong tháng</span>
+            <div aria-label="Chọn ngày trong tháng" className="hr-day-grid" role="group">
+              {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
+                <button
+                  aria-pressed={monthDays.includes(day)}
+                  className="hr-pill"
+                  key={day}
+                  onClick={() => toggleMonthDay(day)}
+                  type="button"
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+            <span className="hr-hint">Lịch lặp hằng tháng vào các ngày đã chọn; không cần chọn thứ.</span>
+          </div>
         ) : (
           <div className="hr-field hr-field-full">
-            <label htmlFor="schedule-month-days">Ngày trong tháng</label>
-            <input
-              className="hr-input"
-              id="schedule-month-days"
-              onChange={(event) => setMonthDaysText(event.target.value)}
-              placeholder="Ví dụ: 1, 5, 15, 25"
-              type="text"
-              value={monthDaysText}
-            />
-            <span className="hr-hint">Nhập các ngày từ 1 đến 31, cách nhau bằng dấu phay.</span>
+            <span className="hr-hint">Lịch chỉ áp dụng đúng ngày bắt đầu {startDate}; không lặp lại.</span>
           </div>
         )}
 
@@ -753,7 +1280,7 @@ function ScheduleEditor({
               {holidays.map((holiday) => (
                 <label className="hr-check" key={holiday.id}>
                   <input checked={workingHolidayIds.includes(holiday.id)} onChange={() => toggleHoliday(holiday.id)} type="checkbox" />
-                  {holiday.name} · {holiday.date}
+                  {holiday.name} · {holidayDateLabel(holiday)}
                 </label>
               ))}
             </div>
@@ -784,9 +1311,11 @@ function ScheduleEditor({
 
         <div className="hr-field hr-field-full">
           <span className="hr-hint">
-            {repeatUnit === "DAY"
-              ? `Lịch lặp mỗi ${interval} ngày vào các ngày ${monthDays.length ? monthDays.join(", ") : "chưa chọn"}.`
-              : `Lịch lặp mỗi ${interval} tuần vào ${weekdays.length ? weekdayLabels(weekdays) : "chưa chọn thứ"}.`}
+            {repeatUnit === "WEEK"
+              ? `Lịch lặp hằng tuần vào ${weekdays.length ? weekdayLabels(weekdays) : "chưa chọn thứ"}.`
+              : repeatUnit === "MONTH"
+                ? `Lịch lặp hằng tháng vào ngày ${monthDays.length ? monthDays.join(", ") : "chưa chọn"}.`
+                : `Lịch chỉ áp dụng đúng ngày ${startDate}, không lặp lại.`}
           </span>
         </div>
       </div>

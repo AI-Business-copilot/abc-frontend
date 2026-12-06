@@ -3,6 +3,7 @@ import "@/styles/hr.css";
 import { useState } from "react";
 import { toast } from "react-toastify";
 
+import { useConfirm } from "@/components/common/confirm-provider";
 import { Alert } from "@/components/ui/alert";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ function paymentLabel(value: PaymentType): string {
   return paymentTypes.find((item) => item.value === value)?.label ?? value;
 }
 
-// Chọn/bỏ chọn một khoản phụ cap hoặc giảm trừ.
+// Chọn/bỏ chọn một khoản phụ cấp hoặc giảm trừ.
 function toggleId(values: string[], value: string): string[] {
   return values.includes(value)
     ? values.filter((item) => item !== value)
@@ -62,6 +63,7 @@ export function SalariesPage() {
   const { can } = usePermissions();
   const canManage = can("payroll.manage");
   const action = useAction((message) => toast.error(message));
+  const confirm = useConfirm();
   const salaries = useLoad(() => listEmployeeSalaries(), []);
   const [activeItem, setActiveItem] = useState<SalarySetupItem | null>(null);
   const [form, setForm] = useState<SalaryForm>(emptyForm);
@@ -115,12 +117,20 @@ export function SalariesPage() {
 
   const remove = () => {
     if (!activeItem) return;
-    if (!window.confirm(`Xóa cấu hình lương của ${activeItem.employee.fullName}?`)) return;
-    void action.run(async () => {
-      await deleteEmployeeSalary(activeItem.employee.id);
-      toast.success("Đã xóa cấu hình lương.");
-      closeEditor();
-      salaries.reload();
+    const employee = activeItem.employee;
+    void confirm({
+      title: "Xóa cấu hình lương",
+      message: `Bạn có chắc muốn xóa cấu hình lương của "${employee.fullName}"? Nhân viên này sẽ không được tính lương cho đến khi cấu hình lại.`,
+      confirmLabel: "Xóa cấu hình",
+      variant: "destructive",
+    }).then((approved) => {
+      if (!approved) return;
+      void action.run(async () => {
+        await deleteEmployeeSalary(employee.id);
+        toast.success("Đã xóa cấu hình lương.");
+        closeEditor();
+        salaries.reload();
+      });
     });
   };
 
@@ -128,6 +138,11 @@ export function SalariesPage() {
   const templates = salaries.data?.templates ?? [];
   const allowances = salaries.data?.allowances ?? [];
   const deductions = salaries.data?.deductions ?? [];
+  // Chinh sach da ngung van hien neu nhan vien dang duoc gan, de nguoi dung biet ma bo chon.
+  const availableAllowances = allowances.filter((item) =>
+    item.isActive || form.allowanceIds.includes(item.id));
+  const availableDeductions = deductions.filter((item) =>
+    item.isActive || form.deductionIds.includes(item.id));
 
   return (
     <AppLayout>
@@ -137,7 +152,7 @@ export function SalariesPage() {
             <span className="hr-eyebrow">Tiền lương · Nhân viên</span>
             <h1>Cấu hình lương nhân viên</h1>
             <p className="hr-subtitle">
-              Khai báo hình thức trả lương, mức lương, mẫu hoa hồng và các khoản phụ cap/giảm trừ cho từng nhân viên.
+              Khai báo hình thức trả lương, mức lương, mẫu hoa hồng và các khoản phụ cấp/giảm trừ cho từng nhân viên.
             </p>
           </div>
         </header>
@@ -149,25 +164,25 @@ export function SalariesPage() {
         <section className="hr-panel">
           <h2 className="hr-panel-title">Cách tính lương cơ bản</h2>
           <p className="hr-panel-note">
-            Lương cơ bản là số tiền trước phụ cap, hoa hồng và giảm trừ; được tính từ cấu hình của nhân viên và công thực tế trong kỳ.
+            Lương cơ bản là số tiền trước phụ cấp, hoa hồng và giảm trừ; được tính từ cấu hình của nhân viên và công thực tế trong kỳ.
           </p>
           <div className="hr-list">
             <div className="hr-list-item">
               <div className="hr-list-item-main">
-                <strong>Cố định (FIXED)</strong>
+                <strong>Lương cố định</strong>
                 <p>Lấy nguyên mức lương đã khai báo, không nhân theo số ngày hay số giờ công.</p>
               </div>
             </div>
             <div className="hr-list-item">
               <div className="hr-list-item-main">
-                <strong>Theo giờ (HOURLY)</strong>
-                <p>Mức lương nhân với số giờ công hiệu dụng trong kỳ (ngày lễ tính lương được cộng 8 giờ).</p>
+                <strong>Lương theo giờ</strong>
+                <p>Mức lương nhân với số giờ thực tế đã chấm công trong kỳ. Ngày lễ được chọn vẫn tính theo số giờ làm thực tế.</p>
               </div>
             </div>
             <div className="hr-list-item">
               <div className="hr-list-item-main">
-                <strong>Theo ngày (DAILY) / theo ca (SHIFT)</strong>
-                <p>Mức lương nhân với số ngày công hiệu dụng trong kỳ, kể cả ngày lễ được chọn tính lương.</p>
+                <strong>Lương theo ngày hoặc theo ca</strong>
+                <p>Mức lương nhân với số ngày công thực tế trong kỳ. Ngày lễ được chọn vẫn tính theo số ngày làm thực tế.</p>
               </div>
             </div>
           </div>
@@ -210,7 +225,7 @@ export function SalariesPage() {
                       </td>
                       <td>
                         <span className={`hr-chip ${item.employee.status === "ACTIVE" ? "active" : "warn"}`}>
-                          {item.employee.status === "ACTIVE" ? "Đang làm" : "Ngưng làm"}
+                          {item.employee.status === "ACTIVE" ? "Đang làm việc" : "Ngừng làm việc"}
                         </span>
                       </td>
                       <td>
@@ -328,14 +343,14 @@ export function SalariesPage() {
             <div className="hr-divider" />
 
             <div className="hr-field">
-              <span className="hr-label">Phụ cap áp dụng</span>
-              {allowances.length ? (
+              <span className="hr-label">Phụ cấp áp dụng</span>
+              {availableAllowances.length ? (
                 <div className="hr-list">
-                  {allowances.map((allowance) => (
+                  {availableAllowances.map((allowance) => (
                     <label className="hr-check" key={allowance.id}>
                       <input
                         checked={form.allowanceIds.includes(allowance.id)}
-                        disabled={action.busy}
+                        disabled={action.busy || (!allowance.isActive && !form.allowanceIds.includes(allowance.id))}
                         onChange={() =>
                           setForm((current) => ({
                             ...current,
@@ -346,25 +361,26 @@ export function SalariesPage() {
                       />
                       <span>
                         {allowance.name} · {allowance.amountType === "PERCENT" ? `${allowance.amount}%` : money(allowance.amount)}
-                        {allowance.applyMode === "PER_DAY" ? " / ngày" : ""}
+                        {allowance.amountType === "AMOUNT" && allowance.applyMode === "PER_DAY" ? " / ngày công" : " / kỳ"}
+                        {!allowance.isActive && " · Ngừng áp dụng"}
                       </span>
                     </label>
                   ))}
                 </div>
               ) : (
-                <p className="hr-hint">Chưa có phụ cap nào. Phụ cap được khai báo ở trang Phụ cap / Giảm trừ.</p>
+                <p className="hr-hint">Chưa có phụ cấp đang áp dụng. Phụ cấp được khai báo ở trang Phụ cấp / Giảm trừ.</p>
               )}
             </div>
 
             <div className="hr-field">
-              <span className="hr-label">Giảm trừ cố định</span>
-              {deductions.length ? (
+              <span className="hr-label">Giảm trừ áp dụng</span>
+              {availableDeductions.length ? (
                 <div className="hr-list">
-                  {deductions.map((deduction) => (
+                  {availableDeductions.map((deduction) => (
                     <label className="hr-check" key={deduction.id}>
                       <input
                         checked={form.deductionIds.includes(deduction.id)}
-                        disabled={action.busy}
+                        disabled={action.busy || (!deduction.isActive && !form.deductionIds.includes(deduction.id))}
                         onChange={() =>
                           setForm((current) => ({
                             ...current,
@@ -375,13 +391,16 @@ export function SalariesPage() {
                       />
                       <span>
                         {deduction.name} · {deduction.amountType === "PERCENT" ? `${deduction.amount}%` : money(deduction.amount)}
-                        {deduction.reasonType === "FIXED" ? "" : " · chỉ khoản cố định được trừ tự động"}
+                        {deduction.reasonType === "FIXED"
+                          ? " · trừ mỗi kỳ"
+                          : deduction.reasonType === "LATE" ? " · trừ theo đi muộn" : " · trừ theo về sớm"}
+                        {!deduction.isActive && " · Ngừng áp dụng"}
                       </span>
                     </label>
                   ))}
                 </div>
               ) : (
-                <p className="hr-hint">Chưa có giảm trừ nào. Sự kiện đi muộn/về sớm được ghi nhận riêng khi tính lương.</p>
+                <p className="hr-hint">Chưa có giảm trừ đang áp dụng. Giảm trừ được khai báo ở trang Phụ cấp / Giảm trừ.</p>
               )}
             </div>
 

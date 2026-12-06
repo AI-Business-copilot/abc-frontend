@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck + test + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Cài dependency
+        run: npm ci
+
+      - name: Typecheck (tsconfig.test.json)
+        run: npm run test:types
+
+      # npm test = vitest + các test .cjs/.mjs cũ.
+      - name: Unit tests
+        shell: bash
+        run: npm test 2>&1 | tee test-output.log
+
+      # Vite nhúng biến môi trường lúc build, nên phải có giá trị giả để build chạy.
+      # Đây KHÔNG phải secret, chỉ để kiểm tra build không gãy.
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
+          VITE_API_URL: http://localhost:5000/api
+
+      - name: Lưu log test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-log
+          path: test-output.log
+          retention-days: 30

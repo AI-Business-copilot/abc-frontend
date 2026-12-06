@@ -4,13 +4,20 @@ import {
   inventoryApi,
   type SearchVariantItem,
 } from "@/api/inventory";
+import { productWizardApi } from "@/api/product-wizard";
 import { OpeningStockVoucherModal, type VoucherItem } from "@/pages/products/opening-stock-voucher-modal";
 import { useAuth } from "@/hooks/use-auth";
 
 interface StockInLine {
   variant: SearchVariantItem;
   quantity: number;
+  /** Giá vốn theo đơn vị đang chọn (đồng/đơn vị). */
   unitCost: number;
+  /** Giá vốn quy về một đơn vị cơ sở, dùng khi ghi sổ. */
+  baseCost: number;
+  unitId: string;
+  unitName: string;
+  unitFactor: number;
   lotNumber: string;
   manufacturingDate: string; // YYYY-MM-DD
   expirationDate: string;    // YYYY-MM-DD
@@ -24,6 +31,25 @@ interface StockInModalProps {
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
 
+function unitOptionsOf(variant: SearchVariantItem) {
+  const list = (variant.units || []).filter((unit) => unit.factor > 0);
+  if (list.length > 0) return list;
+  return [
+    {
+      unitId: "",
+      name: variant.unit || "Cái",
+      factor: 1,
+      isBase: true,
+      onHand: variant.onHand,
+    },
+  ];
+}
+
+function baseUnitOf(variant: SearchVariantItem) {
+  const list = unitOptionsOf(variant);
+  return list.find((unit) => unit.isBase) || list[0];
+}
+
 export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModalProps) {
   const { profile } = useAuth();
   const [keyword, setKeyword] = useState("");
@@ -32,6 +58,12 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
   const [selectedLines, setSelectedLines] = useState<StockInLine[]>([]);
   const [note, setNote] = useState("Nạp tồn kho đợt hàng mới");
   const [sheetCode, setSheetCode] = useState<string>("");
+  const [scanCode, setScanCode] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [docFiles, setDocFiles] = useState<File[]>([]);
+  const [docName, setDocName] = useState("");
+  const [docType, setDocType] = useState("INVOICE");
+  const [docNote, setDocNote] = useState("");
 
   // Nạp dữ liệu bản nháp nếu đang chỉnh sửa phiếu nháp đã lưu
   useEffect(() => {
@@ -62,6 +94,10 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
             },
             quantity: it.quantity,
             unitCost: it.unitCost,
+            baseCost: it.unitCost,
+            unitId: "",
+            unitName: it.unit || it.unitOfMeasure || "Cái",
+            unitFactor: 1,
             lotNumber: it.lotNumber || "",
             manufacturingDate: it.manufacturingDate ? String(it.manufacturingDate).slice(0, 10) : "",
             expirationDate: it.expirationDate && String(it.expirationDate).slice(0, 4) !== "2099"
@@ -110,23 +146,95 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
     };
   }, [keyword]);
 
-  const addVariantToLines = (v: SearchVariantItem) => {
-    if (selectedLines.some((line) => line.variant.id === v.id)) {
-      return;
+  const addVariantToLines = (
+    v: SearchVariantItem,
+    options?: {
+      unitId?: string;
+      quantity?: number;
+      lotNumber?: string;
+      manufacturingDate?: string;
+      expirationDate?: string;
+    },
+  ) => {
+    const pickedUnit =
+      unitOptionsOf(v).find((unit) => unit.unitId === options?.unitId) || baseUnitOf(v);
+    const factor = Number(pickedUnit.factor) || 1;
+    const baseCost = Number(v.costPrice) || 0;
+    const addQty = Math.max(1, Number(options?.quantity) || 1);
+    const defaultMfg = options?.manufacturingDate || batchMfgDate || new Date().toISOString().slice(0, 10);
+    const defaultExp = v.hasLotTracking ? options?.expirationDate || batchExpDate : "";
+
+    setSelectedLines((prev) => {
+      const existing = prev.find((line) => line.variant.id === v.id);
+      if (existing) {
+        // Quét lại cùng SKU: cộng thêm số lượng theo đơn vị đang chọn của dòng.
+        return prev.map((line) =>
+          line.variant.id === v.id
+            ? { ...line, quantity: (Number(line.quantity) || 0) + addQty }
+            : line,
+        );
+      }
+      return [
+        ...prev,
+        {
+          variant: v,
+          quantity: addQty,
+          unitCost: Math.round(baseCost * factor),
+          baseCost,
+          unitId: pickedUnit.unitId,
+          unitName: pickedUnit.name,
+          unitFactor: factor,
+          lotNumber: options?.lotNumber || batchLotNumber || "",
+          manufacturingDate: defaultMfg,
+          expirationDate: defaultExp,
+        },
+      ];
+    });
+  };
+
+  // Quét barcode bằng súng/máy POS: ưu tiên tem lô, tem đơn vị (thùng/hộp), rồi mã biến thể.
+  const handleScan = async () => {
+    const code = scanCode.trim();
+    if (!code || scanBusy) return;
+    setScanBusy(true);
+    setError("");
+    try {
+      const resolved = await productWizardApi.resolveBarcode(code);
+      const search = await inventoryApi.searchVariants({ search: resolved.variant.sku, limit: 5 });
+      const found = search.items.find((item) => item.id === resolved.variant.id);
+      const variant: SearchVariantItem =
+        found || {
+          id: resolved.variant.id,
+          sku: resolved.variant.sku,
+          barcode: resolved.variant.barcode,
+          productName: resolved.variant.productName,
+          imageUrl: resolved.variant.imageUrl,
+          unit: resolved.variant.unitOfMeasure || "Cái",
+          hasLotTracking: resolved.variant.hasLotTracking,
+          categoryId: null,
+          categoryName: null,
+          costPrice: Number(resolved.variant.costPrice) || 0,
+          basePrice: Number(resolved.variant.basePrice) || 0,
+          onHand: 0,
+          attributeText: "",
+        };
+      addVariantToLines(variant, {
+        unitId: resolved.unit?.id || undefined,
+        quantity: 1,
+        lotNumber: resolved.lotItem?.lotNumber,
+        manufacturingDate: resolved.lotItem?.manufacturingDate
+          ? String(resolved.lotItem.manufacturingDate).slice(0, 10)
+          : undefined,
+        expirationDate: resolved.lotItem?.expirationDate
+          ? String(resolved.lotItem.expirationDate).slice(0, 10)
+          : undefined,
+      });
+      setScanCode("");
+    } catch (err: any) {
+      setError(err?.message || `Không tìm thấy hàng hóa cho mã vạch ${code}.`);
+    } finally {
+      setScanBusy(false);
     }
-    const defaultMfg = batchMfgDate || new Date().toISOString().slice(0, 10);
-    const defaultExp = v.hasLotTracking ? batchExpDate : "";
-    setSelectedLines((prev) => [
-      ...prev,
-      {
-        variant: v,
-        quantity: 10,
-        unitCost: Number(v.costPrice) || 0,
-        lotNumber: batchLotNumber || "",
-        manufacturingDate: defaultMfg,
-        expirationDate: defaultExp,
-      },
-    ]);
   };
 
   const removeLine = (variantId: string) => {
@@ -160,8 +268,10 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
     let qty = 0;
     let val = 0;
     for (const l of selectedLines) {
-      qty += Number(l.quantity) || 0;
-      val += (Number(l.quantity) || 0) * (Number(l.unitCost) || 0);
+      const factor = Number(l.unitFactor) || 1;
+      const lineQty = Number(l.quantity) || 0;
+      qty += lineQty * factor;
+      val += lineQty * (Number(l.unitCost) || 0);
     }
     return { qty, val };
   }, [selectedLines]);
@@ -173,7 +283,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
       barcode: l.variant.barcode || undefined,
       name: l.variant.productName,
       attributeText: l.variant.attributeText,
-      unit: l.variant.unit || "Cái",
+      unit: l.unitName || l.variant.unit || "Cái",
       quantity: Number(l.quantity) || 0,
       cost: Number(l.unitCost) || 0,
       lotNumber: l.lotNumber || undefined,
@@ -217,24 +327,36 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
         note: note.trim() || undefined,
         items: selectedLines.map((l) => ({
           variantId: l.variant.id,
-          quantity: Number(l.quantity),
-          unitCost: Number(l.unitCost) || 0,
+          quantity: Math.round((Number(l.quantity) || 0) * (Number(l.unitFactor) || 1)),
+          unitCost: Number(l.baseCost) || 0,
           lotNumber: l.lotNumber.trim() || undefined,
           manufacturingDate: l.manufacturingDate || undefined,
           expirationDate: l.variant.hasLotTracking ? l.expirationDate || undefined : undefined,
         })),
       };
 
+      let sheetId = initialSheetId || "";
       if (initialSheetId) {
-        await inventoryApi.updateDraft(initialSheetId, payload);
-        if (applyNow) {
-          await inventoryApi.applySheet(initialSheetId);
-        }
+        const updated = await inventoryApi.updateDraft(initialSheetId, payload);
+        sheetId = updated.id;
       } else {
-        await inventoryApi.createSheet({
+        const created = await inventoryApi.createSheet({
           ...payload,
-          apply: applyNow,
+          apply: false,
         });
+        sheetId = created.id;
+      }
+
+      if (docFiles.length > 0 && sheetId) {
+        await inventoryApi.uploadSheetDocuments(sheetId, docFiles, {
+          name: docName.trim(),
+          docType,
+          note: docNote.trim(),
+        });
+      }
+
+      if (applyNow && sheetId) {
+        await inventoryApi.applySheet(sheetId);
       }
 
       onSuccess();
@@ -280,6 +402,30 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                 <span>1. Chọn sản phẩm từ hệ thống</span>
                 <span className="text-[11px] font-normal text-[#0f4c3a]">Đã chọn ({selectedLines.length})</span>
               </label>
+
+              <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white p-1.5">
+                <Icon name="barcode_scanner" className="text-[19px] text-[#0f4c3a] shrink-0" />
+                <input
+                  value={scanCode}
+                  onChange={(e) => setScanCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleScan();
+                    }
+                  }}
+                  placeholder="Quét mã vạch (súng/máy POS) rồi Enter"
+                  className="h-8 min-w-0 flex-1 border-0 bg-transparent px-1 font-mono text-[12px] outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={scanBusy || !scanCode.trim()}
+                  onClick={() => void handleScan()}
+                  className="h-8 shrink-0 rounded-md bg-[#0f4c3a] px-2.5 text-[11.5px] font-bold text-white disabled:opacity-40"
+                >
+                  {scanBusy ? "..." : "Thêm"}
+                </button>
+              </div>
 
               <div className="mt-2.5 relative">
                 <Icon
@@ -332,7 +478,17 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                             )}
                           </div>
                           <div className="mt-1 flex items-center justify-between text-[10.5px] text-gray-500">
-                            <span>Tồn hiện tại: <b>{v.onHand}</b> {v.unit}</span>
+                            <span>
+                              Tồn hiện tại:{" "}
+                              <b>
+                                {(v.units || []).filter((unit) => !unit.isBase && unit.onHand > 0).length > 0
+                                  ? (v.units || [])
+                                      .filter((unit) => !unit.isBase && unit.onHand > 0)
+                                      .map((unit) => `${unit.onHand} ${unit.name}`)
+                                      .join(" · ")
+                                  : `${v.onHand} ${v.unit}`}
+                              </b>
+                            </span>
                             <span>Giá vốn: <b>{vnd(v.costPrice)}</b></span>
                           </div>
                         </div>
@@ -422,8 +578,8 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                     <thead className="bg-gray-50 border-b border-gray-200 text-[10.5px] uppercase tracking-wider text-gray-500">
                       <tr>
                         <th className="p-2.5">Sản phẩm &amp; SKU</th>
-                        <th className="p-2.5 w-24 text-right">SL Nạp</th>
-                        <th className="p-2.5 w-28 text-right">Giá vốn (VND)</th>
+                        <th className="p-2.5 w-40 text-right">SL Nạp &amp; Đơn vị</th>
+                        <th className="p-2.5 w-28 text-right">Giá vốn / đơn vị</th>
                         <th className="p-2.5 w-28">Số Lô (PO)</th>
                         <th className="p-2.5 w-32">NSX &amp; HSD</th>
                         <th className="p-2.5 w-28 text-right">Thành tiền</th>
@@ -451,13 +607,41 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                             </td>
 
                             <td className="p-2.5 text-right">
-                              <input
-                                type="number"
-                                min={1}
-                                value={line.quantity}
-                                onChange={(e) => updateLine(line.variant.id, { quantity: Math.max(1, Number(e.target.value) || 0) })}
-                                className="w-20 rounded border border-gray-300 px-2 py-1 text-right font-bold text-gray-900 outline-none focus:border-[#0f4c3a]"
-                              />
+                              <div className="flex items-center justify-end gap-1">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={line.quantity}
+                                  onChange={(e) => updateLine(line.variant.id, { quantity: Math.max(1, Number(e.target.value) || 0) })}
+                                  className="w-16 rounded border border-gray-300 px-2 py-1 text-right font-bold text-gray-900 outline-none focus:border-[#0f4c3a]"
+                                />
+                                <select
+                                  value={line.unitId}
+                                  onChange={(e) => {
+                                    const picked = unitOptionsOf(line.variant).find((unit) => unit.unitId === e.target.value);
+                                    if (!picked) return;
+                                    const factor = Number(picked.factor) || 1;
+                                    updateLine(line.variant.id, {
+                                      unitId: picked.unitId,
+                                      unitName: picked.name,
+                                      unitFactor: factor,
+                                      unitCost: Math.round((Number(line.baseCost) || 0) * factor),
+                                    });
+                                  }}
+                                  className="h-[30px] max-w-[92px] rounded border border-gray-300 bg-white px-1 text-[11px] outline-none focus:border-[#0f4c3a]"
+                                >
+                                  {unitOptionsOf(line.variant).map((unit) => (
+                                    <option key={unit.unitId || "base"} value={unit.unitId}>
+                                      {unit.name}{unit.factor > 1 ? ` ×${unit.factor}` : ""}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              {line.unitFactor > 1 && (
+                                <div className="mt-0.5 text-[10px] text-gray-500">
+                                  = <b>{Math.round(line.quantity * line.unitFactor)}</b> {line.variant.unit}
+                                </div>
+                              )}
                             </td>
 
                             <td className="p-2.5 text-right">
@@ -466,9 +650,16 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                 min={0}
                                 step={1000}
                                 value={line.unitCost}
-                                onChange={(e) => updateLine(line.variant.id, { unitCost: Math.max(0, Number(e.target.value) || 0) })}
+                                onChange={(e) => {
+                                  const unitCost = Math.max(0, Number(e.target.value) || 0);
+                                  updateLine(line.variant.id, {
+                                    unitCost,
+                                    baseCost: unitCost / (Number(line.unitFactor) || 1),
+                                  });
+                                }}
                                 className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-gray-800 outline-none focus:border-[#0f4c3a]"
                               />
+                              <div className="mt-0.5 text-[10px] text-gray-400">đ / {line.unitName}</div>
                             </td>
 
                             <td className="p-2.5">
@@ -525,6 +716,52 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                 )}
               </div>
 
+              {/* Chứng từ đính kèm lô nạp tồn: ảnh/PDF, lưu cùng phiếu để tra cứu sau. */}
+              <div className="border-t border-gray-200 bg-white px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold text-gray-700">
+                    <Icon name="attach_file" className="text-[17px] text-[#0f4c3a]" />
+                    Chứng từ đính kèm:
+                  </span>
+                  <input
+                    value={docName}
+                    onChange={(e) => setDocName(e.target.value)}
+                    placeholder="Tên chứng từ (tuỳ chọn)"
+                    className="h-8 w-48 rounded-lg border border-gray-300 px-2 text-[11.5px] outline-none focus:border-[#0f4c3a]"
+                  />
+                  <select
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    className="h-8 rounded-lg border border-gray-300 bg-white px-2 text-[11.5px] outline-none focus:border-[#0f4c3a]"
+                  >
+                    <option value="INVOICE">Hoá đơn nhập hàng</option>
+                    <option value="DELIVERY_NOTE">Phiếu giao hàng</option>
+                    <option value="QUALITY">Biên bản kiểm định</option>
+                    <option value="OTHER">Chứng từ khác</option>
+                  </select>
+                  <input
+                    value={docNote}
+                    onChange={(e) => setDocNote(e.target.value)}
+                    placeholder="Ghi chú"
+                    className="h-8 w-40 rounded-lg border border-gray-300 px-2 text-[11.5px] outline-none focus:border-[#0f4c3a]"
+                  />
+                  <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[11.5px] font-semibold text-gray-700 hover:bg-gray-50">
+                    <Icon name="upload" className="text-[15px]" />
+                    Chọn file
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(e) => setDocFiles(Array.from(e.target.files || []))}
+                      className="hidden"
+                    />
+                  </label>
+                  <span className="text-[11px] text-gray-500">
+                    {docFiles.length > 0 ? `${docFiles.length} file đã chọn` : "Ảnh/PDF, tối đa 10 MB/file"}
+                  </span>
+                </div>
+              </div>
+
               {/* Footer Modal: Ghi chú Diễn giải in phiếu, Tổng tiền & Nút hành động */}
               <div className="border-t border-gray-200 p-4 bg-gray-50/90 space-y-3">
                 {/* Dòng 1: Diễn giải / Căn cứ in phiếu A4 rõ ràng, rộng rãi */}
@@ -547,7 +784,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                 {/* Dòng 2: Tổng tồn & Các nút hành động */}
                 <div className="flex items-center justify-between gap-4">
                   <div className="text-[13px]">
-                    <span className="text-gray-500">Tổng tồn: <b className="text-gray-900">{totals.qty.toLocaleString("vi-VN")} cái</b></span>
+                    <span className="text-gray-500">Tổng tồn quy đổi: <b className="text-gray-900">{totals.qty.toLocaleString("vi-VN")} đơn vị cơ sở</b></span>
                     <span className="mx-2.5 text-gray-300">•</span>
                     <span className="text-gray-500">Tổng giá trị: <b className="text-[#0f4c3a] font-black">{vnd(totals.val)}</b></span>
                   </div>

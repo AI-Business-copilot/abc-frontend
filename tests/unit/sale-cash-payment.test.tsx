@@ -21,7 +21,7 @@ beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
   vi.mocked(salesApi.order).mockReset(); vi.mocked(salesApi.pay).mockReset();
   vi.mocked(salesApi.create).mockReset(); vi.mocked(printSaleReceipt).mockClear();
-  vi.mocked(salesApi.shift).mockResolvedValue({ id: "shift", openedAt: "2026-12-05T02:00:00Z", openingCash: "0.00" });
+  vi.mocked(salesApi.shift).mockResolvedValue({ id: "shift", status: "OPEN", openedAt: "2026-12-05T02:00:00Z", openingCash: "0.00" });
 });
 
 const openOrder = () => render(<MemoryRouter initialEntries={["/sales/order"]}><Routes><Route path="/sales/:id" element={<SaleDetail />} /></Routes></MemoryRouter>);
@@ -36,7 +36,9 @@ it("stores tender when paying a saved draft and reprints server values after reo
   const first = openOrder();
   fireEvent.change(await screen.findByLabelText(/Tiền khách đưa/), { target: { value: "200000" } });
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Xác nhận thanh toán" }));
+  const confirm = screen.getByRole("button", { name: "Xác nhận thanh toán" });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
   await screen.findByText("Thanh toán thành công");
   expect(salesApi.pay).toHaveBeenCalledWith("order", "CASH", "150000.00", "", "200000");
   first.unmount();
