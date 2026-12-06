@@ -70,16 +70,28 @@ export function calculateProfitSimulation(body: { variantId: string; days: numbe
   return apiRequest<SimulationResult>("/business-data/profit-simulation/calculate", { method: "POST", body: JSON.stringify(body) });
 }
 
-/** What one scenario is expected to do to the units of a lot, in a low, expected and high case. */
-export type LotOutcome = { fullPriceUnits: number; discountedUnits: number; leftover: number };
+/** What a way of selling the lot comes to in money, the handling of what is left at the mark included (worked out by the server). */
+export type LotMoney = {
+  /** Takings from the units sold, at the full price and at the discount. */
+  revenue: number;
+  /** What the discount takes off the price of the units sold during it. */
+  discountGiven: number;
+  /** What the supplier pays back for what is returned at the mark; 0 when the lot is quarantined. */
+  refund: number;
+  /** The cost of what is left at the mark that is not got back. */
+  writeOff: number;
+  /** Takings and refund less what the whole lot cost. */
+  result: number;
+};
+/** One case (low, expected, high) of a scenario: the units sold up to the handling mark, what is left there, and the money. */
+export type LotCase = { fullPriceUnits: number; discountedUnits: number; leftover: number } & LotMoney;
 export type LotScenario = {
   id: string; discountPercent: number;
   /** The day the discount starts counting tomorrow as 1, and how many days it runs, to the handling mark. */
   startDay: number; windowDays: number;
   /** The promotion runs longer than the 28 days the model looked at. */
   extrapolated: boolean;
-  /** For a promotion, `leftover` is what is left at the handling mark; for doing nothing, what is left on the expiry day. */
-  low: LotOutcome; mid: LotOutcome; high: LotOutcome;
+  low: LotCase; mid: LotCase; high: LotCase;
 };
 export type LotSimulationLot = {
   id: string; lotNumber: string; expirationDate: string; daysToExpiry: number; quantity: number;
@@ -88,26 +100,38 @@ export type LotSimulationLot = {
 };
 /** The expiry thresholds that apply to the product, and whether it sets them itself. */
 export type LotThresholds = { planDays: number; discountDays: number; clearanceDays: number; custom: boolean };
+/**
+ * The near-expiry return terms the lot was bought on. RECEIPT: stated on its receipt line; CATALOG: taken from the
+ * supplier's catalog; NONE: nobody stated them, and the lot is treated as not returnable.
+ */
+export type LotReturnTerms = {
+  returnable: boolean | null; refundPct: number | null; source: "RECEIPT" | "CATALOG" | "NONE";
+  supplierName: string | null; receiptId: string | null; receiptCode: string | null;
+};
 type LotPhases = {
   thresholds: LotThresholds;
-  /** The last day of the promotion phase, as days from tomorrow and as a date; below 1 the lot is already past the handling mark. */
+  /** The last day the lot sells, as days from tomorrow and as a date; below 1 the lot is already at or past the handling mark. */
   markDay: number; markDate: string;
+  returnTerms: LotReturnTerms;
+  /** What happens to what is left at the mark: returned to the supplier, or quarantined and scrapped once expired. */
+  handling: "RETURN" | "QUARANTINE";
 };
 export type LotSimulation =
   | ({ status: "UNAVAILABLE"; reason: string; today: string; lot: LotSimulationLot } & LotPhases)
+  | ({ status: "AT_MARK"; today: string; lot: LotSimulationLot; /** Handling all of the lot now. */ now: LotMoney } & LotPhases)
   | ({
     status: "READY"; today: string; lot: LotSimulationLot;
     /** The model lifts sales as the price falls; when false the numbers only show what a discount costs. */
     responsive: boolean;
     model: { name: "LIGHTGBM_V2" | "MEAN_28"; selectionReason: string; clipped: boolean };
     baselinePerDay: number;
-    /** Selling normally to the expiry day: what happens if nothing is done. */
-    baseline: LotScenario;
-    /** Selling normally to the handling mark with no discount; null when the lot is already past the mark. */
-    noPromotion: LotScenario | null;
-    /** Each discount to the handling mark. */
+    /** The one baseline: keeping the price to the handling mark, then returning or quarantining what is left. */
+    noPromotion: LotScenario;
+    /** Each discount to the handling mark, what is left then handled the same way. */
     scenarios: LotScenario[];
     startDays: Array<{ startDay: number; date: string; windowDays: number }>;
+    /** The discount the server advises, or null when none beats keeping the price. */
+    recommendedId: string | null;
   } & LotPhases);
 export function getLotSimulation(lotItemId: string) {
   return apiRequest<LotSimulation>(`/business-data/profit-simulation/lot?${new URLSearchParams({ lotItemId })}`);

@@ -64,6 +64,32 @@ export async function getAdminDashboard() {
   }>("/admin/dashboard");
 }
 
+export interface ForecastHealthItem {
+  businessId: string;
+  businessName: string;
+  level: "INSUFFICIENT" | "OK" | "WATCH" | "RETRAIN";
+  pattern: "SYSTEMATIC" | "SCATTERED" | null;
+  recommendation: "RETRAIN" | "RETRAIN_AFTER_CORRECTION" | "WATCH" | "NONE";
+  windows: number;
+  variants: number;
+  /** Fractions: 0.31 is 31%. Bias is positive when forecasts ran above sales. */
+  error: number | null;
+  rawError: number | null;
+  bias: number | null;
+  largeShare: number | null;
+  corrected: number;
+  measuredAt: string;
+}
+
+export interface ForecastHealth {
+  counts: Record<ForecastHealthItem["level"], number>;
+  items: ForecastHealthItem[];
+}
+
+export async function getForecastHealth() {
+  return apiRequest<ForecastHealth>("/admin/forecast-health");
+}
+
 export async function listAdminBusinesses(params: { search?: string; status?: string; page?: number } = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value));

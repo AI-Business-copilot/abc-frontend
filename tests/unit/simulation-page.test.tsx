@@ -122,15 +122,17 @@ it("sends an extra cost only for the scenario, with zero for the reference", asy
   expect(lastCall().baseline.operatingExpense).toBe("0.00");
 });
 
-it("warns when the planned quantity is more than the stock and links to replenishment", async () => {
+it("works out a quantity above the stock on the sellable stock only, says so and links to replenishment", async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole("button", { name: "Bán thêm 20%" }));
-  expect(await screen.findByText(/vượt tồn có thể bán \(50, đang về thêm 10\)/, undefined, { timeout: 3000 })).toBeInTheDocument();
-  expect(lastCall().scenario.quantity).toBe("54.00");
+  fireEvent.change(await screen.findByLabelText("Số lượng dự kiến bán"), { target: { value: "60" } });
+  expect(await screen.findByText(/Số lượng dự kiến \(60\) vượt tồn có thể bán \(50\), nên kết quả chỉ tính trên 50 cái\. Hàng đang về \(10 cái\) chưa được tính/, undefined, { timeout: 3000 })).toBeInTheDocument();
+  expect(lastCall().scenario.quantity).toBe("50.00");
+  expect(lastCall().baseline.quantity).toBe("45.00");
   for (const link of screen.getAllByRole("link", { name: "Xem gợi ý nhập hàng" })) expect(link).toHaveAttribute("href", "/app/replenishment?variant=v1");
 });
 
 it("switches the period, recomputing the quantity and keeping the URL in sync", async () => {
+  mocks.basis.mockResolvedValue(basis({ stock: { sellable: 500, incoming: 0 } }));
   renderPage();
   await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
   fireEvent.click(screen.getByRole("button", { name: "14 ngày" }));
@@ -186,16 +188,18 @@ it("does not read any data without both permissions", () => {
 });
 
 it("starts from the discount really given lately and only offers bigger discounts as quick suggestions", async () => {
-  mocks.basis.mockResolvedValue(basis({ recent: { ...basis().recent, discountPercent: "7.50" } }));
+  mocks.basis.mockResolvedValue(basis({ recent: { ...basis().recent, discountPercent: "10.00" } }));
   renderPage();
   await screen.findByRole("heading", { name: "Chưa có gì thay đổi so với hiện tại" }, { timeout: 3000 });
-  expect(screen.getByLabelText("Giảm giá")).toHaveValue("7,5");
-  expect(lastCall().baseline.discountPercent).toBe("7.50");
-  expect(screen.getByRole("button", { name: "Giảm giá 5%" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Giảm giá 10%" })).toBeEnabled();
+  expect(screen.getByLabelText("Giảm giá")).toHaveValue("10");
+  expect(lastCall().baseline.discountPercent).toBe("10.00");
+  expect(screen.getByRole("button", { name: "Giảm giá 10%" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Giảm giá 20%" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /Bán thêm|Giảm giá 5%/ })).not.toBeInTheDocument();
 });
 
-it("offers to create the promotion for the whole product with the scenario's discount and period", async () => {
+it("offers to create the promotion for the whole product with the scenario's discount and period when it earns more", async () => {
+  mocks.calculate.mockResolvedValue({ ...result, changes: { ...result.changes, grossProfit: { difference: "90000.00", percent: "5.00" } } });
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Giảm giá 10%" }));
   const link = await screen.findByRole("link", { name: "Tạo khuyến mãi giảm 10%" }, { timeout: 3000 });
@@ -216,6 +220,13 @@ it("does not offer a promotion without the permission or without a new discount"
   await screen.findByRole("heading", { name: /giảm giá 10%/ }, { timeout: 3000 });
   expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
 });
+
+it("does not offer a promotion for a discount that earns less, and says why", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Giảm giá 10%" }));
+  expect(await screen.findByText("Mức giảm này không làm lợi nhuận tốt hơn hiện tại nên chưa gợi ý tạo khuyến mãi.", undefined, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
+});
 it("fills the discount and the expected quantity of a price-table row into the scenario", async () => {
   mocks.response.mockResolvedValue({
     status: "READY", start: "2026-12-01", days: 7, model: "LIGHTGBM_V2", selectionReason: "MODEL", clipped: false, plannedPromotion: false,
@@ -230,6 +241,38 @@ it("fills the discount and the expected quantity of a price-table row into the s
   const callsBefore = mocks.calculate.mock.calls.length;
   fireEvent.click(screen.getAllByRole("button", { name: "Thử mức này" })[1]);
   await waitCalls(callsBefore + 1);
-  expect(lastCall().scenario).toMatchObject({ discountPercent: "20.00", quantity: "74.00" });
+  // 74 are expected at 20% off, but only 50 can be sold now.
+  expect(lastCall().scenario).toMatchObject({ discountPercent: "20.00", quantity: "50.00" });
   expect(lastCall().baseline).toMatchObject({ discountPercent: "0.00", quantity: "45.00" });
+});
+
+const table = {
+  status: "READY", start: "2026-12-01", days: 7, model: "LIGHTGBM_V2", selectionReason: "MODEL", clipped: false, plannedPromotion: false,
+  levels: [
+    { discountPercent: 0, units: 41, upliftPercent: 0, low: 30, high: 55 },
+    { discountPercent: 10, units: 46, upliftPercent: 12, low: 33, high: 60 },
+    { discountPercent: 20, units: 48, upliftPercent: 17, low: 35, high: 64 },
+  ],
+};
+
+it("measures against the table's no-discount row, and a quick discount brings the table's quantity along", async () => {
+  mocks.response.mockResolvedValue(table);
+  mocks.basis.mockResolvedValue(basis({ recent: { ...basis().recent, discountPercent: "5.00" } }));
+  renderPage();
+  await waitFor(() => expect(lastCall().baseline).toMatchObject({ discountPercent: "0.00", quantity: "41.00" }), { timeout: 3000 });
+  expect(screen.getAllByText(/Theo bảng ước lượng, mức không giảm giá/).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Giảm giá 20%" }));
+  await waitFor(() => expect(lastCall().scenario).toMatchObject({ discountPercent: "20.00", quantity: "48.00" }), { timeout: 3000 });
+  expect(screen.queryByText(/khác với bảng ước lượng/)).not.toBeInTheDocument();
+});
+
+it("says when a typed quantity no longer follows the table and takes the table's quantity back", async () => {
+  mocks.response.mockResolvedValue(table);
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: "Thử mức này" }))[1]);
+  fireEvent.change(screen.getByLabelText("Số lượng dự kiến bán"), { target: { value: "30" } });
+  expect(await screen.findByText(/Số lượng 30 cái khác với bảng ước lượng cho mức giảm 10% \(khoảng 46 cái\)/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Lấy lại theo bảng" }));
+  expect(screen.getByLabelText("Số lượng dự kiến bán")).toHaveValue("46");
+  expect(screen.queryByText(/khác với bảng ước lượng/)).not.toBeInTheDocument();
 });

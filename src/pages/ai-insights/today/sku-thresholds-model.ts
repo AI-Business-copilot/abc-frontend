@@ -7,7 +7,7 @@ export type ThresholdFields = Record<ThresholdKey, string>;
 export const THRESHOLD_LABELS: Record<ThresholdKey, { label: string; title: string; hint: string; stage: "plan" | "discount" | "clearance" }> = {
   planDays: { label: "Bắt đầu lên kế hoạch khi còn", title: "Lên kế hoạch", stage: "plan", hint: "Báo sớm khi lô có nguy cơ bán không kịp; chưa cần giảm giá." },
   discountDays: { label: "Nên giảm giá khi còn", title: "Giảm giá", stage: "discount", hint: "Bắt đầu khuyến mãi theo lô để bán bớt. Phải ít hơn mốc lên kế hoạch." },
-  clearanceDays: { label: "Cần xử lý khi còn", title: "Xử lý", stage: "clearance", hint: "Không giảm giá thường nữa: xả rẻ hoặc trả nhà cung cấp. Phải ít hơn mốc giảm giá." },
+  clearanceDays: { label: "Mốc xử lý khi còn", title: "Xử lý", stage: "clearance", hint: "Ngừng bán lô: trả nhà cung cấp, không được thì cách ly. Phải ít hơn mốc giảm giá." },
 };
 export const THRESHOLD_KEYS: ThresholdKey[] = ["planDays", "discountDays", "clearanceDays"];
 

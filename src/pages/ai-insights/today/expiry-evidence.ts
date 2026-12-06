@@ -88,7 +88,15 @@ export function expiryEvidence(finding: Insight, promotions: PromotionNote[] | n
   const rate = num(m, "avgDaily30");
   const sellable = num(m, "projectedSellableQty");
   const risk = num(m, "atRiskQty");
-  const needed = lotQty !== null && daysLeft !== null && daysLeft > 0 ? lotQty / daysLeft : null;
+  const clearanceDays = num(m, "clearanceDays");
+  // The shop stops selling a lot at its handling mark, so selling time ends there, not at expiry.
+  const sellDays = num(m, "sellDays") ?? (daysLeft !== null && clearanceDays !== null ? Math.max(0, daysLeft - clearanceDays) : null);
+  const needed = lotQty !== null && sellDays !== null && sellDays > 0 ? lotQty / sellDays : null;
+  const returns = m.returnable === true;
+  const refundPct = num(m, "refundPct");
+  const atMark = returns
+    ? `trả nhà cung cấp${refundPct === null ? "" : `, hoàn ${fmt(refundPct)}% giá vốn`}`
+    : m.returnable === false ? "cách ly và hủy khi hết hạn (nhà cung cấp không nhận trả)" : "cách ly và hủy khi hết hạn (chưa khai điều kiện đổi trả với nhà cung cấp)";
   const forecast = m.rateSource === "FORECAST";
   const atRiskValue = finding.valueAtRisk !== null && finding.valueAtRisk > 0 ? finding.valueAtRisk : null;
   const days: EvidenceCard = { ...lot, lines: [...(daysLeft !== null ? [`Còn ${fmt(daysLeft)} ngày đến hạn (tính đến lần phân tích).`] : []), ...lot.lines] };
@@ -96,7 +104,7 @@ export function expiryEvidence(finding: Insight, promotions: PromotionNote[] | n
     ? {
       key: "pace", title: "Tốc độ bán",
       headline: `Khoảng ${pace(rate)} sản phẩm/ngày`,
-      lines: [forecast ? "Theo dự báo bán những ngày tới." : "Trung bình 30 ngày gần nhất, không tính ngày hết hàng.", ...(needed !== null ? [`Để bán hết lô kịp hạn cần khoảng ${pace(needed)} sản phẩm/ngày.`] : [])],
+      lines: [forecast ? "Theo dự báo bán những ngày tới." : "Trung bình 30 ngày gần nhất, không tính ngày hết hàng.", ...(needed !== null ? [`Để bán hết lô trước mốc xử lý cần khoảng ${pace(needed)} sản phẩm/ngày.`] : [])],
       badge: forecast ? { label: "Từ dự báo", tone: "good" } : { label: "Từ số bán thực tế", tone: "good" },
     }
     : {
@@ -106,11 +114,12 @@ export function expiryEvidence(finding: Insight, promotions: PromotionNote[] | n
       badge: { label: "Chưa có nhu cầu", tone: "missing" },
     };
   const outcome: EvidenceCard = {
-    key: "outcome", title: "Dự kiến đến hạn",
+    key: "outcome", title: "Dự kiến tại mốc xử lý",
     headline: risk === null ? "Chưa rõ" : `Còn khoảng ${fmt(risk)} sản phẩm chưa bán`,
     lines: [
-      ...(sellable !== null && lotQty !== null ? [`Dự kiến bán được khoảng ${fmt(sellable)}/${fmt(lotQty)} sản phẩm trước hạn.`] : []),
-      ...(atRiskValue !== null ? [`Giá vốn phần có thể không kịp bán: ${money(atRiskValue)}.`] : []),
+      ...(sellable !== null && lotQty !== null ? [`Dự kiến bán được khoảng ${fmt(sellable)}/${fmt(lotQty)} sản phẩm trước mốc xử lý.`] : []),
+      `Tại mốc xử lý, phần còn lại sẽ ${atMark}.`,
+      ...(atRiskValue !== null ? [`${returns ? "Vốn mất sau khi nhà cung cấp hoàn tiền" : "Giá vốn phần phải cách ly"}: ${money(atRiskValue)}.`] : []),
       "Hàng bán theo thứ tự lô hết hạn trước bán trước, nên lô này chỉ nhận phần nhu cầu còn lại sau các lô hết hạn sớm hơn.",
     ],
     badge: { label: "Ước tính", tone: "limited" },
@@ -124,13 +133,20 @@ export function expiryEvidence(finding: Insight, promotions: PromotionNote[] | n
       "Một khuyến mãi nhẹ hoặc trưng bày nổi bật bây giờ thường đỡ tốn hơn nhiều so với giảm sâu vào phút cuối.",
     ],
     DISCOUNT: [
-      "Nên giảm giá ngay để bán bớt, đừng chờ đến sát hạn mới xả.",
-      "Nếu vẫn không kịp, hãy hỏi nhà cung cấp về đổi trả hoặc hỗ trợ trước khi lô vào mốc xử lý.",
+      "Nên giảm giá ngay để bán bớt: từ mốc xử lý cửa hàng ngừng bán lô này.",
+      returns
+        ? "Phần chưa bán được tại mốc sẽ trả nhà cung cấp theo điều kiện lúc nhập hàng; dùng mô phỏng để xem giảm giá có lợi hơn trả hàng không."
+        : "Lô này không trả được nhà cung cấp nên phần còn lại tại mốc sẽ mất toàn bộ vốn: ưu tiên bán sớm.",
     ],
-    CLEARANCE: [
-      "So sánh xả rẻ theo lô với trả nhà cung cấp cho phần chưa bán kịp, rồi chọn cách ít lỗ hơn.",
-      "Trả nhà cung cấp chỉ làm được nếu có thỏa thuận đổi trả; hãy liên hệ nhà cung cấp sớm để xác nhận tỷ lệ hoàn và hạn trả.",
-    ],
+    CLEARANCE: returns
+      ? [
+        "Ngừng bán lô này và lập phiếu trả nhà cung cấp cho số còn lại.",
+        "Phiếu trả được điền sẵn tỷ lệ hoàn theo điều kiện lúc nhập hàng; hãy xác nhận số lượng với nhà cung cấp trước khi lưu.",
+      ]
+      : [
+        "Ngừng bán và cách ly lô này; khi lô hết hạn, lập phiếu hủy ở trang quản lý lô.",
+        "Nếu nhà cung cấp đồng ý nhận lại như một ngoại lệ, có thể lập phiếu trả thay cho cách ly.",
+      ],
   };
   return {
     kind,

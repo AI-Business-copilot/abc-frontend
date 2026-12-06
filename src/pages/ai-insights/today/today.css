@@ -220,6 +220,8 @@
 .td-chart-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; color: #475569; font-size: 0.74rem; }
 .td-swatch { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.3rem; border-radius: 2px; vertical-align: -1px; }
 .td-swatch.actual { background: #3b82f6; }
+.td-swatch.raw { background: #cbd5e1; }
+.fc-correction { margin: 0; border-radius: 0.55rem; background: #ecfdf5; padding: 0.45rem 0.7rem; color: #065f46; font-size: 0.8rem; line-height: 1.5; }
 .td-swatch.forecast { border: 1px dashed #ea580c; background: #fdba74; }
 .td-swatch.line { height: 0.18rem; margin-bottom: 0.2rem; border-radius: 2px; background: #1e3a8a; vertical-align: middle; }
 .td-swatch.stock { border: 1px solid #1d4ed8; background: #bfdbfe; }
@@ -258,3 +260,12 @@
   .td-compare-row { grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr) 4.5rem; }
   .td-search input { min-width: 8rem; }
 }
+
+/* What happens to a lot at its handling mark: green when the supplier takes it back, amber when it is quarantined,
+   red when nobody stated the terms yet. */
+.td-return { display: grid; gap: 0.15rem; border-left: 3px solid #94a3b8; border-radius: 0.5rem; background: #f8fafc; padding: 0.45rem 0.65rem; font-size: 0.78rem; color: #334155; }
+.td-return strong { font-size: 0.8rem; color: #0f172a; }
+.td-return-return { border-left-color: #15803d; background: #f0fdf4; }
+.td-return-quarantine { border-left-color: #d97706; background: #fffbeb; }
+.td-return-unknown { border-left-color: #dc2626; background: #fef2f2; }
+.td-return-link { justify-self: start; color: #0f4c3a; font-weight: 700; text-decoration: underline; }

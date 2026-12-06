@@ -43,6 +43,13 @@ it("names the closed days, drops past events, labels Christmas and says when an 
   expect(screen.queryByText(/Khả năng cao \(khoảng 80%\)/)).toBeNull();
 });
 
+it("says why the level of the forecast was moved, only when it was", () => {
+  const { container, rerender } = render(<ForecastExplain forecast={forecast({ correction: { scale: 1.26, reason: "APPLIED", windows: 5, medianRatio: 1.31 } })} />);
+  expect(container.textContent).toContain("Dự báo hiện tại đã được điều chỉnh tăng khoảng 26% vì 5 tuần gần đây liên tiếp bán cao hơn dự báo gốc");
+  rerender(<ForecastExplain forecast={forecast({ correction: { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1.05 } })} />);
+  expect(container.textContent).not.toContain("đã được điều chỉnh");
+});
+
 it("tells the owner when the average-sales fallback was used", () => {
   render(<ForecastExplain forecast={forecast({ selectionReason: "FEW_CLEAN_DAYS", quantiles: null })} />);
   expect(screen.getByText(/hết hàng hoặc nghỉ bán nhiều ngày/)).toBeTruthy();

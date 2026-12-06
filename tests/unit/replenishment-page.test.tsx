@@ -7,7 +7,7 @@ import { shopToday } from "@/pages/ai-insights/hide-utils";
 import { ReplenishmentPage } from "@/pages/ai-insights/replenishment/replenishment-page";
 
 const api = vi.hoisted(() => ({
-  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
+  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), variantStockProjection: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
   replenishmentSuppliers: vi.fn(), hide: vi.fn(), unhide: vi.fn(),
 }));
 const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>(), navigate: vi.fn(), setParams: vi.fn() }));
@@ -59,6 +59,7 @@ beforeEach(() => {
   api.replenishment.mockResolvedValue(list());
   api.forecast.mockResolvedValue({ asOf: "2026-11-29", stale: false, status: "INSUFFICIENT_DATA", forecast: {}, history: [] });
   api.forecastHistory.mockResolvedValue({ items: [] });
+  api.variantStockProjection.mockReset().mockResolvedValue({ startDate: null, evaluatedAt: null, forecastAsOf: null, projection: null });
   api.previewOrders.mockResolvedValue(preview());
   api.createOrders.mockResolvedValue({ orders: [{ id: "order-1", poCode: "AI-TEST", supplierId: "supplier", lines: 1 }] });
   api.replenishmentSuppliers.mockResolvedValue({ items: [] });
@@ -376,18 +377,82 @@ it("explains the quantity in three steps with the calculation, the incoming orde
   expect(dialog.getByText(/đã quá ngày giao/)).toBeInTheDocument();
   expect(await dialog.findByText(/lệch trung bình 20% so với số thực bán/)).toBeInTheDocument();
   expect(await dialog.findByRole("img", { name: /28 ngày gần nhất bán 84 sản phẩm, dự báo 7 ngày tới khoảng 21 sản phẩm/ }, { timeout: 5000 })).toBeInTheDocument();
-  expect(dialog.getByText(/Dữ liệu bán gần đây hỗ trợ dự báo ở mức vừa phải/)).toBeInTheDocument();
+  expect(dialog.getByText("Độ chắc chắn của dự báo: vừa phải.")).toBeInTheDocument();
   expect(dialog.queryByText(/INTERNAL_MODEL|internal-version|giả lập|WAPE/)).not.toBeInTheDocument();
+});
+
+it("shows how the past weeks compared with what sold and why the forecast was moved", async () => {
+  const week = (id: string, asOf: string, start: string, end: string, predicted: number, raw: number, actual: number, scale: number) => ({
+    id, asOf, issuedAt: "", finishedAt: null, model: "LIGHTGBM_V2", modelVersion: "v", calibrationScale: scale,
+    evaluations: [{ days: 7 as const, start, end, predicted, rawPredicted: raw, actual, absoluteError: Math.abs(predicted - actual), status: "COMPARABLE" as const, partialStart: false, stockoutDays: 0, unknownDays: 0 }],
+  });
+  api.forecastHistory.mockResolvedValue({ items: [
+    week("h2", "2026-11-22", "2026-11-23", "2026-11-29", 140, 100, 165, 1.4),
+    week("h1", "2026-11-15", "2026-11-16", "2026-11-22", 100, 100, 160, 1),
+  ] });
+  api.forecast.mockResolvedValue({
+    asOf: "2026-11-29", stale: false, status: "OK",
+    forecast: { model: "LIGHTGBM_V2", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 56,
+      details: { quantiles: null, drivers: [], events: [], selectionReason: "MODEL", backtest: null, warnings: [], correction: { scale: 1.4, reason: "APPLIED", windows: 2, medianRatio: 1.6 } } },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 3 })),
+  });
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  const section = within(await dialog.findByRole("region", { name: "Đối chiếu dự báo với thực tế" }));
+  expect(await section.findByText(/Trong 2 tuần gần đây đã kết thúc, dự báo 7 ngày lệch trung bình 26% so với số thực bán và thường thấp hơn thực tế\. Nếu chưa điều chỉnh, sẽ lệch khoảng 38%\./)).toBeInTheDocument();
+  expect(section.getByText(/Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì 2 tuần gần đây liên tiếp bán cao hơn dự báo gốc/)).toBeInTheDocument();
+  const table = within(section.getByRole("table", { name: /Dự báo 7 ngày và số thực bán của từng tuần/ }));
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["16/11/2026 – 22/11/2026", "100", "160", "thấp hơn 38%", ""],
+    ["23/11/2026 – 29/11/2026", "140 (gốc 100)", "165", "thấp hơn 15%", "Đã điều chỉnh +40%"],
+  ]);
+  expect(await section.findByRole("img", { name: /Biểu đồ đối chiếu dự báo 7 ngày với thực bán của 2 tuần gần đây/ }, { timeout: 5000 })).toBeInTheDocument();
 });
 
 it("still explains a suggestion when there is no forecast history", async () => {
   render(<ReplenishmentPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
-  expect(await dialog.findByText("Chưa có lịch sử dự báo được lưu.")).toBeInTheDocument();
-  expect(dialog.getByText(/Chưa có đủ lần dự báo đã kết thúc/)).toBeInTheDocument();
-  expect(dialog.getByText(/Chưa có đủ dữ liệu bán để dự báo mặt hàng này/)).toBeInTheDocument();
+  expect(await dialog.findByText(/Chưa có đủ tuần dự báo đã kết thúc để so sánh với số thực bán/)).toBeInTheDocument();
+  expect(dialog.queryByText(/Xem từng tuần/)).not.toBeInTheDocument();
+  expect(dialog.getByText(/Chưa đủ dữ liệu bán để dự báo mặt hàng này/)).toBeInTheDocument();
   expect(api.forecastHistory).toHaveBeenCalledWith("variant");
+});
+
+it("draws the stock forecast and the expected sales like the alert does, and says to order today when it is late", async () => {
+  api.replenishment.mockResolvedValue(list([partlyOrdered]));
+  api.forecast.mockResolvedValue({
+    asOf: "2026-12-02", stale: false, status: "OK", forecast: { model: "SES", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 56 },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 5).padStart(2, "0")}`, units: 3 })),
+    closedRanges: [{ from: "2026-12-15", to: "2026-12-16", note: "Kiểm kê kho" }],
+  });
+  api.variantStockProjection.mockResolvedValue({
+    startDate: "2026-12-03", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
+    projection: { basis: "FORECAST", stock: [7, 4, 1, ...Array(25).fill(0)], demand: Array(28).fill(3), withOrder: null, arrivals: [], stockoutOffset: 3, safetyStock: 6, leadTimeDays: 5 },
+  });
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  expect(await dialog.findByRole("heading", { name: "Tồn kho dự kiến" })).toBeInTheDocument();
+  expect(api.variantStockProjection).toHaveBeenCalledWith("variant");
+  const table = within(await dialog.findByRole("table", { name: /Số sản phẩm dự kiến bán trong 7, 14 và 28 ngày tới/ }));
+  expect(table.getAllByRole("row")).toHaveLength(4);
+  expect(dialog.getByText(/Cửa hàng nghỉ 15–16\/12 \(Kiểm kê kho\): 2 ngày đó dự kiến không bán\./)).toBeInTheDocument();
+  expect(dialog.getByText(/Độ chắc chắn của dự báo: vừa phải\./)).toBeInTheDocument();
+  expect(dialog.getByText(/nên đặt ngay hôm nay/)).toBeInTheDocument();
+  expect(dialog.queryByText(/Hạn đặt hàng/)).not.toBeInTheDocument();
+  expect(dialog.queryByText(/Nên cân nhắc đặt trước/)).not.toBeInTheDocument();
+});
+
+it("does not read the stock forecast for a suggestion that was already turned into an order", async () => {
+  api.replenishment.mockResolvedValue(list([{ ...item, status: "ORDERED", poId: "po", poCode: "PO-9", poStatus: "PLACED", supply: null }]));
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Xem chi tiết/ }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  expect(await dialog.findByText(/Đã tạo đơn từ gợi ý này/)).toBeInTheDocument();
+  expect(dialog.queryByRole("heading", { name: "Tồn kho dự kiến" })).not.toBeInTheDocument();
+  expect(api.variantStockProjection).not.toHaveBeenCalled();
 });
 
 it("hides a suggestion from its evidence dialog", async () => {

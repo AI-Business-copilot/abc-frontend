@@ -8,7 +8,7 @@ import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { SupplyPanel } from "../supply/supply-panel";
 import { noSuggestionNote, supplyActions } from "../supply/supply-text";
-import { describeFinding, valueNote, type CompareBar } from "./describe-finding";
+import { describeFinding, valueNote, type CompareBar, type ReturnInfo } from "./describe-finding";
 import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 import { PeriodBars } from "./period-bars";
 
@@ -33,6 +33,17 @@ export function CompareBars({ bar }: { bar: CompareBar }) {
         <strong>{bar.b.days.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ngày</strong>
       </div>
       <p className={`td-verdict ${bar.short ? "bad" : "good"}`}><Icon aria-hidden="true" size={14} /> {bar.verdict}</p>
+    </div>
+  );
+}
+
+/** What happens to the lot at its handling mark, so the owner knows before it gets there whether it goes back or is lost. */
+export function ReturnInfoBox({ info }: { info: ReturnInfo }) {
+  return (
+    <div aria-label="Đổi trả với nhà cung cấp" className={`td-return td-return-${info.tone}`} role="note">
+      <strong>{info.title}</strong>
+      <span>{info.text}</span>
+      {info.tone === "unknown" && <Link className="td-return-link" to={info.link.to}>{info.link.label}</Link>}
     </div>
   );
 }
@@ -69,6 +80,7 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide }:
       </header>
       <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
       {!covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
+      {!covered && view.returnInfo && <ReturnInfoBox info={view.returnInfo} />}
       {!covered && view.bar && <CompareBars bar={view.bar} />}
       {!covered && view.periods && <PeriodBars periods={view.periods} />}
       {!covered && !stock && view.notes.map((note) => <p className="td-no-suggestion" key={note}>{note}</p>)}

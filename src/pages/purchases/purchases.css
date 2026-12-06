@@ -536,3 +536,7 @@
   .purchase-receive-line { padding: 12px; }
   .purchase-receive-footer .purchase-actions { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); }
 }
+
+/* Near-expiry return terms of a received lot line. */
+.purchase-link-button { padding: 0; border: 0; background: none; color: #2563eb; font: inherit; text-decoration: underline; cursor: pointer; }
+.purchase-return-terms { display: grid; gap: 6px; margin-top: 6px; min-width: 220px; }

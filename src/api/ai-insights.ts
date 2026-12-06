@@ -316,6 +316,17 @@ export type ForecastDetails = {
   selectionReason: "MODEL" | "FEW_CLEAN_DAYS" | "LOW_VOLUME" | "CALENDAR_UNSUPPORTED" | "BACKTEST_WORSE";
   backtest: { count: number; model: { wape: number | null; bias?: number | null } | null; mean28: { wape: number | null } | null } | null;
   warnings: string[];
+  /** What the product's past forecasts said about the level of this one; set by the analysis. */
+  correction?: ForecastCorrection;
+};
+export type ForecastCorrection = {
+  /** The factor the forecast was moved by; 1 when it was not. */
+  scale: number;
+  reason: "APPLIED" | "NOT_ENOUGH_WINDOWS" | "INCONSISTENT" | "SMALL_DEVIATION";
+  /** Past weeks the decision rests on. */
+  windows: number;
+  /** Median of sold divided by forecast before correction. */
+  medianRatio: number | null;
 };
 export type ForecastDetail = {
   asOf: string | null;
@@ -351,6 +362,8 @@ type ForecastEvaluation = {
   start: string;
   end: string;
   predicted: number;
+  /** The forecast before the correction of the product's level; the same as `predicted` when none was made. */
+  rawPredicted?: number;
   actual: number | null;
   absoluteError: number | null;
   status: "PENDING" | "OUTSIDE_HISTORY" | "UNKNOWN_STOCK" | "STOCKOUT" | "PARTIAL_START" | "PUBLICATION_UNKNOWN" | "COMPARABLE";
@@ -367,6 +380,8 @@ export type ForecastHistory = {
     finishedAt: string | null;
     model: string | null;
     modelVersion: string | null;
+    /** The level correction applied to this forecast; 1 when none. */
+    calibrationScale?: number;
     evaluations: ForecastEvaluation[];
     segmentEvaluations?: ForecastEvaluation[];
     nextDayEvaluation?:
@@ -425,6 +440,7 @@ export const aiInsightsApi = {
     request<ReplenishmentList>(`/replenishment${options.includeHidden === false ? "?includeHidden=false" : ""}`),
   forecast: (variantId: string) => request<ForecastDetail>(`/forecasts/${variantId}`),
   stockProjection: (insightId: string) => request<StockProjectionResult>(`/${insightId}/stock-projection`),
+  variantStockProjection: (variantId: string) => request<StockProjectionResult>(`/forecasts/${variantId}/stock-projection`),
   salesHistory: (insightId: string) => request<SalesHistoryResult>(`/${insightId}/sales-history`),
   forecastHistory: (variantId: string) => request<ForecastHistory>(`/forecasts/${variantId}/history`),
   replenishmentSuppliers: (id: string) => request<{ items: ReplenishmentSupplierOption[] }>(`/replenishment/${id}/suppliers`),

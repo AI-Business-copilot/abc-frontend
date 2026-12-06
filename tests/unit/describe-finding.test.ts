@@ -100,13 +100,24 @@ describe("describeFinding", () => {
     expect(unsellable.summary).toContain("Lô hàng");
   });
 
-  it("shows whether the sales pace can clear a lot before its expiry", () => {
-    const view = describeFinding(input({
-      type: "EXPIRATION_RISK", reasonCode: "DEMAND_BELOW_STOCK_BEFORE_EXPIRY", lotNumber: "L2",
-      metrics: { lotQuantity: 60, daysToExpiry: 10, avgDaily30: 2, projectedSellableQty: 20, atRiskQty: 40 },
-    }));
-    expect(view.bar).toMatchObject({ short: true, a: { days: 10 }, b: { days: 30 } });
-    expect(view.summary).toContain("Ước tính 40 sản phẩm có nguy cơ không bán kịp.");
+  it("shows whether the sales pace can clear a lot before its handling mark, and what happens to the rest there", () => {
+    const metrics = { lotQuantity: 60, daysToExpiry: 10, clearanceDays: 3, avgDaily30: 2, projectedSellableQty: 20, atRiskQty: 40, stage: "DISCOUNT" };
+    const view = describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "DEMAND_BELOW_STOCK_BEFORE_EXPIRY", lotNumber: "L2", metrics }));
+    expect(view.bar).toMatchObject({ short: true, a: { label: "Còn đến mốc xử lý", days: 7 }, b: { days: 30 } });
+    expect(view.summary).toContain("Ước tính 40 sản phẩm sẽ phải cách ly lô, hủy khi hết hạn (chưa khai điều kiện đổi trả với nhà cung cấp).");
+    const returnable = describeFinding(input({ type: "EXPIRATION_RISK", lotNumber: "L2", metrics: { ...metrics, sellDays: 6, returnable: true, refundPct: 50 } }));
+    expect(returnable.bar).toMatchObject({ a: { days: 6 } });
+    expect(returnable.summary).toContain("Ước tính 40 sản phẩm sẽ phải trả nhà cung cấp (hoàn 50% giá vốn).");
+    expect(returnable.facts[2]).toEqual({ label: "Còn lại tại mốc xử lý", value: "40" });
+
+    const atMark = describeFinding(input({ type: "EXPIRATION_RISK", lotNumber: "L2", lotItemId: "li-2", metrics: { ...metrics, clearanceDays: 30, stage: "CLEARANCE", returnable: true, refundPct: 50 } }));
+    expect(atMark.bar).toBeNull();
+    expect(atMark.todo).toBe("Trả nhà cung cấp phần còn lại");
+    expect(atMark.primary).toEqual({ label: "Lập phiếu trả nhà cung cấp", to: "/purchases/returns?lotItemId=li-2" });
+    expect(atMark.facts[2].label).toBe("Cần xử lý");
+    const quarantine = describeFinding(input({ type: "EXPIRATION_RISK", lotNumber: "L2", lotItemId: "li-2", metrics: { ...metrics, clearanceDays: 30, stage: "CLEARANCE", returnable: false } }));
+    expect(quarantine.conclusion).toContain("Đã đến mốc xử lý (còn 30 ngày trở xuống): ngừng bán và cách ly lô, hủy khi hết hạn.");
+    expect(quarantine.primary).toEqual({ label: "Cách ly lô", to: "/inventory/lots?focus=li-2" });
     expect(describeFinding(input({ type: "EXPIRATION_RISK", reasonCode: "NO_DEMAND_BEFORE_EXPIRY", metrics: { lotQuantity: 5, daysToExpiry: 9, avgDaily30: 0 } })).bar).toBeNull();
   });
 

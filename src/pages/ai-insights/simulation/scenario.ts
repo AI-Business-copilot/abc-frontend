@@ -76,8 +76,13 @@ export function parseExtraCost(text: string): { ok: true; value: string | null }
 
 export const toInputs = (values: Draft, expense: string | null): SimulationInputs => ({ ...values, operatingExpense: expense });
 
-export type QuantitySource = "forecast" | "recent" | "none";
+export type QuantitySource = "response" | "forecast" | "recent" | "none";
 export type BaselineInfo = { draft: Draft; source: QuantitySource; forecastTooLarge: boolean };
+
+/** The discounts the price-response model can estimate; outside them the quantity is the owner's guess. */
+export const MODEL_DISCOUNT_MIN = 10;
+export const MODEL_DISCOUNT_MAX = 50;
+export const withinModel = (discountPercent: number) => discountPercent >= MODEL_DISCOUNT_MIN && discountPercent <= MODEL_DISCOUNT_MAX;
 
 export function forecastQuantity(basis: SimulationBasis, days: Horizon): string | null {
   if (basis.forecast.status !== "READY") return null;
@@ -85,8 +90,17 @@ export function forecastQuantity(basis: SimulationBasis, days: Horizon): string 
   return days === 7 ? d7 : days === 14 ? d14 : d28;
 }
 
-/** The reference the owner compares against: today's list price and cost, plus the best available quantity. */
-export function systemBaseline(basis: SimulationBasis, days: Horizon): BaselineInfo {
+/**
+ * The reference the owner compares against: today's list price and cost, plus the best available quantity. When the
+ * price table is ready its no-discount row is the reference, without a discount, so every row of the table and the
+ * scenario are measured against the same estimate.
+ */
+export function systemBaseline(basis: SimulationBasis, days: Horizon, responseUnits: number | null = null): BaselineInfo {
+  const price = toInputText(basis.variant.basePrice);
+  const unitCost = toInputText(basis.variant.costPrice);
+  if (responseUnits !== null && Number.isFinite(responseUnits) && responseUnits >= 0 && Math.round(responseUnits) <= MAX_QUANTITY) {
+    return { draft: { quantity: String(Math.round(responseUnits)), price, discountPercent: "0", unitCost }, source: "response", forecastTooLarge: false };
+  }
   const forecast = forecastQuantity(basis, days);
   const rounded = forecast === null ? null : Math.round(Number(forecast));
   const forecastTooLarge = rounded !== null && rounded > MAX_QUANTITY;
@@ -98,31 +112,57 @@ export function systemBaseline(basis: SimulationBasis, days: Horizon): BaselineI
   const recentDiscount = basis.recent.unitsSold > 0 && basis.recent.discountPercent !== null && Number(basis.recent.discountPercent) > 0 && Number(basis.recent.discountPercent) <= 100
     ? basis.recent.discountPercent : null;
   return {
-    draft: { quantity, price: toInputText(basis.variant.basePrice), discountPercent: recentDiscount === null ? "0" : toInputText(recentDiscount), unitCost: toInputText(basis.variant.costPrice) },
+    draft: { quantity, price, discountPercent: recentDiscount === null ? "0" : toInputText(recentDiscount), unitCost },
     source, forecastTooLarge,
   };
 }
 
-export type PresetId = "discount5" | "discount10" | "price5" | "quantity20";
+export type PresetId = "discount10" | "discount20" | "price5";
+/** Quick tries: discounts the model can estimate, and a small price rise. A guessed extra quantity is not offered: the price table gives the quantity. */
 export const PRESETS: Array<{ id: PresetId; label: string; apply: (base: Draft) => Partial<Draft> }> = [
-  { id: "discount5", label: "Giảm giá 5%", apply: () => ({ discountPercent: "5" }) },
   { id: "discount10", label: "Giảm giá 10%", apply: () => ({ discountPercent: "10" }) },
+  { id: "discount20", label: "Giảm giá 20%", apply: () => ({ discountPercent: "20" }) },
   { id: "price5", label: "Tăng giá 5%", apply: (base) => ({ price: toInputText(fromCents((centsOf(base.price) * 105n + 50n) / 100n)) }) },
-  { id: "quantity20", label: "Bán thêm 20%", apply: (base) => ({ quantity: String(Math.min(MAX_QUANTITY, Math.ceil(Number(base.quantity) * 1.2))) }) },
 ];
 
-/** Presets are measured against the parsed baseline; without a quantity there is nothing to scale, and a discount preset must go beyond the discount already given. */
+/** Presets are measured against the parsed baseline; a discount preset must go beyond the discount already given. */
 export function presetAvailable(id: PresetId, base: ParsedDraft): boolean {
   if (!base.ok) return false;
-  if (id === "quantity20") return Number(base.values.quantity) > 0;
   const target = PRESETS.find((preset) => preset.id === id)!.apply(base.values).discountPercent;
   return target === undefined || Number(base.values.discountPercent) < Number(target);
 }
 
-/** Opens the promotions form for the whole product with this scenario's discount and period. Null when there is no new discount to launch. */
-export function promotionLink(basis: SimulationBasis, baseline: Draft, scenario: Draft, days: number): string | null {
+/** The quantities sent for the calculation: never more than the stock that can be sold now (goods on the way are left out). */
+export function capToStock(values: Draft, sellable: number): { values: Draft; capped: boolean } {
+  const limit = Math.max(0, Math.floor(sellable));
+  if (!(Number(values.quantity) > limit)) return { values, capped: false };
+  return { values: { ...values, quantity: `${limit}.00` }, capped: true };
+}
+
+/** What the price table expects to sell at a discount, within the stock: what “Thử mức này” fills in. */
+export type TableQuantity = { discountPercent: number; quantity: number };
+
+/**
+ * The table's quantity for the scenario's discount when the quantity typed is clearly different from it (more than one
+ * unit and more than 10%), so the owner knows the result no longer follows the estimate. Null when it agrees, or when
+ * the table has no row for that discount.
+ */
+export function tableMismatch(scenario: ParsedDraft, table: readonly TableQuantity[]): TableQuantity | null {
+  if (!scenario.ok) return null;
+  const row = table.find((item) => item.discountPercent === Number(scenario.values.discountPercent));
+  if (!row) return null;
+  const typed = Number(scenario.values.quantity);
+  const gap = Math.abs(typed - row.quantity);
+  return gap > 1 && gap > row.quantity * 0.1 ? row : null;
+}
+
+/**
+ * Opens the promotions form for the whole product with this scenario's discount and period. Null when there is no new
+ * discount to launch, when the discount is outside what the model can estimate, or when it does not improve profit.
+ */
+export function promotionLink(basis: SimulationBasis, baseline: Draft, scenario: Draft, days: number, improves = true): string | null {
   const discount = Number(scenario.discountPercent);
-  if (!(discount > Number(baseline.discountPercent)) || discount > 100) return null;
+  if (!improves || !(discount > Number(baseline.discountPercent)) || !withinModel(discount)) return null;
   const params = new URLSearchParams({
     new: "1", type: "PERCENTAGE", value: String(discount), scope: "PRODUCT", product: basis.variant.templateId,
     name: `Giảm ${formatNumber(scenario.discountPercent)}% ${basis.variant.name}`,
@@ -194,16 +234,23 @@ export function breakEvenNote(even: BreakEven, scenarioQuantity: string, baselin
 
 export type Warning = { id: string; tone: "warn" | "danger"; text: string; action?: { label: string; to: string } };
 
-export function buildWarnings(basis: SimulationBasis, result: SimulationResult, scenario: Draft): Warning[] {
+/** `requestedQuantity` is what the owner asked for before it was limited to the sellable stock. */
+export function buildWarnings(basis: SimulationBasis, result: SimulationResult, scenario: Draft, requestedQuantity: string = scenario.quantity): Warning[] {
   const warnings: Warning[] = [];
-  const quantity = Number(scenario.quantity);
+  const quantity = Number(requestedQuantity);
   const { sellable, incoming } = basis.stock;
   if (quantity > sellable) {
-    const missing = quantity - sellable;
     warnings.push({
       id: "stock", tone: "warn",
-      text: `Số lượng dự kiến (${quantity.toLocaleString("vi-VN")}) vượt tồn có thể bán (${sellable.toLocaleString("vi-VN")}${incoming > 0 ? `, đang về thêm ${incoming.toLocaleString("vi-VN")}` : ""}). Cần chuẩn bị thêm ít nhất ${missing.toLocaleString("vi-VN")} cái.`,
+      text: `Số lượng dự kiến (${quantity.toLocaleString("vi-VN")}) vượt tồn có thể bán (${sellable.toLocaleString("vi-VN")}), nên kết quả chỉ tính trên ${Math.max(0, Math.floor(sellable)).toLocaleString("vi-VN")} cái.${incoming > 0 ? ` Hàng đang về (${incoming.toLocaleString("vi-VN")} cái) chưa được tính vì chưa chắc về kịp.` : ""}`,
       action: { label: "Xem gợi ý nhập hàng", to: `/app/replenishment?variant=${basis.variant.id}` },
+    });
+  }
+  const discount = Number(scenario.discountPercent);
+  if (discount > 0 && !withinModel(discount)) {
+    warnings.push({
+      id: "range", tone: "warn",
+      text: `Mức giảm ${formatNumber(scenario.discountPercent)}% nằm ngoài khoảng hệ thống ước lượng được (${MODEL_DISCOUNT_MIN}–${MODEL_DISCOUNT_MAX}%), nên số lượng bán là số bạn tự đoán.`,
     });
   }
   const unitProfit = result.analysis.scenario.unitProfit;
@@ -231,6 +278,7 @@ export function marginPoints(result: SimulationResult): string | null {
 export const marginText = (value: string | null) => (value === null ? "Chưa tính được" : `${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`);
 
 export const SOURCE_TEXT: Record<QuantitySource, string> = {
+  response: "Theo bảng ước lượng, mức không giảm giá",
   forecast: "Theo dự báo bán hàng của trợ lý",
   recent: "Theo mức bán thực tế 28 ngày qua (chưa có dự báo phù hợp)",
   none: "Chưa có dữ liệu để gợi ý số lượng, hãy tự nhập",

@@ -9,7 +9,7 @@ import { buildExpiryChart } from "../charts/expiry-chart-data";
 import { EvidenceCards, OtherSignals } from "./detail-parts";
 import { describeFinding, formatDate } from "./describe-finding";
 import { expiryEvidence } from "./expiry-evidence";
-import { CompareBars } from "./finding-card";
+import { CompareBars, ReturnInfoBox } from "./finding-card";
 import { SkuThresholdEditor } from "./sku-thresholds";
 import { thresholdsText } from "./sku-thresholds-model";
 
@@ -58,6 +58,12 @@ export function ExpiryDetail({ finding, canManage = false }: { finding: Insight;
         <h4>{view.title}</h4>
         {view.stage && <p><span className={`td-chip stage-${view.stage.key.toLowerCase()}`}>{view.stage.label}</span></p>}
         <p className="td-summary">{view.conclusion ?? view.summary}</p>
+        {view.returnInfo && (
+          <>
+            <ReturnInfoBox info={view.returnInfo} />
+            {view.returnInfo.tone !== "unknown" && <p className="bd-modal-note"><Link to={view.returnInfo.link.to}>{view.returnInfo.link.label}</Link></p>}
+          </>
+        )}
         {view.bar && <CompareBars bar={view.bar} />}
         {customThresholds && <p className="bd-modal-note">Sản phẩm này dùng mốc riêng: {thresholdsText(customThresholds)}.</p>}
       </section>
@@ -67,12 +73,12 @@ export function ExpiryDetail({ finding, canManage = false }: { finding: Insight;
         <EvidenceCards cards={evidence.cards} />
       </section>
 
-      {atRisk && (
+      {atRisk && m.stage !== "CLEARANCE" && (
         <section className="td-detail-section">
           <h4>Các mốc đến ngày hết hạn</h4>
           {model
             ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><ExpiryChart model={model} /></Suspense>
-            : <p className="bd-modal-note">Gần đây chưa có số bán để dự kiến, nên chưa vẽ được biểu đồ. Nếu lô không có người mua, toàn bộ phần còn lại có thể hết hạn.</p>}
+            : <p className="bd-modal-note">Gần đây chưa có số bán để dự kiến, nên chưa vẽ được biểu đồ. Nếu lô không có người mua, toàn bộ lô sẽ phải trả nhà cung cấp hoặc cách ly ở mốc xử lý.</p>}
         </section>
       )}
 
@@ -88,7 +94,7 @@ export function ExpiryDetail({ finding, canManage = false }: { finding: Insight;
             : <Button asChild size="sm"><Link to={view.primary.to}>{view.primary.label}</Link></Button>}
           {evidence.lotPromotion && finding.metrics.stage === "CLEARANCE" && <Button asChild size="sm" variant="outline"><Link to="/promotions">Xem khuyến mãi của lô</Link></Button>}
           {canManage && <Button aria-expanded={editingThresholds} onClick={() => setEditingThresholds((open) => !open)} size="sm" type="button" variant="outline">Chỉnh mốc cho sản phẩm này</Button>}
-          {atRisk && <Button asChild size="sm" variant="outline"><Link to={finding.lotItemId ? `/inventory/lots?focus=${encodeURIComponent(finding.lotItemId)}` : "/inventory/lots"}>Xem lô hàng</Link></Button>}
+          {atRisk && !view.primary.to.startsWith("/inventory/lots") && <Button asChild size="sm" variant="outline"><Link to={finding.lotItemId ? `/inventory/lots?focus=${encodeURIComponent(finding.lotItemId)}` : "/inventory/lots"}>Xem lô hàng</Link></Button>}
         </div>
         {editingThresholds && <SkuThresholdEditor onClose={() => setEditingThresholds(false)} variantId={finding.variantId} />}
       </section>

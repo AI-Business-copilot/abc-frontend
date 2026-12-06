@@ -7,7 +7,8 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePermissions } from "@/hooks/use-permissions";
-import { getAdminDashboard, type AdminAuditLog } from "@/services/admin.service";
+import { getAdminDashboard, getForecastHealth, type AdminAuditLog, type ForecastHealth } from "@/services/admin.service";
+import { LEVEL_LABELS, healthSummary, recommendationText } from "./forecast-health";
 
 function formatAction(action: string) {
   const labels: Record<string, string> = {
@@ -43,6 +44,7 @@ export function AdminPage() {
     newBusinesses30d: number;
   } | null>(null);
   const [recentActivity, setRecentActivity] = useState<AdminAuditLog[]>([]);
+  const [health, setHealth] = useState<ForecastHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -58,6 +60,8 @@ export function AdminPage() {
     } finally {
       setLoading(false);
     }
+    // The state of the forecasts is extra: when it cannot be read the rest of the dashboard stays.
+    try { setHealth(await getForecastHealth()); } catch { setHealth(null); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -81,6 +85,7 @@ export function AdminPage() {
           <Card className="kpi-card admin-stat-card" key={label}><CardContent><div className="kpi-top"><span>{label}</span><span className={`kpi-icon ${color}`}><Icon size={17} /></span></div><strong className="kpi-value">{loading ? "…" : value ?? 0}</strong><div className="kpi-foot"><span>{detail}</span></div></CardContent></Card>
         ))}
       </div>
+      {health && <ForecastHealthCard health={health} />}
       <div className="admin-dashboard-grid">
         {canViewAudit && <Card className="admin-panel"><CardHeader className="dashboard-card-header"><div><span className="eyebrow">THEO DÕI NỀN TẢNG</span><CardTitle>Hoạt động gần đây</CardTitle></div><Link className="admin-inline-link" to="/app/admin/activity">Xem tất cả <ArrowUpRight size={14} /></Link></CardHeader><CardContent>
           {loading ? <p className="py-6 text-sm text-slate-500">Đang tải hoạt động…</p> : recentActivity.length === 0 ? <p className="py-6 text-sm text-slate-500">Chưa có hoạt động nào được ghi nhận.</p> : <div className="divide-y divide-slate-100">{recentActivity.map((item) => <AuditRow item={item} key={item.id} />)}</div>}
@@ -92,6 +97,36 @@ export function AdminPage() {
         </CardContent></Card>
       </div>
     </AppLayout>
+  );
+}
+
+function ForecastHealthCard({ health }: { health: ForecastHealth }) {
+  const { counts, items } = health;
+  const measured = counts.OK + counts.WATCH + counts.RETRAIN;
+  return (
+    <Card className="admin-panel mb-5" role="region" aria-label="Chất lượng dự báo">
+      <CardHeader><span className="eyebrow">MÔ HÌNH DỰ BÁO</span><CardTitle>Chất lượng dự báo của các cửa hàng</CardTitle></CardHeader>
+      <CardContent>
+        <p className="text-sm text-slate-600">
+          {measured === 0 ? "Chưa có cửa hàng nào đủ dữ liệu để đo độ chính xác." : `${measured} cửa hàng đã được đo: ${counts.OK} ổn, ${counts.WATCH} cần theo dõi, ${counts.RETRAIN} nên huấn luyện lại.`}
+        </p>
+        {items.length === 0 ? <p className="py-3 text-sm text-slate-500">Chưa có cửa hàng nào cần chú ý.</p> : (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {items.map((item) => (
+              <li className="py-3" key={item.businessId}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-sm">{item.businessName}</strong>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${item.level === "RETRAIN" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{LEVEL_LABELS[item.level]}</span>
+                  <small className="text-slate-500">đo ngày {item.measuredAt.slice(8, 10)}/{item.measuredAt.slice(5, 7)}/{item.measuredAt.slice(0, 4)}</small>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">{healthSummary(item)}</p>
+                <p className="mt-1 text-sm font-medium text-slate-800">{recommendationText(item.recommendation)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

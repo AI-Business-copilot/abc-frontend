@@ -1,4 +1,5 @@
 import type { Order, ReceiptPayload, PurchaseUnits } from "@/api/purchases";
+import { CATALOG_CHOICE, termsOf, type ReturnChoice } from "./return-terms";
 
 export function formatMoneyInput(value: string) {
   if (!value) return "";
@@ -91,7 +92,8 @@ export function convertPurchaseLine(line: { qty: string; price: string } & Purch
   return { baseQty, basePrice, purchaseUnit: unit, purchaseQty: qty, unitsPerPurchase: factor, purchasePrice: price, purchaseGroup: group,
     ...(extraQty ? { extraQty, extraPrice: validateMoney(line.extraPrice ?? "") } : {}) };
 }
-export type CountLine = PurchaseUnitInput & { key: string; poItemId: string; qty: string; price: string; lot: string; expiration: string; manufacturing: string };
+/** `returns`: the near-expiry return terms of a lot line; left out or CATALOG, the supplier's catalog terms apply. */
+export type CountLine = PurchaseUnitInput & { key: string; poItemId: string; qty: string; price: string; lot: string; expiration: string; manufacturing: string; returns?: ReturnChoice };
 export function receiptLineLimits(remainingQty: number, lines: CountLine[], line: CountLine) {
   const quantity = (value?: string) => value && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
   const factor = (row: CountLine) => row.unitsPerPurchase === undefined ? 1 : quantity(row.unitsPerPurchase);
@@ -127,7 +129,7 @@ export function buildReceiptPayload(order: Order, receiptCode: string, paid: str
     if (counted > item.remainingQty) throw new Error(`SKU ${item.variant.sku}: tổng số nhận vượt ${item.remainingQty} còn thiếu.`);
     if (item.variant.template.hasLotTracking && (!line.lot.trim() || !line.expiration)) throw new Error(`SKU ${item.variant.sku} cần số lô và hạn sử dụng.`);
     if (line.manufacturing && line.expiration && line.manufacturing > line.expiration) throw new Error("Ngày sản xuất không được sau hạn sử dụng.");
-    return { poItemId: item.id, receivedQty: qty, actualCost, ...units, ...(item.variant.template.hasLotTracking ? { lotNumber: line.lot.trim(), expirationDate: line.expiration, ...(line.manufacturing ? { manufacturingDate: line.manufacturing } : {}) } : {}) };
+    return { poItemId: item.id, receivedQty: qty, actualCost, ...units, ...(item.variant.template.hasLotTracking ? { lotNumber: line.lot.trim(), expirationDate: line.expiration, ...(line.manufacturing ? { manufacturingDate: line.manufacturing } : {}), ...termsOf(line.returns ?? CATALOG_CHOICE, `SKU ${item.variant.sku}`) } : {}) };
   });
   const sum = total(selected);
   validateMoney(sum, 1_000_000_000_000); validateMoney(paid, 1_000_000_000_000);

@@ -133,3 +133,11 @@
 .lot-details > summary, .lot-basis > summary { cursor: pointer; color: #0f4c3a; font-size: 0.85rem; font-weight: 700; }
 .lot-details[open] > :not(summary), .lot-basis[open] > :not(summary) { margin-top: 0.6rem; }
 .lot-basis { border: 1px solid #e2e8f0; border-radius: 0.9rem; background: #fff; padding: 0.8rem 1.1rem; }
+
+/* The quantity typed no longer follows the price table: the note and the button to take the table's quantity back. */
+.sim-mismatch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+
+/* The price table inside the scenario form, and the charts folded under the result. */
+.sim-response.embedded { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem 0.9rem; background: #f8fafc; }
+.sim-charts > summary { cursor: pointer; color: #0f4c3a; font-weight: 700; }
+.sim-charts[open] > section { margin-top: 0.75rem; }

@@ -65,6 +65,8 @@ export const ACTION_LABELS: Record<string, string> = {
   INVESTIGATE: "Kiểm tra nguyên nhân",
   STOP_REORDER: "Cân nhắc tạm dừng nhập thêm",
   PREPARE_SCRAP: "Kiểm tra và chuẩn bị xử lý hàng",
+  RETURN_TO_SUPPLIER: "Trả nhà cung cấp phần còn lại",
+  QUARANTINE: "Cách ly lô, hủy khi hết hạn",
   PROMOTE: "Cân nhắc khuyến mãi",
 };
 

@@ -190,6 +190,8 @@ export interface VendorReturnLotSource {
   unitCost: number;
   supplier: { id: string; name: string; isActive: boolean } | null;
   receipt: { id: string; code: string; unitCost: number } | null;
+  /** The near-expiry return terms the lot was bought on. returnable null: never stated (treated as no return). */
+  returnTerms?: { returnable: boolean | null; refundPct: number | null; source: "RECEIPT" | "CATALOG" | "NONE" };
 }
 
 export const returnsApi = {

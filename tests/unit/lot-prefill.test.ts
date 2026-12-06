@@ -33,4 +33,13 @@ describe("vendor return filled in from a lot", () => {
     expect(lotReturnPrefill(source({ supplier: { id: "sup-1", name: "NCC A", isActive: false } }), 50).note).toContain("đã ngừng hoạt động");
     expect(lotReturnPrefill(source({ quantityOnHand: 0 }), 50)).toMatchObject({ canReturn: false, note: "lô L1 (Kem dưỡng) không còn hàng để trả." });
   });
+
+  it("fills the refund agreed when the lot was bought, and warns when the supplier does not take near-expiry stock back", () => {
+    const agreed = lotReturnPrefill(source({ returnTerms: { returnable: true, refundPct: 40, source: "RECEIPT" } }), null);
+    expect(agreed.unitPrice).toBe(24000);
+    expect(agreed.note).toContain("(40% giá vốn theo điều kiện lúc nhập hàng)");
+    expect(lotReturnPrefill(source({ returnTerms: { returnable: true, refundPct: 40, source: "RECEIPT" } }), 70).unitPrice).toBe(42000);
+    expect(lotReturnPrefill(source({ returnTerms: { returnable: false, refundPct: null, source: "RECEIPT" } }), null).note).toContain("không nhận trả hàng cận date");
+    expect(lotReturnPrefill(source({ returnTerms: { returnable: null, refundPct: null, source: "NONE" } }), null).note).toContain("chưa khai điều kiện đổi trả");
+  });
 });

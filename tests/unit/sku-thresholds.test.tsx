@@ -53,11 +53,11 @@ describe("editing a SKU's thresholds", () => {
     api.saveSkuThreshold.mockResolvedValue(detail({ clearanceDays: 14 }));
     render(<SkuThresholdEditor variantId="v1" />);
     expect(await screen.findByText("Kem dưỡng")).toBeInTheDocument();
-    expect(screen.getByLabelText("Cần xử lý khi còn")).toHaveAttribute("placeholder", "30");
+    expect(screen.getByLabelText("Mốc xử lý khi còn")).toHaveAttribute("placeholder", "30");
     expect(screen.getByRole("button", { name: "Lưu mốc riêng" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Dùng mốc mặc định" })).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Cần xử lý khi còn"), { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText("Mốc xử lý khi còn"), { target: { value: "14" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu mốc riêng" }));
     await waitFor(() => expect(api.saveSkuThreshold).toHaveBeenCalledWith("v1", { clearanceDays: 14 }));
     expect(await screen.findByText(/Đã lưu\. Mốc mới được áp dụng từ lần phân tích kế tiếp\./)).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("editing a SKU's thresholds", () => {
     expect(preview.getByText(/còn 91–180 ngày/)).toBeInTheDocument();
     expect(preview.getByText(/còn 31–90 ngày/)).toBeInTheDocument();
     expect(screen.getByText(/Mặc định: 90 ngày \(3 tháng\) · cho phép 15 – 364/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Cần xử lý khi còn"), { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText("Mốc xử lý khi còn"), { target: { value: "14" } });
     expect(preview.getByText(/còn 15–90 ngày/)).toBeInTheDocument();
     expect(preview.getByText(/còn 14 ngày trở xuống/)).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe("editing a SKU's thresholds", () => {
     api.deleteSkuThreshold.mockResolvedValue(undefined);
     render(<SkuThresholdEditor variantId="v1" />);
     await screen.findByText("Kem dưỡng");
-    expect(screen.getByLabelText("Cần xử lý khi còn")).toHaveValue("14");
+    expect(screen.getByLabelText("Mốc xử lý khi còn")).toHaveValue("14");
     fireEvent.change(screen.getByLabelText("Nên giảm giá khi còn"), { target: { value: "200" } });
     expect(screen.getByRole("alert")).toHaveTextContent("Mốc giảm giá 200 ngày phải ít hơn mốc lên kế hoạch (mặc định của cửa hàng) 180 ngày.");
     expect(screen.getByRole("button", { name: "Lưu mốc riêng" })).toBeDisabled();
@@ -97,10 +97,10 @@ describe("editing a SKU's thresholds", () => {
     api.saveSkuThreshold.mockRejectedValue(new Error("Mốc xử lý phải ít hơn mốc giảm giá."));
     render(<SkuThresholdEditor variantId="v1" />);
     await screen.findByText("Kem dưỡng");
-    fireEvent.change(screen.getByLabelText("Cần xử lý khi còn"), { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText("Mốc xử lý khi còn"), { target: { value: "14" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu mốc riêng" }));
     expect(await screen.findByText("Mốc xử lý phải ít hơn mốc giảm giá.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Cần xử lý khi còn")).toHaveValue("14");
+    expect(screen.getByLabelText("Mốc xử lý khi còn")).toHaveValue("14");
   });
 });
 
