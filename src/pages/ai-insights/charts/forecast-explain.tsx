@@ -1,9 +1,12 @@
 import type { ForecastDetail, ForecastDriver } from "@/api/ai-insights";
+import { shopToday } from "../hide-utils";
+import { periodText } from "../today/demand-table";
 
 type Forecast = ForecastDetail["forecast"];
+type ClosedRanges = NonNullable<ForecastDetail["closedRanges"]>;
 
 const EVENT_NAMES: Record<string, string> = {
-  back_to_school: "Khai giảng", black_friday: "Black Friday", childrens_day: "Quốc tế Thiếu nhi", christmas: "Giáng sinh",
+  back_to_school: "Khai giảng", black_friday: "Black Friday", childrens_day: "Quốc tế Thiếu nhi", christmas: "Đêm Giáng sinh",
   doan_ngo: "Tết Đoan Ngọ", double_10_10: "Sale 10/10", double_12_12: "Sale 12/12", double_9_9: "Sale 9/9", gio_to: "Giỗ Tổ Hùng Vương",
   labor_day: "Quốc tế Lao động 1/5", mothers_day: "Ngày của Mẹ", national_day: "Quốc khánh 2/9", new_year: "Tết Dương lịch", ong_tao: "Ông Công Ông Táo",
   ram_thang_gieng: "Rằm tháng Giêng", reunification_day: "Ngày Thống nhất 30/4", singles_day: "Sale 11/11", teachers_day: "Ngày Nhà giáo 20/11",
@@ -21,37 +24,56 @@ const REASONS: Record<Exclude<NonNullable<Forecast["details"]>["selectionReason"
 const percent = (value: number) => `${Math.round(Math.abs(value) * 100)}%`;
 const count = (value: number) => Math.round(value).toLocaleString("vi-VN");
 const signed = (effect: number) => `${effect >= 0 ? "tăng" : "giảm"} khoảng ${percent(effect)}`;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-function describeDriver(driver: ForecastDriver): string {
+function describeDriver(driver: ForecastDriver, closed: ClosedRanges): string {
   if (driver.key === "promotion") {
     const depth = driver.maxDiscount ? ` giảm tối đa ${percent(driver.maxDiscount)}` : "";
     const days = driver.daysIn14 ? ` (${driver.daysIn14} ngày trong 14 ngày tới)` : "";
     return `Khuyến mãi${depth}${days} làm lượng bán 14 ngày tới ${signed(driver.effect)}.`;
   }
   if (driver.key === "events") return `Ngày lễ và sự kiện trong 4 tuần tới làm lượng bán ${signed(driver.effect)}.`;
-  if (driver.key === "closure") return `Ngày cửa hàng nghỉ đã khai báo làm lượng bán 4 tuần tới ${signed(driver.effect)}.`;
+  if (driver.key === "closure") {
+    if (closed.length === 0) return `Ngày cửa hàng nghỉ đã khai báo làm lượng bán 4 tuần tới ${signed(driver.effect)}.`;
+    const ranges = closed.map((range) => `${periodText(range.from, range.to)}${range.note ? ` (${range.note})` : ""}`).join("; ");
+    return `Cửa hàng nghỉ ${ranges}: những ngày đó dự kiến không bán, làm lượng bán 4 tuần tới ${signed(driver.effect)}.`;
+  }
   return "";
 }
 
-function eventLabel(event: { id: string; daysFromOrigin: number }) {
+/** "Sale 12/12 ngày 12/12 (còn 8 ngày)": the day is given, and the days left count from today. Events already past are left out. */
+function eventLabel(event: { id: string; date: string; daysFromOrigin: number }, today: string): string | null {
   const name = EVENT_NAMES[event.id] ?? event.id;
-  return event.daysFromOrigin <= 0 ? `${name} (hôm nay)` : `${name} (còn ${event.daysFromOrigin} ngày)`;
+  const left = event.date ? daysBetween(today, event.date) : event.daysFromOrigin;
+  if (left < 0) return null;
+  const date = event.date ? ` ${event.date.slice(8, 10)}/${event.date.slice(5, 7)}` : "";
+  return `${name}${date} (${left === 0 ? "hôm nay" : `còn ${left} ngày`})`;
 }
 
-/** "Vì sao dự báo như vậy": factors, expected range and recent accuracy of one forecast. */
-export function ForecastExplain({ forecast }: { forecast: Forecast }) {
+/** What the last weeks say about the forecast of this product alone: whether it tends to run above or below what was sold. */
+function accuracyText(backtest: NonNullable<NonNullable<Forecast["details"]>["backtest"]>, error: number): string {
+  const bias = backtest.model?.bias;
+  const lean = typeof bias === "number" && Math.abs(bias) >= 0.03
+    ? `dự báo ${bias > 0 ? "cao hơn" : "thấp hơn"} số thực bán khoảng ${percent(bias)}`
+    : `dự báo sát số thực bán (lệch khoảng ${percent(error)})`;
+  return `Đối chiếu ${backtest.count} tuần gần nhất của mặt hàng này: ${lean}. Mới chỉ có ${backtest.count} tuần nên chỉ để tham khảo.`;
+}
+
+/** "Vì sao dự báo như vậy": factors, events and recent accuracy of one forecast, and the expected range unless it is given elsewhere. */
+export function ForecastExplain({ forecast, closedRanges = [], showRange = true, today = shopToday() }: { forecast: Forecast; closedRanges?: ClosedRanges; showRange?: boolean; today?: string }) {
   const details = forecast.details;
   if (!details) return null;
-  const drivers = details.drivers.map(describeDriver).filter(Boolean);
+  const drivers = details.drivers.map((driver) => describeDriver(driver, closedRanges)).filter(Boolean);
   const band = details.quantiles;
   const backtest = details.backtest;
   const model = backtest?.model?.wape;
-  const baseline = backtest?.mean28?.wape;
+  const events = details.events.map((event) => eventLabel(event, today)).filter((label): label is string => label !== null);
+  const eventsMatter = details.drivers.some((driver) => driver.key === "events");
   return (
     <section className="td-detail-section fc-explain" aria-label="Vì sao dự báo như vậy">
       <h4>Vì sao dự báo như vậy</h4>
       {details.selectionReason !== "MODEL" && <p className="inventory-stale">{REASONS[details.selectionReason]}</p>}
-      {band && (
+      {showRange && band && (
         <p>
           Khả năng cao (khoảng 80%) cửa hàng bán được <strong>{count(band.d7.p10)}–{count(band.d7.p90)}</strong> sản phẩm trong 7 ngày tới
           và <strong>{count(band.d28.p10)}–{count(band.d28.p90)}</strong> sản phẩm trong 28 ngày tới.
@@ -60,15 +82,13 @@ export function ForecastExplain({ forecast }: { forecast: Forecast }) {
       {drivers.length > 0
         ? <ul className="fc-drivers">{drivers.map((text) => <li key={text}>{text}</li>)}</ul>
         : details.selectionReason === "MODEL" && <p className="bd-modal-note">Không có khuyến mãi, ngày lễ hay ngày nghỉ nào làm dự báo thay đổi đáng kể.</p>}
-      {details.events.length > 0 && (
-        <p className="bd-modal-note">Sự kiện trong 4 tuần tới: {details.events.map(eventLabel).join("; ")}.</p>
-      )}
-      {backtest && backtest.count >= 2 && typeof model === "number" && (
+      {events.length > 0 && (
         <p className="bd-modal-note">
-          Kiểm tra lại {backtest.count} tuần gần nhất: dự báo lệch khoảng {percent(model)} so với số thực bán
-          {typeof baseline === "number" ? ` (dùng mức bán trung bình sẽ lệch khoảng ${percent(baseline)})` : ""}.
+          Sự kiện trong 4 tuần tới: {events.join("; ")}.
+          {details.selectionReason === "MODEL" && !eventsMatter && " Ảnh hưởng nhỏ (dưới 3%) nên không làm dự báo thay đổi đáng kể."}
         </p>
       )}
+      {backtest && backtest.count >= 2 && typeof model === "number" && <p className="bd-modal-note">{accuracyText(backtest, model)}</p>}
     </section>
   );
 }

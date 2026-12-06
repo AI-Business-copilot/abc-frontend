@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Eye, PackageCheck, Plus, Search, Trash2, Truck } from "lucide-react";
 import { inventoryApi, type SearchVariantItem } from "@/api/inventory";
 import { purchasesApi, type Receipt, type ReceiptDetail, type ReceiptItem } from "@/api/purchases";
-import { returnsApi, type VendorReturnRecord } from "@/api/returns";
+import { returnsApi, type VendorReturnLotSource, type VendorReturnRecord } from "@/api/returns";
 import { Modal } from "@/components/ui/modal";
 import { formatDateTimeVi, formatDateVi, formatVnd } from "@/lib/format";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useLoad } from "@/pages/purchases/shared";
+import { lotReturnPrefill, parseRefundPct, type LotReturnPrefill } from "./lot-prefill";
 
 interface VendorReturnLine {
   key: string;
@@ -47,8 +48,12 @@ function getLineAvailableStock(line: VendorReturnLine): { sellable: number; dama
 
 export function VendorReturnsPage() {
   const [searchParams] = useSearchParams();
-  const initialSupplierId = searchParams.get("supplierId") || "";
-  const initialReceiptId = searchParams.get("receiptId") || "";
+  // An alert about a lot that reached its handling mark opens this page with the lot: ?lotItemId=&refundPct=
+  const lotItemId = searchParams.get("lotItemId") || "";
+  const refundPct = parseRefundPct(searchParams.get("refundPct"));
+  const [lotPrefill, setLotPrefill] = useState<{ source: VendorReturnLotSource; plan: LotReturnPrefill } | null>(null);
+  const initialSupplierId = searchParams.get("supplierId") || lotPrefill?.plan.supplierId || "";
+  const initialReceiptId = searchParams.get("receiptId") || lotPrefill?.plan.receiptId || "";
 
   const { isOwner, can } = usePermissions();
   const canCreate = isOwner || can("vendor_returns.create");
@@ -223,6 +228,31 @@ export function VendorReturnsPage() {
     }
   };
 
+  const lotPrefilled = useRef(false);
+  useEffect(() => {
+    if (!lotItemId || !canCreate || lotPrefilled.current) return;
+    lotPrefilled.current = true;
+    void (async () => {
+      try {
+        const source = await returnsApi.lotSource(lotItemId);
+        const plan = lotReturnPrefill(source, refundPct);
+        setLotPrefill({ source, plan });
+        if (!plan.canReturn) return;
+        const found = await inventoryApi.searchVariants({ search: source.sku, limit: 10 });
+        const variant = found.items.find((item) => item.id === source.variantId);
+        if (!variant) {
+          setError(`Không tìm thấy sản phẩm ${source.sku} trong kho.`);
+          return;
+        }
+        await addVariantLine(variant, { unitCost: plan.unitPrice, preferredLotNumber: source.lotNumber, maxSuggestedQty: source.quantityOnHand });
+      } catch (err: any) {
+        setError(err?.message || "Không tải được thông tin lô hàng.");
+      }
+    })();
+    // The lot is read once when the page opens; later edits belong to the owner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lotItemId, canCreate]);
+
   const totalReturnValue = useMemo(
     () => items.reduce((sum, x) => sum + Math.round(x.returnQty * x.returnUnitPrice), 0),
     [items],
@@ -337,6 +367,11 @@ export function VendorReturnsPage() {
         {!canCreate && (
           <div className="rounded-xl border border-[#fda29b] bg-[#fef3f2] px-4 py-3 text-[13px] font-medium text-[#b42318]">
             Tài khoản hiện tại không có quyền tạo phiếu xuất trả Nhà cung cấp (`vendor_returns.create`).
+          </div>
+        )}
+        {lotPrefill && (
+          <div className="rounded-xl border border-[#b2ddff] bg-[#eff8ff] px-4 py-3 text-[13px] font-medium text-[#175cd3]" role="status">
+            {lotPrefill.plan.note}
           </div>
         )}
         {error && (

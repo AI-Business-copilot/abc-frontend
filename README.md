@@ -40,6 +40,14 @@ Xem thêm [TESTING.md](TESTING.md).
 
 In Supabase Auth URL Configuration, allow `http://localhost:5173/auth/callback`. Google and email sign-in, email verification, invitations and password reset all return through that URL.
 
+Password recovery configuration:
+
+- Set **Site URL** to the frontend's actual origin and add its exact `/auth/callback` URL to **Redirect URLs** (also add the production URL when deploying). Recovery uses the same callback URL without extra query parameters.
+- In **Email Templates → Reset Password**, use `<a href="{{ .ConfirmationURL }}">Đặt lại mật khẩu</a>`. A link containing only `{{ .SiteURL }}` or `{{ .RedirectTo }}` does not verify the recovery token. A custom callback using `?token_hash={{ .TokenHash }}&type=recovery` is also supported.
+- Recovery mail is sent with a separate, nonpersistent implicit-flow client so a new link can be opened from Gmail in another browser/device. Google sign-in and other authentication requests retain PKCE. Existing PKCE emails still require the browser that requested them; request a new email after this fix.
+- `CallbackPage` exclusively exchanges codes/tokens, checks errors from both query and fragment, and routes recovery sessions to `/reset-password`. Avoid enabling automatic URL detection as well, which would consume the same one-time code twice.
+- Test with a dedicated account: request a reset, open the newest email in another browser, save a password meeting the displayed policy, then verify a fresh login with the new password. Expired/used links should show an error and a resend action. Resetting the password does not depend on the backend profile endpoint.
+
 Pages use the `src/pages/` groupings discussed for the MVP. Reusable Supabase/API calls live in `src/services/`, auth and permissions in `src/hooks/`, and shadcn-style primitives in `src/components/ui/`.
 
 ## F04 retail sales

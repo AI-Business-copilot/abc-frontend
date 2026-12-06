@@ -94,7 +94,7 @@ function Workspace() {
             <div role="tabpanel">
               {tab === "overview" && <OverviewTab data={data} days={days} />}
               {tab === "why" && <WhyTab askHref={askHref} data={data} metric={metric} onMetric={(next) => update({ metric: next })} onOpen={setDetail} />}
-              {tab === "products" && <ProductsTab data={data} onOpen={setDetail} />}
+              {tab === "products" && <ProductsTab data={data} focusVariant={params.get("variant")} onClearFocus={() => update({ variant: undefined })} onOpen={setDetail} />}
             </div>
           </>
         )}

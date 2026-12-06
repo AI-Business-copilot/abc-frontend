@@ -4,7 +4,7 @@ import { purchasesApi, type Supplier, type SupplierImportMapping, type SupplierI
 import { PurchaseDialog } from "./purchase-dialog";
 import { Field, money } from "./shared";
 
-const fields = [["sku", "SKU nội bộ *"], ["name", "Tên sản phẩm *"], ["price", "Giá chào *"], ["supplierSku", "Mã hàng NCC"], ["unit", "Đơn vị tồn kho"], ["unitsPerPurchase", "Số sản phẩm mỗi thùng/lô"], ["purchaseUnit", "Tên thùng/lô (tùy chọn)"]] as const;
+const fields = [["sku", "SKU nội bộ *"], ["name", "Tên sản phẩm *"], ["price", "Giá chào *"], ["supplierSku", "Mã hàng NCC"], ["unit", "Đơn vị tồn kho"], ["unitsPerPurchase", "Số sản phẩm mỗi thùng/lô"], ["purchaseUnit", "Tên thùng/lô (tùy chọn)"], ["suggestedRetailPrice", "Giá bán đề xuất của NCC (tùy chọn)"]] as const;
 export function SupplierImport({ supplier, onClose, onSaved }: { supplier: Supplier; onClose: () => void; onSaved: (message: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<SupplierImportPreview | null>(null);
@@ -34,7 +34,8 @@ export function SupplierImport({ supplier, onClose, onSaved }: { supplier: Suppl
     setOperation("confirm"); setError("");
     try {
       const result = await purchasesApi.confirmSupplierImport(supplier.id, file, preview);
-      onSaved(`Đã nhập ${result.total} sản phẩm: ${result.created} mới, ${result.linked} liên kết, ${result.updated} cập nhật.`);
+      const sellingPrices = preview.items.filter(item => item.suggestedRetailPrice != null).length;
+      onSaved(`Đã nhập ${result.total} sản phẩm: ${result.created} mới, ${result.linked} liên kết, ${result.updated} cập nhật.${sellingPrices ? ` Đã áp dụng giá bán đề xuất cho ${sellingPrices} SKU.` : ""}`);
     } catch (e) { setError(e instanceof Error ? e.message : "Không thể nhập file."); setDirty(true); }
     finally { setOperation(null); }
   }
@@ -45,7 +46,8 @@ export function SupplierImport({ supplier, onClose, onSaved }: { supplier: Suppl
       <p className="purchase-hint">Thêm cột Số sản phẩm mỗi lô vào file để khai báo mỗi lần NCC gửi bao nhiêu sản phẩm của SKU đó. Ví dụ: 20 nghĩa là 1 lô có 20 chai. Có thể thêm cột Đơn vị mua để đặt tên Thùng, Hộp…; nếu không có, hệ thống dùng tên Lô.</p>
       <p className="purchase-hint">Ví dụ giá 135000 đ/chai và 20 chai/lô → giá lô là 2.700.000 đ. Nếu file đã ghi giá cả thùng/lô, chọn đúng cách tính giá bên dưới. File không có cột quy cách giữ thiết lập hiện có; ô quy cách trống chuyển về mua lẻ.</p>
       <Field label="Giá chào trong file tính cho"><select disabled={busy} value={priceBasis} onChange={event => { setPriceBasis(event.target.value as SupplierImportPriceBasis); setDirty(true); }}><option value="base">1 sản phẩm (chai / cái…)</option><option value="purchase">1 thùng / lô</option></select></Field>
-      <p className="purchase-hint">SKU mới sẽ tạo sản phẩm có giá bán 0 và tồn kho 0. SKU đã có sẽ được liên kết hoặc cập nhật giá chào của NCC. Kiểm tra SKU nội bộ trước khi nhập để tránh tạo trùng hàng.</p>
+      <p className="purchase-hint">SKU mới sẽ được tạo và liên kết với NCC, tồn kho ban đầu 0. SKU đã có sẽ được liên kết hoặc cập nhật giá chào. Kiểm tra SKU nội bộ trước khi nhập để tránh tạo trùng hàng.</p>
+      <p className="purchase-hint">Cột Giá bán đề xuất của NCC tính bằng đồng cho 1 sản phẩm, kể cả khi mua theo thùng/lô. Có giá thì tự áp dụng làm giá niêm yết khi xác nhận nhập, kể cả SKU đã có. Ô trống hoặc không có cột này sẽ giữ giá bán hiện tại; SKU mới dùng giá bán 0. Sản phẩm có giá niêm yết lớn hơn 0đ sẽ hiện ở POS. Sản phẩm giá 0đ chỉ hiện sau khi cập nhật giá tại Biến thể sản phẩm và tải lại POS.</p>
       <Field label="File danh sách sản phẩm"><input type="file" accept=".xlsx,.csv" disabled={busy} onChange={event => {
         const selected = event.target.files?.[0] ?? null; setFile(selected); setPreview(null); setMapping({}); setShowMapping(false); setDirty(false); setError("");
         if (selected) {
@@ -67,11 +69,14 @@ export function SupplierImport({ supplier, onClose, onSaved }: { supplier: Suppl
         {dirty && <p role="status">Hãy xem trước lại sau khi thay đổi cột hoặc dữ liệu.</p>}
         {preview.issues.map((issue, i) => <p role="alert" key={i}>{issue}</p>)}
         <p>{preview.items.length} dòng · {preview.items.filter(item => !!item.error).length} dòng lỗi. Sửa file rồi tải lại nếu có lỗi.</p>
-        <div className="purchase-table"><table><thead><tr><th>SKU</th><th>Tên hàng NCC</th><th>Mỗi lần gửi</th><th>Giá chào</th></tr></thead><tbody>{preview.items.map(item => <tr key={item.row}>
+        <div className="purchase-table"><table><thead><tr><th>SKU</th><th>Tên hàng NCC</th><th>Mỗi lần gửi</th><th>Giá chào</th><th>Giá bán sau nhập</th></tr></thead><tbody>{preview.items.map(item => <tr key={item.row}>
           <td>{item.sku}</td>
           <td>{item.name}{item.currentName && item.currentName !== item.name && <small> · Hàng nội bộ: {item.currentName}</small>}{item.error && <small className="supplier-import-row-error" role="alert">{item.error}</small>}</td>
           <td>{item.purchaseUnit ? `1 ${item.purchaseUnit} = ${item.unitsPerPurchase} ${item.unit}` : `Mua lẻ theo ${item.unit || "sản phẩm"}`}</td>
           <td>{item.price ? <>{money(item.purchasePrice ?? item.basePrice ?? item.price)}<small>/ {item.purchaseUnit || item.unit || "sản phẩm"}</small>{item.purchaseUnit && item.basePrice && <small>{money(item.basePrice)} / {item.unit}</small>}</> : "—"}</td>
+          <td>{money(item.suggestedRetailPrice ?? item.currentSellingPrice ?? "0")}<small>/ {item.unit || "sản phẩm"}</small>{item.suggestedRetailPrice != null
+            ? <small>Áp dụng giá NCC đề xuất{item.currentSellingPrice != null && ` · Hiện tại: ${money(item.currentSellingPrice)}`}</small>
+            : <small>{item.action === "create" ? "Chưa có giá đề xuất, dùng giá bán 0" : "Giữ nguyên giá bán hiện tại"}</small>}</td>
         </tr>)}</tbody></table></div>
       </>}
     </section>

@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { ErrorBox, useAction } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
 import { ClosedRangesEditor } from "./settings-ranges";
+import { SkuThresholdsPanel } from "./sku-thresholds";
 import { PlansPanel } from "./settings-plans";
 import {
   FIELDS, SERVICE_LEVEL_OPTIONS, SETTING_GROUPS, addDays, applyThresholds, draftFromSettings, isService, parseWhole,
@@ -61,14 +62,15 @@ function ServiceLevelField({ screen, draft, onChange }: { screen: SettingsScreen
     <div className="st-row">
       <div className="st-label">
         <label htmlFor="st-service-level">Mức phục vụ để tính tồn dự phòng</label>
-        <small>Mức hàng dự phòng thêm để không bị hết hàng khi nhu cầu cao hơn dự báo trong lúc chờ hàng về. Đây là giả định tính toán, không phải cam kết.</small>
+        <small>Mức mặc định của cửa hàng để tự tính hàng dự phòng, tránh hết hàng khi nhu cầu cao hơn dự báo trong lúc chờ hàng về. Đây là giả định tính toán, không phải cam kết.</small>
         <details className="st-help">
           <summary>Mức phục vụ là gì?</summary>
           <p>Khi chờ hàng về, lượng bán có thể cao hơn dự báo. Hệ thống giữ thêm một lượng hàng dự phòng để tránh hết hàng; mức phục vụ quyết định lượng này. Ví dụ 90% nghĩa là tính sao cho khoảng 9 trong 10 lần chờ hàng sẽ không bị hết.</p>
           <ul>
+            <li><strong>Tự điều chỉnh theo sản phẩm:</strong> sản phẩm đem lại nhiều lợi nhuận được giữ cao hơn một mức, sản phẩm ít quan trọng thấp hơn một mức; sản phẩm mới bán dưới 4 tuần dùng đúng mức này.</li>
             <li><strong>Mức cao hơn:</strong> ít thiếu hàng hơn nhưng gợi ý nhập nhiều hơn, tốn vốn và dễ dư hàng.</li>
             <li><strong>Mức thấp hơn:</strong> tiết kiệm vốn nhưng dễ thiếu hàng.</li>
-            <li>Sản phẩm đã được đặt tồn an toàn riêng thì không bị ảnh hưởng bởi mức này.</li>
+            <li>Nếu bạn đặt "Tồn tối thiểu muốn giữ" riêng cho sản phẩm, hệ thống vẫn tự tính hàng dự phòng và lấy số lớn hơn.</li>
           </ul>
         </details>
       </div>
@@ -155,9 +157,10 @@ function SettingsForm({ screen, onClose, onSaved }: { screen: SettingsScreen; on
           </section>
         ))}
         <ClosedRangesEditor keepDays={keepDays} onChange={(closedRanges) => setDraft((current) => ({ ...current, closedRanges }))} ranges={draft.closedRanges} today={today} />
+        <SkuThresholdsPanel />
       </div>
 
-      <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và tồn an toàn của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>
+      <p className="bd-modal-note">Cảnh báo sắp hết hàng dùng thời gian nhập hàng và hàng dự phòng tự tính của từng sản phẩm; cảnh báo hết hạn dùng hạn sử dụng của từng lô.</p>
       <ErrorBox error={action.error} />
       <div className="st-footer">
         {mistakes > 0 && <span className="st-count" role="alert">Còn {mistakes} mục cần sửa trước khi lưu.</span>}

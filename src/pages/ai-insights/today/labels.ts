@@ -54,6 +54,9 @@ export const GROUP_OF_TYPE: Record<InsightType, InsightGroup> = {
   DECLINING_SALES: "declining",
 };
 
+export const EXPIRY_STAGE_LABELS = { PLAN: "Lên kế hoạch", DISCOUNT: "Nên giảm giá", CLEARANCE: "Đến mốc xử lý", HANDLE: "Cần xử lý" } as const;
+export type ExpiryStageKey = keyof typeof EXPIRY_STAGE_LABELS;
+
 export const ACTION_LABELS: Record<string, string> = {
   REORDER: "Kiểm tra tồn và cân nhắc nhập thêm",
   REORDER_NOW: "Kiểm tra tồn và cân nhắc đặt hàng sớm",
@@ -70,7 +73,7 @@ export const METRIC_LABELS: Record<string, string> = {
   avgDaily30: "Bán trung bình/ngày (30 ngày)",
   dailyRate: "Nhu cầu dự kiến/ngày",
   leadTimeDays: "Thời gian nhập hàng (ngày)",
-  safetyStockQty: "Tồn an toàn",
+  safetyStockQty: "Tồn tối thiểu muốn giữ",
   reorderPoint: "Mức tồn cần đặt thêm",
   shortfallToReorderPoint: "Còn thiếu so với mức cần đặt",
   daysOfCover: "Số ngày tồn đủ bán",

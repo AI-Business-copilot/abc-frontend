@@ -508,7 +508,7 @@ function SkuModal({
                         )}
                         {isLowStock && (
                           <span className="block text-[10px] text-amber-600 font-semibold mt-0.5">
-                            Tồn an toàn (≤ {safetyLimit})
+                            Dưới mức tối thiểu (≤ {safetyLimit})
                           </span>
                         )}
                       </div>

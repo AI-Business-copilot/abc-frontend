@@ -21,7 +21,7 @@ type Row = {
   segment: (typeof SEGMENTS)[number]["label"] | null; segmentTotal: number | null;
 };
 
-export function buildRows(history: DemandPoint[], forecast: DemandForecast | null, asOf: string | null): Row[] {
+export function buildRows(history: DemandPoint[], forecast: DemandForecast | null, asOf: string | null, perDay = true): Row[] {
   const recent = history.slice(-HISTORY_DAYS);
   const anchor = asOf ?? recent[recent.length - 1]?.day ?? null;
   const averages = movingAverage(recent.map((point) => point.units));
@@ -33,7 +33,8 @@ export function buildRows(history: DemandPoint[], forecast: DemandForecast | nul
     forecastDays(forecast).forEach((value, index) => {
       const segmentIndex = SEGMENTS.findIndex((segment) => index >= segment.from && index <= segment.to);
       const day = addDays(anchor, index + 1);
-      rows.push({ day, label: shortDate(day), actual: null, forecast: value, average: null, segment: SEGMENTS[segmentIndex].label, segmentTotal: totals[segmentIndex] });
+      // Without the per-day bars the days ahead stay on the axis, empty, so the dates of the alert can be marked on them.
+      rows.push({ day, label: shortDate(day), actual: null, forecast: perDay ? value : null, average: null, segment: SEGMENTS[segmentIndex].label, segmentTotal: totals[segmentIndex] });
     });
   }
   return rows;
@@ -57,14 +58,16 @@ function ChartTooltip({ active, payload, markers }: { active?: boolean; payload?
   );
 }
 
-export function DemandChart({ history, forecast, asOf, markers = [] }: {
+export function DemandChart({ history, forecast, asOf, markers = [], perDay = true }: {
   history: DemandPoint[]; forecast: DemandForecast | null; asOf: string | null; markers?: ChartMarker[];
+  /** Draw the forecast day by day; when false the days ahead are left empty and only the totals over 7, 14 and 28 days are given. */
+  perDay?: boolean;
 }) {
-  const rows = useMemo(() => buildRows(history, forecast, asOf), [history, forecast, asOf]);
+  const rows = useMemo(() => buildRows(history, forecast, asOf, perDay), [history, forecast, asOf, perDay]);
   if (!rows.length) return null;
 
   const summary = demandSummary(history, forecast);
-  const forecastRows = rows.filter((row) => row.forecast !== null);
+  const forecastRows = rows.filter((row) => row.segment !== null);
   const visibleMarkers = markers.filter((marker) => rows.some((row) => row.day === marker.day));
   const hasAverage = rows.some((row) => row.average !== null);
   const label = `Biểu đồ số lượng bán: ${summary.days} ngày gần nhất bán ${fmt(summary.total)} sản phẩm${summary.next7 === null ? "" : `, dự báo 7 ngày tới khoảng ${fmt(summary.next7)} sản phẩm`}.`;
@@ -77,7 +80,7 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
             {forecastRows.length > 0 && <>
               <ReferenceArea fill="#ffedd5" fillOpacity={0.55} ifOverflow="visible" x1={forecastRows[0].day} x2={forecastRows[forecastRows.length - 1].day} />
-              {SEGMENTS.slice(1).map((segment) => forecastRows[segment.from] && (
+              {perDay && SEGMENTS.slice(1).map((segment) => forecastRows[segment.from] && (
                 <ReferenceLine key={segment.label} stroke="#fb923c" strokeDasharray="2 4" strokeOpacity={0.8} x={forecastRows[segment.from].day} />
               ))}
             </>}
@@ -85,7 +88,7 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
             <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<ChartTooltip markers={visibleMarkers} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             <Bar dataKey="actual" fill="#3b82f6" isAnimationActive={false} maxBarSize={14} name="Đã bán" radius={[2, 2, 0, 0]} stackId="demand" />
-            <Bar dataKey="forecast" fill="#fdba74" isAnimationActive={false} maxBarSize={14} name="Dự báo" radius={[2, 2, 0, 0]} stackId="demand" stroke="#ea580c" strokeDasharray="2 2" strokeWidth={0.8} />
+            {perDay && <Bar dataKey="forecast" fill="#fdba74" isAnimationActive={false} maxBarSize={14} name="Dự báo" radius={[2, 2, 0, 0]} stackId="demand" stroke="#ea580c" strokeDasharray="2 2" strokeWidth={0.8} />}
             {hasAverage && <Line connectNulls dataKey="average" dot={false} isAnimationActive={false} name="Trung bình 7 ngày" stroke="#1e3a8a" strokeWidth={2} type="monotone" />}
             {visibleMarkers.map((marker, index) => (
               <ReferenceLine
@@ -100,7 +103,7 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {forecast && forecastRows.length > 0 && (
+      {forecast && forecastRows.length > 0 && perDay && (
         <ul aria-label="Dự kiến bán theo khoảng ngày" className="td-chart-segments">
           {SEGMENTS.map((segment, index) => {
             const row = forecastRows[segment.from];
@@ -109,10 +112,18 @@ export function DemandChart({ history, forecast, asOf, markers = [] }: {
           <li className="total"><span>28 ngày tới</span><strong>~{fmt(forecast.d28)}</strong><small>tổng dự kiến</small></li>
         </ul>
       )}
+      {forecast && forecastRows.length > 0 && !perDay && (
+        <ul aria-label="Dự kiến bán trong các ngày tới" className="td-chart-segments">
+          {[["7 ngày tới", forecast.d7], ["14 ngày tới", forecast.d14], ["28 ngày tới", forecast.d28]].map(([title, total]) => (
+            <li className="even" key={title}><span>{title}</span><strong>~{fmt(Number(total))}</strong><small>sản phẩm dự kiến bán</small></li>
+          ))}
+        </ul>
+      )}
       <figcaption className="td-chart-legend">
         <span><i className="td-swatch actual" /> Đã bán (số liệu POS, chưa trừ hàng trả)</span>
         {hasAverage && <span><i className="td-swatch line" /> Trung bình 7 ngày</span>}
-        {forecastRows.length > 0 && <span><i className="td-swatch forecast" /> {forecast?.daily?.length === 28 ? "Dự báo từng ngày, đã tính khuyến mãi, ngày lễ và ngày nghỉ" : "Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày"}</span>}
+        {forecastRows.length > 0 && perDay && <span><i className="td-swatch forecast" /> {forecast?.daily?.length === 28 ? "Dự báo từng ngày, đã tính khuyến mãi, ngày lễ và ngày nghỉ" : "Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày"}</span>}
+        {forecastRows.length > 0 && !perDay && <span><i className="td-swatch forecast" /> Vùng 28 ngày tới: chỉ ghi tổng dự kiến, không chia từng ngày</span>}
       </figcaption>
     </figure>
   );

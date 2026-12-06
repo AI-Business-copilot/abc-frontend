@@ -21,9 +21,29 @@ export const supabase = createClient(
   {
     auth: {
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      // CallbackPage owns token/code exchange so errors and recovery intent are
+      // handled before redirecting, including links opened in another browser.
+      detectSessionInUrl: false,
       flowType: "pkce",
       persistSession: true,
     },
   },
 );
+
+let recoveryClient: ReturnType<typeof createClient> | undefined;
+
+export function getPasswordRecoveryAuth() {
+  requireSupabaseConfig();
+  // Email recovery must work without the originating browser's PKCE verifier.
+  // This client only sends mail; the main client owns the recovered session.
+  recoveryClient ??= createClient(supabaseUrl!, supabaseAnonKey!, {
+    auth: {
+      flowType: "implicit",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: "abc-password-recovery",
+    },
+  });
+  return recoveryClient.auth;
+}

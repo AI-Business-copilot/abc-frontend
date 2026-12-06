@@ -8,6 +8,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { Empty, ErrorBox, Field, Heading, money, Pager, useAction, useLoad } from "@/pages/purchases/shared";
 import "@/pages/purchases/purchases.css";
 import { promotionPrefill } from "./prefill";
+import { dayText, earlierLotsNote, lotLabel, lotLastMoment, lotOfPromotion, targetText } from "./lot-options";
 
 type FormState = {
   name: string;
@@ -64,11 +65,12 @@ function fromPromotion(promotion: Promotion): FormState {
     minOrderAmount: promotion.minOrderAmount ?? "",
     usageLimit: promotion.usageLimit === null ? "" : String(promotion.usageLimit),
     priority: String(promotion.priority),
-    targetIds: promotion.targets.map(target => target.categoryId ?? target.productTemplateId).filter((id): id is string => Boolean(id)),
+    targetIds: promotion.targets.map(target => target.categoryId ?? target.productTemplateId ?? target.lotItemId).filter((id): id is string => Boolean(id)),
   };
 }
 
 function payload(form: FormState): PromotionPayload {
+  const lot = form.scope === "LOT";
   return {
     name: form.name.trim(),
     description: form.description.trim() || null,
@@ -77,10 +79,11 @@ function payload(form: FormState): PromotionPayload {
     scope: form.scope,
     startsAt: new Date(form.startsAt).toISOString(),
     endsAt: new Date(form.endsAt).toISOString(),
-    minOrderAmount: form.minOrderAmount || null,
-    usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
+    // A lot promotion ends when the lot is sold, and a basket minimum would depend on what else is in the order.
+    minOrderAmount: lot ? null : form.minOrderAmount || null,
+    usageLimit: lot ? null : form.usageLimit ? Number(form.usageLimit) : null,
     priority: Number(form.priority),
-    targetIds: form.scope === "STORE" ? [] : form.targetIds,
+    targetIds: form.scope === "STORE" ? [] : lot ? form.targetIds.slice(0, 1) : form.targetIds,
   };
 }
 
@@ -141,12 +144,45 @@ export function PromotionsPage() {
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(current => ({ ...current, [key]: value }));
 
+  // The lots to choose from, plus the lot of the promotion being edited even if it has since left the list (sold out or expired).
+  const lotChoices = useMemo(() => {
+    const lots = options.data?.lots ?? [];
+    const own = editing ? lotOfPromotion(editing) : null;
+    return own && !lots.some(lot => lot.id === own.id) ? [own, ...lots] : lots;
+  }, [options.data, editing]);
+  const selectedLot = form.scope === "LOT" ? lotChoices.find(lot => lot.id === form.targetIds[0]) ?? null : null;
+  const lastMoment = selectedLot ? lotLastMoment(selectedLot) : null;
+
+  // A lot promotion cannot run past the lot's expiry day, so the end moves back to it, never forward.
+  useEffect(() => {
+    if (modalOpen && lastMoment && form.endsAt > lastMoment) setForm(current => ({ ...current, endsAt: lastMoment }));
+  }, [modalOpen, lastMoment, form.endsAt]);
+
+  // A link from an alert opens the form with only the lot chosen; the name follows the lot until the owner writes one.
+  useEffect(() => {
+    if (modalOpen && selectedLot && !form.name.trim()) {
+      setForm(current => ({ ...current, name: `Giảm giá lô ${selectedLot.lotNumber} ${selectedLot.productName}`.slice(0, 150) }));
+    }
+  }, [modalOpen, selectedLot, form.name]);
+
+  // The promotion already running or coming up on the chosen lot, if any, other than the one being edited.
+  const existingOnLot = useMemo(() => selectedLot
+    ? (promotions.data ?? []).find(promotion => promotion.scope === "LOT" && promotion.status === "ACTIVE" && promotion.id !== editing?.id
+      && new Date(promotion.endsAt) > new Date() && promotion.targets.some(target => target.lotItemId === selectedLot.id)) ?? null
+    : null, [promotions.data, selectedLot, editing]);
+
+  const chooseLot = (id: string) => {
+    const lot = lotChoices.find(item => item.id === id);
+    setForm(current => ({
+      ...current, targetIds: id ? [id] : [],
+      name: current.name.trim() || !lot ? current.name : `Giảm giá lô ${lot.lotNumber} ${lot.productName}`.slice(0, 150),
+    }));
+  };
+
   const filteredPromotions = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase("vi");
     const filtered = (promotions.data ?? []).filter(promotion => {
-      const targetNames = promotion.targets
-        .map(target => target.category?.name ?? target.productTemplate?.name ?? "")
-        .join(" ");
+      const targetNames = [targetText(promotion)].join(" ");
       const matchesSearch = !normalizedSearch
         || `${promotion.name} ${promotion.description ?? ""} ${targetNames}`.toLocaleLowerCase("vi").includes(normalizedSearch);
       return matchesSearch
@@ -220,6 +256,7 @@ export function PromotionsPage() {
               <option value="STORE">Toàn cửa hàng</option>
               <option value="CATEGORY">Danh mục</option>
               <option value="PRODUCT">Sản phẩm</option>
+              <option value="LOT">Lô hàng</option>
             </select>
           </Field>
           <Field label="Sắp xếp">
@@ -248,11 +285,11 @@ export function PromotionsPage() {
               <tbody>{pageItems.map(promotion => <tr key={promotion.id}>
                 <td>
                   <strong>{promotion.name}</strong>
-                  <small>{promotion.scope === "STORE" ? "Toàn cửa hàng" : promotion.targets.map(target => target.category?.name ?? target.productTemplate?.name).filter(Boolean).join(", ")}</small>
+                  <small>{targetText(promotion)}</small>
                 </td>
-                <td>{displayDiscount(promotion)}<small>{promotion.minOrderAmount ? `Đơn từ ${money(promotion.minOrderAmount)}` : "Không yêu cầu tối thiểu"}</small></td>
+                <td>{displayDiscount(promotion)}<small>{promotion.scope === "LOT" ? "Chỉ hàng lấy từ lô này" : promotion.minOrderAmount ? `Đơn từ ${money(promotion.minOrderAmount)}` : "Không yêu cầu tối thiểu"}</small></td>
                 <td>{period(promotion.startsAt)}<small>đến {period(promotion.endsAt)}</small></td>
-                <td>{promotion.usedCount}{promotion.usageLimit ? ` / ${promotion.usageLimit}` : " / không giới hạn"}</td>
+                <td>{promotion.scope === "LOT" ? `Đã bán ${(promotion.soldQuantity ?? 0).toLocaleString("vi-VN")} sản phẩm` : <>{promotion.usedCount}{promotion.usageLimit ? ` / ${promotion.usageLimit}` : " / không giới hạn"}</>}</td>
                 <td>{money(promotion.totalDiscountAmount)}</td>
                 <td><span className={`purchase-status ${promotion.status.toLowerCase()}`}>{promotion.status === "ACTIVE" ? "Kích hoạt" : "Tạm dừng"}</span></td>
                 <td><div className="purchase-actions">
@@ -284,7 +321,9 @@ export function PromotionsPage() {
         <form onSubmit={event => {
           event.preventDefault();
           void action.run(async () => {
-            if (form.scope !== "STORE" && !form.targetIds.length) throw new Error("Chọn ít nhất một danh mục hoặc sản phẩm.");
+            if (form.scope === "LOT" && !form.targetIds.length) throw new Error("Chọn một lô hàng.");
+            if (form.scope !== "STORE" && form.scope !== "LOT" && !form.targetIds.length) throw new Error("Chọn ít nhất một danh mục hoặc sản phẩm.");
+            if (lastMoment && form.endsAt > lastMoment) throw new Error(`Khuyến mãi theo lô phải kết thúc không muộn hơn ngày hết hạn của lô (${dayText(selectedLot!.expirationDate)}).`);
             const body = payload(form);
             if (editing) await promotionsApi.update(editing.id, body);
             else await promotionsApi.create(body);
@@ -298,16 +337,31 @@ export function PromotionsPage() {
             <Field label="Mô tả"><input maxLength={2000} value={form.description} onChange={event => change("description", event.target.value)} /></Field>
             <Field label="Hình thức giảm"><select value={form.discountType} onChange={event => change("discountType", event.target.value as PromotionDiscountType)}><option value="PERCENTAGE">Theo phần trăm</option><option value="FIXED_AMOUNT">Số tiền cố định</option></select></Field>
             <Field label={form.discountType === "PERCENTAGE" ? "Phần trăm giảm (%)" : "Số tiền giảm (đ)"}><input required type="number" min="0.01" max={form.discountType === "PERCENTAGE" ? "100" : undefined} step="0.01" value={form.discountValue} onChange={event => change("discountValue", event.target.value)} /></Field>
-            <Field label="Phạm vi áp dụng"><select value={form.scope} onChange={event => { change("scope", event.target.value as PromotionScope); change("targetIds", []); }}><option value="STORE">Toàn cửa hàng</option><option value="CATEGORY">Danh mục</option><option value="PRODUCT">Sản phẩm</option></select></Field>
-            {form.scope !== "STORE" && <Field label={form.scope === "CATEGORY" ? "Danh mục áp dụng" : "Sản phẩm áp dụng"}>
+            <Field label="Phạm vi áp dụng"><select value={form.scope} onChange={event => { change("scope", event.target.value as PromotionScope); change("targetIds", []); }}><option value="STORE">Toàn cửa hàng</option><option value="CATEGORY">Danh mục</option><option value="PRODUCT">Sản phẩm</option><option value="LOT">Lô hàng (mỹ phẩm, hàng có hạn dùng)</option></select></Field>
+            {form.scope === "LOT" && <>
+              <Field label="Lô hàng áp dụng">
+                <select required value={form.targetIds[0] ?? ""} onChange={event => chooseLot(event.target.value)}>
+                  <option value="">— Chọn lô hàng —</option>
+                  {lotChoices.map(lot => <option key={lot.id} value={lot.id}>{lotLabel(lot)}</option>)}
+                </select>
+              </Field>
+              <p className="purchase-hint">Chỉ giảm giá cho sản phẩm lấy từ lô này; hàng bán theo lô hết hạn trước bán trước. Chương trình tự hết tác dụng khi lô bán hết và không được kéo dài quá ngày hết hạn của lô.</p>
+              {selectedLot && earlierLotsNote(selectedLot) && <p className="purchase-hint" role="status">{earlierLotsNote(selectedLot)}</p>}
+              {existingOnLot && <p className="purchase-hint" role="status">Lô này đã có khuyến mãi “{existingOnLot.name}” đang kích hoạt (đến {period(existingOnLot.endsAt)}). Nếu tạo thêm, lô sẽ được tính theo mức giảm cao hơn trong hai chương trình.</p>}
+              {selectedLot && selectedLot.quantity === 0 && <p className="purchase-hint" role="status">Lô này hiện không còn hàng để bán.</p>}
+              {!options.loading && !lotChoices.length && <p className="purchase-hint">Chưa có lô hàng nào còn hàng và còn hạn để khuyến mãi.</p>}
+            </>}
+            {form.scope !== "STORE" && form.scope !== "LOT" && <Field label={form.scope === "CATEGORY" ? "Danh mục áp dụng" : "Sản phẩm áp dụng"}>
               <select multiple required size={Math.min(6, Math.max(3, availableTargets.length))} value={form.targetIds} onChange={event => change("targetIds", Array.from(event.currentTarget.selectedOptions, option => option.value))}>
                 {availableTargets.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
               </select>
             </Field>}
             <Field label="Bắt đầu"><input required type="datetime-local" value={form.startsAt} onChange={event => change("startsAt", event.target.value)} /></Field>
-            <Field label="Kết thúc"><input required type="datetime-local" min={form.startsAt} value={form.endsAt} onChange={event => change("endsAt", event.target.value)} /></Field>
-            <Field label="Đơn tối thiểu (đ, tùy chọn)"><input type="number" min="0" step="0.01" value={form.minOrderAmount} onChange={event => change("minOrderAmount", event.target.value)} /></Field>
-            <Field label="Giới hạn lượt dùng (để trống nếu không giới hạn)"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event => change("usageLimit", event.target.value)} /></Field>
+            <Field label="Kết thúc"><input required type="datetime-local" min={form.startsAt} max={lastMoment ?? undefined} value={form.endsAt} onChange={event => change("endsAt", event.target.value)} /></Field>
+            {form.scope !== "LOT" && <>
+              <Field label="Đơn tối thiểu (đ, tùy chọn)"><input type="number" min="0" step="0.01" value={form.minOrderAmount} onChange={event => change("minOrderAmount", event.target.value)} /></Field>
+              <Field label="Giới hạn lượt dùng (để trống nếu không giới hạn)"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event => change("usageLimit", event.target.value)} /></Field>
+            </>}
             <Field label="Ưu tiên khi mức giảm bằng nhau"><input type="number" min="0" max="1000000" step="1" value={form.priority} onChange={event => change("priority", event.target.value)} /></Field>
           </fieldset>
           <ErrorBox error={action.error} />

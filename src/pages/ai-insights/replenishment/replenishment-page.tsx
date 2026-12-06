@@ -206,7 +206,7 @@ function Workspace() {
       {list.refreshing && <p className="bd-range-caption" role="status">Đang cập nhật…</p>}
       {summary && <section className="ai-workspace">
         <div className="ai-priority-intro">
-          <div><h2>Những mặt hàng cần cân nhắc</h2><p>{list.data?.forecastAsOf ? `Dự báo bán tính đến hết ${displayDate(list.data.forecastAsOf)}. ` : ""}{items.some((item) => item.supply) ? "Tồn kho và đơn đang về được đọc trực tiếp khi bạn mở trang, nên số lượng cần nhập đã trừ hàng bạn vừa đặt." : "Tồn kho là số liệu tại lần phân tích, không phải tồn hiện tại."}</p></div>
+          <div><h2>Những mặt hàng cần cân nhắc</h2><p>{list.data?.forecastAsOf ? `Dự báo dựa trên số bán đến hết ${displayDate(list.data.forecastAsOf)}. ` : ""}{items.some((item) => item.supply) ? "Tồn kho và đơn đang về được đọc trực tiếp khi bạn mở trang, nên số lượng cần nhập đã trừ hàng bạn vừa đặt." : "Tồn kho là số liệu tại lần phân tích, không phải tồn hiện tại."}</p></div>
           <p>{forecastReady ? "Chọn mức ưu tiên để xem các gợi ý đang chờ." : "Các mức ưu tiên có thể đã cũ; chọn một mức để xem gợi ý đang chờ."}</p>
         </div>
         <div className="ai-kpis">

@@ -1,7 +1,7 @@
 import type { InsightType, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
 import { shopToday } from "../hide-utils";
-import { ACTION_LABELS, METRIC_LABELS } from "./labels";
+import { ACTION_LABELS, EXPIRY_STAGE_LABELS, METRIC_LABELS, type ExpiryStageKey } from "./labels";
 
 /** The fields of a finding that the plain-language description needs; both list rows and outlook signals fit. */
 export interface FindingInput {
@@ -23,7 +23,7 @@ export interface Fact { label: string; value: string }
 export interface CompareBar {
   a: { label: string; days: number };
   b: { label: string; days: number };
-  /** True when the first bar is shorter than the second, i.e. the situation is at risk. */
+  /** True when the situation is at risk and the first bar shows in red: shorter than the second for stock about to run out, longer for excess stock. */
   short: boolean;
   verdict: string;
 }
@@ -33,6 +33,10 @@ export interface FindingView {
   summary: string;
   /** A short statement for the card of a stock-risk alert, with the day the stock runs out. */
   conclusion?: string;
+  /** The two periods an alert about falling sales compares, for the small bars on its card. */
+  periods?: { days: number; recent: number; previous: number; dropPct: number | null };
+  /** The stage of a lot alert (plan, discount, clearance, or handling an expired lot). */
+  stage?: { key: ExpiryStageKey; label: string };
   notes: string[];
   todo: string;
   facts: Fact[];
@@ -104,8 +108,42 @@ export function metricRows(metrics: Record<string, unknown>) {
 }
 
 const replenishmentLink = (variantId: string): FindingAction => ({ label: "Nhập hàng", to: `/app/replenishment?variant=${variantId}` });
+const scenarioLink = (variantId: string): FindingAction => ({ label: "Thử giảm giá", to: `/app/scenarios?variant=${variantId}` });
+/** The simulation of a lot: which discount and start day leave it with the best result. */
+export const lotSimulationLink = (lotItemId: string, label = "Mô phỏng khuyến mãi"): FindingAction => ({ label, to: `/app/scenarios?lot=${encodeURIComponent(lotItemId)}` });
+const daysUntil = (day: string, from: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+/** A daily pace keeps two decimals when it is under one a day, so a slow seller does not read as 0. */
+const paceText = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: value < 1 ? 2 : 1 });
+
+/**
+ * The sales analysis opened on the products tab, on the two periods an alert about falling sales compares (the latest
+ * `periodDays` days ending yesterday, and the same number before them), with the product marked.
+ */
+export function salesResultsLink(variantId: string, periodDays: number | null, today: string = shopToday()): string {
+  const params = new URLSearchParams({ tab: "products" });
+  if (periodDays !== null && periodDays >= 1) {
+    const to = addDays(today, -1);
+    params.set("from", addDays(to, -(periodDays - 1)));
+    params.set("to", to);
+  }
+  params.set("variant", variantId);
+  return `/app/sales-results?${params}`;
+}
 
 export function describeFinding(input: FindingInput): FindingView {
+  const view = describeBase(input);
+  const stage = input.type === "EXPIRATION_RISK" ? expiryStageOf(input) : null;
+  return stage ? { ...view, stage } : view;
+}
+
+/** Where a lot stands as its expiry nears; null for an alert saved before the stages existed. */
+export function expiryStageOf(input: Pick<FindingInput, "reasonCode" | "metrics">): { key: ExpiryStageKey; label: string } | null {
+  if (input.reasonCode === "EXPIRED_IN_STOCK" || input.reasonCode === "UNSELLABLE_NEAR_EXPIRY") return { key: "HANDLE", label: EXPIRY_STAGE_LABELS.HANDLE };
+  const stage = input.metrics.stage;
+  return stage === "PLAN" || stage === "DISCOUNT" || stage === "CLEARANCE" ? { key: stage, label: EXPIRY_STAGE_LABELS[stage] } : null;
+}
+
+function describeBase(input: FindingInput): FindingView {
   const m = input.metrics;
   const stock = num(m, "stockAvailable");
   const avg = num(m, "avgDaily30");
@@ -194,9 +232,18 @@ export function describeFinding(input: FindingInput): FindingView {
       const sold = num(m, "sold30");
       const never = m.neverSold === true;
       const summary = never ? "Chưa ghi nhận lần bán nào." : days === null ? "Sản phẩm đang bán chậm." : `Đã ${qty(days)} ngày chưa bán được.`;
+      const noSaleDays = num(m, "noSaleDays");
+      const maxUnits = num(m, "maxUnitsInWindow");
+      const age = num(m, "ageDays");
+      const stockText = stock === null ? "" : ` Còn ${qty(stock)} sản phẩm có thể bán.`;
+      const overLimit = !never && days !== null && (noSaleDays === null || days >= noSaleDays);
+      const conclusion = never ? `Sản phẩm đã có trong hệ thống${age === null ? "" : ` ${qty(age)} ngày`} nhưng chưa ghi nhận lần bán nào.${stockText}`
+        : overLimit ? `Đã ${qty(days)} ngày chưa bán được${noSaleDays === null ? "" : ` (ngưỡng báo ${qty(noSaleDays)} ngày)`}.${sold === null ? "" : ` 30 ngày gần nhất bán ${qty(sold)} sản phẩm.`}${stockText}`
+          : `${sold === null ? "Lượng bán 30 ngày gần nhất rất thấp" : `30 ngày gần nhất chỉ bán ${qty(sold)} sản phẩm`}${maxUnits === null ? "" : ` (ngưỡng báo: từ ${qty(maxUnits)} sản phẩm trở xuống)`}.${stockText}`;
       return {
         title: never ? "Chưa ghi nhận lần bán" : "Bán chậm",
         summary: `${summary}${sold === null ? "" : ` 30 ngày gần nhất bán được ${qty(sold)} sản phẩm (đã trừ hàng trả).`}${stock === null ? "" : ` Còn ${qty(stock)} sản phẩm có thể bán.`}`,
+        conclusion,
         notes: [],
         todo: fallbackTodo("Giảm giá hoặc chạy khuyến mãi"),
         facts: [
@@ -204,8 +251,11 @@ export function describeFinding(input: FindingInput): FindingView {
           { label: "Bán 30 ngày", value: qty(sold) },
           { label: "Tồn có thể bán", value: qty(stock) },
         ],
-        bar: null,
-        primary: { label: "Tạo khuyến mãi", to: "/promotions" },
+        bar: overLimit && days !== null && noSaleDays !== null ? {
+          a: { label: "Số ngày chưa bán", days }, b: { label: "Ngưỡng báo", days: noSaleDays }, short: true,
+          verdict: days > noSaleDays ? `Vượt ngưỡng báo ${qty(days - noSaleDays)} ngày` : "Vừa chạm ngưỡng báo",
+        } : null,
+        primary: scenarioLink(input.variantId),
         valueLabel: valueLabel(input.type),
       };
     }
@@ -215,11 +265,20 @@ export function describeFinding(input: FindingInput): FindingView {
       const previous = num(m, "previousUnits");
       const drop = num(m, "dropPct");
       const known = period !== null && recent !== null && previous !== null;
+      // The limits the alert was raised against; alerts from before they were stored just leave this out.
+      const mediumPct = num(m, "mediumPct");
+      const highPct = num(m, "highPct");
+      const limit = drop === null ? "" : highPct !== null && drop >= highPct ? `, vượt ngưỡng Cao ${qty(highPct)}%`
+        : mediumPct !== null && drop >= mediumPct ? `, vượt ngưỡng Trung bình ${qty(mediumPct)}%` : "";
       return {
         title: "Số lượng bán giảm",
         summary: known
           ? `${qty(period)} ngày gần đây bán ${qty(recent)} sản phẩm, so với ${qty(previous)} ở kỳ trước${drop === null ? "" : ` (giảm ${qty(drop)}%)`}. Số bán đã trừ hàng trả.`
           : "Lượng bán gần đây giảm so với kỳ trước.",
+        conclusion: known
+          ? `${qty(period)} ngày gần đây bán ${qty(recent)}, so với ${qty(previous)} ở kỳ trước${drop === null ? "" : ` (giảm ${qty(drop)}%${limit})`}.`
+          : "Lượng bán gần đây giảm so với kỳ trước.",
+        periods: known ? { days: period, recent, previous, dropPct: drop } : undefined,
         notes: input.reasonCode === "DECLINE_POSSIBLY_STOCKOUT" ? ["Việc hết hàng có thể ảnh hưởng đến kết quả này."] : [],
         todo: fallbackTodo("Tìm hiểu nguyên nhân"),
         facts: [
@@ -228,14 +287,19 @@ export function describeFinding(input: FindingInput): FindingView {
           { label: "Mức giảm", value: drop === null ? "—" : `${qty(drop)}%` },
         ],
         bar: null,
-        primary: { label: "Xem phân tích bán hàng", to: "/app/sales-results?tab=products" },
+        primary: { label: "Xem phân tích bán hàng", to: salesResultsLink(input.variantId, period) },
         valueLabel: null,
       };
     }
     case "OVERSTOCK": {
       const excess = num(m, "excessQty");
+      const threshold = num(m, "thresholdDays");
+      const target = num(m, "targetDays");
+      const conclusion = stock === null ? "Lượng tồn cao so với tốc độ bán gần đây."
+        : `Còn ${qty(stock)} sản phẩm${avg !== null && avg > 0 ? `, bán khoảng ${paceText(avg)}/ngày` : ""}${cover !== null ? ` → đủ bán khoảng ${qty(cover)} ngày${threshold === null ? "" : ` (ngưỡng báo ${qty(threshold)} ngày)`}` : ""}.${excess !== null && target !== null ? ` Dư khoảng ${qty(excess)} sản phẩm so với mức hợp lý ${qty(target)} ngày bán.` : ""}`;
       return {
         title: "Tồn kho quá nhiều",
+        conclusion,
         summary: `Lượng tồn cao so với tốc độ bán gần đây.${stock === null ? "" : ` Còn ${qty(stock)} sản phẩm.`}${cover === null ? "" : ` Ước tính đủ bán khoảng ${qty(cover)} ngày.`}${excess === null ? "" : ` So với mức tồn mục tiêu, dư khoảng ${qty(excess)} sản phẩm.`}`,
         notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
         todo: fallbackTodo("Cân nhắc tạm dừng nhập thêm hoặc khuyến mãi"),
@@ -244,8 +308,11 @@ export function describeFinding(input: FindingInput): FindingView {
           { label: "Đủ bán", value: dayText(cover) },
           { label: "Dư so với mục tiêu", value: qty(excess) },
         ],
-        bar: null,
-        primary: { label: "Tạo khuyến mãi", to: "/promotions" },
+        bar: cover !== null && target !== null ? {
+          a: { label: "Tồn đủ bán", days: cover }, b: { label: "Mức hợp lý", days: target }, short: cover > target,
+          verdict: cover > target ? `Nhiều hơn mức hợp lý khoảng ${qty(cover - target)} ngày bán` : "Trong mức hợp lý",
+        } : null,
+        primary: scenarioLink(input.variantId),
         valueLabel: valueLabel(input.type),
       };
     }
@@ -257,10 +324,16 @@ export function describeFinding(input: FindingInput): FindingView {
       const rate = num(m, "avgDaily30");
       const expiry = formatDate(input.expirationDate ?? (typeof m.expirationDate === "string" ? m.expirationDate : null));
       const lotsLink: FindingAction = { label: "Xem lô hàng", to: input.lotItemId ? `/inventory/lots?focus=${encodeURIComponent(input.lotItemId)}` : "/inventory/lots" };
+      // An expired or unsellable lot has no forecast behind it, so the days are counted from today; a lot that may not
+      // sell in time keeps the days of the analysis, which its sales figures were worked out for.
+      const expiryDay = (input.expirationDate ?? (typeof m.expirationDate === "string" ? m.expirationDate : null))?.slice(0, 10) ?? null;
+      const liveDays = expiryDay ? daysUntil(expiryDay, shopToday()) : daysLeft;
       if (input.reasonCode === "EXPIRED_IN_STOCK") {
+        const over = liveDays === null ? null : Math.abs(liveDays);
         return {
           title: "Đã hết hạn nhưng còn tồn",
           summary: `${lot} đã hết hạn (${expiry}). Còn ${qty(lotQty)} sản phẩm trong lô.`,
+          conclusion: `${lot} đã hết hạn ngày ${expiry}${over ? ` (quá ${qty(over)} ngày)` : ""}, còn ${qty(lotQty)} sản phẩm trong kho.`,
           notes: [],
           todo: "Ngừng bán, kiểm tra và xử lý lô hàng",
           facts: [
@@ -275,6 +348,7 @@ export function describeFinding(input: FindingInput): FindingView {
         return {
           title: "Lô hàng không thể bán",
           summary: `${lot} được ghi nhận không thể bán. Còn ${qty(lotQty)} sản phẩm trong lô.`,
+          conclusion: `${lot} được ghi nhận không thể bán, còn ${qty(lotQty)} sản phẩm. Hạn dùng ${expiry}${liveDays !== null && liveDays > 0 ? ` (còn ${qty(liveDays)} ngày)` : ""}.`,
           notes: [],
           todo: "Kiểm tra và xử lý lô hàng",
           facts: [
@@ -286,11 +360,21 @@ export function describeFinding(input: FindingInput): FindingView {
         };
       }
       const needDays = rate !== null && rate > 0 && lotQty !== null ? Math.ceil(lotQty / rate) : null;
+      const lead = `${lot} hết hạn ngày ${expiry}${daysLeft === null ? "" : ` (còn ${qty(daysLeft)} ngày)`}, còn ${qty(lotQty)} sản phẩm.`;
+      const handling = m.stage === "CLEARANCE";
+      const clearanceDays = num(m, "clearanceDays");
+      const sale = rate !== null && rate > 0 && projected !== null && risk !== null
+        ? `${lead} Bán khoảng ${paceText(rate)}/ngày thì chỉ bán được khoảng ${qty(projected)} trước hạn, khoảng ${qty(risk)} có thể không kịp.`
+        : `${lead} Gần đây chưa có nhu cầu bán${risk === null ? "" : `, khoảng ${qty(risk)} có thể không bán kịp`}.`;
+      const conclusion = handling
+        ? `${sale} Đã đến mốc xử lý${clearanceDays === null ? "" : ` (còn ${qty(clearanceDays)} ngày trở xuống)`}: không giảm giá thường nữa, nên xả rẻ hoặc trả nhà cung cấp phần chưa bán kịp.`
+        : sale;
       return {
         title: "Có thể không bán hết trước hạn",
+        conclusion,
         summary: `${lot}${daysLeft === null ? "" : ` còn ${qty(daysLeft)} ngày đến hạn`}${lotQty === null ? "" : `, còn ${qty(lotQty)} sản phẩm`}.${projected === null ? "" : ` Dự kiến bán được khoảng ${qty(projected)} trước hạn.`}${risk === null ? "" : ` Ước tính ${qty(risk)} sản phẩm có nguy cơ không bán kịp.`}`,
         notes: [],
-        todo: fallbackTodo("Giảm giá để bán trước hạn"),
+        todo: handling ? "Xả rẻ hoặc trả nhà cung cấp phần còn lại" : fallbackTodo("Giảm giá để bán trước hạn"),
         facts: [
           { label: "Số lượng trong lô", value: qty(lotQty) },
           { label: "Hạn dùng", value: expiry },
@@ -300,7 +384,7 @@ export function describeFinding(input: FindingInput): FindingView {
           a: { label: "Còn đến hạn", days: daysLeft }, b: { label: "Cần để bán hết lô", days: needDays }, short: daysLeft < needDays,
           verdict: daysLeft < needDays ? "Với tốc độ bán hiện tại, lô này không bán hết kịp" : "Tốc độ bán hiện tại đủ để bán hết lô",
         } : null,
-        primary: lotsLink,
+        primary: input.lotItemId ? lotSimulationLink(input.lotItemId, handling ? "So sánh cách xử lý" : undefined) : scenarioLink(input.variantId),
         valueLabel: valueLabel(input.type),
       };
     }

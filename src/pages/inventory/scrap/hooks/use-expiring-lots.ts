@@ -120,6 +120,7 @@ export function useExpiringLots(focusLotItemId?: string) {
     focus,
     loading,
     error,
+    setError,
     changeStatus,
     goToPage: setPage,
     refetch: load,

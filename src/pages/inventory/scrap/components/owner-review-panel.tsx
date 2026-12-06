@@ -139,7 +139,19 @@ export function OwnerReviewPanel({
       </div>
 
       {rejecting && (
-        <Modal busy={busy} onClose={() => setRejecting(false)} title="Từ chối phiếu hủy">
+        <Modal
+          busy={busy}
+          footer={
+            <>
+              <Button disabled={busy} onClick={() => setRejecting(false)} type="button" variant="outline">Quay lại</Button>
+              <Button disabled={busy} onClick={() => void reject()} type="button" variant="destructive">
+                {busy && <Spinner className="h-4 w-4" />}Xác nhận từ chối
+              </Button>
+            </>
+          }
+          onClose={() => setRejecting(false)}
+          title="Từ chối phiếu hủy"
+        >
           {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
           <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="reject-reason">Lý do</label>
           <select
@@ -166,17 +178,23 @@ export function OwnerReviewPanel({
           <p className="mt-2 text-xs text-slate-500">
             Từ chối là quyết độc. Lô hàng vẫn đang được cách ly và không thể tạo phiếu hủy mới cho lô này.
           </p>
-          <div className="mt-5 flex justify-end gap-2">
-            <Button disabled={busy} onClick={() => setRejecting(false)} type="button" variant="outline">Quay lại</Button>
-            <Button disabled={busy} onClick={() => void reject()} type="button" variant="destructive">
-              {busy && <Spinner className="h-4 w-4" />}Xác nhận từ chối
-            </Button>
-          </div>
         </Modal>
       )}
 
       {cancelling && (
-        <Modal busy={busy} onClose={() => setCancelling(false)} title="Hủy phiếu hủy">
+        <Modal
+          busy={busy}
+          footer={
+            <>
+              <Button disabled={busy} onClick={() => setCancelling(false)} type="button" variant="outline">Quay lại</Button>
+              <Button disabled={busy} onClick={() => void cancel()} type="button" variant="destructive">
+                {busy && <Spinner className="h-4 w-4" />}Xác nhận hủy phiếu
+              </Button>
+            </>
+          }
+          onClose={() => setCancelling(false)}
+          title="Hủy phiếu hủy"
+        >
           {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
           <p className="text-sm text-slate-600">
             Phiếu sẽ bị đóng mà không duyệt và không từ chối. Tồn kho không thay đổi và lô hàng vẫn
@@ -192,12 +210,6 @@ export function OwnerReviewPanel({
             onChange={(event) => setCancelNote(event.target.value)}
             value={cancelNote}
           />
-          <div className="mt-5 flex justify-end gap-2">
-            <Button disabled={busy} onClick={() => setCancelling(false)} type="button" variant="outline">Quay lại</Button>
-            <Button disabled={busy} onClick={() => void cancel()} type="button" variant="destructive">
-              {busy && <Spinner className="h-4 w-4" />}Xác nhận hủy phiếu
-            </Button>
-          </div>
         </Modal>
       )}
     </div>

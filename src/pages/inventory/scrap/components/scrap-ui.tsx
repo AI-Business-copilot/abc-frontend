@@ -62,13 +62,22 @@ export function formatDaysLeft(days: number) {
 export function Modal({
   title,
   children,
+  footer,
   onClose,
   busy = false,
+  size = "default",
 }: {
   title: string;
   children: ReactNode;
+  /**
+   * The actions of the dialog. They sit outside the scrolling body, so the buttons are always
+   * reachable, even when the form is taller than the window.
+   */
+  footer?: ReactNode;
   onClose: () => void;
   busy?: boolean;
+  /** "wide" gives the room a long form needs; "default" is the narrow dialog. */
+  size?: "default" | "wide";
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -89,15 +98,23 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+        className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl ${
+          size === "wide" ? "max-w-2xl" : "max-w-md"
+        }`}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
           <h2 className="text-lg font-bold text-slate-900">{title}</h2>
           <Button aria-label="Đóng" disabled={busy} onClick={onClose} size="sm" type="button" variant="ghost">
             ✕
           </Button>
         </div>
-        {children}
+        {/* The body scrolls on its own so a long form never pushes the dialog off the screen. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
+        {footer && (
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-6 py-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

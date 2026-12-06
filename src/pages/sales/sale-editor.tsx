@@ -10,6 +10,7 @@ import { code, date, Empty, ErrorBox, Field, Heading, money, total, useAction, u
 
 import { SaleCheckout, type CartLine, lineFactor, linePrice, lineStock, lineUnitName } from "./sale-checkout";
 import { SaleCheckoutSteps } from "./sale-checkout-steps";
+import { usePosVariants } from "./use-pos-variants";
 
 export function SaleEditor() {
   const { can } = usePermissions();
@@ -24,10 +25,10 @@ export function SaleEditor() {
   const [search, setSearch] = useState(params.get("search") || "");
   const [term, setTerm] = useState(search);
   const [category, setCategory] = useState("");
-  const [inStock, setInStock] = useState(false);
+  const [inStock, setInStock] = useState(true);
   useEffect(() => { setSearch(params.get("search") || ""); }, [params.toString()]);
   useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 300); return () => clearTimeout(timer); }, [search]);
-  const variants = useLoad(() => can("inventory.read") ? salesApi.variants(term, category) : Promise.resolve({ items: [], categories: [], total: 0 }), [term, category, can("inventory.read")]);
+  const variants = usePosVariants(term, category, can("inventory.read"));
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderCode] = useState(() => code("POS"));
   const [lotVariant, setLotVariant] = useState<SaleVariant | null>(null);
@@ -38,12 +39,7 @@ export function SaleEditor() {
     if (!lines.length || invalidLines(lines)) return Promise.resolve(null);
     return salesApi.promotionPreview(lines.map(line => ({ variantId: line.variant.id, quantity: Number(line.qty) * lineFactor(line) })));
   }, [previewKey]);
-  const products = variants.data?.items.filter(v => !inStock || v.onHand > 0) || [];
-  const baseUnit = (variant: SaleVariant) => {
-    const units = variant.units || [];
-    const base = units.find(unit => unit.isBase);
-    return base || { unitId: "", name: variant.unit || "Cái", factor: 1, isBase: true, onHand: variant.onHand };
-  };
+  const products = variants.data?.items.filter(v => Number(v.basePrice) > 0 && (!inStock || v.onHand > 0)) || [];
   const add = (variant: SaleVariant) => setLines(current => {
     const existing = current.find(l => l.variant.id === variant.id);
     if (existing) return current.map(l => l.variant.id === variant.id ? { ...l, variant, qty: String(Math.min(lineStock(l), (Number(l.qty) || 0) + 1)) } : l);
@@ -69,7 +65,7 @@ export function SaleEditor() {
       <section className="purchase-panel sales-products">
         <div className="sales-section-title"><div><h3>Danh sách sản phẩm</h3><p>Tìm hàng nhanh bằng tên, SKU hoặc mã vạch</p></div><button type="button" aria-label="Tải lại sản phẩm" disabled={variants.loading} onClick={variants.reload}><RefreshCw size={16} /></button></div>
         {!can("inventory.read") ? <ErrorBox error="Bạn cần quyền xem tồn kho để chọn sản phẩm bán." /> : <>
-          <form className="sales-search" onSubmit={e => { e.preventDefault(); setTerm(search.trim()); variants.reload(); }}><Search size={18} /><input aria-label="Tìm sản phẩm bán" maxLength={255} value={search} onChange={e => setSearch(e.target.value)} placeholder="Nhập tên, SKU hoặc quét mã vạch…" /><button type="submit">Tìm</button></form>
+          <form className="sales-search" onSubmit={e => { e.preventDefault(); if (term !== search.trim()) setTerm(search.trim()); else variants.reload(); }}><Search size={18} /><input aria-label="Tìm sản phẩm bán" maxLength={255} value={search} onChange={e => setSearch(e.target.value)} placeholder="Nhập tên, SKU hoặc quét mã vạch…" /><button type="submit">Tìm</button></form>
           <div className="sales-product-filters"><select aria-label="Danh mục sản phẩm" value={category} onChange={e => setCategory(e.target.value)}><option value="">Tất cả danh mục</option>{variants.data?.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><label><input type="checkbox" checked={inStock} onChange={e => setInStock(e.target.checked)} /> Còn hàng</label><small>{variants.data ? `${products.length} / ${variants.data.total} SKU` : ""}</small></div>
           <ErrorBox error={variants.error} />{variants.error && <button onClick={variants.reload}>Thử lại</button>}
           {variants.loading ? <Empty>Đang tải sản phẩm…</Empty> : products.length ? <div className="sales-product-grid">{products.map(v => {
@@ -78,14 +74,14 @@ export function SaleEditor() {
             const cartBase = lines.filter(l => l.variant.id === v.id).reduce((sum, l) => sum + (Number(l.qty) || 0) * lineFactor(l), 0);
             const unitText = (v.units || []).filter(unit => !unit.isBase && unit.onHand > 0).map(unit => `${unit.onHand} ${unit.name}`).join(" · ");
             return <article className={`sales-product-card ${qty ? "in-cart" : ""}`} key={v.id}>
-              <button className="sales-product" type="button" disabled={action.busy || v.onHand <= cartBase || (!qty && lines.length >= 500)} onClick={() => add(v)}>
-                <span className="sales-product-art">{v.imageUrl ? <img src={v.imageUrl} alt="" /> : <ShoppingBag size={32} />}{qty > 0 && <span className="sales-product-count">{qty}</span>}</span>
+              <button className="sales-product" type="button" disabled={action.busy || v.onHand <= qty || (!qty && lines.length >= 500)} onClick={() => add(v)}>
+                <span className="sales-product-art">{v.imageUrl ? <img src={v.imageUrl} alt="" loading="lazy" decoding="async" /> : <ShoppingBag size={32} />}{qty > 0 && <span className="sales-product-count">{qty}</span>}</span>
                 <small>{v.sku}</small><strong>{v.productName}</strong><small>{v.attributeText || v.unit}</small>
                 <span className="sales-product-price">{money(v.basePrice)}<Plus size={18} /></span><small className={v.onHand > 0 ? "sales-stock" : "sales-out"}>{v.onHand > 0 ? `Tồn ${unitText || `${v.onHand} ${v.unit}`}` : "Hết hàng"}</small>
               </button>{v.hasLotTracking && <button type="button" className="sales-lot-link" onClick={() => setLotVariant(v)}>Xem lô & hạn dùng</button>}
             </article>;
           })}</div> : <Empty><ShoppingBag size={32} className="sales-empty-icon" />Không có sản phẩm phù hợp.<p>Thử từ khóa hoặc danh mục khác.</p></Empty>}
-          <p className="purchase-hint">Hiển thị tối đa 100 SKU mỗi lần tìm. Tồn hiển thị là tổng tồn; hàng hỏng, hạn dùng và tồn bán được được kiểm tra lại khi tạo đơn và thanh toán.</p>
+          <p className="purchase-hint">Chỉ hiển thị sản phẩm có giá niêm yết lớn hơn 0đ. Cập nhật giá tại Biến thể sản phẩm rồi tải lại danh sách để bán. Hiển thị tối đa 60 SKU mỗi lần tìm. Tồn hiển thị là tổng tồn; hàng hỏng, hạn dùng và tồn bán được được kiểm tra lại khi tạo đơn và thanh toán.</p>
         </>}
       </section>
       <aside className="purchase-panel sales-cart">

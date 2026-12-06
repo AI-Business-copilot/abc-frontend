@@ -457,7 +457,7 @@ export function ProductEditModal({
                       <th className="px-3 py-2.5">Mã Barcode</th>
                       <th className="px-3 py-2.5 text-right">Giá vốn (VNĐ)</th>
                       <th className="px-3 py-2.5 text-right">Giá bán lẻ (VNĐ)</th>
-                      <th className="px-3 py-2.5 text-center">Tồn an toàn</th>
+                      <th className="px-3 py-2.5 text-center" title="Mức tồn tối thiểu bạn muốn giữ. Có thể để 0: hệ thống tự tính hàng dự phòng theo nhu cầu bán và thời gian giao hàng, và lấy số lớn hơn.">Tồn tối thiểu muốn giữ</th>
                       <th className="px-3 py-2.5 text-right">Tồn hiện tại</th>
                     </tr>
                   </thead>
@@ -535,7 +535,7 @@ export function ProductEditModal({
                             <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11px]" : "text-gray-900"].join(" ")}>
                               {formatUnitStock(variantDetail?.units, s.stockQty, unitOfMeasure)}
                             </span>
-                            {isLowStock && <span className="block text-[10px] text-red-500 font-semibold">Dưới mức an toàn</span>}
+                            {isLowStock && <span className="block text-[10px] text-red-500 font-semibold">Dưới mức tối thiểu</span>}
                           </td>
                         </tr>
                         {(() => {

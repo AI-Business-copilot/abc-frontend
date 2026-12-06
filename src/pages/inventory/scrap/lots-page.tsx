@@ -5,6 +5,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PermissionGate } from "@/components/common/permission-gate";
+import { scrapApi } from "@/api/scrap";
+import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
 import { getPrimaryImage } from "@/lib/image-utils";
 import { CatalogHeader } from "@/pages/products/catalog-header";
@@ -17,6 +19,7 @@ import {
 } from "@/types/scrap";
 import { CreateScrapDialog, lotStock } from "./components/lot-dialogs";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
+import { ScrapTaskDialog } from "./components/scrap-task-dialog";
 import {
   LotLabelPrintModal,
   type PrintableLotItem,
@@ -76,10 +79,13 @@ export function LotsPage() {
   // An alert links here with ?focus=<lot item id>: the list opens on that lot and marks it.
   const [params] = useSearchParams();
   const focusId = params.get("focus") ?? undefined;
-  const { can, isStaff } = usePermissions();
+  const { can, isStaff, isOwner } = usePermissions();
+  const { profile } = useAuth();
   const [keyword, setKeyword] = useState("");
   const [scrapLot, setScrapLot] = useState<ExpiringLot | null>(null);
   const [shelfLot, setShelfLot] = useState<ExpiringLot | null>(null);
+  // The lot the Owner is handing over to an employee.
+  const [taskLot, setTaskLot] = useState<ExpiringLot | null>(null);
   // The lot items whose label is being printed.
   const [printLots, setPrintLots] = useState<PrintableLotItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -88,7 +94,7 @@ export function LotsPage() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const {
     lots, total, summary, status, page, totalPages, focus,
-    loading, error, changeStatus, goToPage, refetch,
+    loading, error, setError, changeStatus, goToPage, refetch,
   } = useExpiringLots(focusId);
   const highlightId = focus?.found ? focus.lotItemId : null;
   const scrolledTo = useRef<string | null>(null);
@@ -109,9 +115,13 @@ export function LotsPage() {
 
   // Only staff file scrap orders; the Owner reviews them instead.
   const canAct = isStaff && can("inventory.scrap.create");
+  // The Owner never files a scrap order himself: the evidence photos have to come from the
+  // person in front of the goods. He hands the lot over to one employee instead.
+  const canAssignTask = isOwner && can("inventory.scrap.assign");
   // Putting goods on a shelf is a floor job, so the Owner can do it too. It is a separate
   // permission from the scrap order: putting a lot on a shelf never touches the stock.
   const canPlaceOnShelf = can("inventory.shelf.manage") || can("inventory.scrap.create");
+  const myUserId = profile?.user.id;
   const needle = keyword.trim().toLowerCase();
 
   // Matching drops the products that hold no match; the SKUs inside a match stay whole.
@@ -176,6 +186,18 @@ export function LotsPage() {
     { label: "SKU đang cách ly", value: summary.quarantined, tone: "text-amber-700" },
     { label: "SKU đã hủy", value: summary.scrapped, tone: "text-slate-600" },
   ];
+
+  /** The Owner takes the task back, so any employee may file the scrap order again. */
+  const removeTask = async (lot: ExpiringLot) => {
+    setError(null);
+    try {
+      await scrapApi.unassignScrapTask(lot.lotId, lot.id);
+      setMessage(`Đã gỡ giao việc lô ${lot.lotNumber}.`);
+      void refetch({ silent: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không gỡ được việc đã giao.");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
@@ -310,14 +332,32 @@ export function LotsPage() {
                                   {sku.lots.map((lot) => {
                                     const scrapOrder = lot.scrapOrder;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
+                                    const marked = lot.id === highlightId;
+                                    // The Owner may have handed this lot to one employee. A lot with a
+                                    // task belongs to that employee, so the others cannot file the
+                                    // order for it.
+                                    const task = lot.scrapTask;
+                                    const assignedToMe = Boolean(task && task.assignedToUserId === myUserId);
+                                    const assignedToOther = Boolean(task && !assignedToMe);
                                     // A settled order (rejected or cancelled) does not block a new one,
                                     // so the staff can file a fresh order while the previous one stays
                                     // as the trail.
                                     const settledOrder =
                                       scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
                                     const canCreateNew =
-                                      settledOrder && canAct && !blocked && lot.calculatedStatus === "UNUSABLE";
-                                    const marked = lot.id === highlightId;
+                                      settledOrder &&
+                                      canAct &&
+                                      !blocked &&
+                                      !assignedToOther &&
+                                      lot.calculatedStatus === "UNUSABLE";
+                                    // A lot can only be handed over when it is expired, has no
+                                    // order waiting for review yet and nobody was given it yet.
+                                    const canHandOver =
+                                      canAssignTask &&
+                                      !blocked &&
+                                      lot.calculatedStatus === "UNUSABLE" &&
+                                      !scrapOrder &&
+                                      !task;
                                     return (
                                       <div
                                         aria-current={marked ? "true" : undefined}
@@ -391,14 +431,50 @@ export function LotsPage() {
                                             </div>
                                           ) : canAct && !blocked ? (
                                             lot.calculatedStatus === "UNUSABLE" ? (
-                                              <Button onClick={() => setScrapLot(lot)} size="sm">
-                                                Tạo phiếu hủy hàng
-                                              </Button>
+                                              assignedToOther ? (
+                                                <span className="text-xs text-slate-400">
+                                                  Đã giao cho {task?.assignedToUserName}
+                                                </span>
+                                              ) : (
+                                                <>
+                                                  {assignedToMe && (
+                                                    <span className="text-xs text-emerald-700">
+                                                      Bạn được giao lô này.
+                                                    </span>
+                                                  )}
+                                                  <Button onClick={() => setScrapLot(lot)} size="sm">
+                                                    Tạo phiếu hủy hàng
+                                                  </Button>
+                                                </>
+                                              )
                                             ) : (
                                               <span className="text-xs text-slate-400">Chỉ hàng hết hạn mới được hủy</span>
                                             )
                                           ) : (
                                             <span className="text-slate-400">—</span>
+                                          )}
+                                          {canAssignTask && task && (
+                                            <>
+                                              <span className="text-xs text-slate-500">
+                                                Đã giao cho {task.assignedToUserName}
+                                              </span>
+                                              <Button
+                                                onClick={() => void removeTask(lot)}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                Gỡ giao
+                                              </Button>
+                                            </>
+                                          )}
+                                          {canHandOver && (
+                                            <Button
+                                              onClick={() => setTaskLot(lot)}
+                                              size="sm"
+                                              variant="outline"
+                                            >
+                                              Giao việc hủy hàng
+                                            </Button>
                                           )}
                                         </span>
                                       </div>
@@ -447,10 +523,22 @@ export function LotsPage() {
           }}
         />
       )}
+      {taskLot && (
+        <ScrapTaskDialog
+          lot={taskLot}
+          onClose={() => setTaskLot(null)}
+          onAssigned={() => {
+            setTaskLot(null);
+            setMessage(`Đã giao việc hủy hàng cho lô ${taskLot.lotNumber}.`);
+            void refetch();
+          }}
+        />
+      )}
       {printLots && (
         <LotLabelPrintModal
           lots={printLots}
           onClose={() => setPrintLots(null)}
+          shopName={profile?.business?.name}
         />
       )}
     </div>

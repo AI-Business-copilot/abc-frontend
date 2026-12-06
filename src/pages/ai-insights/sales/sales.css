@@ -84,6 +84,12 @@
 .sl-product strong { display: block; color: #0f172a; font-size: 0.9rem; overflow-wrap: anywhere; }
 .sl-product small { display: block; color: #64748b; font-size: 0.72rem; }
 .sl-product-name { min-width: 0; }
+/* The product an alert links to: an outline keeps the card's own border readable. */
+.sl-product.is-linked { outline: 3px solid #f59e0b; outline-offset: 2px; background: #fffbeb; scroll-margin-top: 6rem; }
+.sl-linked-chip { border-radius: 999px; background: #fde68a; padding: 0.15rem 0.55rem; color: #78350f; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+.sl-linked-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; border: 1px solid #fcd34d; border-radius: 0.7rem; background: #fffbeb; padding: 0.55rem 0.85rem; color: #78350f; font-size: 0.85rem; }
+.sl-linked-note p { margin: 0; min-width: 0; }
+.sl-linked-note button { border: 1px solid #fbbf24; border-radius: 0.5rem; background: #fff; padding: 0.3rem 0.7rem; color: #78350f; font-size: 0.8rem; font-weight: 650; cursor: pointer; }
 .sl-bar { display: block; height: 0.35rem; margin: 0.25rem 0; border-radius: 999px; background: #3b82f6; }
 .sl-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
 .sl-tag { border-radius: 999px; padding: 0.12rem 0.55rem; font-size: 0.7rem; font-weight: 700; }

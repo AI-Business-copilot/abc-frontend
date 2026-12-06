@@ -63,3 +63,17 @@ test('bank payment retains the selected method and transaction reference', async
   await submitSaleCheckout({ create: async () => ({ id: 'bank', totalNetAmount: '125000.00' }), pay: async (...args) => { paid = args; } }, input, { ...payment, method: 'BANK_TRANSFER', reference: 'BANK-123' });
   assert.deepEqual(paid, ['bank', 'BANK_TRANSFER', '125000.00', 'BANK-123']);
 });
+
+test('cash checkout sends customer tender separately from the exact order total', async () => {
+  let paid;
+  await submitSaleCheckout({ create: async () => ({ id: 'cash', totalNetAmount: '125000.00' }), pay: async (...args) => { paid = args; } }, input, { ...payment, cashReceived: '200000' });
+  assert.deepEqual(paid, ['cash', 'CASH', '125000.00', '', '200000']);
+});
+
+test('switching to bank or completing a free order omits stale cash tender', async () => {
+  for (const [method, totalNetAmount] of [['BANK_TRANSFER', '125000.00'], ['CASH', '0.00']]) {
+    let paid;
+    await submitSaleCheckout({ create: async () => ({ id: 'order', totalNetAmount }), pay: async (...args) => { paid = args; } }, input, { ...payment, method, expectedAmount: totalNetAmount, cashReceived: '200000' });
+    assert.deepEqual(paid, ['order', method, totalNetAmount, '']);
+  }
+});

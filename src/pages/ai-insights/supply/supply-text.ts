@@ -96,9 +96,36 @@ export function evaluatedTime(supply: SupplyView): string | null {
     : new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(read);
 }
 
+/** The shop's calendar day (YYYY-MM-DD) on which the stock was read; null when the stamp cannot be read. */
+export function readDay(supply: SupplyView): string | null {
+  const read = new Date(supply.evaluatedAt);
+  return Number.isNaN(read.getTime())
+    ? null
+    : new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(read);
+}
+
+/** "nên đặt trước 05/12/2026", or "nên đặt ngay hôm nay" once that day is today or has passed. */
+export function orderByPhrase(supply: SupplyView): string | null {
+  const date = supply.suggestion?.orderByDate;
+  if (!date) return null;
+  const today = readDay(supply);
+  return today !== null && date.slice(0, 10) <= today ? "nên đặt ngay hôm nay" : `nên đặt trước ${formatDate(date)}`;
+}
+
+/** When ordering today is already too late to avoid a gap: how long the stock lasts, when goods could come and the gap that is left. */
+export function lateOrderNote(supply: SupplyView): string | null {
+  const suggestion = supply.suggestion;
+  const today = readDay(supply);
+  if (!suggestion?.orderByDate || today === null || suggestion.orderByDate.slice(0, 10) > today) return null;
+  const { gapDays, stockoutInDays } = supply;
+  const lead = suggestion.leadTimeDays;
+  if (gapDays === null || gapDays <= 0 || stockoutInDays === null || lead === null) return null;
+  return `Đã trễ: tồn chỉ đủ khoảng ${fmt(stockoutInDays)} ngày nhưng hàng mới về sau khoảng ${fmt(lead)} ngày, nên dù đặt hôm nay vẫn có thể thiếu hàng khoảng ${fmt(gapDays)} ngày. Hãy hỏi nhà cung cấp có giao nhanh hơn được không.`;
+}
+
 /** When the stock and orders were read, and how far the sales forecast goes, so the owner knows which part is live. */
 export function supplyStamp(supply: SupplyView): string {
   const time = evaluatedTime(supply);
-  const forecast = supply.forecastAsOf ? `Dự báo bán tính đến hết ${formatDate(supply.forecastAsOf)}` : null;
+  const forecast = supply.forecastAsOf ? `Dự báo dựa trên số bán đến hết ${formatDate(supply.forecastAsOf)}` : null;
   return [time ? `Tồn kho và đơn đang về cập nhật lúc ${time}` : null, forecast].filter(Boolean).join(" · ");
 }

@@ -14,7 +14,7 @@ import type { ShelfCellLocation } from "./shelf";
  *   CANCELLED     - the owner stopped it; the SKUs are free again
  */
 export type AuditStatus = 'DRAFT' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED';
-export type AuditScopeType = 'FULL_STORE' | 'CATEGORY' | 'SHELF';
+export type AuditScopeType = 'FULL_STORE' | 'CATEGORY' | 'SHELF' | 'MANUAL';
 export type AuditItemStatus = 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'APPROVED';
 
 /**
@@ -331,6 +331,15 @@ export interface CreateAuditRequest {
   categoryId?: string;
   /** The shelf position the audit covers. Only used when scopeType is SHELF. */
   shelfCellId?: string;
+  /**
+   * The products the owner picked without narrowing their SKUs. Only used when scopeType is
+   * MANUAL: every SKU of these products is counted.
+   */
+  productIds?: string[];
+  /** The SKUs the owner picked explicitly. Only used when scopeType is MANUAL. */
+  variantIds?: string[];
+  /** The lot items the owner picked explicitly. Only used when scopeType is MANUAL. */
+  lotItemIds?: string[];
 }
 
 export interface CreateAuditItemRequest {

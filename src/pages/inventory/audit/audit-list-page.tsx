@@ -24,6 +24,7 @@ export function AuditListPage() {
     FULL_STORE: 'Toàn cửa hàng',
     CATEGORY: 'Theo danh mục',
     SHELF: 'Theo kệ',
+    MANUAL: 'Tự chọn dòng kiểm kê',
   };
 
   const { audits, total, page, totalPages, loading, error, goToPage, updateFilter, refetch } = useAudits({

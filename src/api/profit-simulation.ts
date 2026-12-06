@@ -69,3 +69,46 @@ export function getPriceResponse(variantId: string, days: number) {
 export function calculateProfitSimulation(body: { variantId: string; days: number; start: string; baseline: SimulationInputs; scenario: SimulationInputs }) {
   return apiRequest<SimulationResult>("/business-data/profit-simulation/calculate", { method: "POST", body: JSON.stringify(body) });
 }
+
+/** What one scenario is expected to do to the units of a lot, in a low, expected and high case. */
+export type LotOutcome = { fullPriceUnits: number; discountedUnits: number; leftover: number };
+export type LotScenario = {
+  id: string; discountPercent: number;
+  /** The day the discount starts counting tomorrow as 1, and how many days it runs, to the handling mark. */
+  startDay: number; windowDays: number;
+  /** The promotion runs longer than the 28 days the model looked at. */
+  extrapolated: boolean;
+  /** For a promotion, `leftover` is what is left at the handling mark; for doing nothing, what is left on the expiry day. */
+  low: LotOutcome; mid: LotOutcome; high: LotOutcome;
+};
+export type LotSimulationLot = {
+  id: string; lotNumber: string; expirationDate: string; daysToExpiry: number; quantity: number;
+  variantId: string; sku: string; productName: string; unitPrice: string; unitCost: string;
+  earlierLots: Array<{ lotNumber: string; expirationDate: string; quantity: number }>;
+};
+/** The expiry thresholds that apply to the product, and whether it sets them itself. */
+export type LotThresholds = { planDays: number; discountDays: number; clearanceDays: number; custom: boolean };
+type LotPhases = {
+  thresholds: LotThresholds;
+  /** The last day of the promotion phase, as days from tomorrow and as a date; below 1 the lot is already past the handling mark. */
+  markDay: number; markDate: string;
+};
+export type LotSimulation =
+  | ({ status: "UNAVAILABLE"; reason: string; today: string; lot: LotSimulationLot } & LotPhases)
+  | ({
+    status: "READY"; today: string; lot: LotSimulationLot;
+    /** The model lifts sales as the price falls; when false the numbers only show what a discount costs. */
+    responsive: boolean;
+    model: { name: "LIGHTGBM_V2" | "MEAN_28"; selectionReason: string; clipped: boolean };
+    baselinePerDay: number;
+    /** Selling normally to the expiry day: what happens if nothing is done. */
+    baseline: LotScenario;
+    /** Selling normally to the handling mark with no discount; null when the lot is already past the mark. */
+    noPromotion: LotScenario | null;
+    /** Each discount to the handling mark. */
+    scenarios: LotScenario[];
+    startDays: Array<{ startDay: number; date: string; windowDays: number }>;
+  } & LotPhases);
+export function getLotSimulation(lotItemId: string) {
+  return apiRequest<LotSimulation>(`/business-data/profit-simulation/lot?${new URLSearchParams({ lotItemId })}`);
+}

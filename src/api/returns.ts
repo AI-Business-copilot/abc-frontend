@@ -178,6 +178,20 @@ export interface OrderSearchItem {
   } | null;
 }
 
+/** Where a lot came from and what is on hand of it now; the supplier is null for a lot that was never received (opening stock). */
+export interface VendorReturnLotSource {
+  lotItemId: string;
+  lotNumber: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  expirationDate: string | null;
+  quantityOnHand: number;
+  unitCost: number;
+  supplier: { id: string; name: string; isActive: boolean } | null;
+  receipt: { id: string; code: string; unitCost: number } | null;
+}
+
 export const returnsApi = {
   // F05 Customer Returns
   searchOrders: (q: string) =>
@@ -222,6 +236,9 @@ export const returnsApi = {
     apiRequest<VendorReturnRecord>(`/vendor-returns/${encodeURIComponent(id)}`),
 
   getSuppliers: () => apiRequest<SupplierItem[]>("/vendor-returns/suppliers"),
+
+  lotSource: (lotItemId: string) =>
+    apiRequest<VendorReturnLotSource>(`/vendor-returns/lot-source?${new URLSearchParams({ lotItemId })}`),
 
   createVendorReturn: (body: {
     supplierId: string;

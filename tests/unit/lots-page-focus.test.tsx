@@ -11,6 +11,7 @@ vi.mock("@/api/scrap", () => ({ scrapApi: mocks.scrap }));
 vi.mock("@/pages/products/catalog-header", () => ({ CatalogHeader: () => null }));
 vi.mock("@/components/common/permission-gate", () => ({ PermissionGate: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, isStaff: true }) }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ profile: { user: { id: "staff-1" } } }) }));
 
 const lot = (id: string, lotNumber: string, effectiveStatus: LotStatus, overrides: Partial<ExpiringLot> = {}): ExpiringLot => ({
   id, lotId: `lot-${id}`, variantId: "v1", lotNumber, expirationDate: "2026-11-20", dbStatus: effectiveStatus, calculatedStatus: effectiveStatus, effectiveStatus,

@@ -1,70 +1,57 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { LoadingScreen } from "@/components/common/loading-screen";
 import { acceptInvitation } from "@/services/business.service";
 import { getApplicationProfile } from "@/services/auth.service";
-import { supabase } from "@/lib/supabase";
+import { completeAuthCallback } from "@/services/auth-callback.service";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 export function CallbackPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const callbackUrl = `${window.location.origin}${location.pathname}${location.search}${location.hash}`;
+  const pending = useRef<{ url: string; result: Promise<string> } | null>(null);
   const [error, setError] = useState("");
-  // At the start of finishAuthentication, right after searchParams is available
 
   useEffect(() => {
     let active = true;
     async function finishAuthentication() {
-      try {
-        const hash = new URLSearchParams(window.location.hash.slice(1));
-        const accessToken = hash.get("access_token");
-        const refreshToken = hash.get("refresh_token");
-        if (accessToken && refreshToken) {
-          await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-        }
+      const url = new URL(callbackUrl);
+      // Keep credentials only in this effect, including when verification fails.
+      window.history.replaceState(window.history.state, "", url.pathname);
+      const { isRecovery } = await completeAuthCallback(url);
+      if (isRecovery) return "/reset-password";
 
-        const authError = searchParams.get("error_description") ?? searchParams.get("error");
-        if (authError) throw new Error(authError);
-
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!session) throw new Error("Không tìm thấy phiên đăng nhập. Liên kết có thể đã hết hạn.");
-
-        if (searchParams.get("mode") === "recovery") {
-          navigate("/reset-password", { replace: true });
-          return;
-        }
-
-        const invitationToken = searchParams.get("invitation_token");
-        if (invitationToken) {
-          await acceptInvitation(invitationToken);
-          navigate("/app?invitation=accepted", { replace: true });
-          return;
-        }
-
-        const profile = await getApplicationProfile();
-        navigate(profile.onboardingRequired ? "/onboarding" : "/app", { replace: true });
-      } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Không thể hoàn tất đăng nhập.");
+      const invitationToken = url.searchParams.get("invitation_token");
+      if (invitationToken) {
+        await acceptInvitation(invitationToken);
+        return "/app?invitation=accepted";
       }
+
+      const profile = await getApplicationProfile();
+      return profile.onboardingRequired ? "/onboarding" : "/app";
     }
 
-    void finishAuthentication();
+    // React StrictMode replays effects; a one-time auth code must be consumed once.
+    if (pending.current?.url !== callbackUrl) {
+      setError("");
+      pending.current = { url: callbackUrl, result: finishAuthentication() };
+    }
+    void pending.current.result.then((destination) => {
+      if (active) navigate(destination, { replace: true });
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Không thể hoàn tất đăng nhập.");
+    });
+
     return () => {
       active = false;
     };
-  }, [navigate, searchParams]);
+  }, [navigate, callbackUrl]);
 
   if (error) {
-    return <main className="callback-error"><div className="callback-error-card"><span className="eyebrow">CHƯA THỂ HOÀN TẤT</span><h1>Có vấn đề với liên kết</h1><Alert variant="destructive">{error}</Alert><div className="button-row"><Button onClick={() => navigate("/login")}>Về trang đăng nhập</Button><Button onClick={() => window.location.reload()} variant="outline">Thử lại</Button></div></div></main>;
+    return <main className="callback-error"><div className="callback-error-card"><span className="eyebrow">CHƯA THỂ HOÀN TẤT</span><h1>Có vấn đề với liên kết</h1><Alert variant="destructive">{error}</Alert><div className="button-row"><Button onClick={() => navigate("/forgot-password")}>Gửi lại liên kết khôi phục</Button><Button onClick={() => navigate("/login")} variant="outline">Về trang đăng nhập</Button></div></div></main>;
   }
   return <LoadingScreen label="Đang xác thực tài khoản và thiết lập quyền…" />;
 }
