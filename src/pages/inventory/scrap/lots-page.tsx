@@ -17,7 +17,7 @@ import {
   type ProductLotGroup,
   type ProductSkuLots,
 } from "@/types/scrap";
-import { CreateScrapDialog, lotStock } from "./components/lot-dialogs";
+import { CreateScrapDialog, brokenStock, lotStock } from "./components/lot-dialogs";
 import { LotHandlingOverview, LotHandlingPills, QuarantineDialog } from "./components/lot-handling";
 import { canQuarantine, canReturnNow, NEXT_ACTION, quarantineButtonText, vendorReturnLink } from "@/lib/lot-handling-text";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
@@ -359,6 +359,16 @@ export function LotsPage() {
                                       !blocked &&
                                       !assignedToOther &&
                                       lot.calculatedStatus === "UNUSABLE";
+                                    // A lot that is still sellable is scrapped for its broken units
+                                    // only, so the good units of the lot stay on the shelf.
+                                    const broken = brokenStock(lot);
+                                    const canScrapBroken =
+                                      canAct &&
+                                      !blocked &&
+                                      !assignedToOther &&
+                                      scrapOrder?.status !== "PENDING" &&
+                                      lot.calculatedStatus !== "UNUSABLE" &&
+                                      broken > 0;
                                     // A lot can only be handed over when it is expired, has no
                                     // order waiting for review yet and nobody was given it yet.
                                     const canHandOver =
@@ -399,6 +409,9 @@ export function LotsPage() {
                                           {formatDaysLeft(lot.daysUntilExpiry)}
                                         </span>
                                         <span className="font-semibold">{lotStock(lot)}</span>
+                                        {broken > 0 && (
+                                          <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
+                                        )}
                                         <span
                                           className={
                                             lot.shelfCell
@@ -452,6 +465,11 @@ export function LotsPage() {
                                               {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
                                             </Button>
                                           )}
+                                          {canScrapBroken && (
+                                            <Button onClick={() => setScrapLot(lot)} size="sm" variant="outline">
+                                              Hủy hàng lỗi ({broken})
+                                            </Button>
+                                          )}
                                           {scrapOrder ? (
                                             <div className="flex items-center gap-2">
                                               {canCreateNew && (
@@ -489,6 +507,8 @@ export function LotsPage() {
                                                   </Button>
                                                 </>
                                               )
+                                            ) : broken > 0 ? (
+                                              <span className="text-xs text-slate-400">Lô còn hạn: chỉ hủy được phần hàng lỗi</span>
                                             ) : (
                                               <span className="text-xs text-slate-400">Chỉ hàng hết hạn mới được hủy</span>
                                             )

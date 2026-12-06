@@ -151,10 +151,10 @@ export function AuditItemList({
             className={`rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow ${onViewDetails ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0f4c3a]' : ''
               }`}
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-3">
               <div className="flex-1 min-w-0">
+                {/* The state of the row comes first: the owner reads the badge before the numbers. */}
                 <div className="flex items-center gap-2 mb-2">
-                  <h3 className="font-semibold text-gray-900 truncate">{item.productName}</h3>
                   <AuditItemStatusBadge status={item.itemStatus} />
                   <CountAgreementBadge agreement={item.countAgreement} />
                   {wasRejected && (
@@ -164,7 +164,9 @@ export function AuditItemList({
                   )}
                 </div>
 
-                <div className="text-xs text-gray-600 mb-2">
+                <h3 className="font-semibold text-gray-900 truncate mb-1">{item.productName}</h3>
+
+                <div className="text-xs text-gray-600 mb-1">
                   <span className="font-mono">SKU: {item.sku}</span>
                   {item.attributeText && (
                     <>
@@ -244,25 +246,6 @@ export function AuditItemList({
                   </div>
                 )}
 
-                {/* The row's own reason belongs to the first counter, so every counter's reason is
-                    listed here. A staff member only ever sees their own. */}
-                {(item.counterDetails ?? [])
-                  .filter((detail) => detail.discrepancyReason)
-                  .map((detail) => (
-                    <div
-                      key={detail.counterUserId}
-                      className="bg-amber-50 border-l-2 border-amber-400 px-3 py-2 rounded text-xs text-amber-800 mt-2"
-                    >
-                      <p className="font-medium mb-1">
-                        Lý do {detail.counter?.name ?? 'nhân viên'}
-                        {detail.countedDamagedQty > 0 && (
-                          <span className="font-normal"> · Hàng hỏng: {detail.countedDamagedQty}</span>
-                        )}
-                      </p>
-                      <p className="whitespace-pre-wrap break-words">{detail.discrepancyReason}</p>
-                    </div>
-                  ))}
-
                 {wasRejected && (
                   <div className="bg-red-50 border-l-2 border-red-400 px-3 py-2 rounded text-xs text-red-800 mt-2">
                     <p className="font-medium mb-1">
@@ -273,14 +256,14 @@ export function AuditItemList({
                 )}
               </div>
 
-              <div className="flex-shrink-0 text-right min-w-max">
+              <div className="flex-shrink-0">
                 <div className="grid gap-4 mb-3 grid-cols-5">
                   <div>
-                    <p className="text-xs text-gray-500">Số Lượng hàng trong hệ thống</p>
+                    <p className="text-xs text-gray-500">Số lượng hàng dùng được trong hệ thống</p>
                     <p className="text-lg font-semibold text-gray-900">{item.snapshotQty}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Số Lượng Hàng Đếm Được</p>
+                    <p className="text-xs text-gray-500">Số lượng hàng sử dụng được</p>
                     <p className="text-lg font-semibold text-gray-900">{item.countedQty}</p>
                   </div>
                   <div>

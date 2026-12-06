@@ -47,6 +47,7 @@ export function DisposalFields({
   disposalLocation,
   disposalMethod,
   disabled,
+  causeCodes,
   onCauseCodeChange,
   onDisposalLocationChange,
   onDisposalMethodChange,
@@ -55,10 +56,13 @@ export function DisposalFields({
   disposalMethod: DisposalMethod | "";
   disposalLocation: string;
   disabled?: boolean;
+  /** The causes that may be picked. All of them when left out. */
+  causeCodes?: readonly ScrapCauseCode[];
   onCauseCodeChange: (value: ScrapCauseCode | "") => void;
   onDisposalMethodChange: (value: DisposalMethod | "") => void;
   onDisposalLocationChange: (value: string) => void;
 }) {
+  const codes = causeCodes ?? SCRAP_CAUSE_CODES;
   return (
     <div className="mt-3">
       <p className="mb-2 text-sm font-medium text-slate-700">Hồ sơ tiêu hủy</p>
@@ -75,7 +79,7 @@ export function DisposalFields({
             value={causeCode}
           >
             <option value="">— Chọn nguyên nhân —</option>
-            {SCRAP_CAUSE_CODES.map((code) => (
+            {codes.map((code) => (
               <option key={code} value={code}>{scrapCauseCodeLabel[code]}</option>
             ))}
           </select>

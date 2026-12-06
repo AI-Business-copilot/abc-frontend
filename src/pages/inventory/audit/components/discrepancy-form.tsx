@@ -47,7 +47,7 @@ export function DiscrepancyForm({
           </p>
           {hasDiff && (
             <p className="text-xs text-amber-800 mt-1">
-              Chênh lệch {diffQty} đơn vị so với Số Lượng hàng trong hệ thống. Vui lòng giải thích lý do.
+              Chênh lệch {diffQty} đơn vị so với Số lượng hàng dùng được trong hệ thống. Vui lòng giải thích lý do.
             </p>
           )}
         </div>

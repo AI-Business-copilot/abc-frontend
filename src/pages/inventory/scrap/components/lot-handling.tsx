@@ -256,8 +256,10 @@ export function QuarantineDialog({
   onDone: (message: string) => void;
 }) {
   const onShelf = Math.max(0, handling.stock - handling.quarantined);
+  // The units that are already broken leave the sellable count, so they cannot be marked again.
+  const broken = Math.max(handling.defective ?? 0, handling.broken ?? 0);
   const defective = Math.min(handling.quarantined, handling.defective ?? 0);
-  const limitOf = (value: QuarantineReason) => (value === "DEFECTIVE" ? Math.max(0, handling.stock - defective) : onShelf);
+  const limitOf = (value: QuarantineReason) => (value === "DEFECTIVE" ? Math.max(0, handling.stock - broken) : onShelf);
   const [reason, setReason] = useState<QuarantineReason>(onShelf > 0 ? "NEAR_EXPIRY" : "DEFECTIVE");
   const [quantity, setQuantity] = useState(String(onShelf > 0 ? onShelf : limitOf("DEFECTIVE")));
   const [note, setNote] = useState("");
@@ -279,7 +281,7 @@ export function QuarantineDialog({
     if (!/^\d+$/.test(quantity.trim()) || value <= 0) { setError("Số lượng cách ly phải là số nguyên lớn hơn 0."); return; }
     if (value > limit) {
       setError(reason === "DEFECTIVE"
-        ? `Lô còn ${handling.stock} đơn vị, đã ghi nhận ${defective} hàng lỗi, nên chỉ ghi nhận thêm tối đa ${limit} đơn vị lỗi.`
+        ? `Lô còn ${handling.stock} đơn vị, đã ghi nhận ${broken} hàng lỗi, nên chỉ ghi nhận thêm tối đa ${limit} đơn vị lỗi.`
         : `Chỉ còn ${onShelf} đơn vị trên kệ chưa cách ly.`);
       return;
     }
@@ -316,6 +318,7 @@ export function QuarantineDialog({
         <p className="text-sm text-slate-600">
           Gỡ hàng của lô khỏi kệ bán, để riêng ở khu cách ly, rồi xác nhận số lượng đã gỡ. Hàng cách ly vì cận date vẫn có thể
           tạo phiếu trả nhà cung cấp nếu lô đủ điều kiện; hàng lỗi được tính riêng và không trả NCC theo chính sách cận date.
+          Hàng ghi nhận là lỗi sẽ bị trừ khỏi số lượng dùng được của lô, nên phần còn lại vẫn bán được.
         </p>
         <LotHandlingStats handling={handling} />
         {canReturnNow(handling) && (
@@ -354,7 +357,7 @@ export function QuarantineDialog({
           />
           <span className="mt-1 block text-xs font-normal text-slate-500">
             {reason === "DEFECTIVE"
-              ? `Tối đa ${limit}. Lấy từ hàng trên kệ trước${handling.quarantined - defective > 0 ? `, rồi tới hàng đã cách ly vì cận date` : ""}.`
+              ? `Tối đa ${limit}. Lấy từ hàng trên kệ trước${handling.quarantined - defective > 0 ? `, rồi tới hàng đã cách ly vì cận date` : ""}. Số lượng này bị trừ khỏi phần dùng được của lô.`
               : "Mặc định là toàn bộ phần còn trên kệ. Có thể cách ly dần nhiều lần."}
             {fromQuarantine > 0 ? ` ${fromQuarantine} đơn vị sẽ chuyển từ hàng cách ly cận date sang hàng lỗi.` : ""}
           </span>

@@ -100,8 +100,10 @@ export const scrapApi = {
    * The cause, the disposal method and the disposal location are required: the tax dossier asks for
    * them, and the server refuses an order that leaves one of them out. The server quarantines the
    * whole lot as soon as the order exists.
-   * No quantity is sent: the order always covers the whole stock of the lot item, and the server
-   * reads the balance to know how much that is.
+   * No quantity is sent for an expired lot: the order always covers the whole stock of the lot
+   * item, and the server reads the balance to know how much that is. A lot that is still sellable
+   * is scrapped only for its broken units, so the quantity is sent and the server checks it
+   * against the broken units the lot actually holds.
    */
   createScrapOrder(body: {
     /** The expired lot item the scrap is taken from. */
@@ -117,6 +119,11 @@ export const scrapApi = {
      * item of the order.
      */
     scannedBarcode?: string;
+    /**
+     * How many broken units the order covers. Only for a lot that is still sellable; the server
+     * refuses a quantity that is more than the broken units the lot holds.
+     */
+    quantity?: number;
     images: File[];
   }) {
     const form = new FormData();
@@ -125,6 +132,7 @@ export const scrapApi = {
     form.append("disposalMethod", body.disposalMethod);
     form.append("disposalLocation", body.disposalLocation);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
+    if (body.quantity !== undefined) form.append("quantity", String(body.quantity));
     for (const image of body.images) form.append("files", image);
     return apiRequest<ScrapOrder>(`${base}/scrap-orders`, {
       method: "POST",
