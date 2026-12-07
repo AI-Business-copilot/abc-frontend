@@ -119,7 +119,7 @@ describe("what to do next", () => {
   });
 
   it("suggests checking a product that sold less for no lot reason", () => {
-    const plain = { totals, items };
+    const plain = { totals, items, lotImpact: undefined };
     const steps = nextSteps(plain, buildProfitBridge(plain));
     expect(steps.map((s) => s.id)).toEqual(["cost", "volume"]);
     expect(steps[1].text).toBe("Sữa rửa mặt bán 10 thay vì 30. Xem cảnh báo tồn kho và nhu cầu của sản phẩm này.");

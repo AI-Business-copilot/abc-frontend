@@ -1,5 +1,5 @@
 import type { Order, ReceiptPayload, PurchaseUnits } from "@/api/purchases";
-import { CATALOG_CHOICE, termsOf, type ReturnChoice } from "./return-terms";
+import { CATALOG_CHOICE, termsOf, type ReturnChoice } from "./return-choice";
 
 export function formatMoneyInput(value: string) {
   if (!value) return "";
