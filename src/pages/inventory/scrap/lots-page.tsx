@@ -348,33 +348,21 @@ export function LotsPage() {
                                     const task = lot.scrapTask;
                                     const assignedToMe = Boolean(task && task.assignedToUserId === myUserId);
                                     const assignedToOther = Boolean(task && !assignedToMe);
-                                    // A settled order (rejected or cancelled) does not block a new one,
-                                    // so the staff can file a fresh order while the previous one stays
-                                    // as the trail.
-                                    const settledOrder =
-                                      scrapOrder?.status === "REJECTED" || scrapOrder?.status === "CANCELLED";
-                                    const canCreateNew =
-                                      settledOrder &&
-                                      canAct &&
-                                      !blocked &&
-                                      !assignedToOther &&
-                                      lot.calculatedStatus === "UNUSABLE";
-                                    // A lot that is still sellable is scrapped for its broken units
-                                    // only, so the good units of the lot stay on the shelf.
+                                    // Mọi lô còn tồn đều lập được phiếu: lô hết hạn hủy cả lô, lô còn hạn
+                                    // hủy một phần. Chỉ một phiếu đang chờ duyệt mới chặn phiếu mới.
                                     const broken = brokenStock(lot);
-                                    const canScrapBroken =
+                                    const canFileScrap =
                                       canAct &&
                                       !blocked &&
                                       !assignedToOther &&
                                       scrapOrder?.status !== "PENDING" &&
-                                      lot.calculatedStatus !== "UNUSABLE" &&
-                                      broken > 0;
-                                    // A lot can only be handed over when it is expired, has no
+                                      (broken > 0 || lot.onHand > 0);
+                                    // A lot can be handed over when it still holds goods, has no
                                     // order waiting for review yet and nobody was given it yet.
                                     const canHandOver =
                                       canAssignTask &&
                                       !blocked &&
-                                      lot.calculatedStatus === "UNUSABLE" &&
+                                      (broken > 0 || lot.onHand > 0) &&
                                       !scrapOrder &&
                                       !task;
                                     const handling = lot.handling ?? null;
@@ -412,6 +400,9 @@ export function LotsPage() {
                                         {broken > 0 && (
                                           <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
                                         )}
+                                        {lot.held ? (
+                                          <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
+                                        ) : null}
                                         <span
                                           className={
                                             lot.shelfCell
@@ -465,14 +456,9 @@ export function LotsPage() {
                                               {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
                                             </Button>
                                           )}
-                                          {canScrapBroken && (
-                                            <Button onClick={() => setScrapLot(lot)} size="sm" variant="outline">
-                                              Hủy hàng lỗi ({broken})
-                                            </Button>
-                                          )}
                                           {scrapOrder ? (
                                             <div className="flex items-center gap-2">
-                                              {canCreateNew && (
+                                              {canFileScrap && (
                                                 <Button onClick={() => setScrapLot(lot)} size="sm">
                                                   Tạo phiếu hủy hàng
                                                 </Button>
@@ -490,27 +476,27 @@ export function LotsPage() {
                                               </span>
                                             </div>
                                           ) : canAct && !blocked ? (
-                                            lot.calculatedStatus === "UNUSABLE" ? (
-                                              assignedToOther ? (
-                                                <span className="text-xs text-slate-400">
-                                                  Đã giao cho {task?.assignedToUserName}
-                                                </span>
-                                              ) : (
-                                                <>
-                                                  {assignedToMe && (
-                                                    <span className="text-xs text-emerald-700">
-                                                      Bạn được giao lô này.
-                                                    </span>
-                                                  )}
+                                            assignedToOther ? (
+                                              <span className="text-xs text-slate-400">
+                                                Đã giao cho {task?.assignedToUserName}
+                                              </span>
+                                            ) : (
+                                              <>
+                                                {assignedToMe && (
+                                                  <span className="text-xs text-emerald-700">
+                                                    Bạn được giao lô này.
+                                                  </span>
+                                                )}
+                                                {canFileScrap ? (
                                                   <Button onClick={() => setScrapLot(lot)} size="sm">
                                                     Tạo phiếu hủy hàng
                                                   </Button>
-                                                </>
-                                              )
-                                            ) : broken > 0 ? (
-                                              <span className="text-xs text-slate-400">Lô còn hạn: chỉ hủy được phần hàng lỗi</span>
-                                            ) : (
-                                              <span className="text-xs text-slate-400">Chỉ hàng hết hạn mới được hủy</span>
+                                                ) : (
+                                                  <span className="text-xs text-slate-400">
+                                                    Lô không còn tồn để hủy
+                                                  </span>
+                                                )}
+                                              </>
                                             )
                                           ) : (
                                             <span className="text-slate-400">—</span>

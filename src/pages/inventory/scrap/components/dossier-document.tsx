@@ -160,7 +160,10 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
 
         <Text style={styles.sectionTitle}>Quyết định tiêu hủy</Text>
         <View style={styles.table}>
-          <Field label="Nguyên nhân (mã)" value={causeLabel} />
+          <Field label="Nguyên nhân" value={causeLabel} />
+          {report.step3_decision.causeDetail ? (
+            <Field label="Chi tiết" value={report.step3_decision.causeDetail} />
+          ) : null}
           <Field label="Phương thức tiêu hủy" value={methodLabel} />
           <Field label="Địa điểm tiêu hủy" value={report.step3_decision.disposalLocation} />
           <Field label="Thành viên hội đồng" value={report.step3_decision.witnesses.join(", ")} />
@@ -181,9 +184,23 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
         <View style={styles.table}>
           <Field label="Mã số thuế doanh nghiệp" value={report.tax_fields.businessTaxCode} />
           <Field label="Tổng giá trị tổn thất" value={formatMoney(report.tax_fields.totalLossValue)} />
-
+          <Field label="Số đã được bồi thường" value={formatMoney(report.tax_fields.compensatedAmount)} />
+          <Field label="Phần trích lập dự phòng" value={formatMoney(report.tax_fields.provisionAmount)} />
+          <Field label="Tổn thất được trừ" value={formatMoney(report.tax_fields.deductibleLoss)} />
+          <Field label="Căn cứ" value={report.tax_fields.taxLegislation} />
         </View>
 
+        <Text style={styles.note}>
+          Bản biên bản này là một phần của hồ sơ thuế theo Nghị định 320/2025/NĐ-CP Điều 9 khoản 2
+          điểm i7 (chi phí hủy hàng tồn kho hư hỏng, hết hạn sử dụng, không còn giá trị sử dụng được
+          tính vào chi phí được trừ theo giá vốn, trừ phần đã trích lập dự phòng và số đã được bồi
+          thường), Thông tư 20/2026/TT-BTC khoản 9 Điều 3 điểm g (hồ sơ gồm quyết định của người có
+          thẩm quyền về việc hủy hàng, biên bản kiểm kê giá trị hàng hóa do đại diện hợp pháp xác
+          nhận, quyết định thành lập Hội đồng xử lý việc tiêu hủy và quyết định xử lý của Hội đồng)
+          và Thông tư 173/2013/TT-BTC Điều 4 (hình thức tiêu hủy hàng hóa). Doanh nghiệp phải lưu giữ
+          và xuất trình hồ sơ này với cơ quan thuế khi được yêu cầu. Bảng kê xuất nhập tồn phải được
+          người đại diện theo pháp luật của doanh nghiệp ký.
+        </Text>
 
 
         {/* The signature block is not fixed: a fixed block is repeated on every page, and the

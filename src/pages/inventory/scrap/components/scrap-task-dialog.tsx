@@ -13,7 +13,7 @@ const selectClass =
   "mb-3 w-full rounded-xl border border-slate-200 p-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100";
 
 /**
- * The Owner hands an expired lot to one employee, who then files the scrap order.
+ * The Owner hands a lot to one employee, who then files the scrap order.
  *
  * The evidence photos have to be taken by the person who stands in front of the goods, so the
  * Owner never files the order himself. The task is optional: a lot nobody was given can still

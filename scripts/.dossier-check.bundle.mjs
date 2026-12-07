@@ -1504,6 +1504,7 @@ var require_react = __commonJS({
 // src/types/scrap.ts
 function lotStatusText(status) {
   if (!status || status === "UNRECORDED") return "Ch\u01B0a ghi nh\u1EADn";
+  if (status === "DEFECTIVE") return "H\xE0ng l\u1ED7i";
   return lotStatusLabel[status] ?? status;
 }
 function disposalMethodText(method) {
@@ -1523,9 +1524,10 @@ var init_scrap = __esm({
     MAX_SCRAP_IMAGE_BYTES = 5 * 1024 * 1024;
     scrapCauseCodeLabel = {
       EXPIRED: "H\u1EBFt h\u1EA1n s\u1EED d\u1EE5ng",
-      DAMAGED_TRANSIT: "H\u01B0 h\u1ECFng trong v\u1EADn chuy\u1EC3n",
+      OLD_STOCK: "T\u1ED3n kho l\xE2u ng\xE0y",
+      DAMAGED: "H\u01B0 h\u1ECFng",
       QUALITY_FAIL: "Kh\xF4ng \u0111\u1EA1t ch\u1EA5t l\u01B0\u1EE3ng",
-      OLD_STOCK: "T\u1ED3n kho l\xE2u ng\xE0y"
+      DAMAGED_TRANSIT: "H\u01B0 h\u1ECFng trong v\u1EADn chuy\u1EC3n"
     };
     disposalMethodLabel = {
       INCINERATION: "\u0110\u1ED1t ch\xE1y",
@@ -1854,7 +1856,6 @@ var require_jsx_runtime = __commonJS({
 // src/pages/inventory/scrap/components/dossier-document.tsx
 var dossier_document_exports = {};
 __export(dossier_document_exports, {
-  DOSSIER_FONT_SOURCES: () => DOSSIER_FONT_SOURCES,
   DisposalDossierDocument: () => DisposalDossierDocument
 });
 import {
@@ -1930,7 +1931,8 @@ function DisposalDossierDocument({ report: report2 }) {
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.sectionTitle, children: "Quy\u1EBFt \u0111\u1ECBnh ti\xEAu h\u1EE7y" }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.table, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Nguy\xEAn nh\xE2n (m\xE3)", value: causeLabel }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Nguy\xEAn nh\xE2n", value: causeLabel }),
+      report2.step3_decision.causeDetail ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Chi ti\u1EBFt", value: report2.step3_decision.causeDetail }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Ph\u01B0\u01A1ng th\u1EE9c ti\xEAu h\u1EE7y", value: methodLabel }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "\u0110\u1ECBa \u0111i\u1EC3m ti\xEAu h\u1EE7y", value: report2.step3_decision.disposalLocation }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Th\xE0nh vi\xEAn h\u1ED9i \u0111\u1ED3ng", value: report2.step3_decision.witnesses.join(", ") }),
@@ -1943,30 +1945,6 @@ function DisposalDossierDocument({ report: report2 }) {
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.table, children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Ng\xE0y ti\xEAu h\u1EE7y th\u1EF1c t\u1EBF", value: formatDate(report2.step5_disposal.actualDate) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field, { label: "Ng\u01B0\u1EDDi x\xE1c nh\u1EADn", value: report2.step5_disposal.confirmedBy })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.sectionTitle, children: "B\u1EA3ng k\xEA xu\u1EA5t nh\u1EADp t\u1ED3n" }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.table, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.row, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.headerCell, { flex: 1.6 }], children: "Ng\xE0y" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.headerCell, { flex: 2.2 }], children: "Lo\u1EA1i giao d\u1ECBch" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.headerCell, { flex: 1 }], children: "S\u1ED1 l\u01B0\u1EE3ng" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.headerCell, { flex: 1.4 }], children: "\u0110\u01A1n gi\xE1" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.headerCell, { flex: 1.6 }], children: "Th\xE0nh ti\u1EC1n" })
-      ] }),
-      report2.step6_archive_bangke.bangKeXuatNhapTon.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(View, { style: styles.rowLast, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 8.4 }], children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.muted, children: "Ch\u01B0a c\xF3 ph\xE1t sinh xu\u1EA5t nh\u1EADp t\u1ED3n." }) }) }) : report2.step6_archive_bangke.bangKeXuatNhapTon.map((line, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
-        View,
-        {
-          style: index === report2.step6_archive_bangke.bangKeXuatNhapTon.length - 1 ? styles.rowLast : styles.row,
-          children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 1.6 }], children: formatDate(line.date) }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 2.2 }], children: transactionTypeLabel[line.transactionType] ?? line.transactionType }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 1 }], children: line.quantity }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 1.4 }], children: formatMoney(line.unitCost) }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: [styles.cell, { flex: 1.6 }], children: formatMoney(line.totalValue) })
-          ]
-        },
-        `${line.date}-${index}`
-      ))
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { style: styles.sectionTitle, children: "Th\xF4ng tin thu\u1EBF" }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(View, { style: styles.table, children: [
@@ -1995,7 +1973,7 @@ function DisposalDossierDocument({ report: report2 }) {
     ] })
   ] }) });
 }
-var import_jsx_runtime, DOSSIER_FONT_SOURCES, styles, transactionTypeLabel;
+var import_jsx_runtime, DOSSIER_FONT_SOURCES, styles;
 var init_dossier_document = __esm({
   "src/pages/inventory/scrap/components/dossier-document.tsx"() {
     init_scrap();
@@ -2035,18 +2013,8 @@ var init_dossier_document = __esm({
       paragraph: { marginBottom: 4 },
       table: { borderWidth: 1, borderColor: "#9ca3af", marginTop: 6 },
       row: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#d1d5db" },
-      rowLast: { flexDirection: "row" },
       cell: { flex: 1, padding: 5, borderRightWidth: 1, borderRightColor: "#d1d5db" },
       cellLabel: { flex: 2.2, padding: 5, borderRightWidth: 1, borderRightColor: "#d1d5db", backgroundColor: "#f3f4f6" },
-      headerCell: {
-        flex: 1,
-        padding: 5,
-        borderRightWidth: 1,
-        borderRightColor: "#d1d5db",
-        backgroundColor: "#f3f4f6",
-        fontWeight: 700,
-        fontSize: 9
-      },
       value: { fontWeight: 700 },
       muted: { color: "#6b7280", fontStyle: "italic" },
       signatures: { flexDirection: "row", marginTop: 22, justifyContent: "space-between" },
@@ -2064,17 +2032,6 @@ var init_dossier_document = __esm({
         color: "#6b7280"
       }
     });
-    transactionTypeLabel = {
-      OPENING_STOCK: "Nh\u1EADp t\u1ED3n \u0111\u1EA7u k\u1EF3",
-      PURCHASE_RECEIPT: "Nh\u1EADp t\u1EEB nh\xE0 cung c\u1EA5p",
-      POS_SALE: "B\xE1n t\u1EA1i qu\u1EA7y",
-      CUSTOMER_RETURN: "Kh\xE1ch tr\u1EA3 l\u1EA1i",
-      VENDOR_RETURN: "Tr\u1EA3 l\u1EA1i nh\xE0 cung c\u1EA5p",
-      STOCK_ADJUSTMENT_IN: "\u0110i\u1EC1u ch\u1EC9nh t\u0103ng",
-      STOCK_ADJUSTMENT_OUT: "\u0110i\u1EC1u ch\u1EC9nh gi\u1EA3m",
-      SCRAP_DISPOSAL: "Xu\u1EA5t h\u1EE7y h\xE0ng",
-      SCRAP_PHYSICALLY_DISPOSED: "X\xE1c nh\u1EADn \u0111\xE3 ti\xEAu h\u1EE7y"
-    };
   }
 });
 
@@ -2185,7 +2142,7 @@ function collectText(node, out2 = []) {
 }
 var text = collectText(import_react.default.createElement(DisposalDossierDocument2, { report })).join("\n");
 for (const label of [
-  "Nguy\xEAn nh\xE2n (m\xE3)",
+  "Nguy\xEAn nh\xE2n",
   "Ph\u01B0\u01A1ng th\u1EE9c ti\xEAu h\u1EE7y",
   "\u0110\u1ECBa \u0111i\u1EC3m ti\xEAu h\u1EE7y",
   "Th\xE0nh vi\xEAn h\u1ED9i \u0111\u1ED3ng"

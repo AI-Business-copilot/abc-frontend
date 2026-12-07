@@ -134,7 +134,7 @@ const text = collectText(React.createElement(DisposalDossierDocument, { report }
 // The cause, the method, the location and the council members are all part of the dossier, so the
 // tax file carries the whole of step 3.
 for (const label of [
-  "Nguyên nhân (mã)",
+  "Nguyên nhân",
   "Phương thức tiêu hủy",
   "Địa điểm tiêu hủy",
   "Thành viên hội đồng",

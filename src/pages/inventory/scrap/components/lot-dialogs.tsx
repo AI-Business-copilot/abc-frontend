@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
@@ -10,6 +10,7 @@ import {
   ALLOWED_SCRAP_IMAGE_TYPES,
   MAX_SCRAP_IMAGES,
   MAX_SCRAP_IMAGE_BYTES,
+  SCRAP_CAUSE_CODES,
   scrapOrderBlocksNew,
   scrapStatusText,
   type DisposalMethod,
@@ -31,15 +32,34 @@ export function brokenStock(lot: ExpiringLot) {
   return lot.brokenQty ?? Math.max(lot.damaged, lot.quarantineDefectiveQty ?? 0);
 }
 
-/** The causes that may cover the broken units of a lot that is still sellable. */
-const PARTIAL_CAUSE_CODES: readonly ScrapCauseCode[] = ["QUALITY_FAIL", "DAMAGED_TRANSIT"];
+/**
+ * The causes that cannot be picked for this lot, with the reason shown next to them.
+ *
+ * The list of causes is always the full one, so the staff sees every reason; the ones the server
+ * would refuse are greyed out with the reason they are closed for this lot.
+ */
+function disabledCauseCodes(lot: ExpiringLot, expired: boolean) {
+  if (expired) {
+    // An expired lot is scrapped whole, so only the expiry explains the loss.
+    return (["OLD_STOCK", "DAMAGED", "QUALITY_FAIL"] as const).map((code) => ({
+      code,
+      reason: "lô hàng đã hết hạn",
+    }));
+  }
+  return [
+    { code: "EXPIRED" as const, reason: "lô hàng chưa hết hạn" },
+    ...(lot.onHand > 0
+      ? []
+      : [{ code: "OLD_STOCK" as const, reason: "lô không còn hàng đang bán được" }]),
+  ];
+}
 
 /**
  * Staff open a scrap order for an expired lot. The evidence photos (1-10) are sent with the create request
  * and cannot be added or removed afterward. Creating the order quarantines the whole lot on its own.
  *
- * A lot that is still sellable is opened in the broken mode: only its broken units are scrapped and
- * the staff state how many, so the good units of the lot stay on the shelf.
+ * A lot that is still sellable is opened in the partial mode: the staff state how many units the
+ * order covers, so the good units of the lot stay on the shelf.
  */
 export function CreateScrapDialog({
   lot,
@@ -51,10 +71,11 @@ export function CreateScrapDialog({
   onCreated: (orderId: string) => void;
 }) {
   const max = lotStock(lot);
-  const broken = brokenStock(lot);
-  // A lot that is still sellable is scrapped for its broken units only.
-  const partial = lot.calculatedStatus !== "UNUSABLE" && broken > 0;
+  // An expired lot is scrapped whole; a lot that is still sellable is scrapped in part.
+  const expired = lot.calculatedStatus === "UNUSABLE";
+  const partial = !expired;
   const [causeCode, setCauseCode] = useState<ScrapCauseCode | "">("");
+  const [causeDetail, setCauseDetail] = useState("");
   const [disposalMethod, setDisposalMethod] = useState<DisposalMethod | "">("");
   const [disposalLocation, setDisposalLocation] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -69,9 +90,22 @@ export function CreateScrapDialog({
   /** The message shown when the scanned code does not belong to this lot. */
   const [scanError, setScanError] = useState<string | null>(null);
   /** How many broken units the order covers, in the broken mode. */
-  const [quantity, setQuantity] = useState(String(broken));
+  const [quantity, setQuantity] = useState(String(lot.damaged));
   const fileInput = useRef<HTMLInputElement>(null);
   const previews = useFilePreviews(files);
+
+  // The pool the order may take from: the sellable units for the goods that are too old, the
+  // broken ones plus the units still on the shelf for the causes that mean damage. The staff
+  // found the goods faulty while they were on the shelf, so they do not have to be marked as
+  // defective first. The server reads the two buckets the same way.
+  const damagedPool = lot.damaged;
+  const pool = causeCode === "OLD_STOCK" ? lot.onHand : damagedPool + lot.onHand;
+
+  // The quantity follows the cause: the pools are not the same, so the number the staff typed
+  // for the old goods does not fit the damaged ones.
+  useEffect(() => {
+    setQuantity(String(pool));
+  }, [causeCode, pool]);
 
   // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
   // stays quarantined and any staff member can file a fresh order.
@@ -138,7 +172,7 @@ export function CreateScrapDialog({
       );
       return;
     }
-    const disposal = validateDisposalFields(causeCode, disposalMethod, disposalLocation);
+    const disposal = validateDisposalFields(causeCode, disposalMethod, disposalLocation, causeDetail);
     if (!disposal.ok) {
       setError(disposal.error);
       return;
@@ -151,15 +185,22 @@ export function CreateScrapDialog({
       setError("Vui lòng quét tem lô trước khi tạo phiếu.");
       return;
     }
-    // The broken mode covers only the broken units of the lot, so the staff state how many.
+    // A lot that is still sellable is scrapped in part, so the staff state how many. The pool
+    // depends on the cause: the broken units plus the units on the shelf for the damage causes,
+    // the sellable units for the old goods.
     let scrapQuantity: number | undefined;
     if (partial) {
       if (!/^\d+$/.test(quantity.trim()) || Number(quantity) <= 0) {
         setError("Số lượng hủy phải là số nguyên lớn hơn 0.");
         return;
       }
-      if (Number(quantity) > broken) {
-        setError(`Lô này chỉ có ${broken} đơn vị hàng lỗi, nên không thể hủy ${quantity} đơn vị.`);
+      if (Number(quantity) > pool) {
+        setError(
+          disposal.causeCode === "OLD_STOCK"
+            ? `Lô này chỉ còn ${lot.onHand} đơn vị đang bán được, nên không thể hủy ${quantity} đơn vị.`
+            : `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi và ${lot.onHand} đơn vị đang bán được, ` +
+              `nên không thể hủy ${quantity} đơn vị.`,
+        );
         return;
       }
       scrapQuantity = Number(quantity);
@@ -170,6 +211,7 @@ export function CreateScrapDialog({
       const order = await scrapApi.createScrapOrder({
         lotItemId: lot.id,
         causeCode: disposal.causeCode,
+        causeDetail: disposal.causeDetail ?? undefined,
         disposalMethod: disposal.disposalMethod,
         disposalLocation: disposal.disposalLocation,
         scannedBarcode: scannedCode,
@@ -196,7 +238,7 @@ export function CreateScrapDialog({
       }
       onClose={onClose}
       size="wide"
-      title={partial ? "Tạo phiếu hủy hàng lỗi" : "Tạo phiếu hủy hàng"}
+      title={partial ? "Tạo phiếu hủy một phần lô" : "Tạo phiếu hủy hàng"}
     >
       <p className="mb-4 text-sm text-slate-600">
         {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
@@ -216,7 +258,7 @@ export function CreateScrapDialog({
       {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
       <p className="mb-3 text-xs text-slate-500">
         {partial
-          ? "Chỉ hàng lỗi của lô được ghi vào phiếu; phần còn lại của lô vẫn bán được."
+          ? "Chỉ một phần của lô được ghi vào phiếu; phần còn lại của lô vẫn bán được."
           : "Lô hàng sẽ được cách ly toàn bộ ngay khi tạo phiếu."}
       </p>
 
@@ -250,13 +292,13 @@ export function CreateScrapDialog({
       {partial ? (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <label className="block text-sm font-medium text-slate-700" htmlFor="scrap-quantity">
-            Số lượng hủy (hàng lỗi)
+            Số lượng hủy
           </label>
           <input
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
             disabled={submitting}
             id="scrap-quantity"
-            max={broken}
+            max={pool}
             min={1}
             onChange={(event) => setQuantity(event.target.value)}
             step={1}
@@ -264,8 +306,10 @@ export function CreateScrapDialog({
             value={quantity}
           />
           <span className="mt-1 block text-xs font-normal text-slate-500">
-            Tối đa {broken} đơn vị hàng lỗi. Lô còn {lot.onHand} đơn vị dùng được và {lot.damaged} đơn vị
-            hàng lỗi; phần dùng được vẫn nằm trên kệ.
+            {causeCode === "OLD_STOCK"
+              ? `Tối đa ${lot.onHand} đơn vị đang bán được. Lô còn ${lot.damaged} đơn vị hàng lỗi; phần dùng được vẫn nằm trên kệ.`
+              : `Tối đa ${pool} đơn vị (${damagedPool} đơn vị hàng lỗi đã ghi nhận + ${lot.onHand} đơn vị đang bán được). ` +
+                `Phần lấy từ hàng đang bán được sẽ rút khỏi kệ ngay khi tạo phiếu, và trả lại kệ nếu phiếu bị từ chối.`}
           </span>
         </div>
       ) : (
@@ -276,11 +320,14 @@ export function CreateScrapDialog({
       )}
       <DisposalFields
         causeCode={causeCode}
-        causeCodes={partial ? PARTIAL_CAUSE_CODES : undefined}
+        causeCodes={SCRAP_CAUSE_CODES}
+        causeDetail={causeDetail}
         disabled={submitting}
+        disabledCauseCodes={disabledCauseCodes(lot, expired)}
         disposalLocation={disposalLocation}
         disposalMethod={disposalMethod}
         onCauseCodeChange={setCauseCode}
+        onCauseDetailChange={setCauseDetail}
         onDisposalLocationChange={setDisposalLocation}
         onDisposalMethodChange={setDisposalMethod}
       />

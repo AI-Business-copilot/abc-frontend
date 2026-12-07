@@ -110,6 +110,11 @@ export const scrapApi = {
     lotItemId: string;
     /** Why the goods are lost, as the disposal dossier states it. */
     causeCode: ScrapCauseCode;
+    /**
+     * What exactly happened to the goods, in the words of the staff. Only the causes that mean
+     * physical damage take one; the server refuses those without it.
+     */
+    causeDetail?: string;
     /** How the goods are destroyed. */
     disposalMethod: DisposalMethod;
     /** Where the goods are destroyed. */
@@ -129,6 +134,7 @@ export const scrapApi = {
     const form = new FormData();
     form.append("lotItemId", body.lotItemId);
     form.append("causeCode", body.causeCode);
+    if (body.causeDetail) form.append("causeDetail", body.causeDetail);
     form.append("disposalMethod", body.disposalMethod);
     form.append("disposalLocation", body.disposalLocation);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
@@ -140,7 +146,7 @@ export const scrapApi = {
     });
   },
 
-  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode }) {
+  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode; causeDetail?: string }) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -202,6 +208,8 @@ export const scrapApi = {
     id: string,
     body: {
       causeCode?: ScrapCauseCode;
+      /** What exactly happened to the goods, in the words of the staff. */
+      causeDetail?: string;
       disposalMethod?: DisposalMethod;
       disposalLocation?: string;
       disposalDate?: string;
@@ -228,7 +236,7 @@ export const scrapApi = {
   },
 
   /**
-   * The Owner hands an expired lot to one employee, who then files the scrap order. The photos
+   * The Owner hands a lot to one employee, who then files the scrap order. The photos
    * have to come from the person in front of the goods, so the Owner gives the work away.
    * A lot nobody was given stays open to every employee, as before.
    */
