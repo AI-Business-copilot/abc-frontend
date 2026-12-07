@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 
 import { promotionsApi, type Promotion, type PromotionPayload, type PromotionScope, type PromotionDiscountType } from "@/api/promotions";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -212,7 +212,8 @@ export function PromotionsPage() {
   };
 
   if (!can("promotions.manage")) {
-    return <AppLayout><main className="purchases"><ErrorBox error="Bạn cần quyền quản lý khuyến mãi để sử dụng chức năng này." /></main></AppLayout>;
+    // F10: guard im lang — thieu quyen thi ve `/app`, khong hien thong bao.
+    return <Navigate replace to="/app" />;
   }
 
   const availableTargets = form.scope === "CATEGORY"

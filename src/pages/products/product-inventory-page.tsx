@@ -6,6 +6,7 @@ import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
 import { getPrimaryImage } from "@/lib/image-utils";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions } from "@/hooks/use-permissions";
 import { OpeningStockVoucherModal, type VoucherItem } from "./opening-stock-voucher-modal";
 import { BarcodePrintModal, type PrintableVariant } from "./barcode-print-modal";
 
@@ -34,6 +35,9 @@ const displayUnit = (unit: string | null | undefined) => (unit || "Cái").split(
 export function ProductInventoryPage() {
   const navigate = useNavigate();
   const { profile } = useAuth();
+  // F10: gia von chi Owner (co `finance.read`) moi xem.
+  const { can } = usePermissions();
+  const finance = can("finance.read");
   const [searchParams] = useSearchParams();
   const templateId = searchParams.get("templateId") || "";
 
@@ -412,9 +416,9 @@ export function ProductInventoryPage() {
             <table className="w-full min-w-[900px] text-left text-[12px]">
               <thead className="bg-[#ecfdf5] text-[10px] uppercase text-[#667085]">
                 <tr>
-                  <th className="px-4 py-3">Thông tin biến thể &amp; giá vốn</th>
+                  <th className="px-4 py-3">Thông tin biến thể{finance ? " & giá vốn" : ""}</th>
                   <th className="w-72 px-4 py-3">Số lượng tồn đầu kỳ</th>
-                  <th className="w-56 px-4 py-3">Thành tiền vốn</th>
+                  {finance && <th className="w-56 px-4 py-3">Thành tiền vốn</th>}
                 </tr>
               </thead>
               <tbody>
@@ -425,7 +429,7 @@ export function ProductInventoryPage() {
                         {template?.name} <span className="rounded bg-[#ecfdf5] px-1.5 py-1 text-[10px]">{row.attributeText}</span>
                       </b>
                       <code className="font-semibold text-[#0a3528]">{row.sku}</code>　
-                      <span className="font-mono text-[#667085]">• Vốn: {vnd(row.cost)}　• An toàn: {row.safety}</span>
+                      <span className="font-mono text-[#667085]">{finance ? `• Vốn: ${vnd(row.cost)}　` : ""}• An toàn: {row.safety}</span>
                       {template?.hasLotTracking && (
                         <small className="block text-[#667085]">
                           ♢ Lô: {row.lotNumber || "Chưa gán"}　{row.expirationDate ? `• HSD: ${row.expirationDate}` : ""}
@@ -494,7 +498,7 @@ export function ProductInventoryPage() {
                         );
                       })()}
                     </td>
-                    <td className="px-4 text-right text-[15px] font-bold">{vnd(baseQuantity(row) * row.cost)}</td>
+                    {finance && <td className="px-4 text-right text-[15px] font-bold">{vnd(baseQuantity(row) * row.cost)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -502,7 +506,7 @@ export function ProductInventoryPage() {
                 <tr>
                   <td className="px-4 py-3 text-[16px] font-bold">▥ TỔNG CỘNG HỆ THỐNG KHO</td>
                   <td className="px-4 py-3 text-[16px] font-bold">{totals.quantity} {unit}</td>
-                  <td className="px-4 py-3 text-right text-[16px] font-bold">{vnd(totals.value)}</td>
+                  {finance && <td className="px-4 py-3 text-right text-[16px] font-bold">{vnd(totals.value)}</td>}
                 </tr>
               </tfoot>
             </table>
@@ -521,13 +525,16 @@ export function ProductInventoryPage() {
                 >
                   Số lượng
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setChartMetric("value")}
-                  className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "value" ? "bg-white text-[#0f4c3a] shadow-xs" : "text-gray-500"].join(" ")}
-                >
-                  Giá trị
-                </button>
+                {/* F10: gia tri vốn chi Owner (co `finance.read`) moi xem. */}
+                {finance && (
+                  <button
+                    type="button"
+                    onClick={() => setChartMetric("value")}
+                    className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "value" ? "bg-white text-[#0f4c3a] shadow-xs" : "text-gray-500"].join(" ")}
+                  >
+                    Giá trị
+                  </button>
+                )}
               </div>
             </div>
 

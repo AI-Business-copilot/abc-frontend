@@ -13,8 +13,8 @@ interface AuditItemListProps {
   canEdit?: boolean;
   /** Decides per item whether the action button is shown. Defaults to `canEdit` for every item. */
   canEditItem?: (item: StockAuditItem) => boolean;
-  /** Label of the per-item action button. */
-  actionLabel?: string;
+  /** Label of the per-item action button. It may differ per item, e.g. "Count" or "View details". */
+  actionLabel?: string | ((item: StockAuditItem) => string);
   /** When set, the whole card is clickable and a "View details" button is shown on every item. */
   onViewDetails?: (item: StockAuditItem) => void;
   /** When set, a delete button is shown on every item. Used for the rows of a draft. */
@@ -312,7 +312,7 @@ export function AuditItemList({
                       size="sm"
                       className="w-full"
                     >
-                      {actionLabel}
+                      {typeof actionLabel === 'function' ? actionLabel(item) : actionLabel}
                     </Button>
                   )}
                   {onDeleteItem && (

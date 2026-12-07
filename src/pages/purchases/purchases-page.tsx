@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,7 +25,7 @@ export function PurchasesPage() {
     <div className="purchase-workspace" key={profile?.business?.id}>
       <CatalogHeader active={active} mode="purchases" keyword={keyword} onKeywordChange={setKeyword} onSearch={search} />
       <main className="purchases">
-        {!allowed ? <div className="purchase-error" role="alert">Bạn cần quyền xem tồn kho và xem tài chính để sử dụng luồng mua hàng.</div> : (
+        {!allowed ? <Navigate replace to="/app" /> : (
           <Routes key={`${profile?.business?.id}:${location.search}`}>
             <Route index element={<OrderList />} />
             <Route path="new" element={<OrderList initialCreate />} />

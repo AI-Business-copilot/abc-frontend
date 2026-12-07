@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Navigate } from "react-router-dom";
 
 import type { PerformanceProduct } from "@/api/product-performance";
 import { getSalesResults, type SalesResults } from "@/api/sales-results";
@@ -106,12 +106,12 @@ function Workspace() {
 }
 
 export function SalesResultsPage() {
+  // F10: guard im lang — thieu quyen thi ve `/app`, khong hien thong bao.
   const { can } = usePermissions();
+  if (!can("analytics.read") || !can("finance.read")) return <Navigate replace to="/app" />;
   return (
     <AppLayout contentClassName="ai-insights-content">
-      {can("analytics.read") && can("finance.read")
-        ? <Workspace />
-        : <main className="bd-page"><div className="bd-notice warning" role="alert">Bạn cần quyền xem phân tích và tài chính để xem kết quả bán hàng.</div></main>}
+      <Workspace />
     </AppLayout>
   );
 }

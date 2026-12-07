@@ -237,7 +237,8 @@ export function ScrapDetailPage() {
                           ? [["Phạm vi hủy", "Hủy hàng lỗi · phần còn lại của lô vẫn bán được"]]
                           : []),
 
-                        ["Giá vốn / sản phẩm", formatMoney(order.unitCost)],
+                        // F10: gia von chi Owner (co `finance.read`) moi xem.
+                        ...(can("finance.read") ? [["Giá vốn / sản phẩm", formatMoney(order.unitCost)]] : []),
                       ].map(([label, value]) => (
                         <div key={label}>
                           <dt className="text-slate-500">{label}</dt>
