@@ -6,6 +6,8 @@ import type { ShelfCellLocation } from "@/types/shelf";
 export type LotStatus = "HEALTHY" | "WARNING" | "UNUSABLE" | "QUARANTINED" | "SCRAPPED";
 export type ScrapStatus = "PENDING" | "COMPLETED" | "REJECTED" | "CANCELLED";
 export type ScrapSource = "DAMAGED_STOCK" | "SELLABLE_STOCK";
+/** LOT_EXPIRED: the whole lot of an expired lot item. DEFECTIVE_UNITS: only the broken units of a sellable lot. SELLABLE_UNITS: N good units of a sellable lot taken off the shelf because they are old. */
+export type ScrapScope = "LOT_EXPIRED" | "DEFECTIVE_UNITS" | "SELLABLE_UNITS";
 
 /** Vietnamese labels for the scrap order statuses, so the raw code never reaches the user. */
 export const scrapStatusLabel: Record<ScrapStatus, string> = {
@@ -32,10 +34,12 @@ export const lotStatusLabel: Record<LotStatus, string> = {
 
 /**
  * Safe label for a lot status that may be unknown to this build, or missing when the order is
- * for a product that has no lot item.
+ * for a product that has no lot item. DEFECTIVE is the condition of goods that are broken, used
+ * when the order covers the broken units of a lot that is still sellable.
  */
 export function lotStatusText(status: string | null | undefined): string {
   if (!status || status === "UNRECORDED") return "Chưa ghi nhận";
+  if (status === "DEFECTIVE") return "Hàng lỗi";
   return lotStatusLabel[status as LotStatus] ?? status;
 }
 
@@ -103,6 +107,11 @@ export interface LotHandling {
   markBy: "SKU" | "SUPPLIER";
   stage: HandlingStage;
   stock: number;
+  /**
+   * The units of the lot that are broken: they sit in the damaged bucket, not in the sellable
+   * count, so they are the ones that may be scrapped while the rest of the lot stays sellable.
+   */
+  broken?: number;
   quarantined: number;
   /** Of the quarantined units, those pulled off as defective: they do not go back to the supplier. Absent in old analyses. */
   defective?: number;
@@ -168,6 +177,8 @@ export interface ExpiringLot {
   effectiveStatus: LotStatus;
   daysUntilExpiry: number;
   quarantineQty: number | null;
+  /** Of the quarantined units, those pulled off as defective: they do not go back to the supplier. */
+  quarantineDefectiveQty?: number | null;
   quarantinedAt: string | null;
   variant: LotVariant;
   /** Where the lot physically sits, or null when it has no location yet. */
@@ -176,6 +187,13 @@ export interface ExpiringLot {
   onHand: number;
   /** Units already marked damaged. */
   damaged: number;
+  /** Units waiting for a scrap decision: they left the shelf and are not sellable. */
+  held?: number;
+  /**
+   * The units of the lot that are broken: they sit in the damaged bucket, not in the sellable
+   * count, so they are the ones that may be scrapped while the rest of the lot stays sellable.
+   */
+  brokenQty?: number;
   /**
    * The scrap order already raised for this lot item, in any status. It is the audit trail and
    * the link the staff need, so it always points at the newest order.
@@ -308,6 +326,8 @@ export interface ScrapOrder {
   scrapQty: number;
   unitCost: string;
   scrapSource: ScrapSource;
+  /** What the order covers: the whole expired lot, or only the broken units of a sellable lot. */
+  scrapScope?: ScrapScope;
   /**
    * The plain-text reason of the loss. The server writes it from the cause code, so it always
    * matches the cause; staff never state it themselves.
@@ -325,6 +345,11 @@ export interface ScrapOrder {
   cancelledNote: string | null;
   /** The cause of the loss, as recorded in the disposal dossier. */
   causeCode: ScrapCauseCode | null;
+  /**
+   * The detail of the loss in the words of the staff: what exactly happened to the goods.
+   * Only the causes that mean physical damage carry one.
+   */
+  causeDetail: string | null;
   /** How the goods are destroyed, as recorded in the disposal dossier. */
   disposalMethod: AnyDisposalMethod | null;
   /** Where the goods are destroyed. */
@@ -391,7 +416,7 @@ export interface ScrapStatistics {
   bySource: { DAMAGED_STOCK: number; SELLABLE_STOCK: number };
 }
 
-/** The task the Owner put on an expired lot: the employee who files the scrap order. */
+/** The task the Owner put on a lot: the employee who files the scrap order. */
 export interface ScrapTask {
   assignedToUserId: string;
   assignedToUserName: string;
@@ -399,8 +424,18 @@ export interface ScrapTask {
 }
 
 /** The cause of the loss as stated in the disposal dossier. */
-export const SCRAP_CAUSE_CODES = ["EXPIRED", "DAMAGED_TRANSIT", "QUALITY_FAIL", "OLD_STOCK"] as const;
+export const SCRAP_CAUSE_CODES = ["EXPIRED", "OLD_STOCK", "DAMAGED", "QUALITY_FAIL"] as const;
 export type ScrapCauseCode = (typeof SCRAP_CAUSE_CODES)[number];
+
+/**
+ * The causes an order may still carry although the shop may no longer pick them. An order raised
+ * before a code was replaced keeps the code it was written with.
+ */
+export const LEGACY_SCRAP_CAUSE_CODES = ["DAMAGED_TRANSIT"] as const;
+export type LegacyScrapCauseCode = (typeof LEGACY_SCRAP_CAUSE_CODES)[number];
+
+/** Every cause an order may carry, the pickable ones and the ones that were taken off the list. */
+export type AnyScrapCauseCode = ScrapCauseCode | LegacyScrapCauseCode;
 
 /**
  * How the goods are destroyed. These are the methods the shop may pick.
@@ -426,11 +461,12 @@ export type LegacyDisposalMethod = (typeof LEGACY_DISPOSAL_METHODS)[number];
 /** Every method an order may carry, the pickable ones and the ones that were taken off the list. */
 export type AnyDisposalMethod = DisposalMethod | LegacyDisposalMethod;
 
-export const scrapCauseCodeLabel: Record<ScrapCauseCode, string> = {
+export const scrapCauseCodeLabel: Record<AnyScrapCauseCode, string> = {
   EXPIRED: "Hết hạn sử dụng",
-  DAMAGED_TRANSIT: "Hư hỏng trong vận chuyển",
-  QUALITY_FAIL: "Không đạt chất lượng",
   OLD_STOCK: "Tồn kho lâu ngày",
+  DAMAGED: "Hư hỏng",
+  QUALITY_FAIL: "Không đạt chất lượng",
+  DAMAGED_TRANSIT: "Hư hỏng trong vận chuyển",
 };
 
 export const disposalMethodLabel: Record<AnyDisposalMethod, string> = {
@@ -481,6 +517,8 @@ export interface DisposalDossierReport {
   };
   step3_decision: {
     causeCode: ScrapCauseCode | null;
+    /** The detail of the loss in the words of the staff. Null when the cause does not need one. */
+    causeDetail: string | null;
     disposalMethod: AnyDisposalMethod | null;
     disposalLocation: string | null;
     approvedBy: string | null;

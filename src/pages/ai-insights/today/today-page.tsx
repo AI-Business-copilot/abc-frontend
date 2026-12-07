@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search, Settings2, X } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Navigate } from "react-router-dom";
 
 import { aiInsightsApi, type Insight, type InsightGroup, type InsightSeverity, type SettingsScreen } from "@/api/ai-insights";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -247,13 +247,11 @@ function TodayWorkspace() {
 
 export function TodayPage() {
   const { can } = usePermissions();
+  // F10: guard im lang — thieu quyen thi ve `/app`, khong hien thong bao.
+  if (!can("analytics.read") && !can("inventory.lot.read")) return <Navigate replace to="/app" />;
   return (
     <AppLayout contentClassName="ai-insights-content">
-      {can("analytics.read")
-        ? <TodayWorkspace />
-        : can("inventory.lot.read")
-          ? <StaffExpiryView />
-          : <main className="bd-page"><div className="bd-notice warning" role="alert">Bạn cần quyền xem phân tích hoặc xem lô hàng để xem trang này.</div></main>}
+      {can("analytics.read") ? <TodayWorkspace /> : <StaffExpiryView />}
     </AppLayout>
   );
 }

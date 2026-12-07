@@ -124,7 +124,10 @@ export type SearchVariantItem = {
   hasLotTracking: boolean;
   categoryId: string | null;
   categoryName: string | null;
-  costPrice: number;
+  /** Gia von (AVCO). Chi Owner (co `finance.read`) moi nhan duoc truong nay. */
+  costPrice?: number;
+  /** Gia mua cua lan nhap gan nhat, dung de prefill phieu nap ton. */
+  lastReceivedCost?: number | null;
   basePrice: number;
   onHand: number;
   units?: ProductUnitStock[];

@@ -1,4 +1,4 @@
-import { ArrowRight, LockKeyhole, RotateCcw, ShoppingCart } from "lucide-react";
+import { ArrowRight, RotateCcw, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/layout/app-layout";
 import { useAuth } from "@/hooks/use-auth";
@@ -40,17 +40,7 @@ export function OrdersOperationsPage() {
               <ArrowRight size={17} />
             </span>
           </Link>
-        ) : (
-          <span className="ops-tile disabled">
-            <span className="ops-tile-icon slate">
-              <LockKeyhole size={22} />
-            </span>
-            <span className="ops-tile-body">
-              <strong>Mua hàng &amp; thanh toán NCC</strong>
-              <small>Bạn cần quyền xem tồn kho và tài chính để sử dụng mua hàng.</small>
-            </span>
-          </span>
-        )}
+        ) : null}
 
         <Link className="ops-tile" to="/returns">
           <span className="ops-tile-icon violet">

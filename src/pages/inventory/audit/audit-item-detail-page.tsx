@@ -366,10 +366,10 @@ export function AuditItemDetailPage() {
 
         <div className="grid gap-4 rounded-lg bg-gray-50 p-4 text-center grid-cols-5">
           <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wide">Số Lượng hàng trong hệ thống</p>
+            <p className="text-xs text-gray-500 uppercase tracking-wide">Số lượng hàng dùng được trong hệ thống</p>
             <p className="text-2xl font-semibold text-gray-900">{item.snapshotQty}</p>
           </div>          <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wide">Số Lượng Hàng Đếm Được</p>
+            <p className="text-xs text-gray-500 uppercase tracking-wide">Số Lượng Hàng Dùng Được</p>
             <p className="text-2xl font-semibold text-gray-900">{item.countedQty}</p>
           </div>
           <div>

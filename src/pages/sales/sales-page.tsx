@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Info, RotateCcw, ShoppingBag } from "lucide-react";
 import { salesApi, type Sale } from "@/api/sales";
 import { formatDateTimeVi, formatVnd } from "@/lib/format";
@@ -42,7 +42,7 @@ export function SalesPage() {
     <main className="purchases sales">
       <div className="purchase-breadcrumb"><Link to="/app/orders">Đơn hàng &amp; thanh toán</Link><span>›</span><strong>Bán lẻ &amp; thanh toán</strong></div>
       {can("orders.read") && <ReceiptSettings />}
-      {!can("orders.read") ? <ErrorBox error="Bạn cần quyền xem đơn bán để sử dụng chức năng này." /> : <Routes key={`${profile?.business?.id}:${location.pathname}${active === "pos" ? "" : location.search}`}>
+      {!can("orders.read") ? <Navigate replace to="/app" /> : <Routes key={`${profile?.business?.id}:${location.pathname}${active === "pos" ? "" : location.search}`}>
         <Route index element={<SaleList />} />
         <Route path="new" element={<SaleEditor />} />
         <Route path="customers" element={<Customers />} />

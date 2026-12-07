@@ -159,7 +159,9 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
     const pickedUnit =
       unitOptionsOf(v).find((unit) => unit.unitId === options?.unitId) || baseUnitOf(v);
     const factor = Number(pickedUnit.factor) || 1;
-    const baseCost = Number(v.costPrice) || 0;
+    // F10: nhan vien khong xem gia von (AVCO) cua cua hang. Prefill bang gia mua
+    // cua lan nhap gan nhat; SKU chua nhap kho thi nhan vien nhap tay.
+    const baseCost = Number(v.lastReceivedCost ?? v.costPrice) || 0;
     const addQty = Math.max(1, Number(options?.quantity) || 1);
     const defaultMfg = options?.manufacturingDate || batchMfgDate || new Date().toISOString().slice(0, 10);
     const defaultExp = v.hasLotTracking ? options?.expirationDate || batchExpDate : "";
@@ -489,7 +491,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                   : `${v.onHand} ${v.unit}`}
                               </b>
                             </span>
-                            <span>Giá vốn: <b>{vnd(v.costPrice)}</b></span>
+                            <span>Giá mua lần nhập gần nhất: <b>{vnd(v.lastReceivedCost ?? v.costPrice ?? 0)}</b></span>
                           </div>
                         </div>
 

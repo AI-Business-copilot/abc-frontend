@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   inventoryApi,
   type OpeningStockListResponse,
@@ -19,6 +20,9 @@ const vnd = (value: number) =>
 
 export function InventoryPage() {
   const { profile } = useAuth();
+  // F10: tong gia tri von nap chi Owner (co `finance.read`) moi xem.
+  const { can } = usePermissions();
+  const finance = can("finance.read");
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -167,17 +171,19 @@ export function InventoryPage() {
             </p>
           </div>
 
-          <div className="rounded-xl bg-white p-5 border border-gray-100 shadow-xs">
-            <div className="flex justify-between text-[#667085]">
-              <span className="text-[13px] font-medium">Tổng giá trị vốn nạp</span>
-              <span className="rounded-lg bg-[#ecfdf5] p-2 text-[#0f4c3a]">
-                <Icon name="account_balance_wallet" className="text-[20px]" />
-              </span>
+          {finance && (
+            <div className="rounded-xl bg-white p-5 border border-gray-100 shadow-xs">
+              <div className="flex justify-between text-[#667085]">
+                <span className="text-[13px] font-medium">Tổng giá trị vốn nạp</span>
+                <span className="rounded-lg bg-[#ecfdf5] p-2 text-[#0f4c3a]">
+                  <Icon name="account_balance_wallet" className="text-[20px]" />
+                </span>
+              </div>
+              <p className="mt-3 text-[24px] font-extrabold text-[#0f4c3a]">
+                {vnd(stats.totalOpeningValue)}
+              </p>
             </div>
-            <p className="mt-3 text-[24px] font-extrabold text-[#0f4c3a]">
-              {vnd(stats.totalOpeningValue)}
-            </p>
-          </div>
+          )}
 
           <div className="rounded-xl bg-white p-5 border border-gray-100 shadow-xs">
             <div className="flex justify-between text-[#667085]">

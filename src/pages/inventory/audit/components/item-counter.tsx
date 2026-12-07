@@ -75,13 +75,13 @@ export function ItemCounter({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <Label className="text-sm font-medium">Số Lượng hàng trong hệ thống</Label>
+          <Label className="text-sm font-medium">Số lượng hàng dùng được trong hệ thống</Label>
           <p className="text-lg font-semibold text-gray-900">{snapshotQty}</p>
         </div>
 
         <div className="flex flex-col items-center gap-2">
           <Label htmlFor="counted-qty" className="text-sm font-medium">
-            Số Lượng Hàng Đếm Được
+            Số lượng hàng sử dụng được
           </Label>
           <div className="flex items-center gap-2">
             <Button
@@ -179,7 +179,7 @@ export function ItemCounter({
 
       {hasDiscrepancy && (
         <div className="rounded-md bg-amber-50 p-2 text-sm text-amber-700">
-          Có chênh lệch so với Số Lượng hàng trong hệ thống. Vui lòng nhập lý do.
+          Có chênh lệch so với Số lượng hàng dùng được trong hệ thống. Vui lòng nhập lý do.
         </div>
       )}
     </div>

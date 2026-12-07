@@ -100,14 +100,21 @@ export const scrapApi = {
    * The cause, the disposal method and the disposal location are required: the tax dossier asks for
    * them, and the server refuses an order that leaves one of them out. The server quarantines the
    * whole lot as soon as the order exists.
-   * No quantity is sent: the order always covers the whole stock of the lot item, and the server
-   * reads the balance to know how much that is.
+   * No quantity is sent for an expired lot: the order always covers the whole stock of the lot
+   * item, and the server reads the balance to know how much that is. A lot that is still sellable
+   * is scrapped only for its broken units, so the quantity is sent and the server checks it
+   * against the broken units the lot actually holds.
    */
   createScrapOrder(body: {
     /** The expired lot item the scrap is taken from. */
     lotItemId: string;
     /** Why the goods are lost, as the disposal dossier states it. */
     causeCode: ScrapCauseCode;
+    /**
+     * What exactly happened to the goods, in the words of the staff. Only the causes that mean
+     * physical damage take one; the server refuses those without it.
+     */
+    causeDetail?: string;
     /** How the goods are destroyed. */
     disposalMethod: DisposalMethod;
     /** Where the goods are destroyed. */
@@ -117,14 +124,21 @@ export const scrapApi = {
      * item of the order.
      */
     scannedBarcode?: string;
+    /**
+     * How many broken units the order covers. Only for a lot that is still sellable; the server
+     * refuses a quantity that is more than the broken units the lot holds.
+     */
+    quantity?: number;
     images: File[];
   }) {
     const form = new FormData();
     form.append("lotItemId", body.lotItemId);
     form.append("causeCode", body.causeCode);
+    if (body.causeDetail) form.append("causeDetail", body.causeDetail);
     form.append("disposalMethod", body.disposalMethod);
     form.append("disposalLocation", body.disposalLocation);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
+    if (body.quantity !== undefined) form.append("quantity", String(body.quantity));
     for (const image of body.images) form.append("files", image);
     return apiRequest<ScrapOrder>(`${base}/scrap-orders`, {
       method: "POST",
@@ -132,7 +146,7 @@ export const scrapApi = {
     });
   },
 
-  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode }) {
+  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode; causeDetail?: string }) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -194,6 +208,8 @@ export const scrapApi = {
     id: string,
     body: {
       causeCode?: ScrapCauseCode;
+      /** What exactly happened to the goods, in the words of the staff. */
+      causeDetail?: string;
       disposalMethod?: DisposalMethod;
       disposalLocation?: string;
       disposalDate?: string;
@@ -220,7 +236,7 @@ export const scrapApi = {
   },
 
   /**
-   * The Owner hands an expired lot to one employee, who then files the scrap order. The photos
+   * The Owner hands a lot to one employee, who then files the scrap order. The photos
    * have to come from the person in front of the goods, so the Owner gives the work away.
    * A lot nobody was given stays open to every employee, as before.
    */

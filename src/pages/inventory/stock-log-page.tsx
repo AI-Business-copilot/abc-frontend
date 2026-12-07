@@ -4,6 +4,7 @@ import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
 import { inventoryApi, type LedgerListResponse, type OpeningStockSheetDetail } from "@/api/inventory";
 import { OpeningStockVoucherModal } from "@/pages/products/opening-stock-voucher-modal";
+import { usePermissions } from "@/hooks/use-permissions";
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
 
@@ -122,6 +123,9 @@ const getLedgerMoneyDisplay = (type?: string, quantityChanged = 0, totalCostValu
 };
 
 export function StockLogPage() {
+  // F10: dong tien / gia tri von chi Owner (co `finance.read`) moi xem.
+  const { can } = usePermissions();
+  const finance = can("finance.read");
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [selectedType, setSelectedType] = useState("");
@@ -392,7 +396,7 @@ export function StockLogPage() {
                     <th className="px-4 py-3.5 text-center">Loại biến động</th>
                     <th className="px-4 py-3.5 text-right">Biến động (SL)</th>
                     <th className="px-4 py-3.5 text-right">Tồn sau</th>
-                    <th className="px-4 py-3.5 text-right">Dòng tiền / Giá trị</th>
+                    {finance && <th className="px-4 py-3.5 text-right">Dòng tiền / Giá trị</th>}
                     <th className="px-5 py-3.5">Người thực hiện</th>
                   </tr>
                 </thead>
@@ -464,21 +468,23 @@ export function StockLogPage() {
                         <td className="px-4 py-3.5 text-right font-mono font-bold text-gray-900">
                           {Number(row.balanceAfter ?? 0).toLocaleString("vi-VN")}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-bold">
-                          {(() => {
-                            const money = getLedgerMoneyDisplay(rawType, row.quantityChanged, row.totalCostValue);
-                            return (
-                              <div>
-                                <span className={money.className}>{money.formatted}</span>
-                                {money.subtext && (
-                                  <div className="text-[10px] text-gray-400 font-normal mt-0.5">
-                                    {money.subtext}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </td>
+                        {finance && (
+                          <td className="px-4 py-3.5 text-right font-mono font-bold">
+                            {(() => {
+                              const money = getLedgerMoneyDisplay(rawType, row.quantityChanged, row.totalCostValue);
+                              return (
+                                <div>
+                                  <span className={money.className}>{money.formatted}</span>
+                                  {money.subtext && (
+                                    <div className="text-[10px] text-gray-400 font-normal mt-0.5">
+                                      {money.subtext}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </td>
+                        )}
                         <td className="px-5 py-3.5 text-gray-600 text-[12px]">
                           {row.createdBy || "Hệ thống"}
                         </td>

@@ -9,6 +9,7 @@ import {
 } from '@/api/products-list';
 import { productWizardApi } from '@/api/product-wizard';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { CatalogHeader } from '@/pages/products/catalog-header';
 import { Icon } from '@/pages/products/ui-icon';
 import { getAllImages } from '@/lib/image-utils';
@@ -111,6 +112,11 @@ function ProductCard({
   onQuickCategory: (p: ProductItem) => void;
   onPrintBarcode: (p: ProductItem) => void;
 }) {
+  // F10: gia von va loi nhuan chi Owner (co `finance.read`) moi xem; nut sua/xoa
+  // chi hien khi co `products.manage`.
+  const { can } = usePermissions();
+  const finance = can('finance.read');
+  const manage = can('products.manage');
   const missingCategory = !product.categoryId;
   const images = useMemo(() => getAllImages(product.imageUrl), [product.imageUrl]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -230,11 +236,13 @@ function ProductCard({
         <p className="mt-1 text-[11.5px] leading-[1.55] text-[#667085] line-clamp-2 min-h-[36px]">{product.description}</p>
 
         <div className="mt-2.5 rounded-lg bg-[#ecfdf5] px-3 py-2">
-          <div className="flex items-center justify-between text-[11.5px]">
-            <span className="text-[#667085]">Giá vốn (AVCO):</span>
-            <span className="font-semibold text-[#344054]">{vnd(product.avgCost)}</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11.5px]">
+          {finance && (
+            <div className="flex items-center justify-between text-[11.5px]">
+              <span className="text-[#667085]">Giá vốn (AVCO):</span>
+              <span className="font-semibold text-[#344054]">{vnd(product.avgCost)}</span>
+            </div>
+          )}
+          <div className={finance ? "mt-1 flex items-center justify-between text-[11.5px]" : "flex items-center justify-between text-[11.5px]"}>
             <span className="text-[#667085]">Giá bán lẻ niêm yết:</span>
             <span className="font-bold text-[#0f4c3a]">{vnd(product.avgPrice)}</span>
           </div>
@@ -277,22 +285,26 @@ function ProductCard({
             </button>
 
             {/* Nút Chỉnh sửa hoạt động */}
-            <button
-              onClick={() => onEdit(product)}
-              title="Chỉnh sửa sản phẩm"
-              className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a] transition-colors"
-            >
-              <Icon name="edit" className="text-[15px]" />
-            </button>
+            {manage && (
+              <button
+                onClick={() => onEdit(product)}
+                title="Chỉnh sửa sản phẩm"
+                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a] transition-colors"
+              >
+                <Icon name="edit" className="text-[15px]" />
+              </button>
+            )}
 
             {/* Nút Xóa hoạt động */}
-            <button
-              onClick={() => onDelete(product)}
-              title="Xóa sản phẩm"
-              className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20] transition-colors"
-            >
-              <Icon name="delete" className="text-[15px]" />
-            </button>
+            {manage && (
+              <button
+                onClick={() => onDelete(product)}
+                title="Xóa sản phẩm"
+                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20] transition-colors"
+              >
+                <Icon name="delete" className="text-[15px]" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -313,6 +325,9 @@ function SkuModal({
 }) {
   const images = useMemo(() => getAllImages(product.imageUrl), [product.imageUrl]);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  // F10: gia von chi Owner (co `finance.read`) moi xem.
+  const { can } = usePermissions();
+  const finance = can('finance.read');
 
   // Ánh xạ ảnh biến thể cụ thể đã gán (lấy từ localStorage hoặc mặc định)
   const [variantImages, setVariantImages] = useState<Record<string, string>>(() => {
@@ -411,7 +426,7 @@ function SkuModal({
                 <th className="text-left font-semibold px-3 py-2.5">Mã SKU</th>
                 <th className="text-left font-semibold px-3 py-2.5">Mã vạch Barcode</th>
                 <th className="text-left font-semibold px-3 py-2.5">Vị trí kệ</th>
-                <th className="text-right font-semibold px-3 py-2.5">Giá vốn</th>
+                {finance && <th className="text-right font-semibold px-3 py-2.5">Giá vốn</th>}
                 <th className="text-right font-semibold px-3 py-2.5">Giá bán</th>
                 <th className="text-right font-semibold px-4 py-2.5">Tồn kho</th>
                 <th className="text-center font-semibold px-3 py-2.5 w-16">In tem</th>
@@ -488,7 +503,7 @@ function SkuModal({
                         <span className="text-gray-400 italic">Chưa gán kệ</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right text-[#475467]">{vnd(sku.costPrice)}</td>
+                    {finance && <td className="px-3 py-2 text-right text-[#475467]">{vnd(sku.costPrice)}</td>}
                     <td className="px-3 py-2 text-right font-bold text-[#0f4c3a]">{vnd(sku.basePrice)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="flex flex-col items-end">
@@ -622,7 +637,7 @@ function SkuModal({
 
         <div className="px-6 py-3 bg-[#f9fafb] border-t border-[#eaecf0] flex items-center justify-between text-[12px] text-[#667085]">
           <span>Tồn kho tổng: <b className="text-[#101828]">{new Intl.NumberFormat('vi-VN').format(product.stockQty)} {product.unitOfMeasure}</b></span>
-          <span>Giá trị tồn (AVCO): <b className="text-[#101828]">{compactVnd(product.stockValue)}</b></span>
+          {finance && <span>Giá trị tồn (AVCO): <b className="text-[#101828]">{compactVnd(product.stockValue)}</b></span>}
         </div>
       </div>
     </div>
@@ -811,6 +826,11 @@ export default function ProductsPage() {
   const location = useLocation();
   const [notice, setNotice] = useState((location.state as { notice?: string } | null)?.notice || '');
   const { profile } = useAuth();
+  // F10: so lieu tai chinh (gia von, loi nhuan) chi Owner (co `finance.read`) moi xem;
+  // nut tao/sua/xoa san pham chi hien khi co `products.manage`.
+  const { can } = usePermissions();
+  const finance = can('finance.read');
+  const manage = can('products.manage');
   const business = profile?.business ?? null;
 
   const [data, setData] = useState<ProductListResponse | null>(null);
@@ -1030,10 +1050,12 @@ export default function ProductsPage() {
               Nhập/Xuất Excel
               <Icon name="expand_more" className="text-[17px] text-[#98a2b3]" />
             </button>
-            <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12.5px] font-semibold shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:bg-[#0a3528]">
-              <Icon name="add_circle" className="text-[18px]" />
-              Thêm sản phẩm mới
-            </button>
+            {manage && (
+              <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12.5px] font-semibold shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:bg-[#0a3528]">
+                <Icon name="add_circle" className="text-[18px]" />
+                Thêm sản phẩm mới
+              </button>
+            )}
           </div>
         </div>
 
@@ -1069,14 +1091,16 @@ export default function ProductsPage() {
             </div>
           </StatCard>
 
-          <StatCard label="Tổng giá vốn tồn kho (AVCO)" value={vnd(stats?.totalStockValue ?? 0)} icon="payments">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[#667085]">Bình quân gia quyền thực tế</span>
-              <span className="text-[11px] font-semibold text-[#067647] bg-[#ecfdf3] rounded px-2 py-1 whitespace-nowrap">
-                Lợi nhuận gộp ~{stats?.grossMarginPercent ?? 0}%
-              </span>
-            </div>
-          </StatCard>
+          {finance && (
+            <StatCard label="Tổng giá vốn tồn kho (AVCO)" value={vnd(stats?.totalStockValue ?? 0)} icon="payments">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[#667085]">Bình quân gia quyền thực tế</span>
+                <span className="text-[11px] font-semibold text-[#067647] bg-[#ecfdf3] rounded px-2 py-1 whitespace-nowrap">
+                  Lợi nhuận gộp ~{stats?.grossMarginPercent ?? 0}%
+                </span>
+              </div>
+            </StatCard>
+          )}
 
           <StatCard label="Cảnh báo" value={String(stats?.missingCategoryCount ?? 0)} suffix="Sản phẩm chưa có Category" icon="warning" tone="warning">
             <button
@@ -1201,7 +1225,7 @@ export default function ProductsPage() {
                   <th className="text-left font-medium px-4 py-3">Mã sản phẩm</th>
                   <th className="text-left font-medium px-4 py-3">Tên sản phẩm</th>
                   <th className="text-left font-medium px-4 py-3">Danh mục</th>
-                  <th className="text-right font-medium px-4 py-3">Giá vốn</th>
+                  {finance && <th className="text-right font-medium px-4 py-3">Giá vốn</th>}
                   <th className="text-right font-medium px-4 py-3">Giá bán</th>
                   <th className="text-right font-medium px-4 py-3">Biến thể</th>
                   <th className="text-right font-medium px-4 py-3">Tồn kho</th>
@@ -1234,7 +1258,7 @@ export default function ProductsPage() {
                         </button>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right text-[#475467]">{vnd(product.avgCost)}</td>
+                    {finance && <td className="px-4 py-3 text-right text-[#475467]">{vnd(product.avgCost)}</td>}
                     <td className="px-4 py-3 text-right font-semibold text-[#0f4c3a]">{vnd(product.avgPrice)}</td>
                     <td className="px-4 py-3 text-right">{product.variantCount}</td>
                     <td className="px-4 py-3 text-right">{product.stockQty}</td>
@@ -1258,20 +1282,24 @@ export default function ProductsPage() {
                         >
                           <Icon name="print" className="text-[14px]" />
                         </button>
-                        <button
-                          onClick={() => handleEditProduct(product)}
-                          title="Chỉnh sửa sản phẩm"
-                          className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a]"
-                        >
-                          <Icon name="edit" className="text-[14px]" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenDelete(product)}
-                          title="Xóa sản phẩm"
-                          className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20]"
-                        >
-                          <Icon name="delete" className="text-[14px]" />
-                        </button>
+                        {manage && (
+                          <button
+                            onClick={() => handleEditProduct(product)}
+                            title="Chỉnh sửa sản phẩm"
+                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a]"
+                          >
+                            <Icon name="edit" className="text-[14px]" />
+                          </button>
+                        )}
+                        {manage && (
+                          <button
+                            onClick={() => handleOpenDelete(product)}
+                            title="Xóa sản phẩm"
+                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20]"
+                          >
+                            <Icon name="delete" className="text-[14px]" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

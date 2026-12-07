@@ -168,13 +168,26 @@ export function AuditDetailPage() {
 
   // Counting happens per item: only a counter of the row counts it. The owner does not count,
   // they review the two counters' numbers and resolve the rows that disagree.
+  /** The employee is one of the two counters of this row. */
+  const isCounterOf = (item: StockAuditItem) =>
+    item.assignedTo?.id === profile?.user.id ||
+    item.secondCounterUserId === profile?.user.id;
+
+  /** The employee's own count of the row. The server only sends a staff member their own. */
+  const ownCountOf = (item: StockAuditItem) =>
+    item.counts?.find((count) => count.counterUserId === profile?.user.id);
+
+  /**
+   * The employee is done with the row once they pressed "Gửi duyệt": their count carries a
+   * submittedAt. A row the owner sends back has that cleared, so it falls back to counting again.
+   */
+  const hasFinishedTask = (item: StockAuditItem) => Boolean(ownCountOf(item)?.submittedAt);
+
   const canCountItem = (item: StockAuditItem) =>
     audit.status === 'IN_PROGRESS' &&
-    item.itemStatus === 'IN_PROGRESS' &&
     can('inventory.audit.count') &&
     !isOwner &&
-    (item.assignedTo?.id === profile?.user.id ||
-      item.secondCounterUserId === profile?.user.id);
+    isCounterOf(item);
 
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
@@ -374,10 +387,14 @@ export function AuditDetailPage() {
                   items={items}
                   auditStatus={audit.status}
                   onItemClick={(item) =>
-                    navigate(`/inventory/audit/${auditId}/count?itemId=${item.id}`)
+                    // A finished task is read-only, so the employee reads the row instead of
+                    // counting it again.
+                    hasFinishedTask(item)
+                      ? navigate(`/inventory/audit/${auditId}/items/${item.id}`)
+                      : navigate(`/inventory/audit/${auditId}/count?itemId=${item.id}`)
                   }
                   canEditItem={canCountItem}
-                  actionLabel="Đếm"
+                  actionLabel={(item) => (hasFinishedTask(item) ? 'Xem chi tiết' : 'Đếm')}
                   onViewDetails={
                     can('inventory.audit.approve_item')
                       ? (item) => navigate(`/inventory/audit/${auditId}/items/${item.id}`)

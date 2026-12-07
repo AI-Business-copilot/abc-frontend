@@ -7,6 +7,7 @@ import {
 } from "@/api/categories";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
+import { usePermissions } from "@/hooks/use-permissions";
 
 const PAGE_SIZE = 8;
 
@@ -97,6 +98,7 @@ function CategoryTable({
   onEdit,
   onDelete,
   onPage,
+  manage,
 }: {
   rows: FlatRow[];
   page: number;
@@ -111,6 +113,8 @@ function CategoryTable({
   onEdit: (node: CategoryNode) => void;
   onDelete: (node: CategoryNode) => void;
   onPage: (page: number) => void;
+  /** F10: nut sua/xoa chi hien khi co `products.manage`. */
+  manage: boolean;
 }) {
   const allChecked = rows.length > 0 && rows.every((row) => selected.has(row.node.id));
 
@@ -232,12 +236,16 @@ function CategoryTable({
                       <button type="button" className="cat-action" disabled title="Di chuyển danh mục (sắp ra mắt)">
                         <Icon name="drive_file_move" className="text-[18px]" />
                       </button>
-                      <button type="button" className="cat-action indigo" onClick={() => onEdit(node)} title="Sửa danh mục">
-                        <Icon name="edit" className="text-[17px]" />
-                      </button>
-                      <button type="button" className="cat-action red" onClick={() => onDelete(node)} title="Xoá danh mục">
-                        <Icon name="delete" className="text-[17px]" />
-                      </button>
+                      {manage && (
+                        <button type="button" className="cat-action indigo" onClick={() => onEdit(node)} title="Sửa danh mục">
+                          <Icon name="edit" className="text-[17px]" />
+                        </button>
+                      )}
+                      {manage && (
+                        <button type="button" className="cat-action red" onClick={() => onDelete(node)} title="Xoá danh mục">
+                          <Icon name="delete" className="text-[17px]" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -287,6 +295,9 @@ function CategoryTable({
 }
 
 export default function CategoriesPage() {
+  // F10: nut tao/sua/xoa chi hien khi co `products.manage`.
+  const { can } = usePermissions();
+  const manage = can("products.manage");
   const [data, setData] = useState<CategoryListResponse | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState("");
@@ -538,14 +549,16 @@ export default function CategoriesPage() {
               Danh sách Danh mục
               <span className={`seg-count ${mode === "list" ? "on" : ""}`}>{numberText(stats.total)}</span>
             </button>
-            <button
-              type="button"
-              className={`seg-btn ${mode === "create" ? "active" : ""}`}
-              onClick={startCreate}
-            >
-              <Icon name="add_circle" className="text-[17px]" />
-              Tạo mới Danh mục
-            </button>
+            {manage && (
+              <button
+                type="button"
+                className={`seg-btn ${mode === "create" ? "active" : ""}`}
+                onClick={startCreate}
+              >
+                <Icon name="add_circle" className="text-[17px]" />
+                Tạo mới Danh mục
+              </button>
+            )}
           </div>
 
           {mode === "list" && (
@@ -605,6 +618,7 @@ export default function CategoriesPage() {
               onEdit={startEdit}
               onDelete={removeCategory}
               onPage={setPage}
+              manage={manage}
             />
           )
         ) : (
@@ -741,10 +755,12 @@ export default function CategoriesPage() {
           <div className="mt-3 bg-white border border-[#eaecf0] rounded-xl px-4 py-12 text-center">
             <p className="text-[13px] font-semibold">Chưa có danh mục nào</p>
             <p className="mt-1 text-[12px] text-[#667085]">Tạo danh mục đầu tiên để bắt đầu phân loại hàng hóa.</p>
-            <button type="button" className="primary-btn mt-4" onClick={startCreate}>
-              <Icon name="add_circle" className="text-[17px]" />
-              Tạo mới Danh mục
-            </button>
+            {manage && (
+              <button type="button" className="primary-btn mt-4" onClick={startCreate}>
+                <Icon name="add_circle" className="text-[17px]" />
+                Tạo mới Danh mục
+              </button>
+            )}
           </div>
         )}
       </main>
