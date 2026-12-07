@@ -10,21 +10,21 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 
 type CatalogHeaderProps = {
   active:
-    | "products"
-    | "categories"
-    | "attributes"
-    | "inventory"
-    | "stock-audit"
-    | "stock-log"
-    | "lots"
-    | "shelves"
-    | "scrap"
-    | "orders"
-    | "receipts"
-    | "suppliers"
-    | "sales"
-    | "pos"
-    | "customers";
+  | "products"
+  | "categories"
+  | "attributes"
+  | "inventory"
+  | "stock-audit"
+  | "stock-log"
+  | "lots"
+  | "shelves"
+  | "scrap"
+  | "orders"
+  | "receipts"
+  | "suppliers"
+  | "sales"
+  | "pos"
+  | "customers";
   keyword: string;
   onKeywordChange: (value: string) => void;
   mode?: "catalog" | "inventory" | "purchases" | "sales";
@@ -35,7 +35,7 @@ const tabs = [
   { key: "products", label: "Sản phẩm", to: "/products" },
   { key: "categories", label: "Danh mục", to: "/products/categories" },
   { key: "attributes", label: "Thuộc tính", to: "/products/attributes" },
-  { key: "inventory", label: "Phiếu kiểm kê kho", to: "/inventory" },
+  { key: "inventory", label: "Kiểm kê kho", to: "/inventory" },
 ] as const;
 const inventoryTabs = [
   { key: "products", label: "← Quay lại Sản phẩm", to: "/products" },
@@ -216,10 +216,9 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
             to={tab.to}
             end={tab.key === "products" || tab.key === "inventory" || tab.key === "orders" || tab.key === "sales"}
             className={({ isActive }) =>
-              `h-12 inline-flex items-center border-b-2 text-[13px] transition-colors ${
-                isActive || active === tab.key
-                  ? "border-[#0f4c3a] text-[#0f4c3a] font-semibold"
-                  : "border-transparent text-[#667085] font-medium hover:text-[#344054]"
+              `h-12 inline-flex items-center border-b-2 text-[13px] transition-colors ${isActive || active === tab.key
+                ? "border-[#0f4c3a] text-[#0f4c3a] font-semibold"
+                : "border-transparent text-[#667085] font-medium hover:text-[#344054]"
               }`
             }
           >
