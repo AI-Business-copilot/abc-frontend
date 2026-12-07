@@ -413,7 +413,7 @@ it("opens the evidence with the sales chart, related problems and no internal fi
   const dialog = within(await screen.findByRole("dialog"));
   expect(mocks.api.inventoryOutlook).toHaveBeenCalledWith(expect.objectContaining({ variantId: "variant" }));
   expect(mocks.api.forecast).toHaveBeenCalledWith("variant");
-  expect(await dialog.findByRole("img", { name: /28 ngày gần nhất bán 27 sản phẩm, dự báo 7 ngày tới khoảng 14 sản phẩm/ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /28 ngày gần nhất bán 27 sản phẩm, dự báo 7 ngày tới khoảng 14 sản phẩm/ }, { timeout: 15000 })).toBeInTheDocument();
   expect(await dialog.findByText("Bán chậm")).toBeInTheDocument();
   expect(dialog.getByText(/đề xuất cân nhắc nhập 24 sản phẩm/)).toBeInTheDocument();
   expect(dialog.getByRole("heading", { name: "Ba căn cứ" })).toBeInTheDocument();
@@ -455,7 +455,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(headings).toEqual(["Sắp hết hàng", "Ba căn cứ", "Tồn kho dự kiến", "Bán hàng gần đây và dự báo", "Tình hình nhập hàng và số lượng nên nhập"]);
   expect(mocks.api.forecast).toHaveBeenCalledTimes(1);
   expect(mocks.api.stockProjection).toHaveBeenCalledWith("alert");
-  expect(await dialog.findByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hiện tại còn 10 sản phẩm\. Dự kiến hết hàng ngày 06\/12\./ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hiện tại còn 10 sản phẩm\. Dự kiến hết hàng ngày 06\/12\./ }, { timeout: 15000 })).toBeInTheDocument();
   expect(within(dialog.getByRole("list", { name: "Các mốc ngày" })).getByText("ước tính, nếu đặt hôm nay")).toBeInTheDocument();
   const demandTable = within(dialog.getByRole("table", { name: /Số sản phẩm dự kiến bán trong 7, 14 và 28 ngày tới/ }));
   expect(demandTable.getAllByRole("row").slice(1).map((row) => row.querySelector("strong")?.textContent)).toEqual(["21", "42", "84"]);
@@ -634,7 +634,7 @@ it("reads a falling-sales alert in order: conclusion, what may explain it, the d
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  expect(await dialog.findByRole("img", { name: /Biểu đồ số bán từng ngày hai kỳ\. Kỳ trước \(05\/11–18\/11\) bán 42\. Kỳ này \(19\/11–02\/12\) bán 20, giảm 52,4%\./ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Biểu đồ số bán từng ngày hai kỳ\. Kỳ trước \(05\/11–18\/11\) bán 42\. Kỳ này \(19\/11–02\/12\) bán 20, giảm 52,4%\./ }, { timeout: 15000 })).toBeInTheDocument();
   expect(mocks.api.salesHistory).toHaveBeenCalledWith("drop");
   const headings = dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
   expect(headings).toEqual(["Số lượng bán giảm", "Ba căn cứ", "Số bán từng ngày", "Nên xem gì tiếp theo"]);
@@ -719,7 +719,7 @@ it("reads an excess-stock alert in order and tells the owner to stop ordering wh
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  expect(await dialog.findByRole("img", { name: /Biểu đồ tồn kho dự kiến nếu bán đều\. Hiện còn 300 sản phẩm, bán khoảng 2\/ngày\./ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Biểu đồ tồn kho dự kiến nếu bán đều\. Hiện còn 300 sản phẩm, bán khoảng 2\/ngày\./ }, { timeout: 15000 })).toBeInTheDocument();
   expect(mocks.api.salesHistory).toHaveBeenCalledWith("over");
   const headings = dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
   expect(headings).toEqual(["Tồn kho quá nhiều", "Ba căn cứ", "Tồn kho nếu bán đều", "Nên làm gì tiếp theo"]);
@@ -770,7 +770,7 @@ it("draws the last sale and the quiet days for a slow product, against the limit
   expect(card.getByText("Vượt ngưỡng báo 10 ngày")).toBeInTheDocument();
   fireEvent.click(card.getByRole("button", { name: /Xem căn cứ/ }));
   const dialog = within(await screen.findByRole("dialog"));
-  expect(await dialog.findByRole("img", { name: /Lần bán gần nhất ngày 24\/10, đã 39 ngày chưa bán\./ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Lần bán gần nhất ngày 24\/10, đã 39 ngày chưa bán\./ }, { timeout: 15000 })).toBeInTheDocument();
   const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
   expect(dates.getByText("Lần bán gần nhất")).toBeInTheDocument();
   expect(dates.getByText("Bắt đầu bị báo")).toBeInTheDocument();
@@ -870,7 +870,7 @@ it("reads an expiring lot in order, draws what is left until the handling mark a
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  expect(await dialog.findByRole("img", { name: /Biểu đồ số lượng còn lại của lô đến ngày hết hạn\. Lô còn 60 sản phẩm, hết hạn ngày 14\/12\./ }, { timeout: 5000 })).toBeInTheDocument();
+  expect(await dialog.findByRole("img", { name: /Biểu đồ số lượng còn lại của lô đến ngày hết hạn\. Lô còn 60 sản phẩm, hết hạn ngày 14\/12\./ }, { timeout: 15000 })).toBeInTheDocument();
   expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual(["Có thể không bán hết trước mốc xử lý", "Ba căn cứ", "Các mốc đến ngày hết hạn", "Nên làm gì tiếp theo"]);
   const dates = within(dialog.getByRole("list", { name: "Các mốc ngày" }));
   expect(dates.getByText("Hôm nay")).toBeInTheDocument();

@@ -16,7 +16,8 @@ export function formatCell(value: Cell, kind: ColumnKind = "text"): string {
   return String(value);
 }
 
-export const changeTone = (text: string) => (text.startsWith("+") || text === "Mới" || text === "Tăng" ? "up" : text.startsWith("-") || text === "Giảm" ? "down" : "flat");
+/** "+8%", "+1,2 triệu ₫", "Mới" read as up; "-4%", "−350.000 ₫" (either minus sign), "Giảm" as down. */
+export const changeTone = (text: string) => (text.startsWith("+") || text === "Mới" || text === "Tăng" ? "up" : text.startsWith("-") || text.startsWith("−") || text === "Giảm" ? "down" : "flat");
 
 export const axisMoney = (value: number) => {
   const abs = Math.abs(value);
