@@ -7,9 +7,12 @@ import ts from "typescript";
 async function loadTs(path, transform = (source) => source) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(transform(source), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+  return import(dataUrl(outputText));
 }
-const { formatMoneyInput, parseMoneyInput, moneyInputError, validateDeliveryDate, total, validateMoney, validateQty, paymentDelta, paymentTotal, buildReceiptPayload, convertPurchaseLine, receiptLineLimits, receiptDebt } = await loadTs("../src/pages/purchases/purchase-input.ts");
+const dataUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
+// A data: module cannot resolve "./return-choice", so the import points at that module transpiled the same way.
+const returnChoice = ts.transpileModule(await readFile(new URL("../src/pages/purchases/return-choice.ts", import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+const { formatMoneyInput, parseMoneyInput, moneyInputError, validateDeliveryDate, total, validateMoney, validateQty, paymentDelta, paymentTotal, buildReceiptPayload, convertPurchaseLine, receiptLineLimits, receiptDebt } = await loadTs("../src/pages/purchases/purchase-input.ts", (source) => source.replace('"./return-choice"', JSON.stringify(dataUrl(returnChoice))));
 const order = { purchaseOrderItems: [
   { id: "line-lot", remainingQty: 6, variant: { sku: "SERUM", template: { hasLotTracking: true } } },
   { id: "line-plain", remainingQty: 10, variant: { sku: "SHIRT", template: { hasLotTracking: false } } },
