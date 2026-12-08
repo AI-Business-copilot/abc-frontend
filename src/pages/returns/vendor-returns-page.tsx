@@ -444,7 +444,7 @@ export function VendorReturnsPage() {
               </div>
 
               {selectedSupplier && (
-                <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3 text-[13px] sm:grid-cols-3">
+                <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3 text-[13px] md:grid-cols-3">
                   <div>
                     <span className="block text-[12px] text-[#667085]">Điện thoại</span>
                     <strong>{selectedSupplier.phone || "—"}</strong>
@@ -853,7 +853,7 @@ export function VendorReturnsPage() {
             <div className="py-6 text-center text-[13px] text-slate-500">Đang tải chi tiết phiếu...</div>
           ) : detailRecord ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[13px] sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[13px] md:grid-cols-4">
                 <div>
                   <span className="block text-[12px] text-slate-500">Nhà cung cấp</span>
                   <strong>{detailRecord.supplier?.name || "—"}</strong>

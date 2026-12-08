@@ -26,7 +26,7 @@ export function Brand({ compact = false, tone = "light" }: { compact?: boolean; 
       {!compact && (
         <span
           className={cn(
-            "hidden sm:inline-block pl-2 text-[12px] font-semibold uppercase tracking-wider",
+            "hidden md:inline-block pl-2 text-[12px] font-semibold uppercase tracking-wider",
             isDark
               ? "border-l border-white/20 text-[#9db3a8]"
               : "border-l border-emerald-950/20 text-slate-500",

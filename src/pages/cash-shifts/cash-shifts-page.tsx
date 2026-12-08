@@ -507,7 +507,7 @@ export function CashShiftsPage() {
   return (
     <AppLayout>
       <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">Quản lý ca &amp; tiền mặt</h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">Ghi nhận tiền đầu ca, theo dõi các khoản thu chi, kiểm đếm két và xác nhận bàn giao.</p>
@@ -529,7 +529,7 @@ export function CashShiftsPage() {
         ) : currentShift ? (
           <>
             <Card>
-              <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+              <CardContent className="flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-900"><ShieldCheck size={17} className="text-[#0f4c3a]" /> Nhân viên chịu trách nhiệm</div>
                   <p className="mt-1 text-sm text-slate-600">{currentShift.user.fullName}</p>
@@ -609,7 +609,7 @@ export function CashShiftsPage() {
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2"><History size={18} className="text-[#0f4c3a]" /> Giao dịch trong ca</CardTitle><p className="text-sm text-slate-500">{transactionData?.pagination.total ?? 0} giao dịch phù hợp</p></CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 md:grid-cols-3">
                   <Input aria-label="Tìm giao dịch" onChange={(event) => setTransactionSearchInput(event.target.value)} placeholder="Tìm ghi chú, người nhận..." value={transactionSearchInput} />
                   <select aria-label="Lọc chiều giao dịch" className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm" onChange={(event) => { setTransactionType(event.target.value); setTransactionPage(1); }} value={transactionType}>
                     <option value="ALL">Tất cả dòng tiền</option><option value="IN">Tiền vào</option><option value="OUT">Tiền ra</option>
@@ -688,7 +688,7 @@ export function CashShiftsPage() {
                   {reviewQueue.closeReviews.map((review) => (
                     <div className="space-y-3 rounded-xl border border-slate-200 p-4" key={review.id}>
                       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-slate-900">Kiểm kê cuối ca · {review.submittedByUser?.fullName}</p><p className="text-xs text-slate-500">Gửi lúc {timestamp(review.submittedAt)} · lần {review.revision}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(review.status)}`}>{review.shift?.reconciliationStatus === "INCOMPLETE_DATA" ? "Dữ liệu chưa đầy đủ" : review.isMatched ? "Số đếm khớp" : "Có chênh lệch"}</span></div>
-                      <div className="grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-3"><div>Hệ thống dự kiến<strong className="mt-1 block">{money(review.expectedCash)}</strong></div><div>Nhân viên đếm<strong className="mt-1 block">{money(review.actualCash)}</strong></div><div>Chênh lệch<strong className="mt-1 block">{money(review.differenceCash)}</strong></div></div>
+                      <div className="grid gap-3 rounded-lg bg-slate-50 p-3 text-sm md:grid-cols-3"><div>Hệ thống dự kiến<strong className="mt-1 block">{money(review.expectedCash)}</strong></div><div>Nhân viên đếm<strong className="mt-1 block">{money(review.actualCash)}</strong></div><div>Chênh lệch<strong className="mt-1 block">{money(review.differenceCash)}</strong></div></div>
                       {review.shift?.reconciliationStatus === "INCOMPLETE_DATA" && <Alert variant="destructive">Dữ liệu giao dịch của ca chưa đầy đủ; số liệu dưới đây chỉ phản ánh các dòng tiền đã ghi nhận, cần xác minh thêm trước khi kết luận.</Alert>}
                       <p className="text-sm text-slate-600"><strong>Giải trình:</strong> {review.explanation || "Không có chênh lệch."}</p>
                       <textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100" maxLength={1000} onChange={(event) => setReviewNotes((old) => ({ ...old, [review.id]: event.target.value }))} placeholder="Ghi chú duyệt hoặc nêu rõ lý do cần giải trình lại" value={reviewNotes[review.id] ?? ""} />
@@ -698,7 +698,7 @@ export function CashShiftsPage() {
                   {reviewQueue.handoffs.map((review) => (
                     <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4" key={review.id}>
                       <div><p className="font-semibold text-slate-900">Chênh lệch bàn giao · {review.submittedByUser.fullName}</p><p className="text-xs text-slate-500">Gửi lúc {timestamp(review.submittedAt)} · lần {review.revision}</p></div>
-                      <div className="grid gap-3 rounded-lg bg-white p-3 text-sm sm:grid-cols-3"><div>Ca trước bàn giao<strong className="mt-1 block">{money(review.handoff.handedOverCash)}</strong></div><div>Ca mới nhận<strong className="mt-1 block">{money(review.handoff.receivedCash)}</strong></div><div>Chênh lệch<strong className="mt-1 block">{money(review.handoff.differenceCash)}</strong></div></div>
+                      <div className="grid gap-3 rounded-lg bg-white p-3 text-sm md:grid-cols-3"><div>Ca trước bàn giao<strong className="mt-1 block">{money(review.handoff.handedOverCash)}</strong></div><div>Ca mới nhận<strong className="mt-1 block">{money(review.handoff.receivedCash)}</strong></div><div>Chênh lệch<strong className="mt-1 block">{money(review.handoff.differenceCash)}</strong></div></div>
                       <p className="text-sm text-slate-600"><strong>Giải trình:</strong> {review.explanation}</p>
                       <textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100" maxLength={1000} onChange={(event) => setReviewNotes((old) => ({ ...old, [review.id]: event.target.value }))} placeholder="Ghi chú duyệt hoặc nêu rõ lý do cần giải trình lại" value={reviewNotes[review.id] ?? ""} />
                       <div className="flex flex-wrap gap-2"><Button disabled={saving} onClick={() => void decideHandoffReview(review.id, "APPROVE")} type="button">Chấp nhận bàn giao</Button><Button disabled={saving || !reviewNotes[review.id]?.trim()} onClick={() => void decideHandoffReview(review.id, "REQUEST_EXPLANATION")} type="button" variant="outline">Yêu cầu giải trình lại</Button></div>
@@ -713,7 +713,7 @@ export function CashShiftsPage() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><History size={18} className="text-[#0f4c3a]" /> Lịch sử ca gần đây</CardTitle><p className="text-sm text-slate-500">Trạng thái kiểm kê có thể chờ duyệt sau khi két đã được bàn giao cho ca mới.</p></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-3">
               <Input aria-label="Tìm nhân viên chịu trách nhiệm" onChange={(event) => setHistorySearchInput(event.target.value)} placeholder="Tìm nhân viên chịu trách nhiệm..." value={historySearchInput} />
               <select aria-label="Lọc trạng thái ca" className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm" onChange={(event) => { setHistoryStatus(event.target.value); setHistoryPage(1); }} value={historyStatus}>
                 <option value="ALL">Tất cả ca</option><option value="OPEN">Đang mở</option><option value="CLOSED">Đã đóng</option>

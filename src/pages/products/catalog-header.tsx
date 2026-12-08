@@ -99,7 +99,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
                 ERP
               </span>
             </div>
-            <div className="hidden sm:block text-[12px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
+            <div className="hidden md:block text-[12px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
           </div>
         </Link>
 
@@ -132,7 +132,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
               <div className="w-8 h-8 rounded-full bg-[#0f4c3a] text-white grid place-items-center text-[12px] font-bold shadow-xs">
                 {avatarText}
               </div>
-              <div className="leading-tight hidden sm:block">
+              <div className="leading-tight hidden md:block">
                 <div className="text-[12.5px] font-semibold text-gray-900 flex items-center gap-1">
                   {displayName}
                   <Icon name="expand_more" className="text-[16px] text-gray-400" />

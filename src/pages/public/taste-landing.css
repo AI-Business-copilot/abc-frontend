@@ -728,7 +728,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .t-nav-links {
     display: none;
   }
@@ -758,7 +758,7 @@
   }
 }
 
-@media (max-width: 390px) {
+@media (max-width: 375px) {
   .t-hero-actions {
     flex-direction: column;
     width: 100%;
@@ -766,5 +766,37 @@
 
   .t-hero-actions .t-btn {
     width: 100%;
+  }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .taste-page {
+    --t-gutter: 16px;
+    font-size: 13.5px;
+  }
+
+  .t-hero-title {
+    font-size: clamp(28px, 8vw, 36px);
+  }
+
+  .t-section {
+    padding: 48px 0 32px;
+  }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .taste-page {
+    --t-gutter: 12px;
+    font-size: 13px;
+  }
+
+  .t-hero-title {
+    font-size: clamp(25px, 8vw, 31px);
+  }
+
+  .t-section {
+    padding: 38px 0 26px;
   }
 }

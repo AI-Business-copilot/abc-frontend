@@ -1,7 +1,7 @@
 import "@/styles/hr.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { useConfirm } from "@/components/common/confirm-provider";

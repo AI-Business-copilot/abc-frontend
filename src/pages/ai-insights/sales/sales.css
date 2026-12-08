@@ -99,7 +99,7 @@
 .sl-tag.info { background: #e0f2fe; color: #075985; }
 .sl-drawer { display: grid; gap: 0.9rem; }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .sl-product { grid-template-columns: minmax(0, 1fr) auto; }
   .sl-product-units, .sl-product-revenue, .sl-product-profit { grid-column: 1 / -1; }
 }
@@ -149,7 +149,19 @@
 .sl-bridge-mini li { display: flex; justify-content: space-between; gap: 0.8rem; }
 .sl-bridge-mini li.good strong { color: #166534; }
 .sl-bridge-mini li.bad strong { color: #b91c1c; }
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .sl-bridge-row.total, .sl-bridge-toggle { grid-template-columns: 1fr auto; }
   .sl-bridge-track, .sl-bridge-chevron { display: none; }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .sl-bridge-toggle { grid-template-columns: 1fr; }
+  .sl-bridge-mini { font-size: 0.8rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .sl-bridge-mini { font-size: 0.76rem; }
+  .sl-lot-impact ul { padding-left: 0.9rem; }
 }

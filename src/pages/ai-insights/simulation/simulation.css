@@ -61,7 +61,7 @@
 .sim-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: #475569; font-size: 0.78rem; }
 .sim-marker { display: inline-block; width: 0; height: 0.85rem; margin-right: 0.4rem; border-left: 2px dashed #5f6b7a; vertical-align: middle; }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .sim-picker.compact { grid-template-columns: 1fr; }
   .sim-segmented { width: 100%; }
   .sim-segmented button { flex: 1; }
@@ -141,3 +141,22 @@
 .sim-response.embedded { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem 0.9rem; background: #f8fafc; }
 .sim-charts > summary { cursor: pointer; color: #0f4c3a; font-weight: 700; }
 .sim-charts[open] > section { margin-top: 0.75rem; }
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .lot-method-result { grid-template-columns: 1fr; }
+  .lot-basis { padding: 0.65rem 0.8rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .lot-method { padding: 0.7rem 0.8rem; }
+  .sim-response.embedded { padding: 0.6rem 0.7rem; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .lot-method { padding: 0.6rem 0.65rem; }
+  .lot-method-title strong { font-size: 0.88rem; }
+  .sim-response.embedded { padding: 0.5rem 0.6rem; }
+}

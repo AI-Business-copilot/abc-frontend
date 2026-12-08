@@ -112,7 +112,18 @@
 .qa-followups button:hover:not(:disabled) { border-color: #2563eb; color: #1d4ed8; }
 .qa-followups button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .qa-layout { grid-template-columns: 1fr; }
   .qa-basis dl > div { grid-template-columns: 1fr; gap: 0.1rem; }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .qa-followups button { font-size: 0.72rem; padding: 0.2rem 0.55rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .qa-followups { gap: 0.35rem; }
+  .qa-followups button { font-size: 0.68rem; }
 }

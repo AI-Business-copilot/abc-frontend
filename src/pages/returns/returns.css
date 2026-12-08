@@ -244,9 +244,26 @@
   margin-top: 16px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .returns-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .returns-panel { padding: 12px; }
+  .returns-panel .card-header { padding: 12px 12px 8px; }
+  .returns-panel .card-content { padding: 0 12px 12px; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .returns-panel { padding: 10px; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .returns-panel { padding: 8px; }
 }
 

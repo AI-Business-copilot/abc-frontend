@@ -211,7 +211,7 @@ export function ShelvesPage() {
             {formError && (
               <Alert className="mt-3 bg-red-50 border-red-200 text-red-700">{formError}</Alert>
             )}
-            <div className="mt-4 grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
+            <div className="mt-4 grid gap-3 md:grid-cols-[160px_1fr_auto] md:items-end">
               <div>
                 <Label className="mb-1 block" htmlFor="shelf-code">
                   Mã kệ

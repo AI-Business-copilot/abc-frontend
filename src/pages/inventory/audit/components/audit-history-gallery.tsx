@@ -92,7 +92,7 @@ export function AuditHistoryGallery({
           {groups.map((group) => (
             <section key={group.key}>
               <h3 className="mb-2 text-sm font-semibold text-slate-900">{group.name}</h3>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {group.images.map((image) => {
                   const index = flat.indexOf(image);
                   return (

@@ -80,7 +80,7 @@ export function OwnerDashboardView({
   return (
     <div className="space-y-6">
       {/* 1. Thanh lọc kỳ thời gian & Lối tắt điều hành */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div className="flex items-center gap-2">
           <Calendar size={17} className="text-slate-500" />
           <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider mr-1">

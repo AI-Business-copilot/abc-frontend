@@ -112,15 +112,27 @@
 .assistant-understanding dl > div { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: .5rem; }
 .assistant-understanding dt { color: #166534; font-weight: 650; }
 .assistant-understanding dd { margin: 0; }
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .assistant-hero { align-items: stretch; flex-direction: column; padding: 1.25rem; }
   .assistant-hero-tip { max-width: none; }
   .assistant-layout { grid-template-columns: 1fr; }
 }
-@media (max-width: 460px) {
+@media (max-width: 425px) {
   .assistant-understanding dl > div { grid-template-columns: 1fr; gap: .1rem; }
   .assistant-metrics { grid-template-columns: 1fr; }
   .assistant-ranking li { flex-direction: column; gap: .5rem; }
   .assistant-ranking li > div:last-child { text-align: left; }
   .assistant-layout .bd-data-workspace { padding: 1rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .assistant-hero { padding: 1rem; }
+  .assistant-layout .bd-data-workspace { padding: .75rem; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .assistant-hero { padding: .75rem; }
+  .assistant-layout .bd-data-workspace { padding: .6rem; }
 }

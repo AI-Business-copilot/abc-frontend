@@ -51,7 +51,9 @@
 /* Sticky cart: stays at the bottom-left; its right edge stops before the floating "Hỏi trợ lý" button (fixed, bottom-right, about 6.5rem wide) */
 .rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
 /* On phones there is no room beside the button, so the cart goes above it */
-@media (max-width: 640px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
+@media (max-width: 767px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
+/* Narrow phones: cap the sticky cart so it never spills past the viewport edge */
+@media (max-width: 425px) { .rp-cart { width: min(100%, 22rem); margin-left: auto; } }
 .rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: #0f4c3a; }
 .rp-cart-summary strong { display: block; color: #0f172a; font-size: 0.88rem; }
 .rp-cart-summary small { color: #5f6b7a; font-size: 0.75rem; }
@@ -84,8 +86,25 @@
 .rp-incoming { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.1rem; color: #334155; font-size: 0.84rem; }
 .rp-incoming li.overdue { color: #b91c1c; }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .rp-card, .rp-card:not(:has(.rp-check)) { grid-template-columns: auto minmax(0, 1fr); }
   .rp-card:not(:has(.rp-check)) { grid-template-columns: minmax(0, 1fr); }
   .rp-order { grid-column: 1 / -1; border-left: 0; border-top: 1px dashed #e2e8f0; padding-left: 0; padding-top: 0.6rem; }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .rp-cart { padding: 0.6rem 0.75rem; }
+  .rp-cart-summary strong { font-size: 0.82rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .rp-cart { padding: 0.5rem 0.65rem; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .rp-cart { padding: 0.45rem 0.55rem; }
+  .rp-cart-summary small { font-size: 0.68rem; }
 }

@@ -73,7 +73,7 @@ export function SignupPage() {
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Nguyễn Minh Anh"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs sm:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
                   />
                   <UserRound className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
                 </div>
@@ -93,7 +93,7 @@ export function SignupPage() {
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@company.com"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs sm:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
                   />
                   <Mail className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
                 </div>
@@ -114,7 +114,7 @@ export function SignupPage() {
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Tối thiểu 12 ký tự (chữ hoa, số, ký tự đặc biệt)"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs sm:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
                   />
                   <button
                     type="button"
@@ -132,7 +132,7 @@ export function SignupPage() {
               <Button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-full bg-[#c1121f] hover:bg-[#a10e1a] !text-white font-bold py-2.5 sm:py-3 text-sm sm:text-base shadow-md shadow-red-950/20 active:scale-[0.99] transition-all cursor-pointer mt-1"
+                className="w-full rounded-full bg-[#c1121f] hover:bg-[#a10e1a] !text-white font-bold py-2.5 md:py-3 text-sm md:text-base shadow-md shadow-red-950/20 active:scale-[0.99] transition-all cursor-pointer mt-1"
               >
                 {busy ? "Đang khởi tạo tài khoản…" : "Đăng ký tài khoản"}
               </Button>

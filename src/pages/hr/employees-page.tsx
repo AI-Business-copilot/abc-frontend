@@ -1,7 +1,7 @@
 import "@/styles/hr.css";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
+import { Download, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { useConfirm } from "@/components/common/confirm-provider";

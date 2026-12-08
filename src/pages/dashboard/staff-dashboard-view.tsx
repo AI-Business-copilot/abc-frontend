@@ -128,7 +128,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
       )}
 
       {/* 2. Dải chỉ số hoạt động cá nhân trong ca / hôm nay */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">

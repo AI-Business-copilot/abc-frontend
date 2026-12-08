@@ -923,7 +923,7 @@
   flex-wrap: wrap;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1024px) {
   .hr-grid-4,
   .hr-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -934,7 +934,7 @@
   }
 }
 
-@media (max-width: 780px) {
+@media (max-width: 767px) {
   .hr-grid-2,
   .hr-grid-3,
   .hr-grid-4,
@@ -955,5 +955,56 @@
 
   .hr-search {
     width: 100%;
+  }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .hr-head,
+  .hr-toolbar,
+  .hr-toolbar-group {
+    flex-wrap: wrap;
+  }
+
+  .hr-tab {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .hr-table {
+    min-width: 520px;
+  }
+
+  .hr-timetable th,
+  .hr-timetable td {
+    min-width: 72px;
+  }
+
+  .hr-timetable-corner,
+  .hr-timetable tbody th {
+    min-width: 118px !important;
+  }
+
+  .hr-inline-form .hr-field,
+  .hr-form-grid .hr-field {
+    min-width: 0;
+  }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .hr-table {
+    min-width: 460px;
+  }
+
+  .hr-timetable-corner,
+  .hr-timetable tbody th {
+    min-width: 100px !important;
+  }
+
+  .hr-timetable th,
+  .hr-timetable td {
+    min-width: 62px;
+    padding: 6px 8px;
   }
 }

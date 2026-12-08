@@ -151,7 +151,7 @@ function Tile({ label, value, note, tone = "slate" }: { label: string; value: nu
 export function LotHandlingStats({ handling }: { handling: LotHandling }) {
   const c = handlingCounts(handling);
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
       <Tile label="Đã trả NCC" note={c.slips ? `${c.slips} phiếu` : "chưa trả"} tone="emerald" value={c.returned} />
       <Tile label="Còn lại của lô" value={c.stock} />
       <Tile label="Đã cách ly" note={c.defective ? `trong đó ${c.defective} lỗi` : undefined} tone="amber" value={c.quarantined} />

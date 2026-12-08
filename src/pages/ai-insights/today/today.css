@@ -118,7 +118,7 @@
 .td-steps p { margin: 0; color: #475569; line-height: 1.45; }
 .td-formula { margin: 0.5rem 0 0; color: #334155; font-size: 0.8rem; }
 .td-formula code { border-radius: 0.3rem; background: #f1f5f9; padding: 0.1rem 0.35rem; }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .td-evidence, .td-steps { grid-template-columns: minmax(0, 1fr); }
 }
 .td-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.1rem; }
@@ -255,10 +255,30 @@
 .td-tooltip-note { color: #9a3412; }
 .td-tooltip-marker { font-weight: 700; }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .td-facts { grid-template-columns: 1fr; }
   .td-compare-row { grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr) 4.5rem; }
   .td-search input { min-width: 8rem; }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .td-search input { min-width: 6rem; }
+  .td-compare-row { grid-template-columns: minmax(4rem, 5.5rem) minmax(0, 1fr) 3.75rem; font-size: 0.7rem; }
+  .td-menu-list { min-width: 11rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .td-compare-row { grid-template-columns: minmax(3.5rem, 4.75rem) minmax(0, 1fr) 3.25rem; }
+  .td-menu-list { min-width: 9.5rem; }
+  .td-menu summary { padding: 0 0.5rem; font-size: 0.76rem; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .td-compare-row { grid-template-columns: minmax(3rem, 4rem) minmax(0, 1fr) 2.75rem; font-size: 0.66rem; }
+  .td-menu-list { min-width: 8rem; }
 }
 
 /* What happens to a lot at its handling mark: green when the supplier takes it back, amber when it is quarantined,

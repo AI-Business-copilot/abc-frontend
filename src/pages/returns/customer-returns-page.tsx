@@ -593,7 +593,7 @@ export function CustomerReturnsPage() {
                 {/* Khung thông tin Đơn hàng gốc sau khi chọn (đầy đủ ngữ cảnh tài chính) */}
                 {lookupResult && (
                   <div className="mt-4 rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 text-[13px] space-y-3">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                       <div>
                         <span className="block text-[12px] text-[#667085]">Mã đơn gốc</span>
                         <strong className="text-[#0f4c3a]">{lookupResult.order.orderCode}</strong>
