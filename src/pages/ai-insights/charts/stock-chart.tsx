@@ -41,8 +41,8 @@ export function StockChart({ result, currentStock }: { result: StockProjectionRe
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 40, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
             {shortage && <ReferenceArea fill="#fee2e2" fillOpacity={0.8} ifOverflow="visible" label={{ value: `Thiếu hàng ~${fmt(shortage.days)} ngày`, position: "insideBottom", fill: "#b91c1c", fontSize: 11, fontWeight: 700 }} x1={shortage.from} x2={shortage.to} />}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={4} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={4} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<StockTooltip orderFrom={model.withOrderFrom} orderQty={withOrderQty} />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
             {safetyStock !== null && safetyStock > 0 && <ReferenceLine label={{ value: `Tồn dự phòng ${fmt(safetyStock)}`, position: "insideTopRight", fill: "#92400e", fontSize: 11 }} stroke="#d97706" strokeDasharray="6 4" y={safetyStock} />}
             <Area dataKey="stock" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Tồn dự kiến" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />

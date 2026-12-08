@@ -33,7 +33,7 @@ export function HomePage() {
       {/* 1. Header Opaque Bar */}
       <header className="t-header" role="banner">
         <div className="t-header-inner">
-          <Brand />
+          <Brand tone="dark" />
 
           <nav className="t-nav-links" aria-label="Điều hướng chính">
             <a href="#pos" className="t-nav-link">
@@ -119,10 +119,10 @@ export function HomePage() {
                   <div className="d-win-pane">
                     <div className="d-pane-head">
                       <div className="d-pane-title">
-                        <ShoppingBag size={14} className="text-[#0f4c3a]" />
+                        <ShoppingBag size={14} className="text-[#34d399]" />
                         Đơn bán quầy #DH-84920
                       </div>
-                      <span className="font-mono text-[11px] text-slate-500">Barcode: 893500171201</span>
+                      <span className="font-mono text-[12px] text-[#9db3a8]">Barcode: 893500171201</span>
                     </div>
 
                     <table className="d-pos-table">
@@ -167,13 +167,13 @@ export function HomePage() {
 
                     <div className="d-pos-total-row">
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] text-[#0f4c3a] border border-emerald-200 font-semibold">
+                        <span className="inline-flex items-center gap-1.5 rounded bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[12px] text-[#34d399] border border-emerald-500/30 font-semibold">
                           <Check size={12} /> VietQR Động
                         </span>
-                        <span className="text-[12px] text-slate-500">Chiết khấu: 0 đ</span>
+                        <span className="text-[12px] text-[#9db3a8]">Chiết khấu: 0 đ</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[11px] text-slate-500 block">Tổng thanh toán:</span>
+                        <span className="text-[12px] text-[#9db3a8] block">Tổng thanh toán:</span>
                         <span className="d-pos-total-amount">415.000 đ</span>
                       </div>
                     </div>
@@ -186,12 +186,12 @@ export function HomePage() {
                         <Clock size={14} className="text-amber-600" />
                         Giám sát hạn sử dụng FEFO
                       </div>
-                      <span className="font-mono text-[11px] text-slate-500">3 Lô hàng cần chú ý</span>
+                      <span className="font-mono text-[12px] text-[#9db3a8]">3 Lô hàng cần chú ý</span>
                     </div>
 
                     <div className="d-alert-card">
                       <div className="d-alert-header">
-                        <strong className="text-[12.5px] text-slate-900">Bánh mì hoa cúc Harrys</strong>
+                        <strong className="text-[12.5px] text-slate-100">Bánh mì hoa cúc Harrys</strong>
                         <span className="d-alert-tag d-tag-warning">Cận Hạn 6 Ngày</span>
                       </div>
                       <div className="d-alert-body">
@@ -203,7 +203,7 @@ export function HomePage() {
 
                     <div className="d-alert-card">
                       <div className="d-alert-header">
-                        <strong className="text-[12.5px] text-slate-900">Sữa tươi TH True Milk 1L</strong>
+                        <strong className="text-[12.5px] text-slate-100">Sữa tươi TH True Milk 1L</strong>
                         <span className="d-alert-tag d-tag-warning">Cận Hạn 18 Ngày</span>
                       </div>
                       <div className="d-alert-body">
@@ -215,7 +215,7 @@ export function HomePage() {
 
                     <div className="d-alert-card">
                       <div className="d-alert-header">
-                        <strong className="text-[12.5px] text-slate-900">Nước yến Sanest Khánh Hòa</strong>
+                        <strong className="text-[12.5px] text-slate-100">Nước yến Sanest Khánh Hòa</strong>
                         <span className="d-alert-tag d-tag-safe">An Toàn 240 Ngày</span>
                       </div>
                       <div className="d-alert-body">
@@ -248,54 +248,54 @@ export function HomePage() {
 
             <div className="t-grid-3">
               <div className="t-card">
-                <div className="t-card-icon">
-                  <Barcode size={20} />
-                </div>
-                <h3 className="t-card-title">Quét Barcode &amp; Nhận Diện Tức Thì (&lt; 100ms)</h3>
+                <h3 className="t-card-title">
+                  <Barcode size={18} className="t-card-title-icon" />
+                  Quét Barcode &amp; Nhận Diện Tức Thì (&lt; 100ms)
+                </h3>
                 <p className="t-card-desc">
                   Tương thích hoàn hảo với mọi đầu đọc mã vạch USB/Bluetooth và camera điện thoại. Hỗ trợ nhiều đơn vị
                   quy đổi (hộp, lốc, thùng) chính xác.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Mã Barcode: 893500171201</span>
-                    <span className="text-[#0f4c3a] font-semibold">Match 100%</span>
+                    <span className="text-emerald-400 font-semibold">Match 100%</span>
                   </div>
                   <div>Quy cách: Thùng 12 Lốc · Tồn khả dụng: 38 thùng</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <QrCode size={20} />
-                </div>
-                <h3 className="t-card-title">VietQR Động Khớp Lệnh Tức Thì</h3>
+                <h3 className="t-card-title">
+                  <QrCode size={18} className="t-card-title-icon" />
+                  VietQR Động Khớp Lệnh Tức Thì
+                </h3>
                 <p className="t-card-desc">
                   Màn hình tự động hiển thị mã QR kèm đúng số tiền của đơn hàng. Khách chuyển khoản xong, hệ thống nhận
                   webhook và chốt đơn trong 1.2 giây mà không cần chụp sao kê.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>VietQR Napas247</span>
-                    <span className="text-[#0f4c3a] font-semibold">Xác nhận tự động</span>
+                    <span className="text-emerald-400 font-semibold">Xác nhận tự động</span>
                   </div>
                   <div>Giao dịch: 415.000 đ · MBBank · Ref: ABC84920</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <Coins size={20} />
-                </div>
-                <h3 className="t-card-title">Quản Lý Ca Tiền Mặt Minh Bạch</h3>
+                <h3 className="t-card-title">
+                  <Coins size={18} className="t-card-title-icon" />
+                  Quản Lý Ca Tiền Mặt Minh Bạch
+                </h3>
                 <p className="t-card-desc">
                   Quy trình mở ca, ghi nhận tiền đầu ca, hạch toán phiếu chi tạm ứng và bàn giao tiền cuối ca chuẩn xác.
                   Loại trừ hoàn toàn nguy cơ lệch tiền khi đổi ca.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Chốt ca #CS-041</span>
-                    <span className="text-[#0f4c3a] font-semibold">Lệch: 0 đ</span>
+                    <span className="text-emerald-400 font-semibold">Lệch: 0 đ</span>
                   </div>
                   <div>Đầu ca: 2.000.000 đ · Thu mặt: 6.840.000 đ · Kết ca: 8.840.000 đ</div>
                 </div>
@@ -323,54 +323,54 @@ export function HomePage() {
 
             <div className="t-grid-3">
               <div className="t-card">
-                <div className="t-card-icon">
-                  <Clock size={20} />
-                </div>
-                <h3 className="t-card-title">3 Cấp Độ Giám Sát Hạn Dùng</h3>
+                <h3 className="t-card-title">
+                  <Clock size={18} className="t-card-title-icon" />
+                  3 Cấp Độ Giám Sát Hạn Dùng
+                </h3>
                 <p className="t-card-desc">
                   Tự động phân nhóm trực quan: An toàn (Xanh), Cảnh báo cận hạn 30 ngày (Vàng), và Quá hạn (Đỏ). Nhân
                   viên luôn biết chính xác lô nào cần xử lý ngay trên quầy kệ.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1">
-                    <span className="text-amber-700 font-semibold">Cận date: 8 mặt hàng</span>
-                    <span className="text-red-600 font-semibold">Quá hạn: 0</span>
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1">
+                    <span className="text-amber-300 font-semibold">Cận date: 8 mặt hàng</span>
+                    <span className="text-rose-400 font-semibold">Quá hạn: 0</span>
                   </div>
                   <div>Cảnh báo tự động gửi qua Web &amp; Ứng dụng di động</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <Layers size={20} />
-                </div>
-                <h3 className="t-card-title">Kiểm Kê Kho Không Gián Đoạn</h3>
+                <h3 className="t-card-title">
+                  <Layers size={18} className="t-card-title-icon" />
+                  Kiểm Kê Kho Không Gián Đoạn
+                </h3>
                 <p className="t-card-desc">
                   Nhân viên sử dụng app điện thoại quét mã vạch kiểm đếm từng quầy kệ trong khi cửa hàng vẫn mở cửa bán
                   hàng bình thường. Hệ thống tự động tính sai lệch và lập phiếu cân bằng tồn kho.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Đợt kiểm kê #KK-2026-11</span>
-                    <span className="text-[#0f4c3a] font-semibold">Khớp 99.4%</span>
+                    <span className="text-emerald-400 font-semibold">Khớp 99.4%</span>
                   </div>
                   <div>Đã kiểm: 1.420 SKU · Phiếu cân bằng tồn: Tự động ghi nhận</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <FileCheck size={20} />
-                </div>
-                <h3 className="t-card-title">Quy Trình Xuất Hủy &amp; Thanh Lý</h3>
+                <h3 className="t-card-title">
+                  <FileCheck size={18} className="t-card-title-icon" />
+                  Quy Trình Xuất Hủy &amp; Thanh Lý
+                </h3>
                 <p className="t-card-desc">
                   Phân loại rõ lý do hư hỏng, vỡ bao bì hoặc cận hạn. Tạo phiếu xuất hủy có đính kèm bằng chứng ảnh và
                   chữ ký xác nhận của quản lý, kiểm soát thất thoát tới từng hào.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Phiếu hủy #SCRAP-012</span>
-                    <span className="text-[#0f4c3a] font-semibold">Đã duyệt</span>
+                    <span className="text-emerald-400 font-semibold">Đã duyệt</span>
                   </div>
                   <div>Lý do: Vỡ bao bì vận chuyển · Ảnh chứng từ: 2 tệp</div>
                 </div>
@@ -432,7 +432,7 @@ export function HomePage() {
                 <span className="t-lane-badge">Kết Quả Hành Động</span>
                 <div className="t-lane-title">Phiếu Đặt Hàng Nháp (Draft PO)</div>
                 <div className="t-lane-stat">
-                  • Đề xuất đặt thêm: <strong className="text-[#0f4c3a]">120 hộp</strong>
+                  • Đề xuất đặt thêm: <strong className="text-[#34d399]">120 hộp</strong>
                   <br />
                   • Quy cách đặt: <strong>10 thùng nguyên</strong>
                   <br />• Nhà Cung Cấp: <strong>TH Milk Vietnam</strong>
@@ -461,54 +461,54 @@ export function HomePage() {
 
             <div className="t-grid-3">
               <div className="t-card">
-                <div className="t-card-icon">
-                  <TrendingUp size={20} />
-                </div>
-                <h3 className="t-card-title">Báo Cáo Lãi Gộp &amp; P&amp;L Tức Thời</h3>
+                <h3 className="t-card-title">
+                  <TrendingUp size={18} className="t-card-title-icon" />
+                  Báo Cáo Lãi Gộp &amp; P&amp;L Tức Thời
+                </h3>
                 <p className="t-card-desc">
                   Tính toán giá vốn chính xác theo từng đợt nhập hàng. Bóc tách doanh thu thuần, tiền vốn hàng bán
                   (COGS), chi phí vận hành ca trực và lãi ròng ngay trong ngày.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Lợi Nhuận Gộp Tháng 11</span>
-                    <span className="text-[#0f4c3a] font-semibold">Biên độ: 28.6%</span>
+                    <span className="text-emerald-400 font-semibold">Biên độ: 28.6%</span>
                   </div>
                   <div>Doanh thu: 342.500.000 đ · Lãi gộp: 97.955.000 đ</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <Truck size={20} />
-                </div>
-                <h3 className="t-card-title">Đối Soát Nhà Cung Cấp &amp; Công Nợ</h3>
+                <h3 className="t-card-title">
+                  <Truck size={18} className="t-card-title-icon" />
+                  Đối Soát Nhà Cung Cấp &amp; Công Nợ
+                </h3>
                 <p className="t-card-desc">
                   Theo dõi từng đơn nhập hàng, đối chiếu số lượng thực nhận so với phiếu giao hàng của NCC. Quản lý hạn
                   thanh toán công nợ gối đầu và nhắc nhở chi trả đúng hạn.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Công nợ TH Milk</span>
-                    <span className="text-amber-700 font-semibold">Hạn: 5 ngày</span>
+                    <span className="text-amber-300 font-semibold">Hạn: 5 ngày</span>
                   </div>
                   <div>Đã nhận hàng 100% · Dư nợ: 18.400.000 đ · Chiết khấu: 2%</div>
                 </div>
               </div>
 
               <div className="t-card">
-                <div className="t-card-icon">
-                  <ShieldCheck size={20} />
-                </div>
-                <h3 className="t-card-title">Phân Quyền RBAC &amp; Audit Log</h3>
+                <h3 className="t-card-title">
+                  <ShieldCheck size={18} className="t-card-title-icon" />
+                  Phân Quyền RBAC &amp; Audit Log
+                </h3>
                 <p className="t-card-desc">
                   Tách biệt quyền hạn giữa Chủ cửa hàng, Quản lý kho và Thu ngân. Mọi thao tác hủy đơn, sửa giá hoặc
                   điều chỉnh tồn kho đều được ghi nhận nhật ký hệ thống đầy đủ.
                 </p>
-                <div className="t-card-visual font-mono text-[11px] text-slate-600">
-                  <div className="flex justify-between border-b border-slate-200 pb-1 mb-1 text-slate-800 font-medium">
+                <div className="t-card-visual font-mono text-[12px] text-slate-300">
+                  <div className="flex justify-between border-b border-slate-700 pb-1 mb-1 text-slate-200 font-medium">
                     <span>Audit Log Trực Tuyến</span>
-                    <span className="text-[#0f4c3a] font-semibold">Ghi vết 100%</span>
+                    <span className="text-emerald-400 font-semibold">Ghi vết 100%</span>
                   </div>
                   <div>Actor: NV-ThuNgan-02 · Sửa đơn: Bị chặn (Yêu cầu PIN Quản lý)</div>
                 </div>
@@ -542,7 +542,7 @@ export function HomePage() {
             {/* Clean Footer Row */}
             <footer className="t-footer" role="contentinfo">
               <div className="flex items-center gap-2">
-                <Brand compact />
+                <Brand compact tone="dark" />
                 <span>© 2026 ABC Copilot. Nền tảng quản trị bán lẻ & kho hàng thông minh.</span>
               </div>
               <div className="t-footer-links">

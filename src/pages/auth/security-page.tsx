@@ -79,7 +79,6 @@ export function SecurityPage() {
     <AppLayout>
       <div className="page-header">
         <div>
-          <span className="eyebrow">CÀI ĐẶT TÀI KHOẢN</span>
           <h1>Đăng nhập &amp; bảo mật</h1>
           <p>Quản lý cách đăng nhập và bảo vệ tài khoản của bạn.</p>
         </div>
@@ -91,10 +90,10 @@ export function SecurityPage() {
       <div className="security-grid">
         <Card>
           <CardHeader>
-            <div className="card-heading-icon">
+            <div className="card-heading-row">
               <ShieldCheck size={18} />
+              <CardTitle>Tài khoản đăng nhập</CardTitle>
             </div>
-            <CardTitle>Tài khoản đăng nhập</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="identity-row">
@@ -128,10 +127,10 @@ export function SecurityPage() {
 
         <Card>
           <CardHeader>
-            <div className="card-heading-icon">
+            <div className="card-heading-row">
               <KeyRound size={18} />
+              <CardTitle>Tạo hoặc đổi mật khẩu</CardTitle>
             </div>
-            <CardTitle>Tạo hoặc đổi mật khẩu</CardTitle>
             <p className="card-subtitle">
               Nếu bạn thường đăng nhập bằng Google, có thể tạo mật khẩu để đăng nhập bằng email. Nếu đã có mật khẩu, hãy nhập mật khẩu hiện tại để thay đổi.
             </p>
@@ -183,16 +182,16 @@ export function SecurityPage() {
         {/* KHU VỰC NGUY HIỂM: XÓA TÀI KHOẢN */}
         <Card className="border-red-200">
           <CardHeader>
-            <div className="card-heading-icon text-red-600 bg-red-50">
+            <div className="card-heading-row text-red-600">
               <Trash2 size={18} />
+              <CardTitle className="text-red-700">Khu vực nguy hiểm</CardTitle>
             </div>
-            <CardTitle className="text-red-700">Khu vực nguy hiểm</CardTitle>
             <p className="card-subtitle text-gray-600">
               Xóa tài khoản cá nhân và hủy tư cách thành viên trong tất cả không gian làm việc.
             </p>
           </CardHeader>
           <CardContent>
-            <div className="rounded-xl border border-red-100 bg-red-50/50 p-4">
+            <div className="rounded-xl border-0 border-t border-red-100 bg-transparent p-4 pt-4">
               <p className="text-[13px] text-red-800">
                 Khi xóa tài khoản, bạn sẽ mất toàn bộ quyền truy cập và dữ liệu phiên làm việc. Hành động này không thể hoàn tác.
               </p>

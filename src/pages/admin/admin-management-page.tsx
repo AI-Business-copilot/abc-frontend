@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { Activity, Building2, Eye, Pencil, RefreshCw, Search, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { Activity, Building2, Eye, Pencil, RefreshCw, Search, ShieldCheck, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLayout } from "@/components/layout/app-layout";
@@ -28,7 +28,7 @@ import { getBusinessActivityLabel } from "@/lib/business-activity-label";
 function PlatformAdminOnly({ children, permission }: { children: ReactNode; permission: string }) {
   const { can } = usePermissions();
   if (!can(permission)) {
-    return <AppLayout><div className="page-header"><div><span className="eyebrow">QUẢN TRỊ NỀN TẢNG</span><h1>Không thể mở trang này</h1><p>Bạn không có quyền truy cập chức năng quản trị nền tảng.</p></div></div></AppLayout>;
+    return <AppLayout><div className="page-header"><div><h1>Không thể mở trang này</h1><p>Bạn không có quyền truy cập chức năng quản trị nền tảng.</p></div></div></AppLayout>;
   }
   return <>{children}</>;
 }
@@ -129,7 +129,7 @@ export function AdminBusinessesPage() {
   }
 
   return <PlatformAdminOnly permission="platform.businesses.manage"><AppLayout>
-    <div className="page-header admin-page-hero"><div><span className="admin-hero-kicker"><Building2 size={13} /> QUẢN TRỊ NỀN TẢNG</span><h1>Doanh nghiệp</h1><p>Quản lý thông tin, trạng thái và hồ sơ các doanh nghiệp trên ABC Copilot.</p></div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
+    <div className="page-header admin-page-hero"><div><h1>Doanh nghiệp</h1><p>Quản lý thông tin, trạng thái và hồ sơ các doanh nghiệp trên ABC Copilot.</p></div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
     {error && <Alert className="mb-4" variant="destructive">{error}</Alert>}
     <Card className="admin-panel"><CardHeader className="admin-panel-header"><div><span className="eyebrow">DANH SÁCH</span><CardTitle>Doanh nghiệp</CardTitle><p className="admin-panel-description">{total} doanh nghiệp trong hệ thống</p></div><form className="admin-toolbar" onSubmit={(event) => { event.preventDefault(); setPage(1); void load(); }}><Input aria-label="Tìm doanh nghiệp" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tên hoặc số điện thoại" value={search} /><select aria-label="Lọc trạng thái" className="admin-filter" onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} value={statusFilter}><option value="">Mọi trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="SUSPENDED">Tạm khóa</option></select><Button size="sm" type="submit" variant="outline"><Search size={14} /> Tìm</Button></form></CardHeader><CardContent className="admin-panel-content">
       {loading ? <p className="admin-empty-state">Đang tải doanh nghiệp…</p> : businesses.length === 0 ? <p className="admin-empty-state">Không có doanh nghiệp phù hợp.</p> : <div className="admin-record-list">{businesses.map((business) => <div className="admin-record-row" key={business.id}>
@@ -221,7 +221,7 @@ export function AdminUsersPage() {
   }
 
   return <PlatformAdminOnly permission="platform.users.manage"><AppLayout>
-    <div className="page-header admin-page-hero"><div><span className="admin-hero-kicker"><UsersRound size={13} /> QUẢN TRỊ NỀN TẢNG</span><h1>Tài khoản</h1><p>Tra cứu người dùng, trạng thái tài khoản và quyền truy cập toàn hệ thống.</p>{canManageSystemAdmins && <p className="admin-root-note"><ShieldCheck size={14} /> Quản trị viên gốc: bạn có thể quản lý quyền System Admin.</p>}</div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
+    <div className="page-header admin-page-hero"><div><h1>Tài khoản</h1><p>Tra cứu người dùng, trạng thái tài khoản và quyền truy cập toàn hệ thống.</p>{canManageSystemAdmins && <p className="admin-root-note"><ShieldCheck size={14} /> Quản trị viên gốc: bạn có thể quản lý quyền System Admin.</p>}</div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
     {error && <Alert className="mb-4" variant="destructive">{error}</Alert>}
     <Card className="admin-panel"><CardHeader className="admin-panel-header"><div><span className="eyebrow">DANH SÁCH</span><CardTitle>Tài khoản người dùng</CardTitle><p className="admin-panel-description">{total} tài khoản được đăng ký</p></div><form className="admin-toolbar" onSubmit={(event) => { event.preventDefault(); setPage(1); void load(); }}><Input aria-label="Tìm tài khoản" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tên hoặc email" value={search} /><select aria-label="Lọc trạng thái" className="admin-filter" onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} value={statusFilter}><option value="">Mọi trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="SUSPENDED">Đã khóa</option></select><Button size="sm" type="submit" variant="outline"><Search size={14} /> Tìm</Button></form></CardHeader><CardContent className="admin-panel-content">
       {loading ? <p className="admin-empty-state">Đang tải tài khoản…</p> : users.length === 0 ? <p className="admin-empty-state">Không có tài khoản phù hợp.</p> : <div className="admin-record-list">{users.map((user) => {
@@ -349,12 +349,12 @@ export function AdminAuditPage() {
   }
 
   return <PlatformAdminOnly permission="platform.audit.read"><AppLayout>
-    <div className="page-header admin-page-hero"><div><span className="admin-hero-kicker"><Activity size={13} /> QUẢN TRỊ NỀN TẢNG</span><h1>Audit log</h1><p>Lịch sử thay đổi và hoạt động quản trị trên toàn hệ thống.</p></div></div>
+    <div className="page-header admin-page-hero"><div><h1>Audit log</h1><p>Lịch sử thay đổi và hoạt động quản trị trên toàn hệ thống.</p></div></div>
     {error && <Alert className="mb-4" variant="destructive">{error}</Alert>}
     <Card className="admin-panel">
       <CardHeader className="admin-panel-header"><div><span className="eyebrow">NHẬT KÝ KIỂM TOÁN</span><CardTitle>Hoạt động hệ thống</CardTitle><p className="admin-panel-description">{total} hoạt động phù hợp</p></div></CardHeader>
       <CardContent className="admin-panel-content">
-        <form className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 md:grid-cols-2 xl:grid-cols-6" onSubmit={(event) => { event.preventDefault(); setSearch(searchDraft.trim()); setPage(1); }}>
+        <form className="mb-4 grid gap-3 rounded-xl border-0 border-t border-slate-200 bg-transparent p-3 pt-3 md:grid-cols-2 xl:grid-cols-6" onSubmit={(event) => { event.preventDefault(); setSearch(searchDraft.trim()); setPage(1); }}>
           <label className="grid gap-1 text-xs font-semibold text-slate-600 xl:col-span-2" htmlFor="admin-audit-search">Tìm kiếm hoạt động, người thực hiện, doanh nghiệp
             <Input id="admin-audit-search" onChange={(event) => setSearchDraft(event.target.value)} placeholder="Nhập từ khóa..." value={searchDraft} />
           </label>
@@ -451,14 +451,14 @@ export function BusinessActivityPage() {
   }
 
   return <AppLayout>
-    <div className="page-header admin-page-hero"><div><span className="admin-hero-kicker"><Activity size={13} /> DOANH NGHIỆP</span><h1>Hoạt động thành viên</h1><p>Theo dõi lời mời, trạng thái thành viên, thay đổi vai trò và quyền trong doanh nghiệp.</p></div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
+    <div className="page-header admin-page-hero"><div><h1>Hoạt động thành viên</h1><p>Theo dõi lời mời, trạng thái thành viên, thay đổi vai trò và quyền trong doanh nghiệp.</p></div><Button disabled={loading} onClick={() => void load()} variant="outline"><RefreshCw size={15} /> Làm mới</Button></div>
     {error && <Alert className="mb-4" variant="destructive">{error}</Alert>}
     <Card className="admin-panel">
       <CardHeader className="admin-panel-header">
         <div><span className="eyebrow">NHẬT KÝ HOẠT ĐỘNG</span><CardTitle>Hoạt động trong doanh nghiệp</CardTitle><p className="admin-panel-description">{total} hoạt động phù hợp</p></div>
       </CardHeader>
       <CardContent className="admin-panel-content">
-        <form className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 md:grid-cols-2 xl:grid-cols-6" onSubmit={(event) => { event.preventDefault(); setSearch(searchDraft.trim()); setPage(1); }}>
+        <form className="mb-4 grid gap-3 rounded-xl border-0 border-t border-slate-200 bg-transparent p-3 pt-3 md:grid-cols-2 xl:grid-cols-6" onSubmit={(event) => { event.preventDefault(); setSearch(searchDraft.trim()); setPage(1); }}>
           <label className="grid gap-1 text-xs font-semibold text-slate-600 xl:col-span-2" htmlFor="business-activity-search">Tìm kiếm hoạt động, người thực hiện, lý do
             <Input id="business-activity-search" onChange={(event) => setSearchDraft(event.target.value)} placeholder="Nhập từ khóa..." value={searchDraft} />
           </label>

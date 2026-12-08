@@ -150,7 +150,6 @@ export function EmployeesPage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow"><Users size={15} /> HỒ SƠ NHÂN VIÊN</span>
             <h1>Nhân viên</h1>
             <p className="hr-subtitle">Quản lý hồ sơ nhân viên, trạng thái làm việc và nhập danh sách từ file Excel.</p>
           </div>

@@ -113,7 +113,7 @@ export function AuditCountPhotoPicker({
               )}
               <button
                 aria-label={`Bỏ ảnh ${file.name}`}
-                className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[11px] font-bold text-white hover:bg-black/80 disabled:opacity-50"
+                className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[12px] font-bold text-white hover:bg-black/80 disabled:opacity-50"
                 disabled={disabled}
                 onClick={() => onChange(files.filter((_, i) => i !== index))}
                 type="button"

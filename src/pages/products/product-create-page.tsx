@@ -395,13 +395,13 @@ export function ProductCreatePage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-[17px] font-bold">Quy trình Khởi tạo Hàng hóa &amp; Biến thể SKU Matrix</h1>
-            <p className="text-[11.5px] text-[#667085]">Bước 1: Thiết lập thông tin Mẫu Sản Phẩm Cha</p>
+            <p className="text-[12px] text-[#667085]">Bước 1: Thiết lập thông tin Mẫu Sản Phẩm Cha</p>
           </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={resetAllProgress}
-              className="flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#667085] hover:bg-[#fef3f2] hover:text-[#d92d20] shadow-sm transition-colors"
+              className="flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#667085] hover:bg-[#fef3f2] hover:text-[#b42318] shadow-sm transition-colors"
               title="Xóa bản nháp và làm mới toàn bộ form Bước 1"
             >
               <Icon name="restart_alt" className="text-[16px]" />
@@ -434,7 +434,7 @@ export function ProductCreatePage() {
                 <p className={["text-[15px] font-bold", step.number === 1 ? "text-[#0a3528]" : "text-[#475467]"].join(" ")}>
                   {step.title} {step.number === 1 && <span className="text-[12px]">●</span>}
                 </p>
-                <p className="text-[11.5px] text-[#98a2b3]">{step.subtitle}</p>
+                <p className="text-[12px] text-[#5f6b7a]">{step.subtitle}</p>
               </div>
             </div>
           ))}
@@ -444,7 +444,7 @@ export function ProductCreatePage() {
           <div className="mt-4 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>
         )}
         {notice && (
-          <div className="mt-4 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#067647]">{notice}</div>
+          <div className="mt-4 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>
         )}
 
         <div className="mt-4 grid grid-cols-[minmax(280px,0.65fr)_minmax(0,1.35fr)] gap-7">
@@ -466,10 +466,10 @@ export function ProductCreatePage() {
                   <img alt="Ảnh mẫu sản phẩm" className="h-full w-full object-contain" src={currentActiveImage} />
                 ) : (
                   <div className="absolute inset-0 grid place-items-center">
-                    <div className="text-center text-[#f8fafc]">
-                      <Icon name="add_photo_alternate" className="text-[64px] opacity-80" />
+                    <div className="text-center text-[#1f2937]">
+                      <Icon name="add_photo_alternate" className="text-[64px] opacity-70" />
                       <p className="mt-2 text-[12px] font-semibold">Chưa có ảnh sản phẩm</p>
-                      <p className="mt-1 text-[10.5px] opacity-80">Hỗ trợ tải nhiều ảnh (PNG, JPG, WebP)</p>
+                      <p className="mt-1 text-[12px] text-[#111827]">Hỗ trợ tải nhiều ảnh (PNG, JPG, WebP)</p>
                     </div>
                   </div>
                 )}
@@ -477,7 +477,7 @@ export function ProductCreatePage() {
                 {images.length > 0 && (
                   <span
                     className={[
-                      "absolute right-3 top-3 rounded-md px-2.5 py-1 text-[11px] font-semibold shadow-sm",
+                      "absolute right-3 top-3 rounded-md px-2.5 py-1 text-[12px] font-semibold shadow-sm",
                       activeImageIndex === 0
                         ? "bg-[#12b76a] text-white"
                         : "bg-white/95 text-[#344054]",
@@ -513,7 +513,7 @@ export function ProductCreatePage() {
                       aria-label="Xóa ảnh này"
                       title="Xóa ảnh này"
                       onClick={() => removeImageAt(activeImageIndex)}
-                      className="w-10 h-9 grid place-items-center rounded-lg bg-white/95 text-[#d92d20] shadow-sm hover:bg-[#fef3f2]"
+                      className="w-10 h-9 grid place-items-center rounded-lg bg-white/95 text-[#b42318] shadow-sm hover:bg-[#fef3f2]"
                     >
                       <Icon name="delete" className="text-[17px]" />
                     </button>
@@ -524,7 +524,7 @@ export function ProductCreatePage() {
               {/* Gallery Thumbnails */}
               {images.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085] mb-1.5">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-[#667085] mb-1.5">
                     Danh sách ảnh đã tải ({images.length})
                   </p>
                   <div className="flex flex-wrap gap-2 max-h-[140px] overflow-y-auto p-1 bg-[#f9fafb] rounded-lg border border-[#eaecf0]">
@@ -539,7 +539,7 @@ export function ProductCreatePage() {
                       >
                         <img src={img} alt={`Thumb ${idx + 1}`} className="h-full w-full object-cover" />
                         {idx === 0 && (
-                          <span className="absolute bottom-0 inset-x-0 bg-[#12b76a] text-white text-[8px] font-bold text-center leading-3">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#12b76a] text-white text-[12px] font-bold text-center leading-3">
                             Cover
                           </span>
                         )}
@@ -549,7 +549,7 @@ export function ProductCreatePage() {
                             e.stopPropagation();
                             removeImageAt(idx);
                           }}
-                          className="absolute top-0.5 right-0.5 hidden group-hover:grid h-4 w-4 place-items-center rounded-full bg-black/70 text-white text-[10px]"
+                          className="absolute top-0.5 right-0.5 hidden group-hover:grid h-4 w-4 place-items-center rounded-full bg-black/70 text-white text-[12px]"
                         >
                           ×
                         </button>
@@ -579,12 +579,12 @@ export function ProductCreatePage() {
 
             {/* Information & Guidance */}
             <div className="mt-4 space-y-2.5">
-              <div className="rounded-lg bg-[#ecfdf5] p-3 text-[11.5px] leading-[1.5] text-[#475467]">
+              <div className="rounded-lg bg-[#ecfdf5] p-3 text-[12px] leading-[1.5] text-[#475467]">
                 <div className="flex items-start gap-1.5 font-semibold text-[#0f4c3a] mb-1">
                   <Icon name="lightbulb" className="text-[16px] shrink-0 text-[#f59e0b]" />
                   <span>Ảnh sản phẩm cha vs. Ảnh biến thể SKU:</span>
                 </div>
-                <ul className="list-disc list-inside space-y-1 text-[#475467] text-[11px]">
+                <ul className="list-disc list-inside space-y-1 text-[#475467] text-[12px]">
                   <li><b>Mẫu cha:</b> Chứa ảnh đại diện chính và album tổng quan giới thiệu sản phẩm.</li>
                   <li><b>Biến thể riêng:</b> Nếu từng mẫu mã (theo Màu sắc, Phiên bản...) có ảnh riêng, bạn sẽ gán ảnh trực tiếp cho từng biến thể ở <b>Bước 3 (Sinh biến thể SKU)</b> sau khi tạo xong.</li>
                 </ul>
@@ -596,7 +596,7 @@ export function ProductCreatePage() {
             <div className="flex items-start justify-between border-b border-[#eaecf0] pb-3">
               <h2 className="text-[20px] font-bold">
                 Thông tin Mẫu Sản Phẩm Cha{" "}
-                <span className={["ml-1 rounded px-1.5 py-0.5 text-[11px]", template?.isActive ? "bg-[#6ce7b7]" : "bg-[#ecfdf5] text-[#0a3528]"].join(" ")}>
+                <span className={["ml-1 rounded px-1.5 py-0.5 text-[12px]", template?.isActive ? "bg-[#6ce7b7]" : "bg-[#ecfdf5] text-[#0a3528]"].join(" ")}>
                   {template?.isActive ? "ACTIVE" : "BẢN NHÁP"}
                 </span>
               </h2>
@@ -607,13 +607,13 @@ export function ProductCreatePage() {
             </div>
 
             {/* Mã định danh Template Code (Người dùng có thể tự đặt hoặc để tự sinh) */}
-            <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+            <div className="mt-4 rounded-xl border-0 border-t border-emerald-100 bg-transparent p-3.5 pt-3.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="product-code" className="text-[12px] font-bold text-gray-800 flex items-center gap-1.5">
                   <Icon name="tag" className="text-[16px] text-[#0f4c3a]" />
                   <span>Mã Mẫu Sản Phẩm (Template Code)</span>
                 </label>
-                <span className="text-[11px] text-gray-500">Tùy chỉnh mã gợi nhớ cho kho</span>
+                <span className="text-[12px] text-gray-500">Tùy chỉnh mã gợi nhớ cho kho</span>
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <input
@@ -649,7 +649,7 @@ export function ProductCreatePage() {
             </div>
 
             <label className="mt-4 block text-[12px] font-semibold">
-              Phân loại Ngành Hàng <span className="text-[#d92d20]">*</span>
+              Phân loại Ngành Hàng <span className="text-[#b42318]">*</span>
             </label>
             <div className="mt-2 grid grid-cols-2 overflow-hidden rounded-lg bg-[#ecfdf5] p-1">
               <button
@@ -672,9 +672,9 @@ export function ProductCreatePage() {
 
             <div className="mt-5 flex items-center justify-between">
               <label htmlFor="product-name" className="text-[12px] font-semibold">
-                Tên Mẫu Sản Phẩm Đại Diện <span className="text-[#d92d20]">*</span>
+                Tên Mẫu Sản Phẩm Đại Diện <span className="text-[#b42318]">*</span>
               </label>
-              <span className="text-[11px] text-[#667085]">{name.length} / 255 ký tự</span>
+              <span className="text-[12px] text-[#667085]">{name.length} / 255 ký tự</span>
             </div>
             <input
               id="product-name"
@@ -687,7 +687,7 @@ export function ProductCreatePage() {
 
             <div className="mt-4 grid grid-cols-[1.25fr_0.85fr] gap-3">
               <label className="text-[12px] font-semibold">
-                Danh Mục Sản Phẩm <span className="text-[#d92d20]">*</span>
+                Danh Mục Sản Phẩm <span className="text-[#b42318]">*</span>
                 <button type="button" onClick={() => setShowQuickCat(true)} className="float-right text-[#0a3528] hover:underline font-semibold">＋ Thêm nhanh danh mục</button>
                 <select
                   value={categoryId}
@@ -703,7 +703,7 @@ export function ProductCreatePage() {
                 </select>
               </label>
               <label className="text-[12px] font-semibold">
-                Đơn Vị Tính Cơ Sở (UoM) <span className="text-[#d92d20]">*</span>
+                Đơn Vị Tính Cơ Sở (UoM) <span className="text-[#b42318]">*</span>
                 <select
                   value={unit}
                   onChange={(event) => setUnit(event.target.value)}
@@ -713,19 +713,19 @@ export function ProductCreatePage() {
                     <option key={item}>{item}</option>
                   ))}
                 </select>
-                <span className="mt-1 block text-[10.5px] font-normal text-[#98a2b3]">Đơn vị chuẩn nhỏ nhất dùng tính định lượng tồn kho.</span>
+                <span className="mt-1 block text-[12px] font-normal text-[#5f6b7a]">Đơn vị chuẩn nhỏ nhất dùng tính định lượng tồn kho.</span>
               </label>
             </div>
 
             {/* Đơn vị quy đổi: thùng/hộp/lốc… quy về đơn vị cơ sở */}
-            <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+            <div className="mt-4 rounded-xl border-0 border-t border-emerald-100 bg-transparent p-3.5 pt-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-[13px] font-bold text-gray-800">
                     <Icon name="scale" className="text-[17px] text-[#0f4c3a]" />
                     Đơn vị quy đổi (thùng, hộp, lốc…)
                   </h3>
-                  <p className="mt-1 text-[11px] leading-[1.4] text-[#667085]">
+                  <p className="mt-1 text-[12px] leading-[1.4] text-[#667085]">
                     Mỗi dòng là một đơn vị lớn hơn đơn vị cơ sở. Tồn kho vẫn tính theo đơn vị cơ sở; giá bán và mã vạch
                     riêng của từng đơn vị được gán cho biến thể ở Bước 3.
                   </p>
@@ -741,7 +741,7 @@ export function ProductCreatePage() {
               </div>
 
               {extraUnits.length === 0 ? (
-                <p className="mt-3 rounded-lg bg-white/70 px-3 py-2 text-[11.5px] text-[#98a2b3]">
+                <p className="mt-3 rounded-lg bg-white/70 px-3 py-2 text-[12px] text-[#5f6b7a]">
                   Chưa có đơn vị lớn — sản phẩm chỉ bán theo {(unit || "Cái").split(" (")[0]}.
                 </p>
               ) : (
@@ -757,7 +757,7 @@ export function ProductCreatePage() {
                         onChange={(event) => updateUnitRow(row.key, { name: event.target.value })}
                         className="h-9 rounded-lg border border-[#d0d5dd] px-2.5 text-[12.5px] outline-none focus:border-[#0f4c3a]"
                       />
-                      <label className="flex items-center gap-1.5 text-[11.5px] text-[#475467]">
+                      <label className="flex items-center gap-1.5 text-[12px] text-[#475467]">
                         <span className="whitespace-nowrap">1 =</span>
                         <input
                           type="number"
@@ -770,7 +770,7 @@ export function ProductCreatePage() {
                         />
                         <span className="truncate">{((unit || "Cái").split(" (")[0] || "Cái")}</span>
                       </label>
-                      <label className="flex items-center gap-1.5 text-[11.5px] text-[#475467]">
+                      <label className="flex items-center gap-1.5 text-[12px] text-[#475467]">
                         <span className="whitespace-nowrap">Giá bán</span>
                         <input
                           type="number"
@@ -784,7 +784,7 @@ export function ProductCreatePage() {
                         type="button"
                         onClick={() => removeUnitRow(row.key)}
                         title="Xóa đơn vị này"
-                        className="grid h-9 w-9 place-items-center rounded-lg text-[#d92d20] hover:bg-[#fef3f2]"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-[#b42318] hover:bg-[#fef3f2]"
                       >
                         <Icon name="delete" className="text-[18px]" />
                       </button>
@@ -796,7 +796,7 @@ export function ProductCreatePage() {
 
             <div className="mt-5 rounded-xl bg-[#ecfdf5] p-4">
               <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#dff2ef] text-[#067647]">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#dff2ef] text-[#065f46]">
                   <Icon name="verified_user" className="text-[22px]" />
                 </span>
                 <div className="flex-1">
@@ -829,7 +829,7 @@ export function ProductCreatePage() {
               <Icon name="toggle_on" className="text-[23px] text-[#0a3528]" />
               <div className="flex-1">
                 <b className="text-[14px]">Kích hoạt kinh doanh ngay sau khi tạo</b>
-                <p className="text-[11px] text-[#667085]">Sản phẩm chỉ được publish sau khi hoàn tất bước 4.</p>
+                <p className="text-[12px] text-[#667085]">Sản phẩm chỉ được publish sau khi hoàn tất bước 4.</p>
               </div>
               <button
                 type="button"

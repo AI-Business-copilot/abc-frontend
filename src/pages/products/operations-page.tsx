@@ -22,7 +22,6 @@ export function OperationsPage() {
 
       <section className="dashboard-welcome">
         <div>
-          <span className="eyebrow">VẬN HÀNH CỬA HÀNG</span>
           <h1>Quản lý hàng hóa</h1>
           <p>
             {profile?.business

@@ -314,7 +314,7 @@ export function ProductInventoryPage() {
 
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0a3528]">QUY TRÌNH KHỞI TẠO HÀNG HÓA CHUẨN ERP RETAIL</p>
+            <p className="text-[12px] font-bold uppercase tracking-wide text-[#0a3528]">QUY TRÌNH KHỞI TẠO HÀNG HÓA CHUẨN ERP RETAIL</p>
             <div className="mt-1 flex items-center gap-2">
               <h1 className="text-[19px] font-bold">Bước 4: Tồn kho &amp; Phân bổ</h1>
             </div>
@@ -330,8 +330,8 @@ export function ProductInventoryPage() {
             ["4", "BƯỚC 4 • CHỐT SỔ 100%", "Số dư tồn đầu kỳ (Kho hàng)"],
           ].map(([number, label, title], index) => (
             <div key={label} className={["rounded-xl px-4 py-3", index === 3 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
-              <span className={["mr-2 inline-grid h-7 w-7 place-items-center rounded-full font-bold", index === 3 ? "bg-white text-[#0a3528]" : "bg-[#d1fadf] text-[#067647]"].join(" ")}>{number}</span>
-              <span className="text-[10px] font-semibold">{label}</span>
+              <span className={["mr-2 inline-grid h-7 w-7 place-items-center rounded-full font-bold", index === 3 ? "bg-white text-[#0a3528]" : "bg-[#d1fadf] text-[#065f46]"].join(" ")}>{number}</span>
+              <span className="text-[12px] font-semibold">{label}</span>
               <p className="ml-9 text-[13px] font-bold">{title}</p>
             </div>
           ))}
@@ -344,9 +344,9 @@ export function ProductInventoryPage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[11px] font-bold text-[#0a3528]">{template?.code}</span>
-                <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[11px]">{template?.category?.name || "Chưa phân loại"}</span>
-                <span className={["rounded-full px-2 py-1 text-[11px] font-semibold", template?.hasLotTracking ? "bg-[#6ce7b7] text-[#067647]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
+                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[#0a3528]">{template?.code}</span>
+                <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[12px]">{template?.category?.name || "Chưa phân loại"}</span>
+                <span className={["rounded-full px-2 py-1 text-[12px] font-semibold", template?.hasLotTracking ? "bg-[#6ce7b7] text-[#065f46]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
                   ⚙ FEFO Date Lô: {template?.hasLotTracking ? "ĐANG BẬT" : "ĐANG TẮT"}
                 </span>
               </div>
@@ -355,16 +355,16 @@ export function ProductInventoryPage() {
           </div>
           <div className="flex gap-3 text-center">
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
-              <p className="text-[10px] text-[#667085]">TỔNG BIẾN THỂ</p>
+              <p className="text-[12px] text-[#667085]">TỔNG BIẾN THỂ</p>
               <b>{rows.length} SKU</b>
               <small className="block text-[#667085]">{rows[0]?.attributeText || ""}</small>
             </div>
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
-              <p className="text-[10px] text-[#667085]">TỔNG TỒN BAN ĐẦU</p>
+              <p className="text-[12px] text-[#667085]">TỔNG TỒN BAN ĐẦU</p>
               <b className="text-[#0a3528]">{totals.quantity} {unit}</b>
             </div>
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
-              <p className="text-[10px] text-[#667085]">GIÁ TRỊ TÀI SẢN KHO</p>
+              <p className="text-[12px] text-[#667085]">GIÁ TRỊ TÀI SẢN KHO</p>
               <b>{vnd(totals.value)}</b>
               <small className="block text-[#667085]">Theo đơn giá vốn net</small>
             </div>
@@ -376,20 +376,20 @@ export function ProductInventoryPage() {
             <h2 className="text-[16px] font-bold">
               <Icon name="qr_code_2" className="mr-2 align-middle text-[21px] text-[#0a3528]" />
               Thiết Lập Lô &amp; Hạn Sử Dụng Mặc Định (FEFO Tracking)
-              <span className="ml-2 rounded-full bg-[#6ce7b7] px-2 py-1 text-[10px] text-[#067647]">⚙ Quản lý Date: Đang Bật</span>
+              <span className="ml-2 rounded-full bg-[#6ce7b7] px-2 py-1 text-[12px] text-[#065f46]">⚙ Quản lý Date: Đang Bật</span>
             </h2>
-            <p className="text-[11px] text-[#667085]">Cấu hình thông tin lô sản xuất và hạn sử dụng khởi tạo cho tất cả {rows.length} biến thể</p>
+            <p className="text-[12px] text-[#667085]">Cấu hình thông tin lô sản xuất và hạn sử dụng khởi tạo cho tất cả {rows.length} biến thể</p>
             <div className="mt-3 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-3">
-              <label className="text-[10px] font-bold uppercase">
+              <label className="text-[12px] font-bold uppercase">
                 Mã số lô (Lot Number)
                 <input value={lotNumber} onChange={(event) => setLotNumber(event.target.value)} placeholder="VD: LOT-2026-B5" className="mt-1 h-10 w-full rounded-lg border-0 bg-[#ecfdf5] px-3 font-mono text-[13px] outline-none" />
               </label>
-              <label className="text-[10px] font-bold uppercase">
+              <label className="text-[12px] font-bold uppercase">
                 Hạn sử dụng (EXP Date)
                 <input value={expirationDate} onChange={(event) => setExpirationDate(event.target.value)} type="date" className="mt-1 h-10 w-full rounded-lg border-0 bg-[#ecfdf5] px-3 text-[13px] outline-none" />
-                {expirationDate && <span className="mt-1 block text-[10px] font-normal text-[#067647]">Hạn dùng: {expirationDate}</span>}
+                {expirationDate && <span className="mt-1 block text-[12px] font-normal text-[#065f46]">Hạn dùng: {expirationDate}</span>}
               </label>
-              <label className="text-[10px] font-bold uppercase">
+              <label className="text-[12px] font-bold uppercase">
                 Ngày sản xuất (MFG)
                 <input value={manufacturingDate} onChange={(event) => setManufacturingDate(event.target.value)} type="date" className="mt-1 h-10 w-full rounded-lg border-0 bg-[#ecfdf5] px-3 text-[13px] outline-none" />
               </label>
@@ -408,13 +408,13 @@ export function ProductInventoryPage() {
           <div className="px-4 py-4">
             <h2 className="text-[16px] font-bold">
               Thiết Lập Số Dư Tồn Đầu Kỳ (Kho Cửa Hàng Chính)
-              <span className="ml-2 rounded-full bg-[#ecfdf5] px-2 py-1 text-[11px] font-semibold text-[#0a3528]">▣ Địa điểm: Kho Cửa Hàng Chính (Mặc định)</span>
+              <span className="ml-2 rounded-full bg-[#ecfdf5] px-2 py-1 text-[12px] font-semibold text-[#0a3528]">▣ Địa điểm: Kho Cửa Hàng Chính (Mặc định)</span>
             </h2>
-            <p className="text-[11px] text-[#667085]">Mô hình đơn kho tập trung: Nhập số lượng tồn đầu kỳ cho từng biến thể để ghi sổ cái.</p>
+            <p className="text-[12px] text-[#667085]">Mô hình đơn kho tập trung: Nhập số lượng tồn đầu kỳ cho từng biến thể để ghi sổ cái.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-[12px]">
-              <thead className="bg-[#ecfdf5] text-[10px] uppercase text-[#667085]">
+              <thead className="bg-[#ecfdf5] text-[12px] uppercase text-[#667085]">
                 <tr>
                   <th className="px-4 py-3">Thông tin biến thể{finance ? " & giá vốn" : ""}</th>
                   <th className="w-72 px-4 py-3">Số lượng tồn đầu kỳ</th>
@@ -426,7 +426,7 @@ export function ProductInventoryPage() {
                   <tr key={row.id} className="border-b border-[#eaecf0]">
                     <td className="px-4 py-3">
                       <b className="block text-[14px]">
-                        {template?.name} <span className="rounded bg-[#ecfdf5] px-1.5 py-1 text-[10px]">{row.attributeText}</span>
+                        {template?.name} <span className="rounded bg-[#ecfdf5] px-1.5 py-1 text-[12px]">{row.attributeText}</span>
                       </b>
                       <code className="font-semibold text-[#0a3528]">{row.sku}</code>　
                       <span className="font-mono text-[#667085]">{finance ? `• Vốn: ${vnd(row.cost)}　` : ""}• An toàn: {row.safety}</span>
@@ -468,7 +468,7 @@ export function ProductInventoryPage() {
                         </select>
                       </div>
                       {row.unitFactor > 1 && (
-                        <div className="mt-1 text-right text-[11px] text-[#667085]">
+                        <div className="mt-1 text-right text-[12px] text-[#667085]">
                           = <b>{baseQuantity(row)}</b> {unit}
                         </div>
                       )}
@@ -477,7 +477,7 @@ export function ProductInventoryPage() {
                         const unitStock = (variant?.units || []).find((u) => u.unit?.id === row.unitId);
                         if (!unitStock || !unitStock.onHand) return null;
                         return (
-                          <div className="mt-1 text-right text-[11px] font-semibold text-[#067647]">
+                          <div className="mt-1 text-right text-[12px] font-semibold text-[#065f46]">
                             Hiện có: {unitStock.onHand} {unitStock.unit?.name || row.unitName}
                           </div>
                         );
@@ -487,7 +487,7 @@ export function ProductInventoryPage() {
                         const lots = variant?.lots || [];
                         if (lots.length === 0) return null;
                         return (
-                          <div className="mt-1 text-right text-[10.5px] text-[#667085]">
+                          <div className="mt-1 text-right text-[12px] text-[#667085]">
                             {lots.map((lot) => (
                               <span key={lot.lotItemId} className="ml-1 rounded bg-[#f2f4f7] px-1.5 py-0.5">
                                 {lot.lotNumber || "Lô"}: {lot.quantityOnHand}
@@ -517,7 +517,7 @@ export function ProductInventoryPage() {
           <section className="rounded-xl bg-white p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-[14px]">◉ Cơ Cấu Tồn Kho</h2>
-              <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg text-[10px]">
+              <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg text-[12px]">
                 <button
                   type="button"
                   onClick={() => setChartMetric("quantity")}
@@ -539,8 +539,8 @@ export function ProductInventoryPage() {
             </div>
 
             <div className="mt-2 flex items-center justify-between border-b border-gray-100 pb-2">
-              <span className="text-[10px] uppercase font-bold text-[#667085]">Phân nhóm:</span>
-              <div className="flex items-center gap-2 text-[11px]">
+              <span className="text-[12px] uppercase font-bold text-[#667085]">Phân nhóm:</span>
+              <div className="flex items-center gap-2 text-[12px]">
                 <label className="flex items-center gap-1 cursor-pointer">
                   <input
                     type="radio"
@@ -565,7 +565,7 @@ export function ProductInventoryPage() {
             </div>
 
             <div className="mx-auto my-4 grid h-36 w-36 place-items-center rounded-full" style={{ background: gradient }}>
-              <div className="grid h-24 w-24 place-items-center rounded-full bg-white text-center text-[10px] leading-tight px-1">
+              <div className="grid h-24 w-24 place-items-center rounded-full bg-white text-center text-[12px] leading-tight px-1">
                 <span className="text-gray-400 font-bold uppercase">{chartMetric === "value" ? "GIÁ TRỊ VỐN" : "TỔNG TỒN"}</span>
                 <b className="text-[14px] text-gray-900 mt-0.5">
                   {chartMetric === "value" ? vnd(totals.value) : totals.quantity.toLocaleString("vi-VN")}
@@ -580,11 +580,11 @@ export function ProductInventoryPage() {
                 const metricVal = chartMetric === "value" ? group.value : group.quantity;
                 const pct = total > 0 ? ((metricVal / total) * 100).toFixed(1) : "0.0";
                 return (
-                  <p key={group.label} className="flex items-center justify-between text-[11px] text-[#667085]">
+                  <p key={group.label} className="flex items-center justify-between text-[12px] text-[#667085]">
                     <span className="truncate pr-2">
                       <span className="mr-1.5 inline-block h-2 w-2 rounded-sm shrink-0" style={{ background: group.color }} />
                       <span className="font-medium text-gray-700">{group.label}</span>
-                      <span className="text-gray-400 text-[10px] ml-1">
+                      <span className="text-gray-400 text-[12px] ml-1">
                         ({chartMetric === "value" ? vnd(group.value) : `${group.quantity} ${unit}`})
                       </span>
                     </span>
@@ -592,7 +592,7 @@ export function ProductInventoryPage() {
                   </p>
                 );
               })}
-              {groups.length === 0 && <p className="text-[11px] text-[#98a2b3]">Nhập số lượng tồn đầu kỳ để xem cơ cấu giá trị.</p>}
+              {groups.length === 0 && <p className="text-[12px] text-[#5f6b7a]">Nhập số lượng tồn đầu kỳ để xem cơ cấu giá trị.</p>}
             </div>
           </section>
 
@@ -602,11 +602,11 @@ export function ProductInventoryPage() {
                 <Icon name="print" className="mr-2 text-[19px] text-[#0a3528]" />
                 Tùy chọn Xuất phiếu &amp; Tài liệu Đính kèm
               </span>
-              <span className="rounded bg-[#6ce7b7] px-2 py-0.5 text-[10px] font-bold text-[#067647]">
+              <span className="rounded bg-[#6ce7b7] px-2 py-0.5 text-[12px] font-bold text-[#065f46]">
                 Sẵn sàng in A4 / Decal
               </span>
             </h2>
-            <p className="mt-1 text-[11px] text-[#667085]">
+            <p className="mt-1 text-[12px] text-[#667085]">
               Xem trước chứng từ kiểm kê kho chuẩn A4 hoặc in tem mã vạch barcode trước khi đưa vào kinh doanh.
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3">
@@ -614,9 +614,9 @@ export function ProductInventoryPage() {
                 <div>
                   <div className="flex items-center justify-between">
                     <b className="text-[13px] text-gray-900">Phiếu kiểm kê F02</b>
-                    <span className="text-[10px] font-bold text-[#0f4c3a] bg-white px-2 py-0.5 rounded border border-emerald-100">Khổ A4</span>
+                    <span className="text-[12px] font-bold text-[#0f4c3a] bg-white px-2 py-0.5 rounded border border-emerald-100">Khổ A4</span>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[#667085] leading-relaxed">
+                  <p className="mt-1.5 text-[12px] text-[#667085] leading-relaxed">
                     Bao gồm chữ ký thủ kho, kế toán &amp; chủ shop, xuất file PDF A4 chuẩn ISO.
                   </p>
                 </div>
@@ -641,9 +641,9 @@ export function ProductInventoryPage() {
                 <div>
                   <div className="flex items-center justify-between">
                     <b className="text-[13px] text-gray-900">Tem Barcode dán kệ</b>
-                    <span className="text-[10px] font-bold text-gray-700 bg-white px-2 py-0.5 rounded border border-gray-200">Decal nhiệt</span>
+                    <span className="text-[12px] font-bold text-gray-700 bg-white px-2 py-0.5 rounded border border-gray-200">Decal nhiệt</span>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[#667085] leading-relaxed">
+                  <p className="mt-1.5 text-[12px] text-[#667085] leading-relaxed">
                     Tạo file in {rows.length} SKU (khổ Decal 50×30mm hoặc 35×22mm cho máy in Xprinter/Zebra/Godex).
                   </p>
                 </div>

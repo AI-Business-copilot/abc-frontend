@@ -71,7 +71,7 @@ function StatTile({
 
 function CategoryChipList({ attributes, tone }: { attributes: string[]; tone: Tone | "muted" }) {
   if (attributes.length === 0) {
-    return <span className="text-[11px] text-[#98a2b3]">Chưa cấu hình</span>;
+    return <span className="text-[12px] text-[#5f6b7a]">Chưa cấu hình</span>;
   }
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -123,7 +123,7 @@ function CategoryTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1040px] text-[12.5px]">
           <thead>
-            <tr className="bg-[#f0f4f9] text-[#667085] text-[10.5px] uppercase tracking-[0.02em]">
+            <tr className="bg-[#f0f4f9] text-[#667085] text-[12px] uppercase tracking-[0.02em]">
               <th className="w-11 px-3 py-3">
                 <input
                   type="checkbox"
@@ -144,7 +144,7 @@ function CategoryTable({
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-[12.5px] text-[#98a2b3]">
+                <td colSpan={7} className="px-4 py-12 text-center text-[12.5px] text-[#5f6b7a]">
                   Không tìm thấy danh mục phù hợp.
                 </td>
               </tr>
@@ -171,7 +171,7 @@ function CategoryTable({
                   <td className="px-2 py-2.5 align-middle">
                     <div className="flex items-center gap-2">
                       {isChild ? (
-                        <Icon name="subdirectory_arrow_right" className="text-[16px] text-[#98a2b3] ml-1" />
+                        <Icon name="subdirectory_arrow_right" className="text-[16px] text-[#5f6b7a] ml-1" />
                       ) : (node.children && node.children.length > 0) ? (
                         <button
                           type="button"
@@ -192,20 +192,20 @@ function CategoryTable({
                         <div className="flex items-center gap-1.5">
                           <span className={isChild ? "font-medium text-[#344054]" : "font-semibold"}>{node.name}</span>
                           {!isChild && node.children && node.children.length > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-100 text-[#0f4c3a] font-bold">
+                            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-100 text-[#0f4c3a] font-bold">
                               {node.children.length} con
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-[#98a2b3] font-mono mt-0.5">{node.code}</div>
+                        <div className="text-[12px] text-[#5f6b7a] font-mono mt-0.5">{node.code}</div>
                       </div>
                     </div>
                   </td>
 
                   <td className="px-2 py-2.5 align-middle">
                     {isChild ? (
-                      <div className="text-[11px] leading-snug text-[#667085]">
-                        <span className="text-[#98a2b3]">Cấp 2 •</span> {parentName}
+                      <div className="text-[12px] leading-snug text-[#667085]">
+                        <span className="text-[#5f6b7a]">Cấp 2 •</span> {parentName}
                       </div>
                     ) : (
                       <span className="level-badge">Cấp 1 (Gốc)</span>
@@ -215,8 +215,8 @@ function CategoryTable({
                   <td className="px-2 py-2.5 align-middle">
                     <div className="flex items-baseline gap-1 whitespace-nowrap">
                       <strong className="text-[13px]">{numberText(node.templateCount)}</strong>
-                      <span className="text-[11.5px] text-[#475467]">Mẫu</span>
-                      <span className="text-[11px] text-[#98a2b3]">({numberText(node.variantCount)} SKU)</span>
+                      <span className="text-[12px] text-[#475467]">Mẫu</span>
+                      <span className="text-[12px] text-[#5f6b7a]">({numberText(node.variantCount)} SKU)</span>
                     </div>
                   </td>
 
@@ -255,7 +255,7 @@ function CategoryTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#eaecf0] text-[11.5px] text-[#667085]">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#eaecf0] text-[12px] text-[#667085]">
         <span>
           Hiển thị {numberText(shown)} trên tổng số {numberText(total)} danh mục
         </span>
@@ -572,7 +572,7 @@ export default function CategoriesPage() {
                     setPage(1);
                   }}
                   placeholder="Lọc theo tên ngành hàng..."
-                  className="flex-1 bg-transparent outline-none text-[12px] text-[#101828] placeholder:text-[#98a2b3]"
+                  className="flex-1 bg-transparent outline-none text-[12px] text-[#101828] placeholder:text-[#5f6b7a]"
                 />
               </div>
               <button type="button" className="tool-btn" onClick={expandAll}>
@@ -588,7 +588,7 @@ export default function CategoriesPage() {
         </div>
 
         {notice && (
-          <div className="mt-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12px] text-[#067647]">
+          <div className="mt-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12px] text-[#065f46]">
             {notice}
           </div>
         )}
@@ -600,7 +600,7 @@ export default function CategoriesPage() {
 
         {mode === "list" ? (
           status === "loading" && !data ? (
-            <div className="mt-3 bg-white border border-[#eaecf0] rounded-xl px-4 py-14 text-center text-[12.5px] text-[#98a2b3]">
+            <div className="mt-3 bg-white border border-[#eaecf0] rounded-xl px-4 py-14 text-center text-[12.5px] text-[#5f6b7a]">
               Đang tải cơ cấu danh mục...
             </div>
           ) : (
@@ -638,14 +638,14 @@ export default function CategoriesPage() {
                   <label htmlFor="category-name" className="text-[12.5px] font-semibold">
                     Tên danh mục hàng hóa <span className="text-[#f04438]">*</span>
                   </label>
-                  <span className="text-[11px] text-[#98a2b3]">Bắt buộc</span>
+                  <span className="text-[12px] text-[#5f6b7a]">Bắt buộc</span>
                 </div>
                 <input
                   id="category-name"
                   value={form.name}
                   onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
                   placeholder="Ví dụ: Áo Khoác Bomber Outerwear"
-                  className="mt-1.5 h-11 w-full rounded-lg bg-[#eef4fb] px-3.5 text-[13px] outline-none focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#98a2b3]"
+                  className="mt-1.5 h-11 w-full rounded-lg bg-[#eef4fb] px-3.5 text-[13px] outline-none focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#5f6b7a]"
                 />
               </div>
 
@@ -655,7 +655,7 @@ export default function CategoriesPage() {
                     <Icon name="account_tree" className="text-[17px] text-[#0f4c3a]" />
                     Phân cấp danh mục (Hierarchy Level) <span className="text-[#f04438]">*</span>
                   </span>
-                  <span className="text-[10.5px] text-[#98a2b3]">2 Cấp chuẩn ERP</span>
+                  <span className="text-[12px] text-[#5f6b7a]">2 Cấp chuẩn ERP</span>
                 </div>
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -669,7 +669,7 @@ export default function CategoriesPage() {
                     </span>
                     <span className="leading-tight text-left">
                       <span className="block text-[12.5px] font-semibold">Danh mục Gốc (Cấp 1)</span>
-                      <span className="block text-[10.5px] text-[#98a2b3]">Nhóm ngành hàng độc lập</span>
+                      <span className="block text-[12px] text-[#5f6b7a]">Nhóm ngành hàng độc lập</span>
                     </span>
                   </button>
 
@@ -683,7 +683,7 @@ export default function CategoriesPage() {
                     </span>
                     <span className="leading-tight text-left">
                       <span className="block text-[12.5px] font-semibold">Danh mục Con (Cấp 2)</span>
-                      <span className="block text-[10.5px] text-[#98a2b3]">Kế thừa từ danh mục cha</span>
+                      <span className="block text-[12px] text-[#5f6b7a]">Kế thừa từ danh mục cha</span>
                     </span>
                   </button>
                 </div>
@@ -694,7 +694,7 @@ export default function CategoriesPage() {
                       <label htmlFor="category-parent" className="text-[12.5px] font-semibold">
                         Danh mục cha (Parent Category) <span className="text-[#f04438]">*</span>
                       </label>
-                      <span className="text-[10.5px] text-[#98a2b3]">Cấp 1 trực thuộc</span>
+                      <span className="text-[12px] text-[#5f6b7a]">Cấp 1 trực thuộc</span>
                     </div>
                     <select
                       id="category-parent"
@@ -723,7 +723,7 @@ export default function CategoriesPage() {
                   value={form.description}
                   onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
                   placeholder="Nhập định hướng nhóm mặt hàng, vị trí lưu kho khu vực, hoặc đặc tính kỹ thuật..."
-                  className="mt-1.5 w-full rounded-lg bg-[#eef4fb] px-3.5 py-3 text-[13px] outline-none resize-y focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#98a2b3]"
+                  className="mt-1.5 w-full rounded-lg bg-[#eef4fb] px-3.5 py-3 text-[13px] outline-none resize-y focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#5f6b7a]"
                 />
               </div>
 

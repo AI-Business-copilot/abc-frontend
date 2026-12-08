@@ -26,7 +26,7 @@ export function renderSaleReceipt(doc: Document, order: SaleDetail, width: Recei
     .line > :last-child { flex-shrink: 0; text-align: right; }
     .items, .totals, .payments { border-top: 1px dashed #000; margin-top: 10px; padding-top: 6px; }
     .item { padding: 5px 0; break-inside: avoid; }
-    .sku { font-size: 10px; }
+    .sku { font-size: 11px; }
     .grand { font-size: 15px; font-weight: bold; }
     footer { text-align: center; border-top: 1px dashed #000; margin-top: 12px; padding: 10px 0; }
     .toolbar { padding: 12px; background: #f3f4f6; text-align: center; font: 13px/1.5 Arial, sans-serif; }

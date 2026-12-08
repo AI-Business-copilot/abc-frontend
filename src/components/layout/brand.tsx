@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+import { cn } from "@/lib/utils";
+
+export function Brand({ compact = false, tone = "light" }: { compact?: boolean; tone?: "light" | "dark" }) {
+  const isDark = tone === "dark";
   return (
     <Link aria-label="ABC Copilot trang chủ" className="inline-flex items-center gap-2.5 group select-none" to="/">
       <div className="flex flex-col items-start leading-none">
@@ -8,15 +11,27 @@ export function Brand({ compact = false }: { compact?: boolean }) {
           ABC
         </span>
         <div className="flex items-center gap-1 mt-0.5">
-          <span className="w-2 h-[1.5px] bg-[#0f4c3a]" />
-          <span className="text-[7.5px] font-black text-[#0f4c3a] uppercase tracking-wider">
+          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[#0f4c3a]")} />
+          <span
+            className={cn(
+              "text-[12px] font-black uppercase tracking-wider",
+              isDark ? "text-[#34d399]" : "text-[#0f4c3a]",
+            )}
+          >
             AI BUSINESS COPILOT
           </span>
-          <span className="w-2 h-[1.5px] bg-[#0f4c3a]" />
+          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[#0f4c3a]")} />
         </div>
       </div>
       {!compact && (
-        <span className="hidden sm:inline-block pl-2 border-l border-emerald-950/20 text-[9.5px] font-semibold text-slate-500 uppercase tracking-wider">
+        <span
+          className={cn(
+            "hidden sm:inline-block pl-2 text-[12px] font-semibold uppercase tracking-wider",
+            isDark
+              ? "border-l border-white/20 text-[#9db3a8]"
+              : "border-l border-emerald-950/20 text-slate-500",
+          )}
+        >
           Kho FEFO & POS
         </span>
       )}

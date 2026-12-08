@@ -38,8 +38,8 @@ export function ExcessChart({ model }: { model: ExcessChartModel }) {
                 y1={targetQty} y2={peak}
               />
             )}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={40} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={40} />
             <Tooltip content={<ExcessTooltip />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
             {targetQty !== null && <ReferenceLine label={{ value: `Mức hợp lý ~${fmt(targetQty)}`, position: "insideBottomRight", fill: "#166534", fontSize: 11, fontWeight: 650 }} stroke="#16a34a" strokeDasharray="6 4" y={targetQty} />}
             <Area dataKey="stock" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Tồn dự kiến" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />

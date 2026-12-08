@@ -95,11 +95,11 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
           <div className="leading-tight">
             <div className="flex items-baseline gap-2">
               <span className="text-[15.5px] font-semibold tracking-tight text-slate-900">ABC Retail</span>
-              <span className="text-[11px] font-medium text-[#0f4c3a] bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded">
+              <span className="text-[12px] font-medium text-[#0f4c3a] bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded">
                 ERP
               </span>
             </div>
-            <div className="hidden sm:block text-[11.5px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
+            <div className="hidden sm:block text-[12px] font-normal text-slate-500 mt-0.5">{(mode === "purchases" || mode === "sales") ? "Quản lý đơn hàng và thanh toán" : "Quản lý kho và danh mục"}</div>
           </div>
         </Link>
 
@@ -113,7 +113,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
               onKeyDown={(event) => { if (event.key === "Enter") onSearch?.(); }}
               aria-label={mode === "sales" ? "Tra cứu đơn bán hoặc khách hàng" : mode === "purchases" ? "Tra cứu chứng từ hoặc nhà cung cấp" : "Tra cứu hàng hóa"}
               placeholder={mode === "sales" ? "Tìm sản phẩm, đơn bán hoặc khách hàng" : mode === "purchases" ? "Tìm mã chứng từ, nhà cung cấp, SKU" : "Tra cứu SKU, mã vạch, tên hàng hóa, danh mục"}
-              className="flex-1 bg-transparent outline-none text-[13px] text-[#101828] placeholder:text-[#98a2b3]"
+              className="flex-1 bg-transparent outline-none text-[13px] text-[#101828] placeholder:text-[#5f6b7a]"
             />
           </div>
         </div>
@@ -137,7 +137,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
                   {displayName}
                   <Icon name="expand_more" className="text-[16px] text-gray-400" />
                 </div>
-                <div className="text-[10.5px] text-[#98a2b3]">
+                <div className="text-[12px] text-[#667085]">
                   {roleLabel}
                   {business ? ` • ${business.name}` : ""}
                 </div>
@@ -153,9 +153,9 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
                 <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-white border border-[#eaecf0] shadow-xl p-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95">
                   <div className="px-3 py-2.5 border-b border-gray-100 mb-1">
                     <p className="font-bold text-gray-900 truncate">{displayName}</p>
-                    <p className="text-[11px] text-gray-500 truncate">{profile?.user.email}</p>
+                    <p className="text-[12px] text-gray-500 truncate">{profile?.user.email}</p>
                     {business && (
-                      <span className="mt-1.5 inline-block text-[10px] font-bold text-[#0f4c3a] bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
+                      <span className="mt-1.5 inline-block text-[12px] font-bold text-[#0f4c3a] bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
                         {business.name} ({business.industryType || "RETAIL"})
                       </span>
                     )}

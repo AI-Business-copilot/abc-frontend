@@ -4,7 +4,7 @@
   --hr-border: var(--line, #e8eaf1);
   --hr-text: var(--ink, #17213a);
   --hr-muted: var(--muted, #737b91);
-  --hr-subtle: #8d93a5;
+  --hr-subtle: #5f6b7a;
   --hr-surface-2: #f7f8fc;
 }
 
@@ -35,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -117,9 +117,10 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px 18px;
-  border: 1px solid var(--hr-border);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--hr-border);
+  border-radius: 0;
+  background: transparent;
 }
 
 .hr-toolbar-group {
@@ -279,9 +280,10 @@
 
 .hr-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--hr-border);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--hr-border);
+  border-radius: 0;
+  background: transparent;
 }
 
 .hr-table {
@@ -294,7 +296,7 @@
 .hr-table th {
   padding: 12px 14px;
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -405,7 +407,7 @@
   padding: 8px 6px;
   background: var(--hr-surface-2);
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--hr-muted);
   vertical-align: middle;
@@ -431,7 +433,7 @@
 .hr-timetable-weekday {
   display: block;
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--hr-subtle);
 }
@@ -443,7 +445,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   color: #b45309;
 }
@@ -478,7 +480,7 @@
 .hr-timetable-shift small {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--hr-subtle);
   font-variant-numeric: tabular-nums;
@@ -518,7 +520,7 @@
   gap: 1px;
   min-width: 0;
   padding: 4px 6px;
-  border-left: 3px solid #0f4c3a;
+  border: 1px solid #b7d8cc;
   border-radius: 5px;
   background: #e8f3ed;
   color: #0f4c3a;
@@ -529,7 +531,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -537,7 +539,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.82;
 }
 
@@ -561,7 +563,7 @@
 
 .hr-timetable-more {
   padding-left: 2px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--hr-muted);
 }
@@ -592,7 +594,7 @@
 }
 
 .hr-timetable-wrap.compact .hr-timetable-event strong {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .hr-timetable-wrap.compact .hr-timetable-event small {
@@ -617,7 +619,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--hr-muted);
 }
 
@@ -628,13 +630,13 @@
   margin-right: 5px;
   border-radius: 3px;
   background: #e8f3ed;
-  border-left: 3px solid #0f4c3a;
+  border: 1px solid #b7d8cc;
   vertical-align: -1px;
 }
 
 .hr-timetable-swatch.holiday {
   background: #fffbeb;
-  border-left-color: #d97706;
+  border-color: #d97706;
 }
 
 .hr-cell-main {
@@ -693,7 +695,7 @@
   border-radius: 999px;
   border: 1px solid var(--hr-border);
   background: var(--hr-surface-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--hr-muted);
   white-space: nowrap;
@@ -734,7 +736,7 @@
 }
 
 .hr-stat-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -794,9 +796,10 @@
   justify-content: space-between;
   gap: 14px;
   padding: 14px;
-  border: 1px solid var(--hr-border);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--hr-border);
+  border-radius: 0;
+  background: transparent;
 }
 
 .hr-list-item-main {
@@ -840,7 +843,7 @@
 
 .hr-detail-item span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--hr-subtle);
   margin-bottom: 4px;
 }

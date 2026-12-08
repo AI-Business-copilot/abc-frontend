@@ -236,7 +236,7 @@ export function SaleDetail() {
                     <tr key={ri.id} className="border-b border-slate-100">
                       <td className="py-2 pr-3">
                         <div className="font-medium text-slate-900">{ri.variant?.template.name || "Sản phẩm"}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[12px] text-slate-500">
                           {ri.variant?.sku}
                           {ri.lotItem?.lot?.lotNumber ? ` · Lô ${ri.lotItem.lot.lotNumber}` : ""}
                         </div>
@@ -247,7 +247,7 @@ export function SaleDetail() {
                         {ri.itemCondition === "DAMAGED_QUARANTINE" ? (
                           <span className="text-[#b42318] font-medium">Cách ly hàng lỗi</span>
                         ) : (
-                          <span className="text-[#067647] font-medium">Nhập lại kho bán</span>
+                          <span className="text-[#065f46] font-medium">Nhập lại kho bán</span>
                         )}
                       </td>
                       <td className="py-2 pr-3 text-slate-600">{ri.returnReason}</td>

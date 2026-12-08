@@ -84,8 +84,8 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
                 <ReferenceLine key={segment.label} stroke="#fb923c" strokeDasharray="2 4" strokeOpacity={0.8} x={forecastRows[segment.from].day} />
               ))}
             </>}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="day" interval={6} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={shortDate} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="day" interval={6} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={shortDate} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<ChartTooltip markers={visibleMarkers} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             <Bar dataKey="actual" fill="#3b82f6" isAnimationActive={false} maxBarSize={14} name="Đã bán" radius={[2, 2, 0, 0]} stackId="demand" />
             {perDay && <Bar dataKey="forecast" fill="#fdba74" isAnimationActive={false} maxBarSize={14} name="Dự báo" radius={[2, 2, 0, 0]} stackId="demand" stroke="#ea580c" strokeDasharray="2 2" strokeWidth={0.8} />}

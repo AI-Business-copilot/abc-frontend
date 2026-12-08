@@ -46,8 +46,8 @@ export function DeclineChart({ model }: { model: DeclineChartModel }) {
             <ReferenceArea fill="#f1f5f9" fillOpacity={0.9} ifOverflow="visible" label={{ value: "Kỳ trước", position: "insideTop", fill: "#475569", fontSize: 11, fontWeight: 700 }} x1={first} x2={middleBefore} />
             <ReferenceArea fill="#dbeafe" fillOpacity={0.6} ifOverflow="visible" label={{ value: "Kỳ này", position: "insideTop", fill: "#1d4ed8", fontSize: 11, fontWeight: 700 }} x1={middleAfter} x2={last} />
             {model.outOfStockRuns.map((run) => <ReferenceArea fill="#fecaca" fillOpacity={0.85} ifOverflow="visible" key={`${run.from}-${run.to}`} x1={run.from} x2={run.to} />)}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<DeclineTooltip />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             <ReferenceLine stroke="#94a3b8" strokeDasharray="4 3" x={middleAfter} />
             <Bar dataKey="units" isAnimationActive={false} maxBarSize={16} name="Số bán" radius={[2, 2, 0, 0]}>

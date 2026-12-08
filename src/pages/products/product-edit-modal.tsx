@@ -195,7 +195,7 @@ export function ProductEditModal({
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] font-bold text-[#0f4c3a] uppercase bg-emerald-50 px-2 py-0.5 rounded">
+                <span className="font-mono text-[12px] font-bold text-[#0f4c3a] uppercase bg-emerald-50 px-2 py-0.5 rounded">
                   {code || product.code || "SẢN PHẨM"}
                 </span>
                 <span className="text-[12px] text-gray-500">Chỉnh sửa nhanh sản phẩm</span>
@@ -273,7 +273,7 @@ export function ProductEditModal({
                     placeholder="VD: HOODIE-NU-01 hoặc TMP-2026-..."
                     className="mt-1.5 h-10 w-full rounded-lg border border-gray-300 px-3.5 font-mono text-[13px] font-bold outline-none focus:border-[#0f4c3a] focus:ring-1 focus:ring-[#0f4c3a]"
                   />
-                  <span className="text-[11px] text-gray-400 mt-0.5 block">
+                  <span className="text-[12px] text-gray-400 mt-0.5 block">
                     Có thể tùy chỉnh theo quy tắc nội bộ doanh nghiệp.
                   </span>
                 </div>
@@ -358,7 +358,7 @@ export function ProductEditModal({
                     <label className="text-[12.5px] font-bold text-gray-700 uppercase">
                       Ảnh sản phẩm &amp; Thư viện góc chụp ({images.length} ảnh)
                     </label>
-                    <p className="text-[11.5px] text-gray-500">
+                    <p className="text-[12px] text-gray-500">
                       Tự động tải lên Supabase Storage bucket SEP (URL trực tiếp, không lưu chuỗi base64 nặng CSDL).
                     </p>
                   </div>
@@ -400,7 +400,7 @@ export function ProductEditModal({
                     >
                       <img src={img} alt={`Ảnh #${idx + 1}`} className="w-full h-full object-cover" />
                       {idx === 0 && (
-                        <span className="absolute top-1 left-1 bg-[#0f4c3a] text-white text-[8.5px] font-bold px-1 rounded shadow-xs">
+                        <span className="absolute top-1 left-1 bg-[#0f4c3a] text-white text-[12px] font-bold px-1 rounded shadow-xs">
                           Chính
                         </span>
                       )}
@@ -450,7 +450,7 @@ export function ProductEditModal({
 
               <div className="overflow-x-auto rounded-xl border border-gray-200">
                 <table className="w-full text-left text-[12.5px]">
-                  <thead className="bg-gray-50 border-b border-gray-200 text-[#475467] font-semibold text-[11.5px]">
+                  <thead className="bg-gray-50 border-b border-gray-200 text-[#475467] font-semibold text-[12px]">
                     <tr>
                       <th className="px-3 py-2.5 w-16">Ảnh</th>
                       <th className="px-3 py-2.5">Mã SKU</th>
@@ -484,7 +484,7 @@ export function ProductEditModal({
                                   <Icon name="image" className="text-[16px]" />
                                 </div>
                               )}
-                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px]">
+                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[12px]">
                                 <Icon name="photo_camera" className="text-[14px]" />
                               </div>
                             </button>
@@ -493,7 +493,7 @@ export function ProductEditModal({
                             <input
                               value={s.sku}
                               onChange={(e) => updateSku(index, { sku: e.target.value })}
-                              className="h-8 w-36 rounded border border-gray-300 px-2 font-mono text-[11.5px] font-bold text-gray-900 outline-none focus:border-[#0f4c3a]"
+                              className="h-8 w-36 rounded border border-gray-300 px-2 font-mono text-[12px] font-bold text-gray-900 outline-none focus:border-[#0f4c3a]"
                             />
                           </td>
                           <td className="px-3 py-2">
@@ -501,7 +501,7 @@ export function ProductEditModal({
                               value={s.barcode}
                               onChange={(e) => updateSku(index, { barcode: e.target.value })}
                               placeholder="Barcode EAN/Code128"
-                              className="h-8 w-36 rounded border border-gray-300 px-2 font-mono text-[11.5px] text-[#0f4c3a] font-semibold outline-none focus:border-[#0f4c3a]"
+                              className="h-8 w-36 rounded border border-gray-300 px-2 font-mono text-[12px] text-[#0f4c3a] font-semibold outline-none focus:border-[#0f4c3a]"
                             />
                           </td>
                           <td className="px-3 py-2 text-right">
@@ -532,10 +532,10 @@ export function ProductEditModal({
                             />
                           </td>
                           <td className="px-3 py-2 text-right">
-                            <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11px]" : "text-gray-900"].join(" ")}>
+                            <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[12px]" : "text-gray-900"].join(" ")}>
                               {formatUnitStock(variantDetail?.units, s.stockQty, unitOfMeasure)}
                             </span>
-                            {isLowStock && <span className="block text-[10px] text-red-500 font-semibold">Dưới mức tối thiểu</span>}
+                            {isLowStock && <span className="block text-[12px] text-red-500 font-semibold">Dưới mức tối thiểu</span>}
                           </td>
                         </tr>
                         {(() => {
@@ -550,7 +550,7 @@ export function ProductEditModal({
                             <tr className="bg-[#f8fbf9]">
                               <td />
                               <td colSpan={6} className="px-3 pb-2.5 pt-0">
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                                   {unitRows.map((unitRow) => (
                                     <span
                                       key={unitRow.id}

@@ -237,7 +237,6 @@ export function PayrollPage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow">NHÂN SỰ · TỔNG HỢP LƯƠNG</span>
             <h1>Tính lương &amp; công nợ</h1>
             <p className="hr-subtitle">Xem lương gộp, đã trả, phần còn thiếu và công nợ của từng nhân viên theo kỳ. Ghi nhận thanh toán, vi phạm và công nợ ngay trên bảng tổng hợp.</p>
           </div>

@@ -116,7 +116,7 @@ export function SaleEditor() {
                       qty: String(Math.max(1, Math.min(Number(row.qty) || 1, picked.onHand || 1))),
                     } : row));
                   }}
-                  className="mt-1 h-7 w-full rounded border border-[#d0d5dd] bg-white px-1.5 text-[11px]"
+                  className="mt-1 h-7 w-full rounded border border-[#d0d5dd] bg-white px-1.5 text-[12px]"
                 >
                   {units.map(unit => (
                     <option key={unit.unitId || "base"} value={unit.unitId}>

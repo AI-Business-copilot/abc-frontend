@@ -60,7 +60,7 @@ export function AuditCountGallery({
                 Không tải được ảnh
               </div>
             )}
-            <p className="px-2 py-1 text-[11px] text-gray-500">
+            <p className="px-2 py-1 text-[12px] text-gray-500">
               {image.uploadedByName} · {formatDateTime(image.createdAt)}
             </p>
           </li>

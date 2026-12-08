@@ -125,7 +125,7 @@ export function SignupPage() {
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
-                <p className="text-[10.5px] text-slate-500">Gồm chữ hoa, thường, số và ký hiệu đặc biệt.</p>
+                <p className="text-[12px] text-slate-600">Gồm chữ hoa, thường, số và ký hiệu đặc biệt.</p>
               </div>
 
               {/* Nút Đăng ký đỏ bo tròn full pill */}

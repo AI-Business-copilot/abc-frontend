@@ -281,7 +281,7 @@ export function AttributesPage() {
           <div className="mt-5 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>
         )}
         {notice && (
-          <div className="mt-5 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#067647]">{notice}</div>
+          <div className="mt-5 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>
         )}
 
         {/* Khung tạo loại thuộc tính mới kèm cấu hình ngành */}
@@ -349,7 +349,7 @@ export function AttributesPage() {
         {/* Tìm kiếm và Tabs Lọc theo Ngành */}
         <section className="mt-6 flex flex-wrap items-center gap-4 rounded-xl bg-white p-4 shadow-sm">
           <div className="relative max-w-[580px] flex-1">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#98a2b3]" />
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5f6b7a]" />
             <input
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
@@ -364,7 +364,7 @@ export function AttributesPage() {
                 onClick={() => setFilter(tab.key)}
                 className={[
                   "rounded-lg px-4 py-2.5 text-[12px] font-semibold transition-colors",
-                  filter === tab.key ? "bg-[#0f4c3a] text-white shadow-sm" : "bg-[#e7edfa] text-[#667085] hover:bg-[#dde4f5]",
+                  filter === tab.key ? "bg-[#0f4c3a] text-white shadow-sm" : "bg-[#e7edfa] text-[#5f6b7a] hover:bg-[#dde4f5]",
                 ].join(" ")}
               >
                 {tab.label} ({tab.count})
@@ -393,7 +393,7 @@ export function AttributesPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-[17px] font-bold">{attribute.name}</h2>
                         <code className="rounded bg-[#ecfdf5] px-2 py-1 text-[12px] text-[#0a3528]">{slugify(attribute.name)}</code>
-                        <span className="rounded-full bg-[#d1fadf] px-2 py-0.5 text-[10px] font-semibold text-[#067647]">● ACTIVE</span>
+                        <span className="rounded-full bg-[#d1fadf] px-2 py-0.5 text-[12px] font-semibold text-[#065f46]">● ACTIVE</span>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-[#667085]">
                         <span className="flex items-center gap-1 font-medium">
@@ -404,7 +404,7 @@ export function AttributesPage() {
                         <select
                           value={currentIndustry}
                           onChange={(e) => handleIndustryChange(attribute.id, e.target.value as AttributeIndustry)}
-                          className="rounded-md border border-[#d0d5dd] bg-[#f8f9fc] px-2 py-0.5 text-[11.5px] font-semibold text-[#344054] outline-none focus:border-[#0f4c3a]"
+                          className="rounded-md border border-[#d0d5dd] bg-[#f8f9fc] px-2 py-0.5 text-[12px] font-semibold text-[#344054] outline-none focus:border-[#0f4c3a]"
                         >
                           {INDUSTRY_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -432,20 +432,20 @@ export function AttributesPage() {
                         disabled={busy}
                         onClick={() => setDeletingAttribute(attribute)}
                         title="Xóa thuộc tính"
-                        className="rounded-lg p-2 text-[#667085] hover:bg-[#fef3f2] hover:text-[#d92d20] disabled:opacity-50"
+                        className="rounded-lg p-2 text-[#667085] hover:bg-[#fef3f2] hover:text-[#b42318] disabled:opacity-50"
                       >
                         <Icon name="delete" className="text-[18px]" />
                       </button>
                     </div>
                   </div>
                   <div className="mt-4 rounded-lg bg-[#ecfdf5] px-4 py-3">
-                    <span className="mr-3 text-[11px] font-semibold uppercase text-[#667085]">{values.length} giá trị:</span>
+                    <span className="mr-3 text-[12px] font-semibold uppercase text-[#667085]">{values.length} giá trị:</span>
                     {values.slice(0, 5).map((value) => (
                       <span key={value.id} className="mr-2 inline-block rounded-md bg-white px-3 py-1.5 font-mono text-[12px] font-semibold text-[#344054] shadow-sm">
                         {value.value}
                       </span>
                     ))}
-                    {values.length === 0 && <span className="text-[12px] text-[#98a2b3]">Chưa có giá trị — bấm "Sửa giá trị" để thêm.</span>}
+                    {values.length === 0 && <span className="text-[12px] text-[#5f6b7a]">Chưa có giá trị — bấm "Sửa giá trị" để thêm.</span>}
                     {values.length > 5 && <span className="text-[12px] text-[#667085]">+{values.length - 5} giá trị nữa</span>}
                   </div>
                 </article>
@@ -461,7 +461,7 @@ export function AttributesPage() {
             <p className="mt-3 text-[13px] leading-[1.6] text-[#667085]">
               Khi bạn gán thuộc tính vào ngành <b>Thời trang &amp; May mặc</b> hoặc <b>Mỹ phẩm &amp; Làm đẹp</b>, ở Bước 2 khi tạo sản phẩm thuộc ngành đó, hệ thống sẽ tự động đề xuất sẵn các thuộc tính tương ứng vào ma trận biến thể.
             </p>
-            <div className="mt-5 rounded-lg bg-white p-4 text-[12px] text-[#667085] shadow-sm">
+            <div className="mt-5 rounded-lg border-0 border-t border-[#e4e7ec] bg-transparent p-4 pt-4 text-[12px] text-[#667085]">
               <p className="font-semibold text-[#344054]">Tổng quan thư viện theo ngành</p>
               <p className="mt-2 flex justify-between"><span>Tổng thuộc tính</span><b className="text-[#101828]">{counts.all}</b></p>
               <p className="mt-1 flex justify-between"><span>Mỹ phẩm &amp; Làm đẹp</span><b className="text-[#101828]">{counts.beauty}</b></p>

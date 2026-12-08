@@ -45,8 +45,8 @@ export function ForecastCheckChart({ weeks }: { weeks: readonly CheckWeek[] }) {
         <ResponsiveContainer height={240} initialDimension={{ width: 760, height: 240 }} width="100%">
           <BarChart accessibilityLayer={false} barCategoryGap="22%" data={rows} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<CheckTooltip />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             <Bar dataKey="raw" fill="#cbd5e1" isAnimationActive={false} maxBarSize={22} name="Dự báo gốc" radius={[2, 2, 0, 0]} />
             {adjusted && <Bar dataKey="corrected" fill="#fdba74" isAnimationActive={false} maxBarSize={22} name="Dự báo đã điều chỉnh" radius={[2, 2, 0, 0]} stroke="#ea580c" strokeDasharray="2 2" strokeWidth={0.8} />}

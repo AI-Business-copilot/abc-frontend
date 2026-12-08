@@ -86,7 +86,7 @@ export function OwnerDashboardView({
           <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider mr-1">
             Kỳ báo cáo:
           </span>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          <div className="inline-flex rounded-lg bg-transparent p-0.5">
             {[
               { id: "today", label: "Hôm nay" },
               { id: "7d", label: "7 ngày qua" },
@@ -190,7 +190,7 @@ export function OwnerDashboardView({
               <span className="flex items-center gap-1.5 text-slate-600">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    fin?.hasOpenShift ? "bg-emerald-500 animate-pulse" : "bg-slate-300"
+                    fin?.hasOpenShift ? "bg-emerald-600" : "bg-slate-300"
                   }`}
                 />
                 {fin?.hasOpenShift ? "Có ca đang trực" : "Đã chốt hết ca"}
@@ -233,14 +233,14 @@ export function OwnerDashboardView({
               <ShieldAlert size={16} className="text-amber-600" />
               Cảnh báo vận hành kho (Rule-based)
             </CardTitle>
-            <span className="text-[11px] text-slate-500 font-medium">
+            <span className="text-[12px] text-slate-500 font-medium">
               {inv?.totalVariants ?? 0} SKUs
             </span>
           </CardHeader>
           <CardContent className="pt-4 space-y-3">
             <Link
               to="/products"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
@@ -250,7 +250,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Tồn dưới ngưỡng an toàn
                   </strong>
-                  <span className="text-[11px] text-slate-500">Chạm hoặc thấp hơn safetyStock</span>
+                  <span className="text-[12px] text-slate-500">Chạm hoặc thấp hơn safetyStock</span>
                 </div>
               </div>
               <span
@@ -266,7 +266,7 @@ export function OwnerDashboardView({
 
             <Link
               to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
@@ -276,7 +276,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Lô hàng cận hạn (30 ngày)
                   </strong>
-                  <span className="text-[11px] text-slate-500">Ưu tiên xuất bán FEFO</span>
+                  <span className="text-[12px] text-slate-500">Ưu tiên xuất bán FEFO</span>
                 </div>
               </div>
               <span
@@ -292,7 +292,7 @@ export function OwnerDashboardView({
 
             <Link
               to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-red-100 text-red-800 flex items-center justify-center">
@@ -302,7 +302,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Lô hàng đã quá hạn
                   </strong>
-                  <span className="text-[11px] text-slate-500">Cần cách ly và tiêu hủy</span>
+                  <span className="text-[12px] text-slate-500">Cần cách ly và tiêu hủy</span>
                 </div>
               </div>
               <span
@@ -325,12 +325,12 @@ export function OwnerDashboardView({
               <FileCheck size={16} className="text-[#0f4c3a]" />
               Hàng đợi phê duyệt (Human-in-the-loop)
             </CardTitle>
-            <span className="text-[11px] text-slate-500">Chờ chủ duyệt</span>
+            <span className="text-[12px] text-slate-500">Chờ chủ duyệt</span>
           </CardHeader>
           <CardContent className="pt-4 space-y-3">
             <Link
               to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
@@ -340,7 +340,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Đợt kiểm kê kho (F07)
                   </strong>
-                  <span className="text-[11px] text-slate-500">Đang kiểm đếm / chờ chốt</span>
+                  <span className="text-[12px] text-slate-500">Đang kiểm đếm / chờ chốt</span>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900">
@@ -350,7 +350,7 @@ export function OwnerDashboardView({
 
             <Link
               to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
@@ -360,7 +360,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Phiếu đề nghị hủy hàng (F08)
                   </strong>
-                  <span className="text-[11px] text-slate-500">Hàng hỏng / hết hạn cần duyệt</span>
+                  <span className="text-[12px] text-slate-500">Hàng hỏng / hết hạn cần duyệt</span>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
@@ -370,7 +370,7 @@ export function OwnerDashboardView({
 
             <Link
               to="/purchases"
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
@@ -380,7 +380,7 @@ export function OwnerDashboardView({
                   <strong className="text-xs font-semibold text-slate-800 block">
                     Đơn đặt hàng NCC (PO)
                   </strong>
-                  <span className="text-[11px] text-slate-500">Đang chờ nhà cung cấp giao</span>
+                  <span className="text-[12px] text-slate-500">Đang chờ nhà cung cấp giao</span>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-900">
@@ -403,7 +403,7 @@ export function OwnerDashboardView({
           </CardHeader>
           <CardContent className="pt-4 flex flex-col justify-between h-[calc(100%-57px)] space-y-4">
             <div className="space-y-3">
-              <div className="p-3 rounded-xl border border-emerald-100 bg-white/90 shadow-2xs">
+              <div className="p-3 rounded-xl border-0 border-t border-emerald-100 bg-transparent pt-3">
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="font-semibold text-slate-800">Cảnh báo thông minh</span>
                   <span className="font-bold text-[#0f4c3a]">{ai?.openInsightsCount ?? 0} phát hiện</span>
@@ -413,7 +413,7 @@ export function OwnerDashboardView({
                 </p>
               </div>
 
-              <div className="p-3 rounded-xl border border-slate-200/80 bg-white/90 shadow-2xs">
+              <div className="p-3 rounded-xl border-0 border-t border-slate-200/80 bg-transparent pt-3">
                 <strong className="text-xs font-semibold text-slate-800 block mb-1">
                   Dự báo nhu cầu 7d &amp; 14d
                 </strong>

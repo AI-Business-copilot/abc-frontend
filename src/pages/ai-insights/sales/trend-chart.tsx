@@ -37,8 +37,8 @@ export function TrendChart({ trend, metric }: { trend: Trend; metric: TrendMetri
       <ResponsiveContainer height={300} initialDimension={{ width: 760, height: 300 }} width="100%">
         <LineChart accessibilityLayer={false} data={rows} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.ceil(rows.length / 8) - 1)} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-          <YAxis axisLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={(value: number) => (metric === "unitsSold" ? value.toLocaleString("vi-VN") : axisMoney(value))} tickLine={false} ticks={ticks} width={56} />
+          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.ceil(rows.length / 8) - 1)} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+          <YAxis axisLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={(value: number) => (metric === "unitsSold" ? value.toLocaleString("vi-VN") : axisMoney(value))} tickLine={false} ticks={ticks} width={56} />
           <Tooltip content={<TrendTooltip metric={metric} />} isAnimationActive={false} />
           {metric !== "unitsSold" && <ReferenceLine stroke="#94a3b8" y={0} />}
           <Line dataKey="previous" dot={false} isAnimationActive={false} name="Kỳ trước" stroke="#94a3b8" strokeDasharray="5 4" strokeWidth={2} type="monotone" />

@@ -267,7 +267,6 @@ export function PoliciesPage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow">NHÂN SỰ · CẤU HÌNH LƯƠNG</span>
             <h1>Chính sách lương</h1>
             <p className="hr-subtitle">Quản lý phụ cấp và giảm trừ dùng để tính lương. Chính sách chỉ áp dụng cho nhân viên được chọn ở trang Lương nhân viên.</p>
           </div>

@@ -149,7 +149,6 @@ export function SalariesPage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow">Tiền lương · Nhân viên</span>
             <h1>Cấu hình lương nhân viên</h1>
             <p className="hr-subtitle">
               Khai báo hình thức trả lương, mức lương, mẫu hoa hồng và các khoản phụ cấp/giảm trừ cho từng nhân viên.

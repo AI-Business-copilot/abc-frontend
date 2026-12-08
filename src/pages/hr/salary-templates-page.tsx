@@ -344,7 +344,6 @@ export function SalaryTemplatesPage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow">Tiền lương · Mẫu lương</span>
             <h1>Mẫu lương & hoa hồng</h1>
             <p className="hr-subtitle">
               Thiết lập kỳ lương và bậc hoa hồng dùng chung, sau đó gán cho từng nhân viên ở trang Cấu hình lương.

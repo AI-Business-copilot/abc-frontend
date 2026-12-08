@@ -1,4 +1,4 @@
-﻿import type { salesApi } from "@/api/sales";
+import type { salesApi } from "@/api/sales";
 import { cashChange } from "./sale-money";
 
 type CheckoutApi = Pick<typeof salesApi, "create" | "pay">;

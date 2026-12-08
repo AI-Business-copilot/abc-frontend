@@ -123,7 +123,7 @@ export function InventoryPage() {
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold tracking-wider text-[#0f4c3a] uppercase bg-[#ecfdf5] px-2 py-0.5 rounded">
+              <span className="text-[12px] font-bold tracking-wider text-[#0f4c3a] uppercase bg-[#ecfdf5] px-2 py-0.5 rounded">
                 Chứng từ kiểm kê & nạp tồn
               </span>
               <span className="text-[12px] text-[#667085]">Lưu trữ &amp; In ấn chuẩn A4</span>
@@ -188,11 +188,11 @@ export function InventoryPage() {
           <div className="rounded-xl bg-white p-5 border border-gray-100 shadow-xs">
             <div className="flex justify-between text-[#667085]">
               <span className="text-[13px] font-medium">Phiếu nháp cần duyệt</span>
-              <span className="rounded-lg bg-[#fef3f2] p-2 text-[#d92d20]">
+              <span className="rounded-lg bg-[#fef3f2] p-2 text-[#b42318]">
                 <Icon name="pending_actions" className="text-[20px]" />
               </span>
             </div>
-            <p className={`mt-3 text-[26px] font-extrabold ${stats.draftSheets > 0 ? "text-[#d92d20]" : "text-gray-900"}`}>
+            <p className={`mt-3 text-[26px] font-extrabold ${stats.draftSheets > 0 ? "text-[#b42318]" : "text-gray-900"}`}>
               {stats.draftSheets} <span className="text-[12px] font-normal text-[#667085]">phiếu</span>
             </p>
           </div>
@@ -201,7 +201,7 @@ export function InventoryPage() {
         {/* Filter Toolbar */}
         <section className="mt-5 rounded-xl bg-white p-4 border border-gray-100 shadow-xs flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[260px]">
-            <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-[#98a2b3]" />
+            <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-[#5f6b7a]" />
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -282,7 +282,7 @@ export function InventoryPage() {
                           {row.code || "OSTK-UNNAMED"}
                         </button>
                         {row.note && (
-                          <div className="text-[11px] text-gray-500 truncate max-w-[240px] mt-0.5">
+                          <div className="text-[12px] text-gray-500 truncate max-w-[240px] mt-0.5">
                             {row.note}
                           </div>
                         )}
@@ -291,7 +291,7 @@ export function InventoryPage() {
                         <div className="font-medium text-gray-800">{row.createdByName || "Chủ Cửa Hàng"}</div>
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className="rounded-full bg-[#f2f4f7] px-2.5 py-0.5 font-mono text-[11.5px] font-semibold text-gray-700">
+                        <span className="rounded-full bg-[#f2f4f7] px-2.5 py-0.5 font-mono text-[12px] font-semibold text-gray-700">
                           {row.itemCount} SKU
                         </span>
                       </td>
@@ -303,18 +303,18 @@ export function InventoryPage() {
                       </td>
                       <td className="px-4 py-3.5 text-center">
                         {row.status === "APPLIED" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-700">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Đã áp dụng
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[12px] font-semibold text-amber-700">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                             Bản nháp
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-[11.5px] text-gray-500">
+                      <td className="px-4 py-3.5 font-mono text-[12px] text-gray-500">
                         {new Date(row.createdAt).toLocaleDateString("vi-VN", {
                           hour: "2-digit",
                           minute: "2-digit",

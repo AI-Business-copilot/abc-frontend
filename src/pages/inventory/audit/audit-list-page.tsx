@@ -154,7 +154,7 @@ export function AuditListPage() {
               <div className="flex items-center justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h3 className="font-semibold text-gray-900">{audit.auditCode}</h3>
+                    <h2 className="font-semibold text-gray-900">{audit.auditCode}</h2>
                     <AuditStatusBadge status={audit.status} />
                   </div>
                   <div className="text-sm text-gray-600 space-x-3">

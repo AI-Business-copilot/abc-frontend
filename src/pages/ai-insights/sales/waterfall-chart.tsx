@@ -29,7 +29,7 @@ export function WaterfallChart({ steps, label }: { steps: WaterfallStep[]; label
       <ResponsiveContainer height={height} initialDimension={{ width: 760, height }} width="100%">
         <BarChart accessibilityLayer={false} data={steps} layout="vertical" margin={{ top: 4, right: 70, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} stroke="#e2e8f0" strokeDasharray="3 3" />
-          <XAxis axisLine={{ stroke: "#cbd5e1" }} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={axisMoney} tickLine={false} type="number" />
+          <XAxis axisLine={{ stroke: "#cbd5e1" }} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={axisMoney} tickLine={false} type="number" />
           <YAxis axisLine={false} dataKey="label" tick={{ fill: "#334155", fontSize: 12 }} tickFormatter={clip} tickLine={false} type="category" width={150} />
           <Tooltip content={<StepTooltip />} cursor={{ fill: "#f1f5f9" }} isAnimationActive={false} />
           <ReferenceLine stroke="#94a3b8" x={0} />

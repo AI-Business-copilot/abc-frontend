@@ -153,12 +153,12 @@ export function BusinessDataPage() {
 
         <section className="bd-data-workspace">
           <div className="bd-workspace-heading">
-            <div><span className="bd-eyebrow">KHÔNG GIAN PHÂN TÍCH</span><h2>Bán hàng tại cửa hàng (POS)</h2><p>Tìm kiếm, lọc và xem chi tiết dữ liệu đã tổng hợp.</p></div>
+            <div><h2>Bán hàng tại cửa hàng (POS)</h2><p>Tìm kiếm, lọc và xem chi tiết dữ liệu đã tổng hợp.</p></div>
             {readyData && <span className="bd-badge neutral">{readyData.range.from} – {readyData.range.to}</span>}
           </div>
 
           {!readyData && (
-            <div className="bd-empty-state"><span><Boxes size={22} /></span><h3>Chưa tải dữ liệu phân tích</h3><p>Chọn kỳ cần xem ở trên rồi bấm nút cập nhật hoặc tải dữ liệu.</p></div>
+            <div className="bd-empty-state"><h3><Boxes size={18} />Chưa tải dữ liệu phân tích</h3><p>Chọn kỳ cần xem ở trên rồi bấm nút cập nhật hoặc tải dữ liệu.</p></div>
           )}
 
           {readyData && (

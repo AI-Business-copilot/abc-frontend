@@ -347,7 +347,7 @@ export function AuditCountPage() {
                 </p>
               )}
               {scannedBarcode && (
-                <p className="mt-1 text-[11px] text-gray-500">Mã lô đã quét: {scannedBarcode}</p>
+                <p className="mt-1 text-[12px] text-gray-500">Mã lô đã quét: {scannedBarcode}</p>
               )}
             </div>
 

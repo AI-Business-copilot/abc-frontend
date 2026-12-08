@@ -361,7 +361,7 @@ export function ProductExcelModal({
                       <p className="mb-2 text-[12px] font-bold text-[#344054]">Sheet sản phẩm</p>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                         {productFields.map(([key, label]) => (
-                          <label key={key} className="block text-[11.5px] font-semibold text-[#475467]">
+                          <label key={key} className="block text-[12px] font-semibold text-[#475467]">
                             {label}
                             <select
                               disabled={busy}
@@ -394,7 +394,7 @@ export function ProductExcelModal({
                         <p className="mb-2 text-[12px] font-bold text-[#344054]">Sheet đơn vị quy đổi</p>
                         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                           {unitFields.map(([key, label]) => (
-                            <label key={key} className="block text-[11.5px] font-semibold text-[#475467]">
+                            <label key={key} className="block text-[12px] font-semibold text-[#475467]">
                               {label}
                               <select
                                 disabled={busy}
@@ -438,22 +438,22 @@ export function ProductExcelModal({
 
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                   <div className="rounded-lg border border-[#e8eaf0] bg-white px-3 py-2">
-                    <p className="text-[11px] text-[#667085]">Sản phẩm cha mới</p>
+                    <p className="text-[12px] text-[#667085]">Sản phẩm cha mới</p>
                     <p className="text-[15px] font-bold text-[#101828]">{preview.summary.newTemplates}</p>
                   </div>
                   <div className="rounded-lg border border-[#e8eaf0] bg-white px-3 py-2">
-                    <p className="text-[11px] text-[#667085]">Biến thể tạo mới</p>
+                    <p className="text-[12px] text-[#667085]">Biến thể tạo mới</p>
                     <p className="text-[15px] font-bold text-[#101828]">{preview.summary.createProducts}</p>
                   </div>
                   <div className="rounded-lg border border-[#e8eaf0] bg-white px-3 py-2">
-                    <p className="text-[11px] text-[#667085]">Biến thể cập nhật</p>
+                    <p className="text-[12px] text-[#667085]">Biến thể cập nhật</p>
                     <p className="text-[15px] font-bold text-[#101828]">{preview.summary.updateProducts}</p>
                   </div>
                   <div className="rounded-lg border border-[#e8eaf0] bg-white px-3 py-2">
-                    <p className="text-[11px] text-[#667085]">Đơn vị quy đổi</p>
+                    <p className="text-[12px] text-[#667085]">Đơn vị quy đổi</p>
                     <p className="text-[15px] font-bold text-[#101828]">
                       {preview.summary.units}
-                      <span className="ml-1 text-[11px] font-semibold text-[#667085]">
+                      <span className="ml-1 text-[12px] font-semibold text-[#667085]">
                         ({preview.summary.createUnits} mới · {preview.summary.updateUnits} cập nhật)
                       </span>
                     </p>
@@ -469,7 +469,7 @@ export function ProductExcelModal({
                 {preview.items.length > 0 && (
                   <div className="overflow-x-auto rounded-xl border border-[#e8eaf0]">
                     <table className="w-full min-w-[720px] text-left text-[12px]">
-                      <thead className="bg-[#f9fafb] text-[11px] uppercase tracking-wide text-[#667085]">
+                      <thead className="bg-[#f9fafb] text-[12px] uppercase tracking-wide text-[#667085]">
                         <tr>
                           <th className="px-3 py-2">Dòng</th>
                           <th className="px-3 py-2">SKU</th>
@@ -485,11 +485,11 @@ export function ProductExcelModal({
                       <tbody>
                         {preview.items.map((item) => (
                           <tr key={item.row} className="border-t border-[#eef0f4] align-top">
-                            <td className="px-3 py-2 text-[#98a2b3]">{item.row}</td>
-                            <td className="px-3 py-2 font-mono text-[11.5px] font-semibold text-[#101828]">{item.sku}</td>
+                            <td className="px-3 py-2 text-[#5f6b7a]">{item.row}</td>
+                            <td className="px-3 py-2 font-mono text-[12px] font-semibold text-[#101828]">{item.sku}</td>
                             <td className="px-3 py-2">
                               <span className="font-semibold text-[#344054]">{item.productName || '—'}</span>
-                              {item.category && <small className="block text-[#98a2b3]">{item.category}</small>}
+                              {item.category && <small className="block text-[#5f6b7a]">{item.category}</small>}
                               {item.error && (
                                 <small className="mt-1 block font-semibold text-[#b42318]" role="alert">
                                   {item.error}
@@ -510,12 +510,12 @@ export function ProductExcelModal({
                             <td className="px-3 py-2">
                               <span
                                 className={[
-                                  'inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold',
+                                  'inline-flex rounded-md px-2 py-0.5 text-[12px] font-bold',
                                   item.error
                                     ? 'bg-[#fee4e2] text-[#b42318]'
                                     : item.action === 'update'
                                       ? 'bg-[#eff8ff] text-[#175cd3]'
-                                      : 'bg-[#ecfdf3] text-[#067647]',
+                                      : 'bg-[#ecfdf3] text-[#065f46]',
                                 ].join(' ')}
                               >
                                 {item.error ? 'Lỗi' : SOURCE_LABEL[item.action]}
@@ -531,7 +531,7 @@ export function ProductExcelModal({
                 {preview.units.length > 0 && (
                   <div className="overflow-x-auto rounded-xl border border-[#e8eaf0]">
                     <table className="w-full min-w-[640px] text-left text-[12px]">
-                      <thead className="bg-[#f9fafb] text-[11px] uppercase tracking-wide text-[#667085]">
+                      <thead className="bg-[#f9fafb] text-[12px] uppercase tracking-wide text-[#667085]">
                         <tr>
                           <th className="px-3 py-2">Dòng</th>
                           <th className="px-3 py-2">SKU</th>
@@ -546,8 +546,8 @@ export function ProductExcelModal({
                       <tbody>
                         {preview.units.map((unit) => (
                           <tr key={`${unit.row}-${unit.sku}`} className="border-t border-[#eef0f4] align-top">
-                            <td className="px-3 py-2 text-[#98a2b3]">{unit.row}</td>
-                            <td className="px-3 py-2 font-mono text-[11.5px] font-semibold text-[#101828]">{unit.sku}</td>
+                            <td className="px-3 py-2 text-[#5f6b7a]">{unit.row}</td>
+                            <td className="px-3 py-2 font-mono text-[12px] font-semibold text-[#101828]">{unit.sku}</td>
                             <td className="px-3 py-2">
                               <span className="font-semibold text-[#344054]">{unit.unitName}</span>
                               {unit.error && (
@@ -557,7 +557,7 @@ export function ProductExcelModal({
                               )}
                             </td>
                             <td className="px-3 py-2 text-[#475467]">1 {unit.unitName} = {unit.factor}</td>
-                            <td className="px-3 py-2 font-mono text-[11.5px] text-[#475467]">{unit.barcode || '—'}</td>
+                            <td className="px-3 py-2 font-mono text-[12px] text-[#475467]">{unit.barcode || '—'}</td>
                             <td className="px-3 py-2 font-semibold text-[#101828]">{money(unit.salePrice)}</td>
                             <td className="px-3 py-2 text-[#475467]">
                               {unit.initialQuantity === null || unit.initialQuantity === undefined
@@ -567,12 +567,12 @@ export function ProductExcelModal({
                             <td className="px-3 py-2">
                               <span
                                 className={[
-                                  'inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold',
+                                  'inline-flex rounded-md px-2 py-0.5 text-[12px] font-bold',
                                   unit.error
                                     ? 'bg-[#fee4e2] text-[#b42318]'
                                     : unit.action === 'update'
                                       ? 'bg-[#eff8ff] text-[#175cd3]'
-                                      : 'bg-[#ecfdf3] text-[#067647]',
+                                      : 'bg-[#ecfdf3] text-[#065f46]',
                                 ].join(' ')}
                               >
                                 {unit.error ? 'Lỗi' : SOURCE_LABEL[unit.action]}

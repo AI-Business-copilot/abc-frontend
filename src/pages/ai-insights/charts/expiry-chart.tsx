@@ -46,8 +46,8 @@ export function ExpiryChart({ model }: { model: ExpiryChartModel }) {
                 x1={band.from} x2={band.to}
               />
             ))}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={36} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={36} />
             <Tooltip content={<ExpiryTooltip bands={bands} rows={rows} />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
             <Area dataKey="expected" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Còn lại nếu bán như hiện nay" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />
             {marks.filter((mark) => mark.tone !== "now").map((mark) => (
