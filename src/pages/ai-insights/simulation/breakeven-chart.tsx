@@ -5,7 +5,7 @@ import { axisMoney } from "../sales/format";
 import { niceTicks } from "../sales/chart-data";
 import { curveMarkers, curveRows, type CurveMarker, type CurveRow } from "./charts";
 
-const TONES: Record<CurveMarker["tone"], string> = { base: "#64748b", scenario: "#2563eb", even: "#16a34a", stock: "#d97706" };
+const TONES: Record<CurveMarker["tone"], string> = { base: "#5f6b7a", scenario: "#2563eb", even: "#16a34a", stock: "#d97706" };
 const money = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫`;
 
 function CurveTooltip({ active, payload, target }: { active?: boolean; payload?: Array<{ payload: CurveRow }>; target: number }) {
@@ -34,8 +34,8 @@ export function BreakEvenChart({ result, stock }: { result: SimulationResult; st
         <ResponsiveContainer height={300} initialDimension={{ width: 760, height: 300 }} width="100%">
           <LineChart accessibilityLayer={false} data={rows} margin={{ top: 12, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="quantity" domain={[0, last]} tick={{ fill: "#64748b", fontSize: 11 }} tickCount={6} tickFormatter={(value: number) => value.toLocaleString("vi-VN")} tickLine={false} type="number" />
-            <YAxis axisLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={axisMoney} tickLine={false} ticks={ticks} width={56} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="quantity" domain={[0, last]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickCount={6} tickFormatter={(value: number) => value.toLocaleString("vi-VN")} tickLine={false} type="number" />
+            <YAxis axisLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={axisMoney} tickLine={false} ticks={ticks} width={56} />
             <Tooltip content={<CurveTooltip target={target} />} isAnimationActive={false} />
             <ReferenceLine stroke="#94a3b8" y={0} />
             <ReferenceLine stroke="#475569" strokeDasharray="6 4" strokeWidth={1.75} y={target} />

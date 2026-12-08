@@ -8,16 +8,16 @@
 .rp-select-all { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; color: #334155; font-size: 0.82rem; }
 .rp-group { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
 .rp-group-title { margin: 0.4rem 0 0; color: #0f172a; font-size: 0.98rem; font-weight: 750; }
-.rp-group-title small { margin-left: 0.5rem; color: #64748b; font-size: 0.74rem; font-weight: 500; }
+.rp-group-title small { margin-left: 0.5rem; color: #5f6b7a; font-size: 0.75rem; font-weight: 500; }
 .rp-list { display: grid; gap: 0.7rem; }
 
 /* Item card */
-.rp-card { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 15rem); align-items: start; gap: 0.9rem; border: 1px solid #e2e8f0; border-left-width: 0.3rem; border-radius: 0.85rem; background: #fff; padding: 0.85rem 1rem; min-width: 0; }
+.rp-card { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 15rem); align-items: start; gap: 0.9rem; border: 1px solid #e2e8f0; border-radius: 0.85rem; background: #fff; padding: 0.85rem 1rem; min-width: 0; }
 .rp-card:not(:has(.rp-check)) { grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem); }
-.rp-card.sev-critical { border-left-color: #dc2626; }
-.rp-card.sev-high { border-left-color: #f97316; }
-.rp-card.sev-medium { border-left-color: #eab308; }
-.rp-card.sev-low { border-left-color: #94a3b8; }
+.rp-card.sev-critical { border-color: #fca5a5; background: #fef2f2; }
+.rp-card.sev-high { border-color: #fdba74; background: #fff7ed; }
+.rp-card.sev-medium { border-color: #fde047; background: #fefce8; }
+.rp-card.sev-low { border-color: #cbd5e1; background: #f8fafc; }
 .rp-card.selected { box-shadow: 0 0 0 2px #0f4c3a; }
 /* The suggestion the owner came from: an outline keeps the urgency edge and the selected frame readable. */
 .rp-card.is-linked, .rp-card.is-linked.is-covered { outline: 3px solid #f59e0b; outline-offset: 2px; background: #fffbeb; opacity: 1; scroll-margin-top: 6rem; }
@@ -31,30 +31,32 @@
 .rp-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.4rem 0.75rem; }
 .rp-product { min-width: 0; overflow-wrap: anywhere; }
 .rp-product strong { display: block; color: #0f172a; font-size: 0.95rem; }
-.rp-product small { color: #64748b; font-size: 0.74rem; }
+.rp-product small { color: #5f6b7a; font-size: 0.75rem; }
 .rp-warnings { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
-.rp-warnings li { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; background: #fef3c7; padding: 0.15rem 0.55rem; color: #92400e; font-size: 0.72rem; font-weight: 650; }
+.rp-warnings li { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; background: #fef3c7; padding: 0.15rem 0.55rem; color: #92400e; font-size: 0.75rem; font-weight: 650; }
 .rp-missing { margin: 0; color: #b45309; font-size: 0.8rem; }
 .rp-order { display: grid; justify-items: start; gap: 0.35rem; border-left: 1px dashed #e2e8f0; padding-left: 0.9rem; min-width: 0; }
 .rp-suggested, .rp-qty { display: grid; gap: 0.1rem; margin: 0; }
-.rp-suggested span, .rp-qty span { color: #64748b; font-size: 0.72rem; }
+.rp-suggested span, .rp-qty span { color: #5f6b7a; font-size: 0.75rem; }
 .rp-suggested strong { color: #0f172a; font-size: 1.1rem; }
 .rp-qty input { width: 6rem; border: 1px solid #94a3b8; border-radius: 0.5rem; padding: 0.35rem 0.5rem; font-size: 1rem; font-weight: 700; }
 .rp-money { margin: 0; color: #0f172a; font-size: 0.92rem; font-weight: 750; }
-.rp-money small { display: block; color: #64748b; font-size: 0.7rem; font-weight: 400; }
+.rp-money small { display: block; color: #5f6b7a; font-size: 0.75rem; font-weight: 400; }
 .rp-supplier { margin: 0; color: #334155; font-size: 0.8rem; overflow-wrap: anywhere; }
 .rp-suppliers { display: grid; gap: 0.35rem; margin: 0; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #f8fafc; padding: 0.55rem 0.7rem; }
-.rp-suppliers legend { padding: 0 0.3rem; color: #475569; font-size: 0.74rem; font-weight: 650; }
+.rp-suppliers legend { padding: 0 0.3rem; color: #475569; font-size: 0.75rem; font-weight: 650; }
 .rp-suppliers label { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.82rem; cursor: pointer; }
-.rp-suppliers small { display: block; color: #64748b; font-size: 0.72rem; }
+.rp-suppliers small { display: block; color: #5f6b7a; font-size: 0.75rem; }
 
 /* Sticky cart: stays at the bottom-left; its right edge stops before the floating "Hỏi trợ lý" button (fixed, bottom-right, about 6.5rem wide) */
 .rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
 /* On phones there is no room beside the button, so the cart goes above it */
-@media (max-width: 640px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
+@media (max-width: 767px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
+/* Narrow phones: cap the sticky cart so it never spills past the viewport edge */
+@media (max-width: 425px) { .rp-cart { width: min(100%, 22rem); margin-left: auto; } }
 .rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: #0f4c3a; }
 .rp-cart-summary strong { display: block; color: #0f172a; font-size: 0.88rem; }
-.rp-cart-summary small { color: #64748b; font-size: 0.74rem; }
+.rp-cart-summary small { color: #5f6b7a; font-size: 0.75rem; }
 .rp-cart-blockers { display: grid; gap: 0.2rem; margin: 0; padding: 0; list-style: none; color: #b45309; font-size: 0.78rem; }
 .rp-cart-blockers li { display: flex; align-items: flex-start; gap: 0.3rem; }
 .rp-cart-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
@@ -68,7 +70,7 @@
 .rp-review-warnings { border-radius: 0.6rem; background: #fffbeb; padding: 0.55rem 0.8rem; color: #92400e; font-size: 0.82rem; }
 .rp-review-warnings ul, .rp-review .bd-notice ul { margin: 0.25rem 0 0; padding-left: 1.1rem; }
 .rp-review-total { margin: 0; color: #0f172a; font-size: 0.92rem; }
-.rp-review-total small { color: #64748b; }
+.rp-review-total small { color: #5f6b7a; }
 
 /* Detail dialog */
 .rp-detail { display: grid; gap: 0.9rem; }
@@ -80,12 +82,29 @@
 .rp-step p { margin: 0; color: #475569; font-size: 0.78rem; line-height: 1.5; }
 .rp-formula { margin: 0; border-radius: 0.6rem; background: #0f172a; padding: 0.6rem 0.9rem; color: #e2e8f0; font-size: 0.85rem; }
 .rp-formula code { color: #fde68a; font-size: 1rem; font-weight: 700; }
-.rp-formula small { color: #94a3b8; }
+.rp-formula small { color: #5f6b7a; }
 .rp-incoming { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.1rem; color: #334155; font-size: 0.84rem; }
 .rp-incoming li.overdue { color: #b91c1c; }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .rp-card, .rp-card:not(:has(.rp-check)) { grid-template-columns: auto minmax(0, 1fr); }
   .rp-card:not(:has(.rp-check)) { grid-template-columns: minmax(0, 1fr); }
   .rp-order { grid-column: 1 / -1; border-left: 0; border-top: 1px dashed #e2e8f0; padding-left: 0; padding-top: 0.6rem; }
+}
+
+/* --- 425px: mobile --- */
+@media (max-width: 425px) {
+  .rp-cart { padding: 0.6rem 0.75rem; }
+  .rp-cart-summary strong { font-size: 0.82rem; }
+}
+
+/* --- 375px: mobile nho --- */
+@media (max-width: 375px) {
+  .rp-cart { padding: 0.5rem 0.65rem; }
+}
+
+/* --- 320px: mobile cuc nho --- */
+@media (max-width: 320px) {
+  .rp-cart { padding: 0.45rem 0.55rem; }
+  .rp-cart-summary small { font-size: 0.68rem; }
 }

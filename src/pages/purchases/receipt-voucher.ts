@@ -35,14 +35,14 @@ export function renderReceiptVoucher(doc: Document, receipt: ReceiptDetail) {
     th { background: #f2f3f4; text-align: left; } th:first-child { width: 5%; }
     th:nth-child(2) { width: 34%; } th:nth-child(3) { width: 9%; } th:nth-child(4) { width: 10%; }
     th:nth-child(5) { width: 20%; } th:nth-child(6) { width: 22%; }
-    .number { text-align: right; } .sub { color: #444; font-size: 10px; margin-top: 2px; }
+    .number { text-align: right; } .sub { color: #444; font-size: 11px; margin-top: 2px; }
     .summary { margin: 16px 0 10px auto; width: 65%; break-inside: avoid; }
     .summary p { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; }
     .summary p:first-child { font-size: 14px; border-bottom: 1px solid #777; }
     .signatures { display: flex; gap: 16px; justify-content: space-between; margin-top: 30px; text-align: center; break-inside: avoid; }
-    .signatures > div { flex: 1; } .signatures span { display: block; font-size: 10px; font-style: italic; margin-top: 3px; }
+    .signatures > div { flex: 1; } .signatures span { display: block; font-size: 11px; font-style: italic; margin-top: 3px; }
     .signature-name { margin-top: 65px; min-height: 18px; }
-    footer { margin-top: 25px; border-top: 1px solid #aaa; padding-top: 8px; font-size: 10px; color: #444; }
+    footer { margin-top: 25px; border-top: 1px solid #aaa; padding-top: 8px; font-size: 11px; color: #444; }
     tr { break-inside: avoid; } thead { display: table-header-group; }
     @media print { body { background: white; } main { width: auto; min-height: 0; margin: 0; padding: 0; } }
   `;

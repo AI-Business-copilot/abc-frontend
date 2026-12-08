@@ -246,7 +246,7 @@ export function AttributeValuePage() {
           <div className="mb-4 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>
         )}
         {notice && (
-          <div className="mb-4 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#067647]">{notice}</div>
+          <div className="mb-4 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>
         )}
 
         <section className="rounded-2xl bg-white px-7 py-7 shadow-sm">
@@ -263,7 +263,7 @@ export function AttributeValuePage() {
                 Chi Tiết Giá Trị Thuộc Tính: <span className="text-[#0a3528]">{attribute?.name || ""}</span>
               </h1>
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <span className="rounded-full bg-[#d1fadf] px-3 py-1 text-[12px] font-semibold text-[#067647]">● Đang hoạt động</span>
+                <span className="rounded-full bg-[#d1fadf] px-3 py-1 text-[12px] font-semibold text-[#065f46]">● Đang hoạt động</span>
                 
                 {/* Cấu hình ngành cho thuộc tính này */}
                 <div className="flex items-center gap-2 rounded-lg bg-[#f8f9fc] border border-[#e5e7eb] px-3 py-1.5 text-[13px]">
@@ -311,7 +311,7 @@ export function AttributeValuePage() {
           </h2>
           <div className="mt-5 grid grid-cols-[1fr_260px] items-end gap-4">
             <label className="text-[13px] font-semibold text-gray-700">
-              Giá trị cụ thể <span className="text-[#d92d20]">*</span>
+              Giá trị cụ thể <span className="text-[#b42318]">*</span>
               <div className="relative mt-2">
                 <Icon name="text_fields" className="absolute left-4 top-1/2 -translate-y-1/2 text-[19px] text-[#667085]" />
                 <input
@@ -334,17 +334,17 @@ export function AttributeValuePage() {
             </button>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-[#f8f9fc] border border-gray-100 px-4 py-3">
-              <p className="text-[11px] uppercase tracking-wide text-[#667085]">Tổng giá trị</p>
+            <div className="rounded-xl border-0 bg-transparent px-4">
+              <p className="text-[12px] uppercase tracking-wide text-[#667085]">Tổng giá trị</p>
               <b className="text-[20px] text-[#101828]">{values.length}</b>
             </div>
-            <div className="rounded-xl bg-[#f8f9fc] border border-gray-100 px-4 py-3">
-              <p className="text-[11px] uppercase tracking-wide text-[#667085]">Ngành hàng đang áp dụng</p>
+            <div className="rounded-xl border-0 bg-transparent px-4">
+              <p className="text-[12px] uppercase tracking-wide text-[#667085]">Ngành hàng đang áp dụng</p>
               <b className="text-[14px] text-[#0a3528]">{currentIndustryObj.label}</b>
             </div>
-            <div className="rounded-xl bg-[#f8f9fc] border border-gray-100 px-4 py-3">
-              <p className="text-[11px] uppercase tracking-wide text-[#667085]">Trạng thái</p>
-              <b className="text-[14px] text-[#067647]">● Active</b>
+            <div className="rounded-xl border-0 bg-transparent px-4">
+              <p className="text-[12px] uppercase tracking-wide text-[#667085]">Trạng thái</p>
+              <b className="text-[14px] text-[#065f46]">● Active</b>
             </div>
           </div>
         </section>
@@ -354,7 +354,7 @@ export function AttributeValuePage() {
             <h2 className="text-[19px] font-bold">Danh Sách Giá Trị Thuộc Tính</h2>
             <div className="flex gap-2">
               <div className="relative">
-                <Icon name="filter_alt" className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#98a2b3]" />
+                <Icon name="filter_alt" className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#5f6b7a]" />
                 <input
                   value={keyword}
                   onChange={(event) => setKeyword(event.target.value)}
@@ -373,7 +373,7 @@ export function AttributeValuePage() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-[13px]">
-              <thead className="bg-[#ecfdf5] text-[11px] uppercase text-[#667085]">
+              <thead className="bg-[#ecfdf5] text-[12px] uppercase text-[#667085]">
                 <tr>
                   <th className="w-24 px-7 py-4"># Thứ tự</th>
                   <th className="px-5 py-4">Giá trị thuộc tính (Value)</th>
@@ -400,7 +400,7 @@ export function AttributeValuePage() {
                 {filteredValues.map((item, index) => (
                   <tr key={item.id} className="border-b border-[#eaecf0] hover:bg-[#fafbff]">
                     <td className="px-7 py-4 text-gray-500">
-                      <span className="mr-2 text-[#98a2b3]">⁙</span>
+                      <span className="mr-2 text-[#5f6b7a]">⁙</span>
                       {index + 1}
                     </td>
                     <td className="px-5 py-4">
@@ -411,7 +411,7 @@ export function AttributeValuePage() {
                     </td>
                     <td className="px-5 py-4 font-mono text-[12.5px] text-gray-600">{formatDateTime(item.createdAt)}</td>
                     <td className="px-5 py-4">
-                      <span className="rounded-full bg-[#d1fadf] px-2.5 py-1 text-[11px] font-semibold text-[#067647]">● Active</span>
+                      <span className="rounded-full bg-[#d1fadf] px-2.5 py-1 text-[12px] font-semibold text-[#065f46]">● Active</span>
                     </td>
                     <td className="px-7 py-4 text-right">
                       {/* Nút Sửa mở Modal chuyên nghiệp */}
@@ -427,7 +427,7 @@ export function AttributeValuePage() {
                       <button
                         disabled={busy}
                         onClick={() => setDeletingItem(item)}
-                        className="rounded-lg p-2 text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20] disabled:opacity-50"
+                        className="rounded-lg p-2 text-[#475467] hover:bg-[#fef3f2] hover:text-[#b42318] disabled:opacity-50"
                         title="Xóa giá trị"
                       >
                         <Icon name="delete" className="text-[19px]" />
@@ -546,7 +546,7 @@ export function AttributeValuePage() {
 
               {bulkParsedItems.length > 0 && (
                 <div className="mt-3 max-h-28 overflow-y-auto rounded-xl bg-gray-50 p-2.5 border border-gray-200">
-                  <p className="text-[11px] font-semibold uppercase text-gray-500 mb-1.5">Xem trước các giá trị sẽ thêm:</p>
+                  <p className="text-[12px] font-semibold uppercase text-gray-500 mb-1.5">Xem trước các giá trị sẽ thêm:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {bulkParsedItems.map((val, idx) => (
                       <span key={idx} className="rounded bg-white border border-gray-200 px-2 py-0.5 text-[12px] font-medium text-gray-700">

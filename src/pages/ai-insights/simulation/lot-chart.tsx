@@ -19,11 +19,11 @@ export function LotProfitChart({ series, baseline, mark, ariaLabel }: { series: 
         <ResponsiveContainer height={300} initialDimension={{ width: 760, height: 300 }} width="100%">
           <LineChart accessibilityLayer={false} data={data} margin={{ top: 24, right: 20, bottom: 8, left: 8 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
-            <XAxis dataKey="discount" tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={(value: number) => (value === 0 ? "Giữ giá" : `${value}%`)} tickLine={false} />
-            <YAxis tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000).toLocaleString("vi-VN")}k`} tickLine={false} width={64} />
+            <XAxis dataKey="discount" tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={(value: number) => (value === 0 ? "Giữ giá" : `${value}%`)} tickLine={false} />
+            <YAxis tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000).toLocaleString("vi-VN")}k`} tickLine={false} width={64} />
             <Tooltip formatter={(value) => fmt(Number(value))} labelFormatter={(label) => (Number(label) === 0 ? "Giữ giá" : `Giảm ${label}%`)} isAnimationActive={false} />
             <Legend verticalAlign="bottom" />
-            <ReferenceLine label={{ value: "Giữ giá đến mốc", position: "insideTopLeft", fill: "#64748b", fontSize: 11 }} stroke="#94a3b8" strokeDasharray="5 4" y={baseline} />
+            <ReferenceLine label={{ value: "Giữ giá đến mốc", position: "insideTopLeft", fill: "#5f6b7a", fontSize: 11 }} stroke="#94a3b8" strokeDasharray="5 4" y={baseline} />
             {series.map((line, index) => (
               <Line connectNulls dataKey={line.key} dot={{ r: 3 }} isAnimationActive={false} key={line.key} name={line.label} stroke={COLORS[index % COLORS.length]} strokeWidth={2.5} type="monotone" />
             ))}

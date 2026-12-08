@@ -239,7 +239,7 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
             </span>
             <div>
               <h2 className="text-[15px] font-bold text-gray-900">Quét mã lô</h2>
-              <p className="text-[11.5px] text-gray-500">
+              <p className="text-[12px] text-gray-500">
                 Nhãn lô chứa mã của lô hàng, ví dụ LI-2026-00001
               </p>
             </div>
@@ -279,7 +279,7 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
 
           {/* A photo of the label: the code is read in the browser and looked up right away. */}
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p className="text-[11.5px] text-gray-600">
+            <p className="text-[12px] text-gray-600">
               Hoặc tải lên ảnh tem lô đã chụp. Mã trong ảnh được đọc ngay và tra cứu luôn.
             </p>
             <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-[12.5px] font-semibold text-gray-700 hover:bg-gray-100">
@@ -294,13 +294,13 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
               />
             </label>
             {isUploading && (
-              <div className="mt-2 flex items-center gap-2 text-[11.5px] text-gray-500">
+              <div className="mt-2 flex items-center gap-2 text-[12px] text-gray-500">
                 <Spinner className="h-4 w-4" />
                 Đang giải mã ảnh...
               </div>
             )}
             {uploadError && (
-              <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-[11.5px] text-amber-800">
+              <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-[12px] text-amber-800">
                 {uploadError}
               </p>
             )}

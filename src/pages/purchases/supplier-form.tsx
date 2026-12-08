@@ -1,4 +1,4 @@
-﻿import { toast } from "react-toastify";
+import { toast } from "react-toastify";
 import { Building2, ContactRound, Info, LockKeyhole, Save, Settings2, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { purchasesApi, type Supplier, type SupplierPayload } from "@/api/purchases";

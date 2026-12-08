@@ -400,7 +400,7 @@ export function OpeningStockVoucherModal({
 
                 {onUploadDocuments && (
                   <div className="mt-3 rounded-lg border border-dashed border-[#a7f3d0] bg-[#f6fef9] p-3">
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid gap-2 md:grid-cols-3">
                       <input
                         value={docName}
                         onChange={(event) => setDocName(event.target.value)}

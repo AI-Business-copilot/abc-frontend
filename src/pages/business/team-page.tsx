@@ -140,7 +140,7 @@ export function TeamPage() {
 
   return (
     <AppLayout>
-      <div className="page-header"><div><span className="eyebrow">ĐỘI NGŨ CỬA HÀNG</span><h1>Thành viên</h1><p>Quản lý những người đang làm việc cùng {profile?.business?.name || "doanh nghiệp"}.</p></div><span className="status-pill"><UsersRound size={14} /> {members.length} thành viên</span></div>
+      <div className="page-header"><div><h1>Thành viên</h1><p>Quản lý những người đang làm việc cùng {profile?.business?.name || "doanh nghiệp"}.</p></div><span className="status-pill"><UsersRound size={14} /> {members.length} thành viên</span></div>
       {error && <Alert className="mb-5" variant="destructive">{error}</Alert>}
       {notice && <Alert className="mb-5" variant="success">{notice}</Alert>}
       <div className="team-layout">

@@ -217,7 +217,7 @@ function Workspace() {
       />
       {variantId
         ? <SelectedVariant days={days} id={variantId} key={variantId} onDays={(next) => update({ days: String(next) })} onLabel={setLabel} />
-        : <div className="bd-empty-state compact"><h3>Chọn một mã hàng để bắt đầu</h3><p>Sau đó chọn một mức giảm trong bảng ước lượng để xem lợi nhuận gộp thay đổi thế nào.</p></div>}
+        : <div className="bd-empty-state compact"><h2>Chọn một mã hàng để bắt đầu</h2><p>Sau đó chọn một mức giảm trong bảng ước lượng để xem lợi nhuận gộp thay đổi thế nào.</p></div>}
     </main>
   );
 }

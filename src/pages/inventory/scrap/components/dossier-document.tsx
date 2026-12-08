@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, padding: 5, borderRightWidth: 1, borderRightColor: "#d1d5db" },
   cellLabel: { flex: 2.2, padding: 5, borderRightWidth: 1, borderRightColor: "#d1d5db", backgroundColor: "#f3f4f6" },
   value: { fontWeight: 700 },
-  muted: { color: "#6b7280", fontStyle: "italic" },
+  muted: { color: "#5f6b7a", fontStyle: "italic" },
   signatures: { flexDirection: "row", marginTop: 22, justifyContent: "space-between" },
   signatureBlock: { width: "45%", alignItems: "center" },
   signatureRole: { fontWeight: 700, marginBottom: 2 },
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     right: 40,
     textAlign: "center",
     fontSize: 8,
-    color: "#6b7280",
+    color: "#5f6b7a",
   },
 });
 

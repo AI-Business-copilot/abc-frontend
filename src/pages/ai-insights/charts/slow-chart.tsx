@@ -35,8 +35,8 @@ export function SlowChart({ model, milestones, thresholdDay }: { model: SlowChar
             <ReferenceArea fill="#dbeafe" fillOpacity={0.5} ifOverflow="visible" x1={recent.from} x2={last} />
             {model.outOfStockRuns.map((run) => <ReferenceArea fill="#fecaca" fillOpacity={0.85} ifOverflow="visible" key={`${run.from}-${run.to}`} x1={run.from} x2={run.to} />)}
             {quietFrom && quietFrom !== last && <ReferenceArea fill="#fef3c7" fillOpacity={0.8} ifOverflow="visible" x1={quietFrom} x2={last} />}
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, (max: number) => Math.max(2, max)]} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} width={34} />
+            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={Math.max(0, Math.floor(rows.length / 8) - 1)} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
+            <YAxis allowDecimals={false} axisLine={false} domain={[0, (max: number) => Math.max(2, max)]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<SlowTooltip />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             {lastSale && <ReferenceLine stroke="#0f172a" strokeDasharray="4 3" x={lastSale.label} />}
             {thresholdLabel && <ReferenceLine stroke="#b45309" strokeDasharray="4 3" strokeWidth={1.5} x={thresholdLabel} />}

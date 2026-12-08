@@ -1,4 +1,4 @@
-﻿import { Check, ShoppingBag, ListChecks, Users, CreditCard } from "lucide-react";
+import { Check, ShoppingBag, ListChecks, Users, CreditCard } from "lucide-react";
 
 const steps = [
   { label: "Chọn sản phẩm", description: "Thêm hàng vào giỏ", Icon: ShoppingBag },

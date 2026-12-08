@@ -158,7 +158,6 @@ export function BusinessRolesPage() {
     <AppLayout>
       <div className="page-header">
         <div>
-          <span className="eyebrow">PHÂN QUYỀN DOANH NGHIỆP</span>
           <h1>Vai trò &amp; quyền hạn</h1>
           <p>Tạo vai trò theo công việc và kiểm soát quyền truy cập của từng nhân viên.</p>
         </div>
@@ -235,7 +234,7 @@ export function BusinessRolesPage() {
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="font-medium text-slate-800">{getPermissionLabel(permission.code)}</span>
-                            {isDefaultStaffPermission && <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">Mặc định Nhân viên</span>}
+                            {isDefaultStaffPermission && <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-[12px] font-semibold text-emerald-900">Mặc định Nhân viên</span>}
                           </span>
                           <span className="mt-1 block text-xs leading-relaxed text-slate-600">{getPermissionDescription(permission.code)}</span>
                         </span>

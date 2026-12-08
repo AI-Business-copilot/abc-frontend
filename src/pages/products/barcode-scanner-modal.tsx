@@ -533,7 +533,7 @@ export function BarcodeScannerModal({
               <h2 className="text-[17px] font-bold text-gray-900">
                 Quét Mã Vạch Siêu Tốc (POS Barcode Scanner &lt;15ms)
               </h2>
-              <p className="text-[11.5px] text-gray-500">
+              <p className="text-[12px] text-gray-500">
                 Tối ưu chuẩn EAN-13 hàng hóa thật (chống đọc sai mã) • Tự động ngắt camera khi đóng
               </p>
             </div>
@@ -614,7 +614,7 @@ export function BarcodeScannerModal({
             {activeTab === "camera" && (
               <div className="flex flex-col items-center justify-center py-1 text-center">
                 {/* Bộ lọc định dạng chuyên biệt (Chống đọc nhầm mã) */}
-                <div className="mb-2 flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-gray-200 text-[11.5px]">
+                <div className="mb-2 flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-gray-200 text-[12px]">
                   <span className="font-semibold text-gray-600">Loại mã cần quét:</span>
                   <label className="flex items-center gap-1 cursor-pointer font-bold text-[#0f4c3a]">
                     <input
@@ -656,10 +656,10 @@ export function BarcodeScannerModal({
                           : "border-red-500 bg-red-500/10 shadow-[0_0_15px_rgba(239,68,68,0.7)]",
                       ].join(" ")}
                     >
-                      <span className={["absolute -top-1 -left-1 h-3.5 w-3.5 border-t-4 border-l-4 rounded-tl", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
-                      <span className={["absolute -top-1 -right-1 h-3.5 w-3.5 border-t-4 border-r-4 rounded-tr", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
-                      <span className={["absolute -bottom-1 -left-1 h-3.5 w-3.5 border-b-4 border-l-4 rounded-bl", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
-                      <span className={["absolute -bottom-1 -right-1 h-3.5 w-3.5 border-b-4 border-r-4 rounded-br", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
+                      <span className={["absolute -top-1 -left-1 h-3.5 w-3.5 border-2 rounded-tl", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
+                      <span className={["absolute -top-1 -right-1 h-3.5 w-3.5 border-2 rounded-tr", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
+                      <span className={["absolute -bottom-1 -left-1 h-3.5 w-3.5 border-2 rounded-bl", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
+                      <span className={["absolute -bottom-1 -right-1 h-3.5 w-3.5 border-2 rounded-br", isDetected ? "border-green-300" : "border-red-400"].join(" ")} />
 
                       <div
                         className={[
@@ -673,8 +673,8 @@ export function BarcodeScannerModal({
                       <div className="absolute -bottom-6 inset-x-0 text-center">
                         <span
                           className={[
-                            "inline-block rounded-full px-3 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white shadow-md",
-                            isDetected ? "bg-green-600 animate-bounce" : "bg-red-600/90",
+                            "inline-block rounded-full px-3 py-0.5 text-[12px] font-extrabold uppercase tracking-wide text-white shadow-md",
+                            isDetected ? "bg-green-600 animate-pulse" : "bg-red-600/90",
                           ].join(" ")}
                         >
                           {isDetected ? "✓ ĐÃ BẮT MÃ THÀNH CÔNG!" : "ĐƯA MÃ VẠCH VÀO KHUNG"}
@@ -702,7 +702,7 @@ export function BarcodeScannerModal({
                   <p className="text-[12px] font-bold text-gray-800 flex items-center justify-center gap-1.5">
                     <span>⚡ Giữ mã vạch cách camera 15–20cm, vuông góc với tia quét</span>
                   </p>
-                  <p className="mt-1 text-[11px] text-gray-500">
+                  <p className="mt-1 text-[12px] text-gray-500">
                     Động cơ quét: <b className="text-[#0f4c3a]">{scanEngine === "native" ? "Hardware GPU Detector (<5ms)" : "C++ WebAssembly Engine (<1ms)"}</b>
                   </p>
                 </div>
@@ -714,7 +714,7 @@ export function BarcodeScannerModal({
                     <select
                       value={selectedDeviceId}
                       onChange={(e) => handleSwitchCamera(e.target.value)}
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-[11px] font-medium outline-none"
+                      className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-[12px] font-medium outline-none"
                     >
                       {videoDevices.map((d, i) => (
                         <option key={d.deviceId} value={d.deviceId}>
@@ -811,7 +811,7 @@ export function BarcodeScannerModal({
                       <Icon name="warning" className="text-[20px] text-amber-600 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-bold text-amber-900">{uploadError}</p>
-                        <p className="mt-1 text-amber-700 text-[11px]">
+                        <p className="mt-1 text-amber-700 text-[12px]">
                           💡 Gợi ý: Bạn có thể nhập hoặc dán trực tiếp dãy số in bên dưới ảnh mã vạch vào ô kiểm tra bên dưới.
                         </p>
                       </div>
@@ -865,10 +865,10 @@ export function BarcodeScannerModal({
                     >
                       <div>
                         <p className="text-[12.5px] font-bold text-gray-900">{item.productName}</p>
-                        <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                        <div className="flex items-center gap-2 text-[12px] text-gray-500">
                           <span>SKU: <b className="font-mono">{item.sku}</b></span>
                           <span>•</span>
-                          <span className="font-bold text-[#d92d20]">{vnd(item.price)}</span>
+                          <span className="font-bold text-[#b42318]">{vnd(item.price)}</span>
                         </div>
                         <p className="font-mono text-[12px] font-bold text-[#0f4c3a]">
                           Mã: {item.barcode}
@@ -877,7 +877,7 @@ export function BarcodeScannerModal({
                       <button
                         type="button"
                         onClick={() => handleBarcodeDetected(item.barcode)}
-                        className="flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-3 py-1.5 text-[11.5px] font-bold text-white shadow-xs hover:bg-[#0a3528] active:scale-95 transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-3 py-1.5 text-[12px] font-bold text-white shadow-xs hover:bg-[#0a3528] active:scale-95 transition-all cursor-pointer"
                       >
                         <Icon name="bolt" className="text-[15px] text-[#fef08a]" />
                         Bắn thử mã này
@@ -894,7 +894,7 @@ export function BarcodeScannerModal({
             )}
 
             {/* Trạng thái mã vừa quét */}
-            <div className="mt-3 rounded-xl bg-white border border-gray-200 p-2.5 flex items-center justify-between text-[11.5px]">
+            <div className="mt-3 rounded-xl bg-white border border-gray-200 p-2.5 flex items-center justify-between text-[12px]">
               <span className="text-gray-500 flex items-center gap-1">
                 <Icon name="info" className="text-[15px] text-[#0f4c3a]" />
                 Trạng thái:{" "}
@@ -903,7 +903,7 @@ export function BarcodeScannerModal({
                 </b>
               </span>
               {scannedCode && (
-                <span className="font-mono text-[#0f4c3a] font-bold bg-[#ecfdf5] px-2 py-0.5 rounded text-[11px]">
+                <span className="font-mono text-[#0f4c3a] font-bold bg-[#ecfdf5] px-2 py-0.5 rounded text-[12px]">
                   {scannedCode}
                 </span>
               )}
@@ -923,13 +923,13 @@ export function BarcodeScannerModal({
               {matchResult ? (
                 <div className="space-y-3">
                   <div className="rounded-xl border border-green-200 bg-green-50 p-3.5">
-                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
                       ✓ KHỚP MÃ THÀNH CÔNG ({scanLatencyMs}ms)
                     </span>
                     <h4 className="mt-1.5 text-[15px] font-extrabold text-gray-900 leading-snug">
                       {matchResult.product.name}
                     </h4>
-                    <p className="mt-0.5 text-[11.5px] text-gray-600">
+                    <p className="mt-0.5 text-[12px] text-gray-600">
                       Mẫu cha: <b className="font-mono text-[#0f4c3a]">{matchResult.product.code}</b>
                     </p>
                   </div>
@@ -945,7 +945,7 @@ export function BarcodeScannerModal({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Giá bán lẻ niêm yết:</span>
-                      <b className="text-[14px] font-extrabold text-[#d92d20]">
+                      <b className="text-[14px] font-extrabold text-[#b42318]">
                         {vnd(matchResult.sku.basePrice || matchResult.product.avgPrice)}
                       </b>
                     </div>
@@ -974,7 +974,7 @@ export function BarcodeScannerModal({
                     <div className="font-mono text-[16px] font-black text-[#0f4c3a] mt-2 bg-white py-1.5 px-3 rounded-lg border border-amber-200 tracking-wider inline-block">
                       {scannedCode}
                     </div>
-                    <p className="text-[11.5px] text-gray-600 mt-2 text-left leading-relaxed">
+                    <p className="text-[12px] text-gray-600 mt-2 text-left leading-relaxed">
                       💡 Mã vạch này chưa được gán cho sản phẩm nào trong kho. Bạn có thể sao chép mã này để dán vào ô <b>Mã vạch barcode</b> khi tạo hoặc sửa biến thể sản phẩm.
                     </p>
                     <button
@@ -1006,7 +1006,7 @@ export function BarcodeScannerModal({
                   <p className="mt-2 text-[12.5px] font-semibold text-gray-600">
                     Chưa quét mã nào
                   </p>
-                  <p className="text-[11px] text-gray-400 mt-1">
+                  <p className="text-[12px] text-gray-400 mt-1">
                     Đưa mã vạch vào khung quét camera, dùng súng quét hoặc bấm "Bắn thử mã này".
                   </p>
                 </div>

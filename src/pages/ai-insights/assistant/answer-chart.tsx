@@ -11,7 +11,7 @@ export function AnswerChart({ chart }: { chart: NonNullable<AnswerV2["chart"]> }
   if (!points.length) return null;
   const compare = points.some((point) => point.compare !== undefined);
   const summary = `${chart.title}: ${points.map((point) => `${point.label} ${value(unit, point.value)}`).join("; ")}.`;
-  const axis = { axisLine: { stroke: "#cbd5e1" }, tick: { fill: "#64748b", fontSize: 11 }, tickLine: false } as const;
+  const axis = { axisLine: { stroke: "#cbd5e1" }, tick: { fill: "#5f6b7a", fontSize: 11 }, tickLine: false } as const;
   const format = (number: number) => (unit === "money" ? axisMoney(number) : number.toLocaleString("vi-VN"));
   const tooltip = <Tooltip formatter={(number, name) => [value(unit, Number(number)), name === "compare" ? chart.compareLabel ?? "Kỳ trước" : chart.title]} isAnimationActive={false} />;
   return (

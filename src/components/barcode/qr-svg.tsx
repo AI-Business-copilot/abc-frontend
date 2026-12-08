@@ -52,11 +52,11 @@ export function QrSvg({ value, size = 120, renderScale = 1, className = "" }: Qr
   }, [value, pixelSize]);
 
   if (!value) {
-    return <span className="text-[11px] text-gray-400 italic">Chưa có mã</span>;
+    return <span className="text-[12px] text-gray-400 italic">Chưa có mã</span>;
   }
 
   if (!dataUrl) {
-    return <span className="text-[11px] text-gray-400 italic">Không tạo được mã</span>;
+    return <span className="text-[12px] text-gray-400 italic">Không tạo được mã</span>;
   }
 
   return <img alt={String(value)} className={className} height={size} src={dataUrl} width={size} />;

@@ -76,7 +76,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
             <div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                   Ca trực đang mở
                 </span>
                 {shift.isMyShift && (
@@ -128,7 +128,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
       )}
 
       {/* 2. Dải chỉ số hoạt động cá nhân trong ca / hôm nay */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
@@ -208,7 +208,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
             className="group block p-4 rounded-xl border border-slate-200 bg-white hover:border-amber-500 hover:shadow-sm transition-all relative"
           >
             {(tasks?.incomingPOs.length ?? 0) > 0 && (
-              <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+              <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full text-[12px] font-bold bg-amber-100 text-amber-800">
                 {tasks?.incomingPOs.length} đơn chờ
               </span>
             )}
@@ -233,7 +233,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
             className="group block p-4 rounded-xl border border-slate-200 bg-white hover:border-blue-500 hover:shadow-sm transition-all relative"
           >
             {(tasks?.activeAudits.length ?? 0) > 0 && (
-              <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+              <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full text-[12px] font-bold bg-blue-100 text-blue-800">
                 {tasks?.activeAudits.length} đợt đếm
               </span>
             )}
@@ -302,7 +302,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                       </div>
                       <div className="text-right">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded font-semibold text-[11px] ${
+                          className={`inline-block px-2 py-0.5 rounded font-semibold text-[12px] ${
                             item.quantityOnHand <= 0
                               ? "bg-red-100 text-red-800"
                               : "bg-amber-100 text-amber-800"
@@ -310,7 +310,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                         >
                           {item.quantityOnHand <= 0 ? "Hết hàng" : `Còn ${item.quantityOnHand}`}
                         </span>
-                        <small className="block text-slate-400 text-[10px]">
+                        <small className="block text-slate-400 text-[12px]">
                           Ngưỡng: {item.safetyStockQty}
                         </small>
                       </div>
@@ -327,7 +327,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                 <Clock size={16} className="text-teal-700" />
                 Lô hàng ưu tiên xuất trước (FEFO)
               </CardTitle>
-              <span className="text-[11px] text-slate-500">Date gần nhất</span>
+              <span className="text-[12px] text-slate-500">Date gần nhất</span>
             </CardHeader>
             <CardContent className="pt-3">
               {(alerts?.priorityLots.length ?? 0) === 0 ? (
@@ -425,11 +425,11 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                         <span className="text-slate-500">NCC: {po.supplierName}</span>
                       </div>
                       <div className="text-right">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">
+                        <span className="inline-block px-2 py-0.5 rounded text-[12px] font-semibold bg-amber-100 text-amber-800">
                           {po.status === "ORDERED" ? "Chờ giao" : "Giao một phần"}
                         </span>
                         {po.expectedDeliveryDate && (
-                          <small className="block text-slate-400 text-[10px]">
+                          <small className="block text-slate-400 text-[12px]">
                             Dự kiến: {new Date(po.expectedDeliveryDate).toLocaleDateString("vi-VN")}
                           </small>
                         )}

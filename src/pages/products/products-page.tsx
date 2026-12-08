@@ -70,23 +70,23 @@ function StatCard({
         <div>
           <p
             className={[
-              'text-[10px] font-semibold tracking-[0.08em] uppercase',
-              warning ? 'text-[#b42318]' : 'text-[#8a90a2]',
+              'text-[12px] font-semibold tracking-[0.08em] uppercase',
+              warning ? 'text-[#b42318]' : 'text-[#5f6b7a]',
             ].join(' ')}
           >
             {label}
           </p>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className={['text-[26px] leading-none font-bold', warning ? 'text-[#d92d20]' : 'text-[#111827]'].join(' ')}>
+            <span className={['text-[26px] leading-none font-bold', warning ? 'text-[#b42318]' : 'text-[#111827]'].join(' ')}>
               {value}
             </span>
-            {suffix && <span className={['text-[12px]', warning ? 'text-[#b42318]' : 'text-[#8a90a2]'].join(' ')}>{suffix}</span>}
+            {suffix && <span className={['text-[12px]', warning ? 'text-[#b42318]' : 'text-[#5f6b7a]'].join(' ')}>{suffix}</span>}
           </div>
         </div>
         <span
           className={[
             'w-10 h-10 shrink-0 rounded-lg grid place-items-center',
-            warning ? 'bg-[#fee4e2] text-[#d92d20]' : 'bg-[#ecfdf5] text-[#0f4c3a]',
+            warning ? 'bg-[#fee4e2] text-[#b42318]' : 'bg-[#ecfdf5] text-[#0f4c3a]',
           ].join(' ')}
         >
           <Icon name={icon} className="text-[20px]" />
@@ -152,12 +152,12 @@ function ProductCard({
               target.style.display = "none";
               const parent = target.parentElement;
               if (parent) {
-                parent.innerHTML = '<div class="w-full h-full flex items-center justify-center bg-[#f2f4f7] text-[#98a2b3]"><span class="material-symbols-outlined text-[40px]">image</span></div>';
+                parent.innerHTML = '<div class="w-full h-full flex items-center justify-center bg-[#f2f4f7] text-[#5f6b7a]"><span class="material-symbols-outlined text-[40px]">image</span></div>';
               }
             }}
           />
         ) : (
-          <div className="w-full h-full grid place-items-center text-[#98a2b3]">
+          <div className="w-full h-full grid place-items-center text-[#5f6b7a]">
             <Icon name="image" className="text-[40px]" />
           </div>
         )}
@@ -183,27 +183,27 @@ function ProductCard({
           </div>
         )}
 
-        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur px-2.5 h-[22px] rounded-md text-[11px] font-semibold text-[#344054] shadow-sm">
+        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur px-2.5 h-[22px] rounded-md text-[12px] font-semibold text-[#344054] shadow-sm">
           <span className={['w-1.5 h-1.5 rounded-full', product.isActive ? 'bg-[#16a34a]' : 'bg-[#98a2b3]'].join(' ')} />
           {product.isActive ? 'Active' : 'Ngừng bán'}
         </span>
 
         {/* Cảnh báo tồn kho thấp hoặc hết hàng */}
         {product.stockQty === 0 ? (
-          <span className="absolute top-9 left-2.5 inline-flex items-center gap-1 bg-red-600/95 text-white px-2 h-[20px] rounded-md text-[10.5px] font-bold shadow-sm">
+          <span className="absolute top-9 left-2.5 inline-flex items-center gap-1 bg-red-600/95 text-white px-2 h-[20px] rounded-md text-[12px] font-bold shadow-sm">
             Hết hàng
           </span>
         ) : product.stockQty <= 10 ? (
-          <span className="absolute top-9 left-2.5 inline-flex items-center gap-1 bg-amber-500/95 text-white px-2 h-[20px] rounded-md text-[10.5px] font-bold shadow-sm">
+          <span className="absolute top-9 left-2.5 inline-flex items-center gap-1 bg-amber-700/95 text-white px-2 h-[20px] rounded-md text-[12px] font-bold shadow-sm">
             <Icon name="warning" className="text-[12px]" /> Tồn thấp ({product.stockQty})
           </span>
         ) : null}
 
-        <span className="absolute top-2.5 right-2.5 inline-flex items-center h-[22px] px-2.5 rounded-md bg-[#0f4c3a] text-white text-[11px] font-semibold shadow-sm">
+        <span className="absolute top-2.5 right-2.5 inline-flex items-center h-[22px] px-2.5 rounded-md bg-[#0f4c3a] text-white text-[12px] font-semibold shadow-sm">
           {product.variantCount} Biến thể SKU
         </span>
 
-        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center h-[22px] px-2 rounded bg-[#101828]/85 text-white text-[10.5px] font-semibold tracking-wide font-mono z-10">
+        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center h-[22px] px-2 rounded bg-[#101828]/85 text-white text-[12px] font-semibold tracking-wide font-mono z-10">
           {product.code}
         </span>
       </div>
@@ -213,7 +213,7 @@ function ProductCard({
           <button
             type="button"
             onClick={() => onQuickCategory(product)}
-            className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#b54708] bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded transition-colors"
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#b54708] bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded transition-colors"
             title="Bấm để gán danh mục cho sản phẩm này"
           >
             <Icon name="error" className="text-[15px] text-[#f04438]" />
@@ -223,7 +223,7 @@ function ProductCard({
           <button
             type="button"
             onClick={() => onQuickCategory(product)}
-            className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#0f4c3a] bg-emerald-50 hover:bg-indigo-100 px-2 py-0.5 rounded transition-colors"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0f4c3a] bg-emerald-50 hover:bg-indigo-100 px-2 py-0.5 rounded transition-colors"
             title="Bấm để thay đổi hoặc gỡ danh mục này"
           >
             <Icon name="sell" className="text-[15px]" />
@@ -232,24 +232,24 @@ function ProductCard({
           </button>
         )}
 
-        <h3 className="mt-1.5 text-[15.5px] leading-snug font-bold text-[#101828] line-clamp-2">{product.name}</h3>
-        <p className="mt-1 text-[11.5px] leading-[1.55] text-[#667085] line-clamp-2 min-h-[36px]">{product.description}</p>
+        <h2 className="mt-1.5 text-[15.5px] leading-snug font-bold text-[#101828] line-clamp-2">{product.name}</h2>
+        <p className="mt-1 text-[12px] leading-[1.55] text-[#667085] line-clamp-2 min-h-[36px]">{product.description}</p>
 
         <div className="mt-2.5 rounded-lg bg-[#ecfdf5] px-3 py-2">
           {finance && (
-            <div className="flex items-center justify-between text-[11.5px]">
+            <div className="flex items-center justify-between text-[12px]">
               <span className="text-[#667085]">Giá vốn (AVCO):</span>
               <span className="font-semibold text-[#344054]">{vnd(product.avgCost)}</span>
             </div>
           )}
-          <div className={finance ? "mt-1 flex items-center justify-between text-[11.5px]" : "flex items-center justify-between text-[11.5px]"}>
+          <div className={finance ? "mt-1 flex items-center justify-between text-[12px]" : "flex items-center justify-between text-[12px]"}>
             <span className="text-[#667085]">Giá bán lẻ niêm yết:</span>
             <span className="font-bold text-[#0f4c3a]">{vnd(product.avgPrice)}</span>
           </div>
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-          <span className="inline-flex items-center gap-1 text-[11.5px] text-[#667085] whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 text-[12px] text-[#667085] whitespace-nowrap">
             <Icon name="inventory_2" className="text-[14px]" />
             Tồn kho: <b className="font-semibold text-[#344054]">{unitStockText(product.units, product.unitOfMeasure)}</b>
           </span>
@@ -300,7 +300,7 @@ function ProductCard({
               <button
                 onClick={() => onDelete(product)}
                 title="Xóa sản phẩm"
-                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20] transition-colors"
+                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#b42318] transition-colors"
               >
                 <Icon name="delete" className="text-[15px]" />
               </button>
@@ -360,12 +360,12 @@ function SkuModal({
         <div className="px-6 py-4 border-b border-[#eaecf0] flex items-start justify-between gap-4 bg-gray-50/50">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono font-bold tracking-wide text-[#0f4c3a] uppercase bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
+              <span className="text-[12px] font-mono font-bold tracking-wide text-[#0f4c3a] uppercase bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
                 {product.code}
               </span>
-              <span className="text-[11px] text-[#667085]">{product.categoryPath || 'Chưa phân loại'}</span>
+              <span className="text-[12px] text-[#667085]">{product.categoryPath || 'Chưa phân loại'}</span>
             </div>
-            <h3 className="text-[18px] font-extrabold text-[#101828] mt-1">{product.name}</h3>
+            <h2 className="text-[18px] font-extrabold text-[#101828] mt-1">{product.name}</h2>
             <p className="text-[12px] text-[#667085] mt-0.5">
               Danh sách {product.variantCount} biến thể SKU • Có ảnh chụp theo nhiều góc và mã vạch riêng biệt
             </p>
@@ -398,7 +398,7 @@ function SkuModal({
         {/* Thư viện góc chụp đa chiều (Multi-angle photos) */}
         {images.length > 0 && (
           <div className="px-6 py-2.5 bg-emerald-50/30 border-b border-gray-100 flex items-center gap-3 overflow-x-auto">
-            <span className="text-[11.5px] font-bold text-gray-700 shrink-0 flex items-center gap-1">
+            <span className="text-[12px] font-bold text-gray-700 shrink-0 flex items-center gap-1">
               <Icon name="photo_camera" className="text-[15px] text-[#0f4c3a]" />
               Các góc chụp ({images.length}):
             </span>
@@ -472,7 +472,7 @@ function SkuModal({
                         <button
                           type="button"
                           onClick={() => setAssigningSku(sku)}
-                          className="absolute inset-0 bg-black/60 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity grid place-items-center text-white text-[10px]"
+                          className="absolute inset-0 bg-black/60 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity grid place-items-center text-white text-[12px]"
                           title="Đổi/Gán ảnh đúng góc chụp cho biến thể này"
                         >
                           <Icon name="photo_camera" className="text-[15px]" />
@@ -481,9 +481,9 @@ function SkuModal({
                     </td>
                     <td className="px-3 py-2">
                       <div className="font-mono text-[12px] font-bold text-gray-900">{sku.sku}</div>
-                      <div className="text-[11px] text-gray-500">Biến thể #{idx + 1}</div>
+                      <div className="text-[12px] text-gray-500">Biến thể #{idx + 1}</div>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11.5px] text-[#0f4c3a] font-semibold">
+                    <td className="px-3 py-2 font-mono text-[12px] text-[#0f4c3a] font-semibold">
                       {sku.barcode ? (
                         <span className="inline-flex items-center gap-1">
                           <Icon name="qr_code" className="text-[14px]" />
@@ -493,7 +493,7 @@ function SkuModal({
                         <span className="text-gray-400 italic">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-[11.5px] text-[#475467]">
+                    <td className="px-3 py-2 text-[12px] text-[#475467]">
                       {sku.shelf ? (
                         <span className="inline-flex items-center gap-1 font-semibold text-[#0f4c3a]">
                           <Icon name="shelves" className="text-[14px]" />
@@ -507,14 +507,14 @@ function SkuModal({
                     <td className="px-3 py-2 text-right font-bold text-[#0f4c3a]">{vnd(sku.basePrice)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="flex flex-col items-end">
-                        <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11.5px]" : "text-gray-900"].join(" ")}>
+                        <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[12px]" : "text-gray-900"].join(" ")}>
                           {unitStockText(sku.units, sku.unitOfMeasure || product.unitOfMeasure)}
                         </span>
                         {product.hasLotTracking && (
                           <button
                             type="button"
                             onClick={() => onOpenLots?.(sku, product)}
-                            className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0f4c3a] hover:text-[#0a3528] bg-emerald-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded transition-colors"
+                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-[#0f4c3a] hover:text-[#0a3528] bg-emerald-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded transition-colors"
                             title="Xem chi tiết phân bổ tồn kho theo từng Lô (FEFO)"
                           >
                             <Icon name="inventory" className="text-[12px]" />
@@ -522,7 +522,7 @@ function SkuModal({
                           </button>
                         )}
                         {isLowStock && (
-                          <span className="block text-[10px] text-amber-600 font-semibold mt-0.5">
+                          <span className="block text-[12px] text-amber-600 font-semibold mt-0.5">
                             Dưới mức tối thiểu (≤ {safetyLimit})
                           </span>
                         )}
@@ -684,7 +684,7 @@ function VariantLotsModal({
             <span className="p-2 rounded-xl bg-purple-50 text-purple-600"><Icon name="inventory" className="text-[20px]" /></span>
             <div>
               <h3 className="text-[16px] font-bold text-gray-900">Chi tiết tồn kho theo Lô (FEFO)</h3>
-              <p className="text-[11.5px] text-gray-500 font-mono">{sku.sku} • {product.name}</p>
+              <p className="text-[12px] text-gray-500 font-mono">{sku.sku} • {product.name}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700">
@@ -707,7 +707,7 @@ function VariantLotsModal({
           ) : (
             <div className="max-h-64 overflow-y-auto rounded-xl border border-gray-200">
               <table className="w-full text-left text-[12px]">
-                <thead className="bg-gray-50 text-[10.5px] uppercase font-bold text-gray-500 border-b">
+                <thead className="bg-gray-50 text-[12px] uppercase font-bold text-gray-500 border-b">
                   <tr>
                     <th className="px-3.5 py-2">Số Lô</th>
                     <th className="px-3 py-2">Hạn sử dụng (HSD)</th>
@@ -725,7 +725,7 @@ function VariantLotsModal({
                         <td className="px-3 py-2 text-gray-700">{expiry}</td>
                         <td className="px-3 py-2 text-right font-bold text-gray-900">{Number(lot.quantityOnHand || 0).toLocaleString("vi-VN")} {product.unitOfMeasure}</td>
                         <td className="px-3.5 py-2 text-center">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${isExpired ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold ${isExpired ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>
                             {isExpired ? "Hết hạn" : "Khả dụng"}
                           </span>
                         </td>
@@ -781,7 +781,7 @@ function QuickCategoryModal({
             <span className="p-2 rounded-xl bg-emerald-50 text-[#0f4c3a]"><Icon name="sell" className="text-[20px]" /></span>
             <div>
               <h3 className="text-[16px] font-bold text-gray-900">Gán / Gỡ danh mục sản phẩm</h3>
-              <p className="text-[11.5px] text-gray-500 truncate max-w-[240px]">{product.name}</p>
+              <p className="text-[12px] text-gray-500 truncate max-w-[240px]">{product.name}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700">
@@ -805,7 +805,7 @@ function QuickCategoryModal({
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-[11px] text-gray-500">
+          <p className="mt-1.5 text-[12px] text-gray-500">
             Chọn danh mục mới để thay đổi, hoặc chọn &quot;Bỏ gán&quot; để gỡ danh mục khỏi sản phẩm này.
           </p>
         </div>
@@ -1006,7 +1006,7 @@ export default function ProductsPage() {
         {/* Title */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <nav className="mb-1 flex items-center gap-1.5 text-[11.5px] text-[#98a2b3]" aria-label="Breadcrumb">
+            <nav className="mb-1 flex items-center gap-1.5 text-[12px] text-[#5f6b7a]" aria-label="Breadcrumb">
               <Link className="hover:text-[#0f4c3a]" to="/app/products">Vận hành</Link>
               <span>/</span>
               <span className="font-semibold text-[#475467]">Sản phẩm</span>
@@ -1048,7 +1048,7 @@ export default function ProductsPage() {
             >
               <Icon name="download" className="text-[18px]" />
               Nhập/Xuất Excel
-              <Icon name="expand_more" className="text-[17px] text-[#98a2b3]" />
+              <Icon name="expand_more" className="text-[17px] text-[#5f6b7a]" />
             </button>
             {manage && (
               <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12.5px] font-semibold shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:bg-[#0a3528]">
@@ -1060,9 +1060,9 @@ export default function ProductsPage() {
         </div>
 
         {notice && (
-          <div className="mt-4 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[#067647] text-[12.5px] px-4 py-2.5 flex items-center justify-between">
+          <div className="mt-4 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[#065f46] text-[12.5px] px-4 py-2.5 flex items-center justify-between">
             <span>{notice}</span>
-            <button onClick={() => setNotice('')} className="text-[#067647] hover:opacity-75">✕</button>
+            <button onClick={() => setNotice('')} className="text-[#065f46] hover:opacity-75">✕</button>
           </div>
         )}
 
@@ -1075,14 +1075,14 @@ export default function ProductsPage() {
         {/* Stats */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Tổng sản phẩm cha" value={String(stats?.totalTemplates ?? 0)} suffix="mẫu hàng" icon="inventory_2">
-            <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0f4c3a] bg-[#ecfdf5] rounded-md px-2.5 py-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0f4c3a] bg-[#ecfdf5] rounded-md px-2.5 py-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#0f4c3a]" />
               {stats?.totalVariants ?? 0} Biến thể SKU
             </div>
           </StatCard>
 
           <StatCard label="Cơ cấu danh mục" value={String(stats?.totalCategories ?? 0)} suffix="Danh mục cấp 1 & 2" icon="category">
-            <div className="flex items-center justify-between gap-2 text-[11.5px]">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
               <span className="inline-flex items-center gap-1 text-[#667085] truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0f4c3a]" />
                 {(stats?.topCategories ?? []).map((c) => `${c.name} (${c.count})`).join(' • ') || 'Chưa có danh mục'}
@@ -1094,8 +1094,8 @@ export default function ProductsPage() {
           {finance && (
             <StatCard label="Tổng giá vốn tồn kho (AVCO)" value={vnd(stats?.totalStockValue ?? 0)} icon="payments">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[#667085]">Bình quân gia quyền thực tế</span>
-                <span className="text-[11px] font-semibold text-[#067647] bg-[#ecfdf3] rounded px-2 py-1 whitespace-nowrap">
+                <span className="text-[12px] text-[#667085]">Bình quân gia quyền thực tế</span>
+                <span className="text-[12px] font-semibold text-[#065f46] bg-[#ecfdf3] rounded px-2 py-1 whitespace-nowrap">
                   Lợi nhuận gộp ~{stats?.grossMarginPercent ?? 0}%
                 </span>
               </div>
@@ -1105,7 +1105,7 @@ export default function ProductsPage() {
           <StatCard label="Cảnh báo" value={String(stats?.missingCategoryCount ?? 0)} suffix="Sản phẩm chưa có Category" icon="warning" tone="warning">
             <button
               onClick={() => setStatus('missing-category')}
-              className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#d92d20] bg-[#fee4e2] rounded-md px-2.5 py-1.5 hover:bg-[#fdd8d5]"
+              className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#b42318] bg-[#fee4e2] rounded-md px-2.5 py-1.5 hover:bg-[#fdd8d5]"
             >
               Gán ngay
               <Icon name="arrow_forward" className="text-[12px]" />
@@ -1116,12 +1116,12 @@ export default function ProductsPage() {
         {/* Filters */}
         <div className="mt-4 bg-white rounded-xl border border-[#e8eaf0] p-3 flex flex-wrap items-center gap-2.5 shadow-sm">
           <div className="relative flex-1 min-w-[260px]">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#98a2b3]" />
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5f6b7a]" />
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Tìm kiếm sản phẩm theo tên, mã sản phẩm hoặc SKU (Tra cứu tức thì < 15ms)..."
-              className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#e4e7ec] text-[12.5px] outline-none focus:border-[#0f4c3a] focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#98a2b3]"
+              className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#e4e7ec] text-[12.5px] outline-none focus:border-[#0f4c3a] focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#5f6b7a]"
             />
           </div>
 
@@ -1147,8 +1147,8 @@ export default function ProductsPage() {
                   </optgroup>
                 ))}
             </select>
-            <Icon name="filter_alt" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#98a2b3] pointer-events-none" />
-            <Icon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#98a2b3] pointer-events-none" />
+            <Icon name="filter_alt" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#5f6b7a] pointer-events-none" />
+            <Icon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#5f6b7a] pointer-events-none" />
           </div>
 
           <div className="relative">
@@ -1162,8 +1162,8 @@ export default function ProductsPage() {
               <option value="inactive">Ngừng bán</option>
               <option value="missing-category">Chưa phân loại</option>
             </select>
-            <Icon name="toggle_on" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#98a2b3] pointer-events-none" />
-            <Icon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#98a2b3] pointer-events-none" />
+            <Icon name="toggle_on" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#5f6b7a] pointer-events-none" />
+            <Icon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#5f6b7a] pointer-events-none" />
           </div>
 
           <div className="ml-auto flex items-center gap-1 bg-white rounded-lg border border-[#e4e7ec] p-1">
@@ -1201,7 +1201,7 @@ export default function ProductsPage() {
           <div className="mt-4 bg-white rounded-xl border border-[#e8eaf0] py-20 text-center">
             <Icon name="inventory_2" className="text-[44px] text-[#d0d5dd]" />
             <p className="mt-2 text-[13.5px] font-semibold text-[#344054]">Không tìm thấy sản phẩm phù hợp</p>
-            <p className="text-[12px] text-[#98a2b3]">Thử đổi từ khóa hoặc bộ lọc danh mục.</p>
+            <p className="text-[12px] text-[#5f6b7a]">Thử đổi từ khóa hoặc bộ lọc danh mục.</p>
           </div>
         ) : view === 'grid' ? (
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
@@ -1236,7 +1236,7 @@ export default function ProductsPage() {
               <tbody>
                 {items.map((product) => (
                   <tr key={product.id} className="border-t border-[#f2f4f7] hover:bg-[#fafbff]">
-                    <td className="px-4 py-3 font-mono text-[11.5px] font-semibold text-[#0f4c3a]">{product.code}</td>
+                    <td className="px-4 py-3 font-mono text-[12px] font-semibold text-[#0f4c3a]">{product.code}</td>
                     <td className="px-4 py-3 font-semibold text-[#101828]">
                       <button
                         onClick={() => setSelected(product)}
@@ -1252,7 +1252,7 @@ export default function ProductsPage() {
                         <button
                           type="button"
                           onClick={() => setQuickCategoryProduct(product)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#e64a19] bg-orange-50 border border-orange-200 px-2 py-0.5 rounded hover:bg-orange-100 transition-colors"
+                          className="inline-flex items-center gap-1 text-[12px] font-bold text-[#e64a19] bg-orange-50 border border-orange-200 px-2 py-0.5 rounded hover:bg-orange-100 transition-colors"
                         >
                           <Icon name="sell" className="text-[13px]" /> Gán ngay
                         </button>
@@ -1265,8 +1265,8 @@ export default function ProductsPage() {
                     <td className="px-4 py-3 text-center">
                       <span
                         className={[
-                          'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold',
-                          product.isActive ? 'bg-[#ecfdf3] text-[#067647]' : 'bg-[#f2f4f7] text-[#667085]',
+                          'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[12px] font-semibold',
+                          product.isActive ? 'bg-[#ecfdf3] text-[#065f46]' : 'bg-[#f2f4f7] text-[#667085]',
                         ].join(' ')}
                       >
                         <span className={['w-1.5 h-1.5 rounded-full', product.isActive ? 'bg-[#12b76a]' : 'bg-[#98a2b3]'].join(' ')} />
@@ -1295,7 +1295,7 @@ export default function ProductsPage() {
                           <button
                             onClick={() => handleOpenDelete(product)}
                             title="Xóa sản phẩm"
-                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#d92d20]"
+                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#b42318]"
                           >
                             <Icon name="delete" className="text-[14px]" />
                           </button>
@@ -1341,7 +1341,7 @@ export default function ProductsPage() {
             </button>
             {pageNumbers.map((p, idx) =>
               p === '…' ? (
-                <span key={`e${idx}`} className="w-8 h-8 grid place-items-center text-[#98a2b3]">…</span>
+                <span key={`e${idx}`} className="w-8 h-8 grid place-items-center text-[#5f6b7a]">…</span>
               ) : (
                 <button
                   key={p}

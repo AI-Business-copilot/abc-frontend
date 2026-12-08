@@ -75,7 +75,7 @@ export function ScrapListPage() {
 
           <Card className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#eef3ff] text-slate-500">
+              <thead className="bg-[#eef3ff] text-[#475569]">
                 <tr>
                   {["Mã phiếu", "Sản phẩm", "Lô", "Số lượng", "Người tạo", "Ảnh", "Trạng thái", "Ngày tạo"].map((head) => (
                     <th className="px-4 py-3 font-semibold" key={head}>{head}</th>

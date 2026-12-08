@@ -389,7 +389,7 @@ export function AuditItemDetailPage() {
         </div>
 
         {item.countAgreement && item.countAgreement !== 'SINGLE' && (
-          <div className="rounded-lg border border-gray-200 p-4">
+          <div className="rounded-lg border-0 border-t border-gray-200 p-4 pt-4">
             <p className="text-sm font-semibold text-gray-900">Hai người kiểm kê độc lập</p>
             <p className="mt-1 text-xs text-gray-600">
               Mỗi người đếm riêng và không ai thấy số của người kia. Nếu hai số khác nhau, chủ cửa
@@ -397,7 +397,7 @@ export function AuditItemDetailPage() {
             </p>
             {counterRows(item).length > 0 ? (
               <div className="mt-3 space-y-3">
-                <div className="overflow-hidden rounded-md border border-gray-200">
+                <div className="overflow-hidden border-0 border-t border-gray-200">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
                       <tr>
@@ -430,7 +430,7 @@ export function AuditItemDetailPage() {
                     of a table column that would squeeze the numbers. */}
                 {/* The photos each counter took of the broken goods, so the owner can judge the row. */}
                 {(item.counts ?? []).some((count) => (count.images?.length ?? 0) > 0) && (
-                  <div className="space-y-4 rounded-md border border-gray-200 p-3">
+                  <div className="space-y-4 border-0 border-t border-gray-200 p-3 pt-3">
                     {(item.counts ?? [])
                       .filter((count) => (count.images?.length ?? 0) > 0)
                       .map((count) => (
@@ -456,14 +456,14 @@ export function AuditItemDetailPage() {
         )}
 
         {item.datesCorrected && (
-          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="border-0 border-t border-amber-200 bg-amber-50 p-3 pt-3 text-sm text-amber-800">
             Nhân viên đã sửa ngày của lô này. Ngày sẽ được ghi vào lô khi đợt kiểm kê được áp dụng.
           </p>
         )}
 
         {/* The row's own fields carry the first counter's reason; the other counter's reason and
             broken goods come from counterDetails, so every counter is shown here. */}
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-4">
+        <div className="border-0 border-t border-amber-200 bg-amber-50 p-4 pt-4">
           <p className="text-sm font-semibold text-amber-900">
             {hasDiff ? `Lý do chênh lệch ${formatAuditDiff(diff)}` : 'Lý do chênh lệch'}
           </p>
@@ -481,7 +481,7 @@ export function AuditItemDetailPage() {
         </div>
 
         {wasRejected && (
-          <div className="rounded-md border border-red-200 bg-red-50 p-4">
+          <div className="border-0 border-t border-red-200 bg-red-50 p-4 pt-4">
             <p className="text-sm font-semibold text-red-900">
               Bị trả lại để đếm lại
               {item.rejectedBy ? ` bởi ${item.rejectedBy.name}` : ''} lúc {formatDateTime(item.rejectedAt)}
@@ -515,7 +515,7 @@ export function AuditItemDetailPage() {
           </div>
 
           {histories.map((history) => (
-            <div key={history.id} className="rounded-md border border-gray-200 p-4">
+            <div key={history.id} className="border-0 border-t border-gray-200 p-4 pt-4">
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-sm font-semibold text-gray-900">
                   {HISTORY_ACTION_LABELS[history.action]}
@@ -533,7 +533,7 @@ export function AuditItemDetailPage() {
               </p>
 
               {(history.counts ?? []).length > 0 && (
-                <div className="mt-3 overflow-hidden rounded-md border border-gray-200">
+                <div className="mt-3 overflow-hidden border-0 border-t border-gray-200">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
                       <tr>
@@ -577,7 +577,7 @@ export function AuditItemDetailPage() {
 
               {/* The reason sits below the numbers and the photos. */}
               {history.reason && (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+                <div className="mt-3 border-0 border-t border-amber-200 bg-amber-50 p-3 pt-3">
                   <p className="text-xs font-semibold text-amber-900">
                     Lý do {HISTORY_ACTION_LABELS[history.action].toLowerCase()}
                   </p>

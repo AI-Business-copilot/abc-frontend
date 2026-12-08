@@ -244,7 +244,7 @@ export function ProductAttributesPage() {
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
       <main className="mx-auto max-w-[1560px] px-5 py-3">
         {error && <div className="mb-3 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>}
-        {notice && <div className="mb-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#067647]">{notice}</div>}
+        {notice && <div className="mb-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>}
 
         <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
           <div className="flex items-center gap-3">
@@ -258,8 +258,8 @@ export function ProductAttributesPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[#0a3528]">{template?.code || "TMP"}</span>
-                <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[11px] text-[#667085]">Ngành: {template?.category?.parent?.name || template?.category?.name || "Chưa phân loại"}</span>
-                <span className={["rounded-full px-2 py-1 text-[11px] font-semibold", template?.hasLotTracking ? "bg-[#d1fadf] text-[#067647]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
+                <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[12px] text-[#667085]">Ngành: {template?.category?.parent?.name || template?.category?.name || "Chưa phân loại"}</span>
+                <span className={["rounded-full px-2 py-1 text-[12px] font-semibold", template?.hasLotTracking ? "bg-[#d1fadf] text-[#065f46]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
                   ● Quản lý Lô Date FEFO: {template?.hasLotTracking ? "BẬT" : "TẮT"}
                 </span>
               </div>
@@ -309,15 +309,15 @@ export function ProductAttributesPage() {
           ].map(([number, eyebrow, title, subtitle], index) => (
             <div key={title} className={["rounded-xl px-4 py-3", index === 1 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
               <div className="flex items-center gap-3">
-                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 0 ? "bg-[#d1fadf] text-[#067647]" : index === 1 ? "bg-white text-[#0f4c3a]" : "bg-[#ecfdf5] text-[#667085]"].join(" ")}>
+                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 0 ? "bg-[#d1fadf] text-[#065f46]" : index === 1 ? "bg-white text-[#0f4c3a]" : "bg-[#ecfdf5] text-[#667085]"].join(" ")}>
                   {number}
                 </span>
                 <div>
-                  <p className={["text-[10px] font-semibold", index === 1 ? "text-white/80" : "text-[#667085]"].join(" ")}>{eyebrow}</p>
+                  <p className={["text-[12px] font-semibold", index === 1 ? "text-white/80" : "text-[#667085]"].join(" ")}>{eyebrow}</p>
                   <p className="text-[14px] font-bold">{title}</p>
-                  <p className={["text-[11px]", index === 1 ? "text-white/80" : "text-[#667085]"].join(" ")}>{subtitle}</p>
+                  <p className={["text-[12px]", index === 1 ? "text-white/80" : "text-[#667085]"].join(" ")}>{subtitle}</p>
                 </div>
-                {index === 1 && <span className="ml-auto rounded bg-white px-2 py-1 text-[10px] font-bold text-[#0a3528]">50%</span>}
+                {index === 1 && <span className="ml-auto rounded bg-white px-2 py-1 text-[12px] font-bold text-[#0a3528]">50%</span>}
               </div>
             </div>
           ))}
@@ -355,10 +355,10 @@ export function ProductAttributesPage() {
                       </option>
                     ))}
                   </select>
-                  <span className="rounded bg-[#f2f4f7] px-2.5 py-1.5 font-mono text-[11px] text-[#667085]">display_order: {selection.displayOrder}</span>
+                  <span className="rounded bg-[#f2f4f7] px-2.5 py-1.5 font-mono text-[12px] text-[#667085]">display_order: {selection.displayOrder}</span>
                   <div className="ml-auto flex items-center gap-4 text-[#667085]">
-                    <span className="text-[11px]">{values.length} giá trị đã chọn</span>
-                    <button onClick={() => removeAttribute(attribute.id)} aria-label="Xóa thuộc tính" className="text-[#d92d20] hover:text-[#b42318]">
+                    <span className="text-[12px]">{values.length} giá trị đã chọn</span>
+                    <button onClick={() => removeAttribute(attribute.id)} aria-label="Xóa thuộc tính" className="text-[#b42318] hover:text-[#b42318]">
                       <Icon name="delete" className="text-[20px]" />
                     </button>
                   </div>
@@ -369,12 +369,12 @@ export function ProductAttributesPage() {
                   {values.map((value) => (
                     <span key={value.id} className="inline-flex items-center gap-1.5 rounded-lg bg-[#ecfdf5] px-3 py-2 text-[13px] font-semibold text-[#344054]">
                       {value.value}
-                      <button onClick={() => toggleValue(attribute.id, value.id)} aria-label={`Xóa ${value.value}`} className="ml-1 text-[#98a2b3] hover:text-[#d92d20]">
+                      <button onClick={() => toggleValue(attribute.id, value.id)} aria-label={`Xóa ${value.value}`} className="ml-1 text-[#5f6b7a] hover:text-[#b42318]">
                         ×
                       </button>
                     </span>
                   ))}
-                  {values.length === 0 && <span className="text-[12px] text-[#98a2b3]">Chưa chọn giá trị nào bên dưới.</span>}
+                  {values.length === 0 && <span className="text-[12px] text-[#5f6b7a]">Chưa chọn giá trị nào bên dưới.</span>}
                 </div>
 
                 <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#ecfdf5] p-2">
@@ -384,7 +384,7 @@ export function ProductAttributesPage() {
                     onChange={(event) => setNewValues((current) => ({ ...current, [attribute.id]: event.target.value }))}
                     onKeyDown={(event) => event.key === "Enter" && void addValue(attribute.id)}
                     placeholder={`Gõ giá trị mới cho ${attribute.name} và nhấn Enter...`}
-                    className="h-8 flex-1 bg-transparent px-1 text-[12px] outline-none placeholder:text-[#667085]"
+                    className="h-8 flex-1 bg-transparent px-1 text-[12px] outline-none placeholder:text-[#5f6b7a]"
                   />
                   <button onClick={() => void addValue(attribute.id)} className="rounded-md bg-[#0f4c3a] px-3 py-2 text-[12px] font-semibold text-white">
                     Thêm ↵
@@ -400,7 +400,7 @@ export function ProductAttributesPage() {
 
                 {openLibrary[attribute.id] && (
                   <div className="mt-2 rounded-lg border border-[#e1e7f2] bg-[#fbfcff] p-3">
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">Chọn nhanh từ thư viện {attribute.name}</p>
+                    <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#667085]">Chọn nhanh từ thư viện {attribute.name}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {attribute.attributeValues.map((value) => {
                         const active = selection.valueIds.includes(value.id);
@@ -414,7 +414,7 @@ export function ProductAttributesPage() {
                           </button>
                         );
                       })}
-                      {attribute.attributeValues.length === 0 && <span className="text-[12px] text-[#98a2b3]">Thư viện chưa có giá trị.</span>}
+                      {attribute.attributeValues.length === 0 && <span className="text-[12px] text-[#5f6b7a]">Thư viện chưa có giá trị.</span>}
                     </div>
                   </div>
                 )}
@@ -444,19 +444,19 @@ export function ProductAttributesPage() {
               {selectedAttributes.map((item, index) => (
                 <span key={item.attribute.id} className="font-semibold text-[#344054]">
                   <b className="text-[#0a3528]">{item.values.length}</b> {item.attribute.name}
-                  {index < selectedAttributes.length - 1 && <span className="mx-2 text-[#98a2b3]">×</span>}
+                  {index < selectedAttributes.length - 1 && <span className="mx-2 text-[#5f6b7a]">×</span>}
                 </span>
               ))}
-              <span className="text-[#98a2b3]">=</span>
+              <span className="text-[#5f6b7a]">=</span>
               <b className="text-[#101828]">{combinations.length} Biến thể SKU dự kiến tạo ra ở Bước 3</b>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-1.5">
               {combinations.slice(0, 6).map((combo) => (
-                <div key={combo} className="rounded-lg bg-white px-2 py-3 text-center text-[11px] font-semibold text-[#344054]">
+                <div key={combo} className="rounded-lg bg-white px-2 py-3 text-center text-[12px] font-semibold text-[#344054]">
                   {combo}
                 </div>
               ))}
-              {combinations.length === 0 && <div className="col-span-3 rounded-lg bg-white px-3 py-3 text-[12px] text-[#98a2b3]">Chọn ít nhất một giá trị cho mỗi thuộc tính để xem trước tổ hợp.</div>}
+              {combinations.length === 0 && <div className="col-span-3 rounded-lg bg-white px-3 py-3 text-[12px] text-[#5f6b7a]">Chọn ít nhất một giá trị cho mỗi thuộc tính để xem trước tổ hợp.</div>}
             </div>
             <p className="mt-3 text-[12px] text-[#667085]">
               <Icon name="verified_user" className="mr-2 align-middle text-[16px] text-[#0a3528]" />
@@ -465,10 +465,10 @@ export function ProductAttributesPage() {
           </section>
           <section className="rounded-2xl border border-[#dbe4f3] bg-white p-4">
             <h2 className="text-[17px] font-bold">
-              <span className="mr-2 inline-grid h-9 w-9 place-items-center rounded-lg bg-[#d1fadf] text-[#067647]">💡</span>
+              <span className="mr-2 inline-grid h-9 w-9 place-items-center rounded-lg bg-[#d1fadf] text-[#065f46]">💡</span>
               Quản lý Thuộc tính dùng chung
             </h2>
-            <p className="mt-1 text-[11px] uppercase text-[#98a2b3]">CẤP TENANT / TOÀN HỆ THỐNG</p>
+            <p className="mt-1 text-[12px] uppercase text-[#5f6b7a]">CẤP TENANT / TOÀN HỆ THỐNG</p>
             <p className="mt-3 text-[12px] leading-[1.5] text-[#667085]">
               <b>Gợi ý:</b> Quản lý và bổ sung Thư viện Thuộc tính &amp; Giá trị dùng chung toàn doanh nghiệp tại menu{" "}
               <b>Sản phẩm &gt; Thuộc tính.</b>

@@ -67,7 +67,7 @@ export function AdminPage() {
   useEffect(() => { void load(); }, [load]);
 
   if (!canViewDashboard) {
-    return <AppLayout><div className="page-header"><div><span className="eyebrow">QUẢN TRỊ NỀN TẢNG</span><h1>Không thể mở trang này</h1><p>Trang quản trị chỉ dành cho người được cấp quyền quản trị nền tảng.</p></div></div></AppLayout>;
+    return <AppLayout><div className="page-header"><div><h1>Không thể mở trang này</h1><p>Trang quản trị chỉ dành cho người được cấp quyền quản trị nền tảng.</p></div></div></AppLayout>;
   }
 
   const cards = [
@@ -78,7 +78,7 @@ export function AdminPage() {
 
   return (
     <AppLayout>
-      <div className="page-header admin-page-hero"><div><span className="admin-hero-kicker"><ShieldCheck size={13} /> ABC COPILOT · QUẢN TRỊ</span><h1>Dashboard quản trị</h1><p>Tổng quan vận hành và sức khỏe nền tảng của bạn.</p></div><span className="admin-role-pill"><ShieldCheck size={14} />{canManageSystemAdmins ? "Quản trị viên gốc" : "Quản trị viên"}</span></div>
+      <div className="page-header admin-page-hero"><div><h1>Dashboard quản trị</h1><p>Tổng quan vận hành và sức khỏe nền tảng của bạn.</p></div><span className="admin-role-pill"><ShieldCheck size={14} />{canManageSystemAdmins ? "Quản trị viên gốc" : "Quản trị viên"}</span></div>
       {error && <Alert className="mb-5" variant="destructive">{error}</Alert>}
       <div className="kpi-grid admin-kpi-grid admin-stat-grid">
         {cards.map(({ label, value, detail, icon: Icon, color }) => (

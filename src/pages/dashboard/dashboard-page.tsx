@@ -129,7 +129,7 @@ export function DashboardPage() {
 
         {/* Chuyển đổi góc nhìn: Chỉ hiển thị cho người có quyền quản trị/tài chính */}
         {hasExecutiveAccess && (
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 shadow-2xs">
+          <div className="inline-flex rounded-xl bg-transparent p-1">
             <button
               type="button"
               onClick={() => setViewMode("executive")}
@@ -182,7 +182,7 @@ export function DashboardPage() {
             <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
               Danh tính &amp; Phạm vi bảo mật
             </CardTitle>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 font-medium">
+            <span className="inline-flex items-center gap-1 text-[12px] text-slate-500 font-medium">
               <LockKeyhole size={12} /> RBAC Multi-tenant
             </span>
           </CardHeader>
@@ -194,7 +194,7 @@ export function DashboardPage() {
                 </span>
                 <div>
                   <strong className="text-slate-900 block">{profile?.user.fullName || "Người dùng"}</strong>
-                  <span className="text-slate-500 text-[11px]">{profile?.user.email}</span>
+                  <span className="text-slate-500 text-[12px]">{profile?.user.email}</span>
                 </div>
               </div>
 

@@ -511,7 +511,7 @@ export function CustomerReturnsPage() {
                 <h2 className="mb-3 text-[15px] font-semibold text-[#101828]">1. Tra cứu đơn hàng gốc</h2>
                 <div className="flex flex-wrap gap-2">
                   <div className="relative flex-1 min-w-[260px]">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5f6b7a]" />
                     <input
                       type="text"
                       value={orderQuery}
@@ -564,7 +564,7 @@ export function CustomerReturnsPage() {
                                 {ord.customer ? `${ord.customer.name} (${ord.customer.phone})` : "Khách lẻ"}
                               </span>
                               {(ord.returnCount ?? 0) > 0 && (
-                                <span className="rounded-full bg-[#fffaeb] px-2 py-0.5 text-[11px] font-semibold text-[#b54708] border border-[#fedf89]">
+                                <span className="rounded-full bg-[#fffaeb] px-2 py-0.5 text-[12px] font-semibold text-[#b54708] border border-[#fedf89]">
                                   Đã trả một phần ({ord.returnCount})
                                 </span>
                               )}
@@ -579,7 +579,7 @@ export function CustomerReturnsPage() {
                           <div className="text-right">
                             <div className="font-semibold text-[#101828]">{formatVnd(ord.totalNetAmount)}</div>
                             {(ord.returnedAmount ?? 0) > 0 && (
-                              <div className="text-[11px] text-[#b54708]">
+                              <div className="text-[12px] text-[#b54708]">
                                 Đã hoàn: {formatVnd(ord.returnedAmount)}
                               </div>
                             )}
@@ -593,29 +593,29 @@ export function CustomerReturnsPage() {
                 {/* Khung thông tin Đơn hàng gốc sau khi chọn (đầy đủ ngữ cảnh tài chính) */}
                 {lookupResult && (
                   <div className="mt-4 rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 text-[13px] space-y-3">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                       <div>
-                        <span className="block text-[11px] text-[#667085]">Mã đơn gốc</span>
+                        <span className="block text-[12px] text-[#667085]">Mã đơn gốc</span>
                         <strong className="text-[#0f4c3a]">{lookupResult.order.orderCode}</strong>
-                        <span className="block text-[11px] text-[#667085]">
+                        <span className="block text-[12px] text-[#667085]">
                           {formatDateTimeVi(lookupResult.order.createdAt)}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[11px] text-[#667085]">Khách hàng</span>
+                        <span className="block text-[12px] text-[#667085]">Khách hàng</span>
                         <strong>
                           {lookupResult.order.customer
                             ? `${lookupResult.order.customer.name} (${lookupResult.order.customer.phone})`
                             : "Khách vãng lai"}
                         </strong>
                         {lookupResult.order.cashier?.fullName && (
-                          <span className="block text-[11px] text-[#667085]">
+                          <span className="block text-[12px] text-[#667085]">
                             Thu ngân bán: {lookupResult.order.cashier.fullName}
                           </span>
                         )}
                       </div>
                       <div>
-                        <span className="block text-[11px] text-[#667085]">Thanh toán gốc</span>
+                        <span className="block text-[12px] text-[#667085]">Thanh toán gốc</span>
                         <strong>
                           {lookupResult.order.orderPayments?.length
                             ? lookupResult.order.orderPayments
@@ -625,10 +625,10 @@ export function CustomerReturnsPage() {
                         </strong>
                       </div>
                       <div>
-                        <span className="block text-[11px] text-[#667085]">Giá trị hóa đơn</span>
+                        <span className="block text-[12px] text-[#667085]">Giá trị hóa đơn</span>
                         <strong>Thực thu: {formatVnd(lookupResult.order.totalNetAmount)}</strong>
                         {lookupResult.order.discountAmount > 0 && (
-                          <span className="block text-[11px] text-[#667085]">
+                          <span className="block text-[12px] text-[#667085]">
                             Tổng gốc: {formatVnd(lookupResult.order.totalGrossAmount)} · Giảm:{" "}
                             −{formatVnd(lookupResult.order.discountAmount)}
                           </span>
@@ -658,7 +658,7 @@ export function CustomerReturnsPage() {
                   1. Trả hàng không có hóa đơn gốc (Chế độ Chủ cửa hàng)
                 </h2>
                 <div className="relative">
-                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5f6b7a]" />
                   <input
                     type="text"
                     value={unverifiedSkuQuery}
@@ -679,7 +679,7 @@ export function CustomerReturnsPage() {
                             <div className="font-medium text-[#101828]">
                               {v.productName} {v.attributeText ? `· ${v.attributeText}` : ""}
                             </div>
-                            <div className="text-[11px] text-[#667085]">SKU: {v.sku}</div>
+                            <div className="text-[12px] text-[#667085]">SKU: {v.sku}</div>
                           </div>
                           <span className="font-semibold text-[#0f4c3a]">{formatVnd(v.basePrice)}</span>
                         </button>
@@ -732,21 +732,21 @@ export function CustomerReturnsPage() {
                             </td>
                             <td className="p-2.5 align-top">
                               <div className="font-medium text-[#101828]">{line.name}</div>
-                              <div className="text-[11px] text-[#667085]">
+                              <div className="text-[12px] text-[#667085]">
                                 {line.sku}
                                 {line.lotNumber ? ` · Lô: ${line.lotNumber}` : ""}
                               </div>
                               {!unverifiedMode && (
-                                <div className="mt-1 text-[11px] text-[#344054]">
+                                <div className="mt-1 text-[12px] text-[#344054]">
                                   Mua: <strong>{line.purchasedQty}</strong> · Đã trả:{" "}
                                   <strong>{line.previouslyReturnedQty}</strong> · Còn lại:{" "}
-                                  <strong className={exhausted ? "text-[#b42318]" : "text-[#067647]"}>
+                                  <strong className={exhausted ? "text-[#b42318]" : "text-[#065f46]"}>
                                     {line.maxQty}
                                   </strong>
                                 </div>
                               )}
                               {!unverifiedMode && line.discountAmount > 0 && (
-                                <div className="text-[11px] text-[#667085]">
+                                <div className="text-[12px] text-[#667085]">
                                   Giá tem: {formatVnd(line.unitPrice)} · Giảm phân bổ: −{formatVnd(line.discountAmount)}
                                 </div>
                               )}
@@ -796,7 +796,7 @@ export function CustomerReturnsPage() {
                                         }}
                                         className="h-8 w-28 rounded border border-[#0f4c3a] px-2 text-[13px] disabled:bg-[#f9fafb]"
                                       />
-                                      <div className="flex items-center justify-between text-[11px] text-[#667085]">
+                                      <div className="flex items-center justify-between text-[12px] text-[#667085]">
                                         <span>{formatVnd(line.refundUnitPrice)}</span>
                                         {!unverifiedMode && (
                                           <button
@@ -838,7 +838,7 @@ export function CustomerReturnsPage() {
                                               ),
                                             )
                                           }
-                                          className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#0f4c3a] hover:underline"
+                                          className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0f4c3a] hover:underline"
                                         >
                                           <Pencil size={11} /> Điều chỉnh giá
                                         </button>
@@ -909,7 +909,7 @@ export function CustomerReturnsPage() {
                   {isExchange && (
                     <div className="mt-3 space-y-3">
                       <div className="relative">
-                        <Plus size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                        <Plus size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5f6b7a]" />
                         <input
                           type="text"
                           value={exchangeQuery}
@@ -933,9 +933,9 @@ export function CustomerReturnsPage() {
                                     <div className="font-medium text-[#101828]">
                                       {v.productName} {v.attributeText ? `· ${v.attributeText}` : ""}
                                     </div>
-                                    <div className="text-[11px] text-[#667085]">
+                                    <div className="text-[12px] text-[#667085]">
                                       SKU: {v.sku} · Tồn bán:{" "}
-                                      <strong className={outOfStock ? "text-[#b42318]" : "text-[#067647]"}>
+                                      <strong className={outOfStock ? "text-[#b42318]" : "text-[#065f46]"}>
                                         {v.onHand}
                                       </strong>
                                     </div>
@@ -965,7 +965,7 @@ export function CustomerReturnsPage() {
                                 <tr key={ex.variant.id} className="border-b border-[#f2f4f7]">
                                   <td className="p-2.5">
                                     <div className="font-medium text-[#101828]">{ex.variant.productName}</div>
-                                    <div className="text-[11px] text-[#667085]">
+                                    <div className="text-[12px] text-[#667085]">
                                       {ex.variant.sku} {ex.variant.attributeText ? `· ${ex.variant.attributeText}` : ""}
                                     </div>
                                   </td>
@@ -986,7 +986,7 @@ export function CustomerReturnsPage() {
                                       }}
                                       className="h-8 w-20 rounded border border-[#d0d5dd] px-2 text-[13px]"
                                     />
-                                    <span className="ml-1.5 text-[11px] text-[#667085]">/ {ex.variant.onHand}</span>
+                                    <span className="ml-1.5 text-[12px] text-[#667085]">/ {ex.variant.onHand}</span>
                                   </td>
                                   <td className="p-2.5 text-right">{formatVnd(ex.variant.basePrice)}</td>
                                   <td className="p-2.5 text-right font-semibold">
@@ -1046,7 +1046,7 @@ export function CustomerReturnsPage() {
                       </div>
                       <div className="border-t border-[#eaecf0] pt-3">
                         {delta > 0 ? (
-                          <div className="flex items-center justify-between text-[#067647]">
+                          <div className="flex items-center justify-between text-[#065f46]">
                             <span className="font-semibold">Khách cần trả thêm:</span>
                             <strong className="text-[18px]">{formatVnd(delta)}</strong>
                           </div>
@@ -1087,7 +1087,7 @@ export function CustomerReturnsPage() {
                       <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
                     </select>
                     {payMethod === "CASH" && (
-                      <div className="rounded-md bg-[#f9fafb] px-2.5 py-1.5 text-[11px] text-[#475467]">
+                      <div className="rounded-md bg-[#f9fafb] px-2.5 py-1.5 text-[12px] text-[#475467]">
                         {activeShift.data ? (
                           <>
                             Ca đang mở: <strong>{formatDateTimeVi(activeShift.data.openedAt)}</strong> · Thu ngân:{" "}
@@ -1165,11 +1165,11 @@ export function CustomerReturnsPage() {
                     <tr key={ret.id} className="border-b border-[#f2f4f7]">
                       <td className="p-2.5">
                         <div className="font-semibold text-[#0f4c3a]">{ret.returnCode}</div>
-                        <div className="text-[11px] text-[#667085]">{formatDateTimeVi(ret.createdAt)}</div>
+                        <div className="text-[12px] text-[#667085]">{formatDateTimeVi(ret.createdAt)}</div>
                       </td>
                       <td className="p-2.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                             hasExchangeOrder
                               ? "bg-[#eff8ff] text-[#175cd3]"
                               : "bg-[#fef3f2] text-[#b42318]"
@@ -1178,7 +1178,7 @@ export function CustomerReturnsPage() {
                           {hasExchangeOrder ? "Đổi hàng" : "Trả hàng"}
                         </span>
                         {ret.orders?.map((eo) => (
-                          <div key={eo.id} className="mt-0.5 text-[11px]">
+                          <div key={eo.id} className="mt-0.5 text-[12px]">
                             <Link to={`/sales/${eo.id}`} className="font-medium text-[#0f4c3a] hover:underline">
                               → {eo.orderCode}
                             </Link>
@@ -1195,13 +1195,13 @@ export function CustomerReturnsPage() {
                           <Link to={`/sales/${ret.originalOrder.id}`} className="font-medium text-[#101828] hover:underline">
                             {ret.originalOrder.orderCode}
                             {ret.originalOrder.customer && (
-                              <span className="block text-[11px] text-[#667085]">
+                              <span className="block text-[12px] text-[#667085]">
                                 {ret.originalOrder.customer.name}
                               </span>
                             )}
                           </Link>
                         ) : (
-                          <span className="rounded-full bg-[#fffaeb] px-2 py-0.5 text-[11px] font-medium text-[#b54708]">
+                          <span className="rounded-full bg-[#fffaeb] px-2 py-0.5 text-[12px] font-medium text-[#b54708]">
                             Không hóa đơn
                           </span>
                         )}
@@ -1209,7 +1209,7 @@ export function CustomerReturnsPage() {
                       <td className="p-2.5">{ret.cashier?.fullName || "—"}</td>
                       <td className="p-2.5">{paymentMethodLabel(ret.refundMethod)}</td>
                       <td className="p-2.5">
-                        <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[11px] font-semibold text-[#067647]">
+                        <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[12px] font-semibold text-[#065f46]">
                           {returnStatusLabel(ret.status)}
                         </span>
                       </td>

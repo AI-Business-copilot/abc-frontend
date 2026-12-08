@@ -262,7 +262,7 @@ export function StockLogPage() {
           <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold tracking-wider text-gray-500 uppercase">
+                <p className="text-[12px] font-bold tracking-wider text-gray-500 uppercase">
                   TỔNG LƯỢT BIẾN ĐỘNG LEDGER
                 </p>
                 <p className="mt-2 text-[30px] font-black text-gray-900 leading-none">
@@ -273,7 +273,7 @@ export function StockLogPage() {
                 <Icon name="list_alt" className="text-[24px]" />
               </span>
             </div>
-            <p className="mt-3 text-[11.5px] text-gray-500">
+            <p className="mt-3 text-[12px] text-gray-500">
               Số dòng giao dịch ghi nhận bất biến trong hệ thống
             </p>
           </div>
@@ -281,7 +281,7 @@ export function StockLogPage() {
           <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                <p className="text-[12px] font-bold tracking-wider text-emerald-700 uppercase">
                   TỔNG SẢN PHẨM NHẬP KHO (+)
                 </p>
                 <p className="mt-2 text-[30px] font-black text-emerald-600 leading-none">
@@ -292,7 +292,7 @@ export function StockLogPage() {
                 <Icon name="add_box" className="text-[24px]" />
               </span>
             </div>
-            <p className="mt-3 text-[11.5px] text-emerald-700 font-medium">
+            <p className="mt-3 text-[12px] text-emerald-700 font-medium">
               Giá trị nhập: <b>+{compactVnd(totalIncreaseValue)}</b>
             </p>
           </div>
@@ -300,7 +300,7 @@ export function StockLogPage() {
           <div className="rounded-2xl border border-rose-100 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold tracking-wider text-rose-700 uppercase">
+                <p className="text-[12px] font-bold tracking-wider text-rose-700 uppercase">
                   TỔNG SẢN PHẨM XUẤT KHO (-)
                 </p>
                 <p className="mt-2 text-[30px] font-black text-rose-600 leading-none">
@@ -311,7 +311,7 @@ export function StockLogPage() {
                 <Icon name="logout" className="text-[24px]" />
               </span>
             </div>
-            <p className="mt-3 text-[11.5px] text-rose-700 font-medium">
+            <p className="mt-3 text-[12px] text-rose-700 font-medium">
               Giá trị xuất: <b>-{compactVnd(totalDecreaseValue)}</b>
             </p>
           </div>
@@ -358,11 +358,11 @@ export function StockLogPage() {
             <div>
               <h2 className="text-[16px] font-bold text-gray-900">
                 Sổ Nhật Ký Biến Động Kho (Ledger)
-                <span className="ml-2.5 rounded-full bg-emerald-50 border border-emerald-100 px-3 py-0.5 text-[11px] font-bold text-[#0f4c3a]">
+                <span className="ml-2.5 rounded-full bg-emerald-50 border border-emerald-100 px-3 py-0.5 text-[12px] font-bold text-[#0f4c3a]">
                   Trang {pagination.page} / {pagination.totalPages || 1}
                 </span>
               </h2>
-              <p className="mt-0.5 text-[11.5px] text-gray-500">
+              <p className="mt-0.5 text-[12px] text-gray-500">
                 Hiển thị {items.length} trong tổng số {Number(pagination.total ?? 0).toLocaleString("vi-VN")} bản ghi
               </p>
             </div>
@@ -389,7 +389,7 @@ export function StockLogPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12px]">
-                <thead className="bg-gray-50 text-[10.5px] uppercase tracking-wider text-gray-500 border-b border-gray-200">
+                <thead className="bg-gray-50 text-[12px] uppercase tracking-wider text-gray-500 border-b border-gray-200">
                   <tr>
                     <th className="px-5 py-3.5">Thời gian &amp; Mã phiếu</th>
                     <th className="px-4 py-3.5">Sản phẩm &amp; SKU</th>
@@ -414,12 +414,12 @@ export function StockLogPage() {
                       <tr key={row.id} className="hover:bg-emerald-50/20 transition-colors">
                         <td className="px-5 py-3.5">
                           <span className="font-mono font-bold text-gray-900">{timeStr}</span>{" "}
-                          <span className="text-gray-400 text-[11px]">{dateStr}</span>
+                          <span className="text-gray-400 text-[12px]">{dateStr}</span>
                           {voucherCode && (
                             <button
                               type="button"
                               onClick={() => void openVoucherByCode(voucherCode)}
-                              className="mt-1.5 flex items-center gap-1 font-mono font-bold text-[#0f4c3a] hover:text-[#0a3528] text-[11px] bg-emerald-50 hover:bg-indigo-100 border border-emerald-200 rounded px-1.5 py-0.5 w-fit cursor-pointer transition-colors"
+                              className="mt-1.5 flex items-center gap-1 font-mono font-bold text-[#0f4c3a] hover:text-[#0a3528] text-[12px] bg-emerald-50 hover:bg-indigo-100 border border-emerald-200 rounded px-1.5 py-0.5 w-fit cursor-pointer transition-colors"
                               title="Bấm để xem và in phiếu chứng từ gốc"
                             >
                               <Icon name="receipt" className="text-[13px]" />
@@ -430,11 +430,11 @@ export function StockLogPage() {
                         <td className="px-4 py-3.5">
                           <b className="block text-[13px] text-gray-900">{row.productName}</b>
                           <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="font-mono text-[11px] font-semibold text-gray-600">
+                            <span className="font-mono text-[12px] font-semibold text-gray-600">
                               {row.sku}
                             </span>
                             {row.lotNumber && (
-                              <span className="text-[10px] bg-purple-50 text-purple-700 px-1.5 py-0.2 rounded font-mono">
+                              <span className="text-[12px] bg-purple-50 text-purple-700 px-1.5 py-0.2 rounded font-mono">
                                 Lô: {row.lotNumber}
                               </span>
                             )}
@@ -443,7 +443,7 @@ export function StockLogPage() {
                         <td className="px-4 py-3.5 text-center">
                           <span
                             className={[
-                              "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
+                              "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-bold",
                               String(rawType).toUpperCase() === "OPENING_STOCK"
                                 ? "bg-emerald-50 text-[#0f4c3a] border border-emerald-200"
                                 : isPositive
@@ -451,7 +451,7 @@ export function StockLogPage() {
                                 : "bg-amber-50 text-amber-700 border border-amber-200",
                             ].join(" ")}
                           >
-                            <span className="text-[8px]">●</span>
+                            <span className="text-[12px]">●</span>
                             <span>{labelText}</span>
                           </span>
                         </td>
@@ -476,7 +476,7 @@ export function StockLogPage() {
                                 <div>
                                   <span className={money.className}>{money.formatted}</span>
                                   {money.subtext && (
-                                    <div className="text-[10px] text-gray-400 font-normal mt-0.5">
+                                    <div className="text-[12px] text-gray-400 font-normal mt-0.5">
                                       {money.subtext}
                                     </div>
                                   )}

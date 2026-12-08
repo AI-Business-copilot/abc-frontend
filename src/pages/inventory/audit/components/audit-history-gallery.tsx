@@ -92,7 +92,7 @@ export function AuditHistoryGallery({
           {groups.map((group) => (
             <section key={group.key}>
               <h3 className="mb-2 text-sm font-semibold text-slate-900">{group.name}</h3>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {group.images.map((image) => {
                   const index = flat.indexOf(image);
                   return (
@@ -118,7 +118,7 @@ export function AuditHistoryGallery({
                           Không tải được ảnh
                         </div>
                       )}
-                      <p className="px-2 py-1 text-[11px] text-slate-500">
+                      <p className="px-2 py-1 text-[12px] text-slate-500">
                         {formatDateTime(image.createdAt)}
                       </p>
                     </li>

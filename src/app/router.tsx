@@ -160,7 +160,7 @@ function AppIndex() {
 }
 
 function NotFoundPage() {
-  return <main className="not-found-page"><span className="eyebrow">404 · KHÔNG TÌM THẤY</span><h1>Trang này không tồn tại.</h1><p>Liên kết có thể đã cũ hoặc không đúng.</p><Button onClick={() => window.location.assign("/")}>Về trang chủ</Button></main>;
+  return <main className="not-found-page"><h1>Trang này không tồn tại.</h1><p>Liên kết có thể đã cũ hoặc không đúng.</p><Button onClick={() => window.location.assign("/")}>Về trang chủ</Button></main>;
 }
 
 export const router = createBrowserRouter([

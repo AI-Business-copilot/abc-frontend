@@ -1,7 +1,7 @@
 import "@/styles/hr.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Download, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { useConfirm } from "@/components/common/confirm-provider";
@@ -459,7 +459,6 @@ export function AttendancePage() {
       <div className="hr-page">
         <header className="hr-head">
           <div>
-            <span className="hr-eyebrow"><CalendarClock size={15} /> CHẤM CÔNG · LỊCH LÀM VIỆC</span>
             <h1>Chấm công</h1>
             <p className="hr-subtitle">Thiết lập ca làm việc, ngày lễ và lịch lặp cho nhân viên trong doanh nghiệp.</p>
           </div>
