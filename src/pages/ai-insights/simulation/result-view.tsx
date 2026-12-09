@@ -96,12 +96,16 @@ export function ResultView({ basis, result, baseline, scenario, days, updating, 
   const Icon = TONE_ICON[direction(result.changes.grossProfit)];
   const steps = bridgeSteps(result);
   const { can } = usePermissions();
-  // A promotion is only offered when the scenario earns more: after the extra cost when one is entered, else gross profit.
+  // Whether the scenario earns more: after the extra cost when one is entered, else gross profit.
   const improves = centsOf((result.changes.afterExpense ?? result.changes.grossProfit).difference) > 0n;
-  const promotion = can("promotions.manage") ? promotionLink(basis, baseline, scenario, days, improves) : null;
+  // A promotion is offered for any new discount; one that earns less is offered as a second choice, for clearing stock, and says so.
+  const promotion = can("promotions.manage") ? promotionLink(basis, baseline, scenario, days) : null;
   const newDiscount = Number(scenario.discountPercent) > Number(baseline.discountPercent);
+  const scope = "Khuyến mãi áp dụng cho cả sản phẩm (mọi mã hàng) và chỉ được ghi nhận khi bạn bấm lưu ở trang Khuyến mãi.";
   const nextNote = promotion
-    ? "Khuyến mãi áp dụng cho cả sản phẩm (mọi mã hàng) và chỉ được ghi nhận khi bạn bấm lưu ở trang Khuyến mãi."
+    ? improves
+      ? scope
+      : `Mức giảm này làm lợi nhuận gộp trong kỳ thấp hơn hiện tại. Nếu bạn ưu tiên bán bớt hàng tồn để thu hồi vốn, vẫn có thể tạo khuyến mãi. ${scope}`
     : newDiscount && !improves
       ? "Mức giảm này không làm lợi nhuận tốt hơn hiện tại nên chưa gợi ý tạo khuyến mãi."
       : "Chưa có thay đổi nào được áp dụng vào giá, tồn kho hay đơn hàng.";
@@ -145,10 +149,11 @@ export function ResultView({ basis, result, baseline, scenario, days, updating, 
 
       <section className="sl-section sim-next">
         <div className="sl-section-head"><div><h3>Nên làm gì tiếp theo?</h3><p>{nextNote}</p></div></div>
-        <div className="bd-range-actions">
-          {promotion && <Button asChild size="sm"><Link to={promotion}>Tạo khuyến mãi giảm {formatNumber(scenario.discountPercent)}%</Link></Button>}
-          <Button asChild size="sm" variant="outline"><Link to={`/app/replenishment?variant=${basis.variant.id}`}>Xem gợi ý nhập hàng</Link></Button>
-        </div>
+        {promotion && (
+          <div className="bd-range-actions">
+            <Button asChild size="sm" variant={improves ? "default" : "outline"}><Link to={promotion}>Tạo khuyến mãi giảm {formatNumber(scenario.discountPercent)}%</Link></Button>
+          </div>
+        )}
       </section>
 
       <Details result={result} />
