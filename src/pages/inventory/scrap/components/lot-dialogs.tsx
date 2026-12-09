@@ -104,8 +104,10 @@ export function CreateScrapDialog({
   // The quantity follows the cause: the pools are not the same, so the number the staff typed
   // for the old goods does not fit the damaged ones.
   useEffect(() => {
-    setQuantity(String(pool));
-  }, [causeCode, pool]);
+    if (causeCode) {
+      setQuantity(String(quantity));
+    }
+  }, [causeCode]);
 
   // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
   // stays quarantined and any staff member can file a fresh order.
@@ -149,7 +151,7 @@ export function CreateScrapDialog({
         setScannedCode(null);
         setScanError(
           `Tem này thuộc lô ${scanned.lotNumber} (${scanned.sku}), không phải lô đang tạo phiếu ` +
-            `(${lot.lotNumber} · ${lot.variant.sku}). Vui lòng quét đúng tem.`,
+          `(${lot.lotNumber} · ${lot.variant.sku}). Vui lòng quét đúng tem.`,
         );
         return;
       }
@@ -168,7 +170,7 @@ export function CreateScrapDialog({
     if (existingBlocksNew) {
       setError(
         `Lô này đã có phiếu hủy ${existingOrder?.scrapCode} đang chờ duyệt. ` +
-          "Hãy chờ chủ cửa hàng xử lý phiếu đó trước khi tạo phiếu mới.",
+        "Hãy chờ chủ cửa hàng xử lý phiếu đó trước khi tạo phiếu mới.",
       );
       return;
     }
@@ -199,7 +201,7 @@ export function CreateScrapDialog({
           disposal.causeCode === "OLD_STOCK"
             ? `Lô này chỉ còn ${lot.onHand} đơn vị đang bán được, nên không thể hủy ${quantity} đơn vị.`
             : `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi và ${lot.onHand} đơn vị đang bán được, ` +
-              `nên không thể hủy ${quantity} đơn vị.`,
+            `nên không thể hủy ${quantity} đơn vị.`,
         );
         return;
       }
@@ -309,7 +311,7 @@ export function CreateScrapDialog({
             {causeCode === "OLD_STOCK"
               ? `Tối đa ${lot.onHand} đơn vị đang bán được. Lô còn ${lot.damaged} đơn vị hàng lỗi; phần dùng được vẫn nằm trên kệ.`
               : `Tối đa ${pool} đơn vị (${damagedPool} đơn vị hàng lỗi đã ghi nhận + ${lot.onHand} đơn vị đang bán được). ` +
-                `Phần lấy từ hàng đang bán được sẽ rút khỏi kệ ngay khi tạo phiếu, và trả lại kệ nếu phiếu bị từ chối.`}
+              `Phần lấy từ hàng đang bán được sẽ rút khỏi kệ ngay khi tạo phiếu, và trả lại kệ nếu phiếu bị từ chối.`}
           </span>
         </div>
       ) : (
