@@ -222,7 +222,16 @@ it("does not offer a promotion without the permission or without a new discount"
   expect(screen.queryByRole("link", { name: /Tạo khuyến mãi/ })).not.toBeInTheDocument();
 });
 
-it("does not offer a promotion for a discount that earns less, and says why", async () => {
+it("still offers a promotion for a discount that earns less, as a second choice for clearing stock, and says the profit is lower", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Giảm giá 10%" }));
+  expect(await screen.findByText(/Mức giảm này làm lợi nhuận gộp trong kỳ thấp hơn hiện tại\. Nếu bạn ưu tiên bán bớt hàng tồn để thu hồi vốn, vẫn có thể tạo khuyến mãi\./, undefined, { timeout: 3000 })).toBeInTheDocument();
+  const link = screen.getByRole("link", { name: "Tạo khuyến mãi giảm 10%" });
+  expect(link.getAttribute("href")).toContain("value=10");
+});
+
+it("does not offer a promotion to someone who cannot manage promotions, even for a discount that earns less", async () => {
+  mocks.permissions.delete("promotions.manage");
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Giảm giá 10%" }));
   expect(await screen.findByText("Mức giảm này không làm lợi nhuận tốt hơn hiện tại nên chưa gợi ý tạo khuyến mãi.", undefined, { timeout: 3000 })).toBeInTheDocument();
