@@ -41,10 +41,11 @@ describe('permissions', () => {
     render(<PermissionGate permission="sales.create"><button>Create sale</button></PermissionGate>);
     expect(screen.getByRole('button', { name: 'Create sale' })).toBeInTheDocument();
   });
-  it('shows the denied permission by default', () => {
-    render(<PermissionGate permission="sales.create"><button>Create sale</button></PermissionGate>);
+  it('renders nothing by default when the permission is missing, without naming it', () => {
+    const { container } = render(<PermissionGate permission="sales.create"><button>Create sale</button></PermissionGate>);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText('sales.create')).toBeInTheDocument();
+    expect(screen.queryByText('sales.create')).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
   it('supports custom and explicitly empty fallbacks', () => {
     const { rerender, container } = render(<PermissionGate permission="sales.create" fallback={<p>Denied</p>}>Secret</PermissionGate>);

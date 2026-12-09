@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { Insight, InsightSummary } from "@/api/ai-insights";
@@ -41,7 +41,8 @@ const expiring: Insight = {
   lotNumber: "L1", variantId: "variant-2", sku: "DEMO-B", productName: "Sữa thử", metrics: { lotQuantity: 60, daysToExpiry: 10, avgDaily30: 2, projectedSellableQty: 20, atRiskQty: 40, stage: "CLEARANCE" },
 };
 
-const renderPage = () => render(<MemoryRouter><TodayPage /></MemoryRouter>);
+function Where() { const location = useLocation(); return <output data-testid="where">{location.pathname}</output>; }
+const renderPage = () => render(<MemoryRouter initialEntries={["/app/today"]}><TodayPage /><Where /></MemoryRouter>);
 
 const supplyView = (overrides: Record<string, unknown> = {}) => ({
   state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02",
@@ -946,10 +947,11 @@ it("does not offer to change a product's thresholds to someone who cannot manage
   expect(dialog.queryByRole("button", { name: "Chỉnh mốc cho sản phẩm này" })).not.toBeInTheDocument();
 });
 
-it("does not load anything without analytics permission", () => {
+it("sends someone without analytics or lot permission back to the start page without loading anything", () => {
   mocks.permissions = new Set();
   renderPage();
-  expect(screen.getByRole("alert")).toHaveTextContent("cần quyền");
+  expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(mocks.api.summary).not.toHaveBeenCalled();
   expect(mocks.api.listAll).not.toHaveBeenCalled();
   expect(mocks.scrap.getLotAttention).not.toHaveBeenCalled();

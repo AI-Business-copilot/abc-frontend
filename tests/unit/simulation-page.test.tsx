@@ -179,10 +179,11 @@ it("finds a product by name or SKU and opens it from the list", async () => {
   expect(await screen.findByRole("button", { name: "Đổi mã hàng" })).toBeInTheDocument();
 });
 
-it("does not read any data without both permissions", () => {
+it("sends someone without both permissions back to the start page without reading any data", () => {
   mocks.permissions = new Set(["analytics.read"]);
   renderPage();
-  expect(screen.getByRole("alert")).toHaveTextContent("Bạn cần quyền xem phân tích và tài chính để mô phỏng lợi nhuận.");
+  expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(mocks.basis).not.toHaveBeenCalled();
   expect(mocks.search).not.toHaveBeenCalled();
 });
