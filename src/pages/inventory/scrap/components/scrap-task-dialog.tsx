@@ -29,7 +29,7 @@ export function ScrapTaskDialog({
   onAssigned: () => void;
 }) {
   const { members, loading, error: membersError } = useStaffMembers();
-  const [assignedToUserId, setAssignedToUserId] = useState("");
+  const [assignedToUserId, setAssignedToUserId] = useState(lot.scrapTask?.assignedToUserId ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

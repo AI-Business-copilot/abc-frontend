@@ -357,14 +357,16 @@ export function LotsPage() {
                                       !assignedToOther &&
                                       scrapOrder?.status !== "PENDING" &&
                                       (broken > 0 || lot.onHand > 0);
-                                    // A lot can be handed over when it still holds goods, has no
-                                    // order waiting for review yet and nobody was given it yet.
+                                    // A lot can be handed over when it still holds goods and has no
+                                    // order waiting for review. A settled order (rejected, cancelled)
+                                    // does not block it, and a lot already handed over can be
+                                    // reassigned to another employee.
+                                    const orderInProgress = scrapOrder?.status === "PENDING";
                                     const canHandOver =
                                       canAssignTask &&
                                       !blocked &&
                                       (broken > 0 || lot.onHand > 0) &&
-                                      !scrapOrder &&
-                                      !task;
+                                      !orderInProgress;
                                     const handling = lot.handling ?? null;
                                     const showReturnSlip = canReturnVendor && !blocked && canReturnNow(handling);
                                     const showQuarantine = canQuarantineLots && !blocked && scrapOrder?.status !== "PENDING" && canQuarantine(handling);
@@ -466,7 +468,7 @@ export function LotsPage() {
                                                   className="font-semibold text-[#0f4c3a] hover:underline"
                                                   to={`/inventory/scrap/${scrapOrder.id}`}
                                                 >
-                                                  Xem phiếu {scrapOrder.scrapCode}
+                                                  Xem phiếu
                                                 </Link>
                                                 <span className="text-xs text-slate-500">
                                                   {scrapOrder.status === "PENDING"
@@ -501,18 +503,13 @@ export function LotsPage() {
                                               <span className="text-slate-400">—</span>
                                             )}
                                             {canAssignTask && task && (
-                                              <>
-                                                <span className="text-xs text-slate-500">
-                                                  Đã giao cho {task.assignedToUserName}
-                                                </span>
-                                                <Button
-                                                  onClick={() => void removeTask(lot)}
-                                                  size="sm"
-                                                  variant="outline"
-                                                >
-                                                  Gỡ giao
-                                                </Button>
-                                              </>
+                                              <Button
+                                                onClick={() => void removeTask(lot)}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                Gỡ giao
+                                              </Button>
                                             )}
                                             {canHandOver && (
                                               <Button
