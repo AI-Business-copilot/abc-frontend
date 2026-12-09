@@ -371,166 +371,165 @@ export function LotsPage() {
                                     const detailsOpen = Boolean(details[lot.id]);
                                     return (
                                       <div key={lot.id}>
-                                      <div
-                                        aria-current={marked ? "true" : undefined}
-                                        className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm${
-                                          marked ? " bg-amber-50 ring-2 ring-inset ring-amber-400" : ""
-                                        }`}
-                                        id={`lot-row-${lot.id}`}
-                                      >
-                                        <span className="font-mono font-semibold text-slate-700">
-                                          Lô {lot.lotNumber}
-                                        </span>
-                                        {marked && (
-                                          <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-900">
-                                            Từ cảnh báo
+                                        <div
+                                          aria-current={marked ? "true" : undefined}
+                                          className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm${marked ? " bg-amber-50 ring-2 ring-inset ring-amber-400" : ""
+                                            }`}
+                                          id={`lot-row-${lot.id}`}
+                                        >
+                                          <span className="font-mono font-semibold text-slate-700">
+                                            Lô {lot.lotNumber}
                                           </span>
-                                        )}
-                                        <span className="text-slate-600">{formatDate(lot.expirationDate)}</span>
-                                        <span
-                                          className={
-                                            lot.daysUntilExpiry <= 0
-                                              ? "text-xs text-rose-600"
-                                              : "text-xs text-slate-500"
-                                          }
-                                        >
-                                          {formatDaysLeft(lot.daysUntilExpiry)}
-                                        </span>
-                                        <span className="font-semibold">{lotStock(lot)}</span>
-                                        {broken > 0 && (
-                                          <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
-                                        )}
-                                        {lot.held ? (
-                                          <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
-                                        ) : null}
-                                        <span
-                                          className={
-                                            lot.shelfCell
-                                              ? "text-xs text-slate-500"
-                                              : "text-xs text-amber-700"
-                                          }
-                                        >
-                                          {shelfLocationText(lot.shelfCell)}
-                                        </span>
-                                        {handling ? (
-                                          <LotHandlingPills handling={handling} />
-                                        ) : lot.effectiveStatus === "QUARANTINED" && lot.quarantineQty ? (
-                                          <span className="text-xs text-amber-700">Cách ly: {lot.quarantineQty}</span>
-                                        ) : null}
-                                        <LotStatusBadge status={lot.effectiveStatus} />
+                                          {marked && (
+                                            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                                              Từ cảnh báo
+                                            </span>
+                                          )}
+                                          <span className="text-slate-600">{formatDate(lot.expirationDate)}</span>
+                                          <span
+                                            className={
+                                              lot.daysUntilExpiry <= 0
+                                                ? "text-xs text-rose-600"
+                                                : "text-xs text-slate-500"
+                                            }
+                                          >
+                                            {formatDaysLeft(lot.daysUntilExpiry)}
+                                          </span>
+                                          <span className="font-semibold">{lotStock(lot)}</span>
+                                          {broken > 0 && (
+                                            <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
+                                          )}
+                                          {lot.held ? (
+                                            <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
+                                          ) : null}
+                                          <span
+                                            className={
+                                              lot.shelfCell
+                                                ? "text-xs text-slate-500"
+                                                : "text-xs text-amber-700"
+                                            }
+                                          >
+                                            {shelfLocationText(lot.shelfCell)}
+                                          </span>
+                                          {handling ? (
+                                            <LotHandlingPills handling={handling} />
+                                          ) : lot.effectiveStatus === "QUARANTINED" && lot.quarantineQty ? (
+                                            <span className="text-xs text-amber-700">Cách ly: {lot.quarantineQty}</span>
+                                          ) : null}
+                                          <LotStatusBadge status={lot.effectiveStatus} />
 
-                                        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                                          {showReturnSlip && (
-                                            <Link
-                                              className="inline-flex h-8 items-center rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
-                                              to={vendorReturnLink(lot.id)}
-                                            >
-                                              Tạo phiếu trả NCC
-                                            </Link>
-                                          )}
-                                          {showQuarantine && (
-                                            <Button
-                                              onClick={() => setQuarantineLotItem(lot)}
-                                              size="sm"
-                                              variant={handling?.nextAction === "QUARANTINE" ? "default" : "outline"}
-                                            >
-                                              {quarantineButtonText(handling)}
-                                            </Button>
-                                          )}
-                                          {handling && (
-                                            <Button
-                                              aria-expanded={detailsOpen}
-                                              onClick={() => setDetails((current) => ({ ...current, [lot.id]: !detailsOpen }))}
-                                              size="sm"
-                                              variant="ghost"
-                                            >
-                                              {detailsOpen ? "Ẩn xử lý" : "Xử lý cận date"}
-                                            </Button>
-                                          )}
-                                          {canPlaceOnShelf && !blocked && (
-                                            <Button
-                                              onClick={() => setShelfLot(lot)}
-                                              size="sm"
-                                              variant="outline"
-                                            >
-                                              {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
-                                            </Button>
-                                          )}
-                                          {scrapOrder ? (
-                                            <div className="flex items-center gap-2">
-                                              {canFileScrap && (
-                                                <Button onClick={() => setScrapLot(lot)} size="sm">
-                                                  Tạo phiếu hủy hàng
-                                                </Button>
-                                              )}
+                                          <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                            {showReturnSlip && (
                                               <Link
-                                                className="font-semibold text-[#0f4c3a] hover:underline"
-                                                to={`/inventory/scrap/${scrapOrder.id}`}
+                                                className="inline-flex h-8 items-center rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+                                                to={vendorReturnLink(lot.id)}
                                               >
-                                                Xem phiếu {scrapOrder.scrapCode}
+                                                Tạo phiếu trả NCC
                                               </Link>
-                                              <span className="text-xs text-slate-500">
-                                                {scrapOrder.status === "PENDING"
-                                                  ? "Đang chờ duyệt"
-                                                  : `Trạng thái: ${scrapStatusText(scrapOrder.status)}`}
-                                              </span>
-                                            </div>
-                                          ) : canAct && !blocked ? (
-                                            assignedToOther ? (
-                                              <span className="text-xs text-slate-400">
-                                                Đã giao cho {task?.assignedToUserName}
-                                              </span>
-                                            ) : (
-                                              <>
-                                                {assignedToMe && (
-                                                  <span className="text-xs text-emerald-700">
-                                                    Bạn được giao lô này.
-                                                  </span>
-                                                )}
-                                                {canFileScrap ? (
-                                                  <Button onClick={() => setScrapLot(lot)} size="sm">
-                                                    Tạo phiếu hủy hàng
-                                                  </Button>
-                                                ) : (
-                                                  <span className="text-xs text-slate-400">
-                                                    Lô không còn tồn để hủy
-                                                  </span>
-                                                )}
-                                              </>
-                                            )
-                                          ) : (
-                                            <span className="text-slate-400">—</span>
-                                          )}
-                                          {canAssignTask && task && (
-                                            <>
-                                              <span className="text-xs text-slate-500">
-                                                Đã giao cho {task.assignedToUserName}
-                                              </span>
+                                            )}
+                                            {showQuarantine && (
                                               <Button
-                                                onClick={() => void removeTask(lot)}
+                                                onClick={() => setQuarantineLotItem(lot)}
+                                                size="sm"
+                                                variant={handling?.nextAction === "QUARANTINE" ? "default" : "outline"}
+                                              >
+                                                {quarantineButtonText(handling)}
+                                              </Button>
+                                            )}
+                                            {handling && (
+                                              <Button
+                                                aria-expanded={detailsOpen}
+                                                onClick={() => setDetails((current) => ({ ...current, [lot.id]: !detailsOpen }))}
+                                                size="sm"
+                                                variant="ghost"
+                                              >
+                                                {detailsOpen ? "Ẩn xử lý" : "Xử lý cận date"}
+                                              </Button>
+                                            )}
+                                            {canPlaceOnShelf && !blocked && (
+                                              <Button
+                                                onClick={() => setShelfLot(lot)}
                                                 size="sm"
                                                 variant="outline"
                                               >
-                                                Gỡ giao
+                                                {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
                                               </Button>
-                                            </>
-                                          )}
-                                          {canHandOver && (
-                                            <Button
-                                              onClick={() => setTaskLot(lot)}
-                                              size="sm"
-                                              variant="outline"
-                                            >
-                                              Giao việc hủy hàng
-                                            </Button>
-                                          )}
-                                        </span>
-                                      </div>
-                                      {detailsOpen && handling && (
-                                        <div className="bg-slate-50 px-6 py-3">
-                                          <LotHandlingOverview canEditPolicy={can("inventory.receive")} handling={handling} lotId={lot.lotId} lotItemId={lot.id} />
+                                            )}
+                                            {scrapOrder ? (
+                                              <div className="flex items-center gap-2">
+                                                {canFileScrap && (
+                                                  <Button onClick={() => setScrapLot(lot)} size="sm">
+                                                    Tạo phiếu hủy hàng
+                                                  </Button>
+                                                )}
+                                                <Link
+                                                  className="font-semibold text-[#0f4c3a] hover:underline"
+                                                  to={`/inventory/scrap/${scrapOrder.id}`}
+                                                >
+                                                  Xem phiếu {scrapOrder.scrapCode}
+                                                </Link>
+                                                <span className="text-xs text-slate-500">
+                                                  {scrapOrder.status === "PENDING"
+                                                    ? "Đang chờ duyệt"
+                                                    : `Trạng thái: ${scrapStatusText(scrapOrder.status)}`}
+                                                </span>
+                                              </div>
+                                            ) : canAct && !blocked ? (
+                                              assignedToOther ? (
+                                                <span className="text-xs text-slate-400">
+                                                  Đã giao cho {task?.assignedToUserName}
+                                                </span>
+                                              ) : (
+                                                <>
+                                                  {assignedToMe && (
+                                                    <span className="text-xs text-emerald-700">
+                                                      Bạn được giao lô này.
+                                                    </span>
+                                                  )}
+                                                  {canFileScrap ? (
+                                                    <Button onClick={() => setScrapLot(lot)} size="sm">
+                                                      Tạo phiếu hủy hàng
+                                                    </Button>
+                                                  ) : (
+                                                    <span className="text-xs text-slate-400">
+                                                      Lô không còn tồn để hủy
+                                                    </span>
+                                                  )}
+                                                </>
+                                              )
+                                            ) : (
+                                              <span className="text-slate-400">—</span>
+                                            )}
+                                            {canAssignTask && task && (
+                                              <>
+                                                <span className="text-xs text-slate-500">
+                                                  Đã giao cho {task.assignedToUserName}
+                                                </span>
+                                                <Button
+                                                  onClick={() => void removeTask(lot)}
+                                                  size="sm"
+                                                  variant="outline"
+                                                >
+                                                  Gỡ giao
+                                                </Button>
+                                              </>
+                                            )}
+                                            {canHandOver && (
+                                              <Button
+                                                onClick={() => setTaskLot(lot)}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                Giao việc hủy hàng
+                                              </Button>
+                                            )}
+                                          </span>
                                         </div>
-                                      )}
+                                        {detailsOpen && handling && (
+                                          <div className="bg-slate-50 px-6 py-3">
+                                            <LotHandlingOverview canEditPolicy={can("inventory.receive")} handling={handling} lotId={lot.lotId} lotItemId={lot.id} />
+                                          </div>
+                                        )}
                                       </div>
                                     );
                                   })}
