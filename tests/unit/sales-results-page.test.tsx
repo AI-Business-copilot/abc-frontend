@@ -279,9 +279,10 @@ it("shows a load error with a retry and does not invent numbers", async () => {
   expect(await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu/ })).toBeInTheDocument();
 });
 
-it("does not fetch financial data without both permissions", () => {
+it("sends someone without both permissions back to the start page without fetching financial data", () => {
   mocks.permissions = new Set(["analytics.read"]);
   renderPage();
-  expect(screen.getByRole("alert")).toHaveTextContent("cần quyền xem phân tích và tài chính");
+  expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(mocks.getSalesResults).not.toHaveBeenCalled();
 });
