@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 
-import type { ForecastCorrection, ForecastHistory } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
+import { useLoad } from "@/pages/purchases/shared";
 import { formatDate } from "../today/describe-finding";
 import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "./forecast-check";
 
@@ -47,4 +48,20 @@ export function ForecastCheck({ history, loading, correction }: { history: Forec
       </>}
     </section>
   );
+}
+
+/**
+ * The same check for a product seen from an alert. An alert has no replenishment detail to borrow the forecast from, so this
+ * reads the product's past forecasts itself and shows nothing until there is a week to compare; only then is the current
+ * forecast read, for the correction in use.
+ */
+export function ProductForecastCheck({ variantId }: { variantId: string }) {
+  const history = useLoad<ForecastHistory | null>(() => aiInsightsApi.forecastHistory(variantId).catch(() => null), [variantId]);
+  if (history.loading || checkWeeks(history.data).length === 0) return null;
+  return <CheckWithCorrection history={history.data ?? null} variantId={variantId} />;
+}
+
+function CheckWithCorrection({ variantId, history }: { variantId: string; history: ForecastHistory | null }) {
+  const forecast = useLoad<ForecastDetail | null>(() => aiInsightsApi.forecast(variantId).catch(() => null), [variantId]);
+  return <ForecastCheck correction={forecast.data?.forecast.details?.correction} history={history} loading={forecast.loading} />;
 }

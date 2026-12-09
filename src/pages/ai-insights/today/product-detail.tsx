@@ -4,6 +4,7 @@ import type { Insight } from "@/api/ai-insights";
 import { Modal } from "@/components/ui/modal";
 import { ErrorBox } from "@/pages/purchases/shared";
 import { HideControl } from "../hide-control";
+import { ProductForecastCheck } from "../replenishment/forecast-check-section";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { SeverityBadge } from "./finding-card";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
@@ -32,6 +33,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, childr
       </div>
       {!finding.current && <p className="inventory-stale">Thông tin này có thể đã thay đổi hoặc chưa được cập nhật ở lần phân tích mới nhất. Hãy phân tích lại và kiểm tra thực tế trước khi xử lý.</p>}
       {children}
+      <ProductForecastCheck variantId={finding.variantId} />
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}
       {canManage && (

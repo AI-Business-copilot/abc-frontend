@@ -9,7 +9,7 @@ import { shopToday } from "@/pages/ai-insights/hide-utils";
 import { TodayPage } from "@/pages/ai-insights/today/today-page";
 
 const mocks = vi.hoisted(() => ({
-  api: { summary: vi.fn(), list: vi.fn(), listAll: vi.fn(), run: vi.fn(), hide: vi.fn(), unhide: vi.fn(), settings: vi.fn(), saveSettings: vi.fn(), inventoryOutlook: vi.fn(), forecast: vi.fn(), stockProjection: vi.fn(), salesHistory: vi.fn(), skuThreshold: vi.fn() },
+  api: { summary: vi.fn(), list: vi.fn(), listAll: vi.fn(), run: vi.fn(), hide: vi.fn(), unhide: vi.fn(), settings: vi.fn(), saveSettings: vi.fn(), inventoryOutlook: vi.fn(), forecast: vi.fn(), stockProjection: vi.fn(), salesHistory: vi.fn(), skuThreshold: vi.fn(), forecastHistory: vi.fn() },
   scrap: { getLotAttention: vi.fn() },
   permissions: new Set<string>(),
 }));
@@ -63,6 +63,7 @@ beforeEach(() => {
   mocks.api.run.mockResolvedValue({ findings: 2, created: 1, resolved: 0, updated: 1 });
   mocks.api.inventoryOutlook.mockResolvedValue({ state: "NOT_RUN", latestRun: null, page: 1, pageSize: 1, total: null, summary: null, items: null });
   mocks.api.forecast.mockRejectedValue(new Error("Forecast not found."));
+  mocks.api.forecastHistory.mockReset().mockResolvedValue(null);
   mocks.api.stockProjection.mockReset().mockResolvedValue({ startDate: null, evaluatedAt: null, forecastAsOf: null, projection: null });
   mocks.api.salesHistory.mockReset().mockResolvedValue({ history: null });
 });
@@ -1013,4 +1014,30 @@ it("tells staff when the lots cannot be loaded", async () => {
   mocks.scrap.getLotAttention.mockRejectedValue(new Error("Không tải được"));
   renderPage();
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được");
+});
+
+it("shows how past forecasts compared with sales, and the correction they led to, on an alert of a product that has them", async () => {
+  mocks.api.forecastHistory.mockResolvedValue({ items: [
+    { id: "h2", asOf: "2026-11-22", issuedAt: "", finishedAt: null, model: "LIGHTGBM_V2", modelVersion: "v", calibrationScale: 0.7,
+      evaluations: [{ days: 7, start: "2026-11-23", end: "2026-11-29", predicted: 7, rawPredicted: 10, actual: 6, absoluteError: 1, status: "COMPARABLE", partialStart: false, stockoutDays: 0, unknownDays: 0 }] },
+    { id: "h1", asOf: "2026-11-15", issuedAt: "", finishedAt: null, model: "LIGHTGBM_V2", modelVersion: "v", calibrationScale: 1,
+      evaluations: [{ days: 7, start: "2026-11-16", end: "2026-11-22", predicted: 10, rawPredicted: 10, actual: 6, absoluteError: 4, status: "COMPARABLE", partialStart: false, stockoutDays: 0, unknownDays: 0 }] },
+  ] });
+  mocks.api.forecast.mockResolvedValue({
+    asOf: "2026-11-29", stale: false, status: "OK",
+    forecast: { model: "LIGHTGBM_V2", dailyRate: 1, totals: { d7: 7, d14: 14, d28: 28 }, wape: null, confidence: "MEDIUM", seriesDays: 56,
+      details: { quantiles: null, drivers: [], events: [], selectionReason: "MODEL", backtest: null, warnings: [], correction: { scale: 0.7, reason: "APPLIED", windows: 2, medianRatio: 0.6 } } },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 1 })),
+  });
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  const section = within(await dialog.findByRole("region", { name: "Đối chiếu dự báo với thực tế" }));
+  expect(await section.findByText(/Dự báo hiện tại đã được điều chỉnh giảm khoảng 30% vì 2 tuần gần đây liên tiếp bán thấp hơn dự báo gốc/)).toBeInTheDocument();
+  const table = within(section.getByRole("table", { name: /Dự báo 7 ngày và số thực bán của từng tuần/ }));
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["16/11/2026 – 22/11/2026", "10", "6", "cao hơn 67%", ""],
+    ["23/11/2026 – 29/11/2026", "7 (gốc 10)", "6", "cao hơn 17%", "Đã điều chỉnh −30%"],
+  ]);
+  expect(mocks.api.forecastHistory).toHaveBeenCalled();
 });
