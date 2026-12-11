@@ -230,7 +230,7 @@ export function InventoryPage() {
         </section>
 
         {/* Table Content */}
-        <section className="mt-4 overflow-hidden rounded-xl bg-white border border-gray-100 shadow-xs">
+        <section className="mt-4 overflow-hidden rounded-xl bg-white border-2 border-slate-300 shadow-xs">
           {loading ? (
             <div className="py-16 text-center text-[#667085] text-[13.5px]">
               <Icon name="progress_activity" className="animate-spin text-[24px] text-[#0f4c3a] mb-2 inline-block" />
@@ -249,7 +249,7 @@ export function InventoryPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[13px]">
-                <thead className="bg-[#f8f9fc] border-b border-[#eaecf0] text-[#475467] font-semibold text-[12px]">
+                <thead className="bg-[#f8f9fc] border-b-2 border-slate-300 text-[#475467] font-semibold text-[12px]">
                   <tr>
                     <th className="px-5 py-3.5">Mã phiếu</th>
                     <th className="px-4 py-3.5">Người lập</th>
@@ -261,7 +261,7 @@ export function InventoryPage() {
                     <th className="px-5 py-3.5 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eaecf0]">
+                <tbody className="divide-y-2 divide-slate-300">
                   {rows.map((row) => (
                     <tr key={row.id} className="hover:bg-[#fcfdff] transition-colors">
                       <td className="px-5 py-3.5">

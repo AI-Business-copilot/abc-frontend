@@ -545,13 +545,8 @@ export interface DisposalDossierReport {
   tax_fields: {
     /** The tax code of the business that owns the order. Null when it was never recorded. */
     businessTaxCode: string | null;
-    totalLossValue: number;
-    compensatedAmount: number;
-    /** The provision already set aside for this loss. */
-    provisionAmount: number;
-    /** The loss that may be written off for tax. */
-    deductibleLoss: number;
-    taxLegislation: string;
+    /** Only the Owner sees it (F10). */
+    totalLossValue?: number;
   };
 }
 

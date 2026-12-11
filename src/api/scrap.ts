@@ -229,10 +229,7 @@ export const scrapApi = {
       disposalMethod?: DisposalMethod;
       disposalLocation?: string;
       disposalDate?: string;
-      compensatedAmount?: number;
       witnessNames?: string;
-      /** The provision already set aside for this loss. */
-      provisionAmount?: number;
     },
   ) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/dossier`, {
