@@ -10,7 +10,7 @@ import { useStaffMembers } from "@/pages/inventory/audit/audit-rows";
 import { ALLOWED_SCRAP_IMAGE_TYPES, MAX_SCRAP_IMAGE_BYTES, MAX_SCRAP_IMAGES, type ScrapOrderDetail } from "@/types/scrap";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50";
+  "h-11 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50";
 
 const agreementLabel: Record<string, string> = {
   SINGLE: "Chưa có người đếm thứ hai",
