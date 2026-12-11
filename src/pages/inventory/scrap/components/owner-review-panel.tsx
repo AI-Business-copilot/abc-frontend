@@ -35,6 +35,7 @@ export function OwnerReviewPanel({
   const confirm = useConfirm();
 
   const noPhotos = order.images.length === 0;
+  const noSecondCounter = !order.secondCounterUserId;
   const isConflict = order.countAgreement === "CONFLICT";
   const secondCount = order.counts?.[0];
   const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? order.scrapQty) : order.scrapQty;
@@ -117,6 +118,9 @@ export function OwnerReviewPanel({
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>
       )}
+      {noSecondCounter && (
+        <Alert>Phiếu chưa có người kiểm kê thứ hai. Hãy gán người đếm ở khung trên và chờ họ gửi số đếm.</Alert>
+      )}
       {isConflict && (
         <Alert variant="destructive">
           Hai người đếm lệch số. Chọn số dùng để duyệt, hoặc từ chối phiếu.
@@ -133,7 +137,7 @@ export function OwnerReviewPanel({
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || noPhotos || (isConflict && !countSource)} onClick={() => void approve()} type="button">
+        <Button disabled={busy || noPhotos || noSecondCounter || (isConflict && !countSource)} onClick={() => void approve()} type="button">
           {busy && <Spinner className="h-4 w-4" />}Duyệt hủy hàng
         </Button>
         <Button
