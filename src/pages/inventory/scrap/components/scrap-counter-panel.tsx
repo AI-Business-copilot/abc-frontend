@@ -1,0 +1,218 @@
+import { useRef, useState } from "react";
+
+import { scrapApi } from "@/api/scrap";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import { useFilePreviews } from "@/hooks/use-file-previews";
+import { useStaffMembers } from "@/pages/inventory/audit/audit-rows";
+import { ALLOWED_SCRAP_IMAGE_TYPES, MAX_SCRAP_IMAGE_BYTES, MAX_SCRAP_IMAGES, type ScrapOrderDetail } from "@/types/scrap";
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50";
+
+const agreementLabel: Record<string, string> = {
+  SINGLE: "Chưa có người đếm thứ hai",
+  NOT_STARTED: "Chưa đếm",
+  PENDING: "Đang chờ số đếm thứ hai",
+  AGREED: "Hai số khớp nhau",
+  CONFLICT: "Hai số lệch nhau",
+};
+
+export function ScrapCounterPanel({
+  order,
+  currentUserId,
+  isOwner,
+  isStaff,
+  canCreate,
+  canAssignSecondCounter,
+  onChanged,
+}: {
+  order: ScrapOrderDetail;
+  currentUserId?: string | null;
+  isOwner: boolean;
+  isStaff: boolean;
+  canCreate: boolean;
+  canAssignSecondCounter: boolean;
+  onChanged: (message: string) => void;
+}) {
+  const { members, loading: membersLoading } = useStaffMembers();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [countedQty, setCountedQty] = useState("");
+  const [countFiles, setCountFiles] = useState<File[]>([]);
+  const countFileInput = useRef<HTMLInputElement>(null);
+  const countPreviews = useFilePreviews(countFiles);
+  const [note, setNote] = useState("");
+  const [declineNote, setDeclineNote] = useState("");
+  const [showDecline, setShowDecline] = useState(false);
+  const [pickId, setPickId] = useState("");
+
+  const pending = order.status === "PENDING";
+  const isCreator = Boolean(currentUserId && order.createdBy === currentUserId);
+  const isAssigned = Boolean(currentUserId && order.secondCounterUserId === currentUserId);
+  const myCount = order.counts?.find((c) => c.counterUserId === currentUserId);
+  const secondCount = order.counts?.[0];
+  const agreement = order.countAgreement ?? "SINGLE";
+  const eligibleToVolunteer = pending && isStaff && canCreate && !isCreator && !order.secondCounterUserId;
+  const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED";
+  const canRespond = pending && isStaff && isAssigned && order.secondCounterStatus === "PENDING";
+
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onChanged(ok);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Thao tác thất bại.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addCountFiles = (list: FileList | null) => {
+    const chosen = list ? Array.from(list) : [];
+    if (countFileInput.current) countFileInput.current.value = "";
+    if (chosen.length === 0) return;
+    if (countFiles.length + chosen.length > MAX_SCRAP_IMAGES) { setError(`Mỗi lần đếm có tối đa ${MAX_SCRAP_IMAGES} ảnh.`); return; }
+    for (const file of chosen) {
+      if (!ALLOWED_SCRAP_IMAGE_TYPES.includes(file.type)) { setError(`"${file.name}" không hợp lệ. Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP.`); return; }
+      if (file.size > MAX_SCRAP_IMAGE_BYTES) { setError(`"${file.name}" lớn hơn 5 MB.`); return; }
+    }
+    setError(null);
+    setCountFiles((current) => [...current, ...chosen]);
+  };
+
+  const submitCount = () => {
+    const qty = Number(countedQty);
+    if (!Number.isInteger(qty) || qty < 0) { setError("Số lượng đếm phải là số nguyên ≥ 0."); return; }
+    if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
+    void run(() => scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles }), "Đã gửi số đếm thứ hai.");
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Hai người kiểm kê độc lập
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{agreementLabel[agreement] ?? agreement}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {error && <Alert variant="destructive">{error}</Alert>}
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 p-3">
+            <p className="font-medium text-slate-700">Người lập phiếu</p>
+            <p className="text-slate-900">{order.createdByUser?.fullName ?? "—"}</p>
+            {isOwner && <p className="mt-1 text-slate-600">Số đếm: <b>{order.scrapQty}</b></p>}
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3">
+            <p className="font-medium text-slate-700">Người kiểm kê thứ hai</p>
+            <p className="text-slate-900">{order.secondCounterUser?.fullName ?? "Chưa giao"}</p>
+            <p className="mt-1 text-slate-600">
+              Trạng thái: {order.secondCounterStatus === "ACCEPTED" ? "Đã nhận việc" : order.secondCounterStatus === "DECLINED" ? "Đã từ chối" : "Chờ nhận việc"}
+            </p>
+            {order.secondCounterNote && <p className="mt-1 text-slate-500">Lý do từ chối: {order.secondCounterNote}</p>}
+            {isOwner && secondCount && (
+              <p className="mt-1 text-slate-600">
+                Số đếm thứ hai: <b>{secondCount.countedQty}</b>
+                {secondCount.submittedAt ? "" : " (chưa gửi)"}
+              </p>
+            )}
+            {!isOwner && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty}</b></p>}
+          </div>
+        </div>
+
+        {(isOwner || canAssignSecondCounter) && pending && (
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-56 flex-1">
+              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">Gán người kiểm kê thứ hai</label>
+              <select className={inputClass} disabled={busy || membersLoading} id="second-counter-pick" onChange={(e) => setPickId(e.target.value)} value={pickId}>
+                <option value="">— Chọn nhân viên —</option>
+                {members.filter((m) => m.user.id !== order.createdBy && m.user.id !== currentUserId).map((m) => (
+                  <option key={m.user.id} value={m.user.id}>{m.user.fullName} ({m.user.email})</option>
+                ))}
+              </select>
+            </div>
+            <Button disabled={busy || !pickId} onClick={() => void run(() => scrapApi.assignScrapSecondCounter(order.id, pickId), "Đã giao việc đếm thứ hai, đang chờ người được giao xác nhận.")} type="button" variant="outline">
+              {busy && <Spinner className="h-4 w-4" />}Gán người đếm thứ hai
+            </Button>
+          </div>
+        )}
+
+        {eligibleToVolunteer && (
+          <Button disabled={busy} onClick={() => void run(() => scrapApi.volunteerScrapSecondCounter(order.id), "Bạn đã nhận đếm thứ hai.")} type="button" variant="outline">
+            {busy && <Spinner className="h-4 w-4" />}Nhận đếm thứ hai
+          </Button>
+        )}
+
+        {canRespond && !showDecline && (
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => void run(() => scrapApi.respondScrapSecondCounter(order.id, { action: "accept" }), "Đã nhận việc đếm thứ hai.")} type="button">
+              {busy && <Spinner className="h-4 w-4" />}Nhận việc
+            </Button>
+            <Button disabled={busy} onClick={() => setShowDecline(true)} type="button" variant="outline">Từ chối</Button>
+          </div>
+        )}
+
+        {canRespond && showDecline && (
+          <div className="space-y-2">
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="decline-reason">Lý do từ chối</label>
+            <textarea className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100" id="decline-reason" maxLength={500} onChange={(e) => setDeclineNote(e.target.value)} rows={2} value={declineNote} />
+            <div className="flex gap-2">
+              <Button
+                disabled={busy || !declineNote.trim()}
+                onClick={() => void run(() => scrapApi.respondScrapSecondCounter(order.id, { action: "decline", note: declineNote.trim() }), "Đã từ chối việc đếm thứ hai.")}
+                type="button"
+                variant="destructive"
+              >
+                {busy && <Spinner className="h-4 w-4" />}Từ chối việc
+              </Button>
+              <Button disabled={busy} onClick={() => setShowDecline(false)} type="button" variant="outline">Quay lại</Button>
+            </div>
+          </div>
+        )}
+
+        {canCount && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
+              <input className={inputClass} id="count-qty" min={0} onChange={(e) => setCountedQty(e.target.value)} placeholder={myCount ? String(myCount.countedQty) : ""} type="number" value={countedQty} />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
+              <input className={inputClass} id="count-note" maxLength={500} onChange={(e) => setNote(e.target.value)} value={note} />
+            </div>
+            <div>
+              <span className="mb-1 block font-medium text-slate-700">Ảnh bằng chứng *</span>
+              <input accept={ALLOWED_SCRAP_IMAGE_TYPES.join(",")} aria-label="Chọn ảnh bằng chứng" className="hidden" multiple onChange={(e) => addCountFiles(e.target.files)} ref={countFileInput} type="file" />
+              <Button disabled={busy || countFiles.length >= MAX_SCRAP_IMAGES} onClick={() => countFileInput.current?.click()} type="button" variant="outline">
+                {countFiles.length}/{MAX_SCRAP_IMAGES} ảnh · Thêm ảnh
+              </Button>
+              {countFiles.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {countFiles.map((file, index) => (
+                    <li className="relative h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-slate-50" key={`${file.name}-${file.lastModified}-${index}`}>
+                      {countPreviews[index] && <img alt={file.name} className="h-full w-full object-cover" src={countPreviews[index]} />}
+                      <button aria-label={`Bỏ ảnh ${file.name}`} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[12px] font-bold text-white hover:bg-black/80 disabled:opacity-50" disabled={busy} onClick={() => setCountFiles((current) => current.filter((_, i) => i !== index))} type="button">×</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1 text-xs text-slate-500">JPEG, PNG, WebP · tối đa 5 MB/ảnh. Bắt buộc có ít nhất một ảnh, giống người lập phiếu.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <Button disabled={busy || countedQty === "" || countFiles.length === 0} onClick={submitCount} type="button">
+                {busy && <Spinner className="h-4 w-4" />}Gửi số đếm
+              </Button>
+              <p className="mt-2 text-xs text-slate-500">Bạn không thấy số đếm của người lập phiếu. Số đã gửi có thể gửi lại để sửa trước khi Owner duyệt.</p>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

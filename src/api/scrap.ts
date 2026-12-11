@@ -157,11 +157,27 @@ export const scrapApi = {
     return apiRequest<void>(`${base}/scrap-orders/${id}`, { method: "DELETE" });
   },
 
-  approveScrapOrder(id: string, reviewedImageIds: string[]) {
+  approveScrapOrder(id: string, reviewedImageIds: string[], countSource?: "CREATOR" | "SECOND_COUNTER") {
     return apiRequest<ApproveScrapResult>(`${base}/scrap-orders/${id}/approve`, {
       method: "PATCH",
-      body: JSON.stringify({ reviewedImageIds }),
+      body: JSON.stringify({ reviewedImageIds, ...(countSource ? { countSource } : {}) }),
     });
+  },
+  recordScrapCount(id: string, body: { countedQty: number; note?: string; images: File[] }) {
+    const form = new FormData();
+    form.append("countedQty", String(body.countedQty));
+    if (body.note) form.append("note", body.note);
+    for (const image of body.images) form.append("files", image);
+    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/count`, { method: "PATCH", body: form });
+  },
+  respondScrapSecondCounter(id: string, body: { action: "accept" | "decline"; note?: string }) {
+    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/respond`, { method: "PATCH", body: JSON.stringify(body) });
+  },
+  volunteerScrapSecondCounter(id: string) {
+    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/volunteer`, { method: "POST" });
+  },
+  assignScrapSecondCounter(id: string, secondCounterUserId: string) {
+    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter`, { method: "PATCH", body: JSON.stringify({ secondCounterUserId }) });
   },
 
   rejectScrapOrder(id: string, body: { reasonCode: RejectionReasonCode; note?: string }) {

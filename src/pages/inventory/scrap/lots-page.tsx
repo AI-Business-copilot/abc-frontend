@@ -171,19 +171,21 @@ export function LotsPage() {
    *
    * A lot item without a code is left out, because a label without a QR would point at nothing.
    */
+  const printableOf = (product: ProductLotGroup, sku: ProductSkuLots, lot: ExpiringLot): PrintableLotItem => ({
+    id: lot.id,
+    barcode: lot.barcode ?? null,
+    lotNumber: lot.lotNumber,
+    expirationDate: lot.expirationDate,
+    productName: product.name,
+    sku: sku.sku,
+  });
+
   const printableLots = (): PrintableLotItem[] =>
     visible.flatMap((product) =>
       product.skus.flatMap((sku) =>
         sku.lots
           .filter((lot) => Boolean(lot.barcode))
-          .map((lot) => ({
-            id: lot.id,
-            barcode: lot.barcode ?? null,
-            lotNumber: lot.lotNumber,
-            expirationDate: lot.expirationDate,
-            productName: product.name,
-            sku: sku.sku,
-          })),
+          .map((lot) => printableOf(product, sku, lot)),
       ),
     );
 
@@ -397,10 +399,8 @@ export function LotsPage() {
                                           >
                                             {formatDaysLeft(lot.daysUntilExpiry)}
                                           </span>
-                                          <span className="font-semibold">{lotStock(lot)}</span>
-                                          {broken > 0 && (
-                                            <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
-                                          )}
+                                          <span className="text-xs text-emerald-700">Bán được: {lot.onHand}</span>
+                                          <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
                                           {lot.held ? (
                                             <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
                                           ) : null}
@@ -455,6 +455,15 @@ export function LotsPage() {
                                                 variant="outline"
                                               >
                                                 {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
+                                              </Button>
+                                            )}
+                                            {lot.barcode && (
+                                              <Button
+                                                onClick={() => setPrintLots([printableOf(product, sku, lot)])}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                In tem lô
                                               </Button>
                                             )}
                                             {scrapOrder ? (

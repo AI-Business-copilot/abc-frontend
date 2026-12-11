@@ -378,9 +378,23 @@ export interface ScrapOrder {
   approvedByUser: ScrapUser | null;
   rejectedByUser: ScrapUser | null;
   cancelledByUser: ScrapUser | null;
+  secondCounterUserId?: string | null;
+  secondCounterStatus?: "PENDING" | "ACCEPTED" | "DECLINED";
+  secondCounterNote?: string | null;
+  secondCounterUser?: ScrapUser | null;
+  counts?: ScrapOrderCount[];
+  countAgreement?: ScrapCountAgreement;
+  approvedQty?: number | null;
+  countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;
 }
 
+export type ScrapCountAgreement = "SINGLE" | "NOT_STARTED" | "PENDING" | "AGREED" | "CONFLICT";
+export interface ScrapOrderCount {
+  id: string; orderId: string; counterUserId: string; counterUser?: ScrapUser | null;
+  countedQty: number; countedDamagedQty: number; note: string | null; submittedAt: string | null;
+  createdAt?: string | null; updatedAt?: string | null;
+}
 export interface ScrapOrderListItem extends ScrapOrder {
   _count: { images: number };
 }

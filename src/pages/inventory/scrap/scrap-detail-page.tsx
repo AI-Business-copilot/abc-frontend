@@ -13,6 +13,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { DisposalDossierPreviewModal } from "./components/dossier-preview-modal";
 import { OwnerReviewPanel } from "./components/owner-review-panel";
+import { ScrapCounterPanel } from "./components/scrap-counter-panel";
 import { ScrapGallery } from "./components/scrap-gallery";
 import {
   ScrapStatusBadge,
@@ -288,6 +289,19 @@ export function ScrapDetailPage() {
                   />
                 </CardContent>
               </Card>
+
+              <ScrapCounterPanel
+                canAssignSecondCounter={can("inventory.scrap.assign")}
+                canCreate={can("inventory.scrap.create")}
+                currentUserId={profile?.user.id}
+                isOwner={isOwner}
+                isStaff={isStaff}
+                onChanged={(text) => {
+                  setMessage(text);
+                  void refetch();
+                }}
+                order={order}
+              />
 
               {canReview && (
                 <OwnerReviewPanel
