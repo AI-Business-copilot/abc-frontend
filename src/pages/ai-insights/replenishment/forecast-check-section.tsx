@@ -1,9 +1,11 @@
 import { Suspense, lazy } from "react";
 
-import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastCorrection, type ForecastFactorsResult, type ForecastHistory, type MethodComparison } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
 import { formatDate } from "../today/describe-finding";
 import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "./forecast-check";
+import { behaviourLines, factorRows, STATE_LABELS } from "./forecast-factors";
+import { MIN_PRODUCTS, methodRows, methodSummary } from "./forecast-methods";
 
 const ForecastCheckChart = lazy(() => import("../charts/forecast-check-chart").then((module) => ({ default: module.ForecastCheckChart })));
 
@@ -13,7 +15,11 @@ const fmt = (value: number | null) => (value === null ? "—" : value.toLocaleSt
  * How the forecasts of this product compared with what sold in the last weeks, and whether the next forecast was moved
  * because of it. Only the nightly forecast of each week is counted, and a week that ran out of stock is not.
  */
-export function ForecastCheck({ history, loading, correction }: { history: ForecastHistory | null | undefined; loading: boolean; correction?: ForecastCorrection }) {
+export function ForecastCheck({ history, loading, correction, variantId, withShop = true }: {
+  history: ForecastHistory | null | undefined; loading: boolean; correction?: ForecastCorrection; variantId?: string;
+  /** Show the shop's factors and comparison of methods under the weeks; false where they are given apart. */
+  withShop?: boolean;
+}) {
   const weeks = checkWeeks(history);
   const summary = summarizeCheck(weeks);
   const why = correctionSentence(correction, comparable(weeks).length);
@@ -44,6 +50,8 @@ export function ForecastCheck({ history, loading, correction }: { history: Forec
             </div>
           </details>
         )}
+        {withShop && <ForecastFactorsPanel correction={correction} variantId={variantId} />}
+        {withShop && <ForecastMethodsPanel />}
         <p className="bd-modal-note">So sánh dự báo 7 ngày của lần phân tích ban đêm với số bán tại quầy, chưa trừ hàng trả. Tuần chưa kết thúc, có ngày hết hàng hoặc chưa rõ tồn kho không được dùng để đánh giá hay điều chỉnh.</p>
       </>}
     </section>
@@ -51,17 +59,82 @@ export function ForecastCheck({ history, loading, correction }: { history: Forec
 }
 
 /**
- * The same check for a product seen from an alert. An alert has no replenishment detail to borrow the forecast from, so this
- * reads the product's past forecasts itself and shows nothing until there is a week to compare; only then is the current
- * forecast read, for the correction in use.
+ * Besides the product's level, the factors the shop's past forecasts are measured on: each one is only taken up once there is
+ * enough evidence for it and it made the newest weeks closer. They are measured for now, not yet applied to the forecast.
  */
-export function ProductForecastCheck({ variantId }: { variantId: string }) {
-  const history = useLoad<ForecastHistory | null>(() => aiInsightsApi.forecastHistory(variantId).catch(() => null), [variantId]);
-  if (history.loading || checkWeeks(history.data).length === 0) return null;
-  return <CheckWithCorrection history={history.data ?? null} variantId={variantId} />;
+export function ForecastFactorsPanel({ correction, variantId }: { correction?: ForecastCorrection; variantId?: string }) {
+  const loaded = useLoad<ForecastFactorsResult | null>(() => aiInsightsApi.forecastFactors().catch(() => null), []);
+  if (loaded.loading || !loaded.data?.factors) return null;
+  const rows = factorRows(loaded.data.factors, correction, variantId);
+  const reactions = behaviourLines(variantId ? loaded.data.factors.behaviour?.[variantId] : undefined);
+  return (
+    <details className="ai-details fc-factors">
+      <summary>Các yếu tố tự điều chỉnh</summary>
+      <p className="bd-modal-note">
+        Ngoài mức bán chung, hệ thống đo riêng từng yếu tố làm nhu cầu thay đổi, trên các sản phẩm có lịch sử bán phản ứng giống
+        nhau. Một yếu tố chỉ được dùng để chỉnh dự báo khi đủ dữ liệu và chỉnh thử trên những lần gần nhất nó xảy ra (đợt khuyến mãi,
+        dịp lễ, hay 2 tuần gần nhất với thứ trong tuần) làm dự báo sát hơn; các yếu tố khác vẫn được theo dõi cho đến khi đủ điều kiện.
+      </p>
+      {reactions.length > 0 && (
+        <div className="fc-behaviour">
+          <p className="bd-modal-note">Lịch sử bán của sản phẩm này cho thấy:</p>
+          <ul>{reactions.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      )}
+      <div className="bd-table-wrap">
+        <table className="bd-table fc-factor-table">
+          <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
+          <thead><tr><th>Yếu tố</th><th>Học từ</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+          <tbody>{rows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row">{row.label}</th>
+              <td>{row.scope}</td>
+              <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{STATE_LABELS[row.state]}</span></td>
+              <td>{row.text}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </details>
+  );
 }
 
-function CheckWithCorrection({ variantId, history }: { variantId: string; history: ForecastHistory | null }) {
-  const forecast = useLoad<ForecastDetail | null>(() => aiInsightsApi.forecast(variantId).catch(() => null), [variantId]);
-  return <ForecastCheck correction={forecast.data?.forecast.details?.correction} history={history} loading={forecast.loading} />;
+/**
+ * For the technical reader: every method scored on the same past weeks of the same products of the newest analysis, so the
+ * model is measured against simple methods, not only against itself.
+ */
+export function ForecastMethodsPanel() {
+  const loaded = useLoad<MethodComparison | null>(() => aiInsightsApi.forecastMethods().catch(() => null), []);
+  const comparison = loaded.data;
+  if (loaded.loading || !comparison || comparison.products === 0) return null;
+  const summary = methodSummary(comparison);
+  return (
+    <details className="ai-details fc-methods">
+      <summary>So sánh với các phương pháp dự báo khác</summary>
+      {summary
+        ? <p>{summary}</p>
+        : <p className="bd-modal-note">Mới có {comparison.products} sản phẩm đủ số tuần để so sánh (cần ít nhất {MIN_PRODUCTS}); số liệu bên dưới chỉ để tham khảo.</p>}
+      <div className="bd-table-wrap">
+        <table className="bd-table fc-method-table">
+          <caption className="sr-only">Sai lệch của từng phương pháp dự báo trên cùng các tuần gần đây</caption>
+          <thead><tr><th>Phương pháp</th><th>Sai lệch tổng 7 ngày</th><th>Thiên hướng</th></tr></thead>
+          <tbody>{methodRows(comparison).map((row) => (
+            <tr className={row.best ? "best" : undefined} key={row.method}>
+              <th scope="row">{row.label}</th>
+              <td>{row.error}</td>
+              <td>{row.lean}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="bd-modal-note">
+        Đối chiếu {comparison.weeks} tuần của {comparison.products} sản phẩm trong lần phân tích ngày {comparison.asOf ? formatDate(comparison.asOf) : "gần nhất"}:
+        mỗi phương pháp dự báo tổng 7 ngày của cùng các tuần (bỏ tuần có ngày hết hàng), rồi so với số thực bán. Sai lệch tính theo
+        tổng số sản phẩm bán, nên mặt hàng bán chạy có trọng số lớn hơn.{" "}
+        {comparison.methods.some((entry) => entry.method === "SERVED")
+          ? "Dự báo đang dùng được chấm với các yếu tố riêng và mức điều chỉnh của đúng thời điểm mỗi tuần, chỉ học từ những tuần trước đó, nên không tuần nào được chấm bằng điều đã học từ chính nó."
+          : "Mô hình AI được tính trước các điều chỉnh riêng của cửa hàng."}
+      </p>
+    </details>
+  );
 }
