@@ -24,7 +24,7 @@ describe("the one-line forecast of the alert tab", () => {
 
   it("says nothing without a forecast", () => {
     expect(forecastHeadline(null)).toBeNull();
-    expect(forecastHeadline({ ...detail(), status: "NO_DATA" } as ForecastDetail)).toBeNull();
+    expect(forecastHeadline({ ...detail(), status: "INSUFFICIENT_DATA" })).toBeNull();
   });
 });
 
