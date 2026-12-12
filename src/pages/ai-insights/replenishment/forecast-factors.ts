@@ -1,0 +1,169 @@
+import type { BehaviourDimension, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastFactorEstimate, ForecastFactors, ProductSegment, Reaction } from "@/api/ai-insights";
+
+const GROUP_LABELS: Record<EventGroup, string> = {
+  tet: "Tết", gift: "Dịp tặng quà (8/3, 20/10, 20/11…)", shopping_day: "Ngày hội mua sắm (11/11, 12/12, Black Friday…)", school: "Mùa tựu trường",
+};
+
+const DIMENSION_NAMES: Record<BehaviourDimension, string> = {
+  PROMOTION: "Khuyến mãi", tet: "Tết", gift: "Dịp tặng quà", shopping_day: "Ngày hội mua sắm", school: "Mùa tựu trường",
+};
+
+const DIMENSION_PHRASES: Record<BehaviourDimension, string> = {
+  PROMOTION: "khi khuyến mãi", tet: "dịp Tết", gift: "dịp tặng quà", shopping_day: "ngày hội mua sắm", school: "mùa tựu trường",
+};
+
+const REACTION_LABELS: Record<Reaction, string> = {
+  STRONG_UP: "bán tăng mạnh", UP: "bán tăng nhẹ", FLAT: "bán gần như không đổi", DOWN: "bán giảm",
+};
+
+const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+
+export type FactorState = "IN_USE" | "NO_CHANGE" | "NOT_HELPFUL" | "WAITING";
+
+export type FactorRow = {
+  key: string;
+  label: string;
+  /** Who the factor is learned from. */
+  scope: string;
+  state: FactorState;
+  text: string;
+};
+
+const percent = (value: number) => `${Math.round(Math.abs(value - 1) * 100)}%`;
+const signed = (value: number) => `${value >= 1 ? "+" : "−"}${percent(value)}`;
+const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+const unit = (dimension: BehaviourDimension) => (dimension === "PROMOTION" ? "đợt" : "dịp");
+
+/** The products a segment holds, in words: "Các sản phẩm bán tăng mạnh dịp tặng quà". */
+export function segmentLabel(segment: string): string {
+  const [dimension, reaction] = segment.split(":") as [BehaviourDimension, Reaction];
+  if (!DIMENSION_PHRASES[dimension] || !REACTION_LABELS[reaction]) return segment;
+  return `Các sản phẩm ${REACTION_LABELS[reaction]} ${DIMENSION_PHRASES[dimension]}`;
+}
+
+/** What the product's own sales history says about each promotion or event group it has lived through. */
+export function behaviourLines(behaviour: Partial<Record<BehaviourDimension, ProductSegment>> | undefined): string[] {
+  if (!behaviour) return [];
+  const lines: string[] = [];
+  for (const dimension of ["PROMOTION", "tet", "gift", "shopping_day", "school"] as const) {
+    const item = behaviour[dimension];
+    if (!item) continue;
+    const name = DIMENSION_NAMES[dimension];
+    if (item.source === "OWN_HISTORY" && item.reaction && item.lift !== null) {
+      lines.push(`${name}: ${REACTION_LABELS[item.reaction]} (${signed(item.lift)} qua ${item.occasions} ${unit(dimension)}).`);
+    } else if (item.source === "CATEGORY" && item.reaction) {
+      lines.push(`${name}: chưa đủ dữ liệu riêng, theo cả danh mục thì ${REACTION_LABELS[item.reaction]}.`);
+    } else if (item.occasions > 0 && item.lift !== null) {
+      lines.push(`${name}: chưa rõ (${signed(item.lift)} qua ${item.occasions} ${unit(dimension)}, chưa đủ chắc để kết luận).`);
+    }
+  }
+  return lines;
+}
+
+function waitingText(factor: ForecastFactorEstimate): string {
+  if (factor.waitingFor === "CHECK") {
+    return factor.key === "WEEKDAY"
+      ? "Đủ dữ liệu, đang chờ kiểm chứng trên 2 tuần gần nhất."
+      : `Đủ dữ liệu, đang chờ ${factor.key === "PROMOTION" ? "các đợt khuyến mãi" : "các dịp"} gần nhất đủ ngày bán để kiểm chứng.`;
+  }
+  const parts: string[] = [];
+  if (factor.required.weeks) parts.push(`${factor.evidence.weeks}/${factor.required.weeks} tuần`);
+  if (factor.key === "WEEKDAY") parts.push(`${factor.evidence.occasions}/${factor.required.occasions} lượt sản phẩm-tuần`);
+  else {
+    parts.push(`${factor.evidence.occasions}/${factor.required.occasions} ${factor.key === "PROMOTION" ? "đợt khuyến mãi" : "dịp"}`);
+    parts.push(`${factor.evidence.days}/${factor.required.days} ngày bán`);
+  }
+  return `Đang chờ thêm dữ liệu: ${parts.join(", ")}.`;
+}
+
+function effectText(factor: ForecastFactorEstimate): string {
+  if (factor.key === "WEEKDAY" && factor.values) {
+    return factor.values.map((value, index) => `${WEEKDAYS[index]} ×${fmt(value)}`).join(" · ");
+  }
+  if (factor.value === null) return "";
+  return factor.value >= 1 ? `bán thực cao hơn dự báo ${percent(factor.value)}` : `bán thực thấp hơn dự báo ${percent(factor.value)}`;
+}
+
+export function factorState(factor: ForecastFactorEstimate): FactorState {
+  return factor.status === "READY" ? "IN_USE" : factor.status;
+}
+
+export function factorText(factor: ForecastFactorEstimate): string {
+  const effect = effectText(factor);
+  const where = factor.key === "WEEKDAY" ? "2 tuần gần nhất" : factor.key === "PROMOTION" ? "các đợt khuyến mãi gần nhất" : "các dịp gần nhất";
+  const check = factor.check ? ` Thử trên ${where}: sai lệch ${Math.round(factor.check.before * 100)}% → ${Math.round(factor.check.after * 100)}%.` : "";
+  switch (factor.status) {
+    case "READY": return `Đủ dữ liệu và đã kiểm chứng (${effect}), nên dự báo những ngày này được chỉnh theo.${check}`;
+    case "NO_CHANGE": return "Đủ dữ liệu, dự báo đã sát với thực tế nên không cần chỉnh.";
+    case "NOT_HELPFUL": return `Đủ dữ liệu (${effect}) nhưng chỉnh thử không làm dự báo sát hơn, nên chưa dùng.${check}`;
+    default: return waitingText(factor);
+  }
+}
+
+function levelRow(correction: ForecastCorrection | undefined): FactorRow {
+  const base = { key: "LEVEL", label: "Mức bán chung", scope: "Riêng sản phẩm này" };
+  if (!correction) return { ...base, state: "WAITING", text: "Chưa có đối chiếu cho sản phẩm này." };
+  switch (correction.reason) {
+    case "APPLIED": return { ...base, state: "IN_USE", text: `Đang dùng: dự báo được nhân ×${fmt(correction.scale)} theo ${correction.windows} tuần đối chiếu.` };
+    case "SMALL_DEVIATION": return { ...base, state: "NO_CHANGE", text: "Dự báo đã sát với thực tế nên không cần chỉnh." };
+    case "INCONSISTENT": return { ...base, state: "NOT_HELPFUL", text: "Các tuần gần đây lệch không cùng chiều nên chưa chỉnh." };
+    default: return { ...base, state: "WAITING", text: `Đang chờ thêm dữ liệu: ${correction.windows}/2 tuần so sánh được.` };
+  }
+}
+
+/** The factor of the product's segment when that segment has its own evidence, otherwise the shop's. */
+function pick(factors: readonly ForecastFactorEstimate[], segment: string | null, matches: (factor: ForecastFactorEstimate) => boolean) {
+  const own = segment ? factors.find((factor) => matches(factor) && factor.scope === "SEGMENT" && factor.segment === segment) : undefined;
+  const shop = factors.find((factor) => matches(factor) && factor.scope === "SHOP");
+  return own && own.status !== "WAITING" ? own : shop ?? own;
+}
+
+/**
+ * What can move one product's forecast besides the model itself: its own level, then the shop's weekday pattern, promotions
+ * and events, each measured on the products whose sales reacted like this one's.
+ */
+export function factorRows(factors: ForecastFactors | null | undefined, correction: ForecastCorrection | undefined, variantId: string | undefined): FactorRow[] {
+  const rows = [levelRow(correction)];
+  const list = factors?.factors ?? [];
+  const behaviour = variantId ? factors?.behaviour?.[variantId] : undefined;
+  const add = (key: string, label: string, factor: ForecastFactorEstimate | undefined) => {
+    if (!factor) { rows.push({ key, label, scope: "Cả cửa hàng", state: "WAITING", text: "Cửa hàng chưa có ngày nào để đo yếu tố này." }); return; }
+    rows.push({
+      key, label, scope: factor.scope === "SEGMENT" && factor.segment ? segmentLabel(factor.segment) : "Cả cửa hàng",
+      state: factorState(factor), text: factorText(factor),
+    });
+  };
+  add("WEEKDAY", "Thói quen mua theo thứ", list.find((factor) => factor.key === "WEEKDAY"));
+  add("PROMOTION", "Khuyến mãi", pick(list, behaviour?.PROMOTION?.segment ?? null, (factor) => factor.key === "PROMOTION"));
+  for (const group of ["tet", "gift", "shopping_day", "school"] as const) {
+    for (const phase of ["BUILDUP", "AFTER"] as const) {
+      const factor = pick(list, behaviour?.[group]?.segment ?? null, (item) => item.key === "EVENT" && item.group === group && item.phase === phase);
+      if (!factor) continue;
+      add(`EVENT-${group}-${phase}`, `${GROUP_LABELS[group]} — ${phase === "BUILDUP" ? "trước và trong dịp" : "sau dịp"}`, factor);
+    }
+  }
+  return rows;
+}
+
+export const STATE_LABELS: Record<FactorState, string> = {
+  IN_USE: "Đang dùng", NO_CHANGE: "Không cần chỉnh", NOT_HELPFUL: "Chưa dùng", WAITING: "Đang chờ dữ liệu",
+};
+
+const EVENT_NAMES: Record<EventGroup, string> = { tet: "Tết", gift: "dịp tặng quà", shopping_day: "ngày hội mua sắm", school: "mùa tựu trường" };
+
+/**
+ * One sentence on the shop's own factors that moved this forecast, or null when none did in the next 28 days: a factor
+ * sent for an event outside the window changes nothing and is not mentioned.
+ */
+export function adjustmentSentence(adjustments: ForecastAdjustments | undefined, multipliers: number[] | undefined): string | null {
+  if (!adjustments || !multipliers?.some((value) => Math.abs(value - 1) > 0.005)) return null;
+  const parts: string[] = [];
+  if (adjustments.weekday) parts.push("thói quen mua theo thứ trong tuần");
+  if (adjustments.promotion !== undefined) parts.push(`ngày khuyến mãi ${signed(adjustments.promotion)}`);
+  for (const [group, phases] of Object.entries(adjustments.events ?? {}) as Array<[EventGroup, { buildup?: number; after?: number }]>) {
+    if (phases.buildup !== undefined) parts.push(`trước và trong ${EVENT_NAMES[group]} ${signed(phases.buildup)}`);
+    if (phases.after !== undefined) parts.push(`sau ${EVENT_NAMES[group]} ${signed(phases.after)}`);
+  }
+  if (!parts.length) return null;
+  return `Dự báo đã được chỉnh theo cách cửa hàng thực sự bán trong các lần trước: ${parts.join("; ")}.`;
+}

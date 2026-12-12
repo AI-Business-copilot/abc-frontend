@@ -18,15 +18,17 @@ const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDi
 
 type Row = {
   day: string; label: string; actual: number | null; forecast: number | null; average: number | null;
+  /** What the product usually sells on that weekday; only on the days ahead, and only when given. */
+  usual: number | null;
   segment: (typeof SEGMENTS)[number]["label"] | null; segmentTotal: number | null;
 };
 
-export function buildRows(history: DemandPoint[], forecast: DemandForecast | null, asOf: string | null, perDay = true): Row[] {
+export function buildRows(history: DemandPoint[], forecast: DemandForecast | null, asOf: string | null, perDay = true, reference: number[] | null = null): Row[] {
   const recent = history.slice(-HISTORY_DAYS);
   const anchor = asOf ?? recent[recent.length - 1]?.day ?? null;
   const averages = movingAverage(recent.map((point) => point.units));
   const rows: Row[] = recent.map((point, index) => ({
-    day: point.day, label: shortDate(point.day), actual: point.units, forecast: null, average: averages[index], segment: null, segmentTotal: null,
+    day: point.day, label: shortDate(point.day), actual: point.units, forecast: null, average: averages[index], usual: null, segment: null, segmentTotal: null,
   }));
   if (forecast && anchor) {
     const totals = [forecast.d7, forecast.d14 - forecast.d7, forecast.d28 - forecast.d14];
@@ -34,7 +36,7 @@ export function buildRows(history: DemandPoint[], forecast: DemandForecast | nul
       const segmentIndex = SEGMENTS.findIndex((segment) => index >= segment.from && index <= segment.to);
       const day = addDays(anchor, index + 1);
       // Without the per-day bars the days ahead stay on the axis, empty, so the dates of the alert can be marked on them.
-      rows.push({ day, label: shortDate(day), actual: null, forecast: perDay ? value : null, average: null, segment: SEGMENTS[segmentIndex].label, segmentTotal: totals[segmentIndex] });
+      rows.push({ day, label: shortDate(day), actual: null, forecast: perDay ? value : null, average: null, usual: perDay && reference ? reference[index] ?? null : null, segment: SEGMENTS[segmentIndex].label, segmentTotal: totals[segmentIndex] });
     });
   }
   return rows;
@@ -51,6 +53,7 @@ function ChartTooltip({ active, payload, markers }: { active?: boolean; payload?
       {row.average !== null && <p><i className="td-swatch line" /> Trung bình 7 ngày: <b>{fmt(row.average)}</b>/ngày</p>}
       {row.forecast !== null && <>
         <p><i className="td-swatch forecast" /> Dự báo: <b>{fmt(row.forecast)}</b>/ngày</p>
+        {row.usual !== null && <p><i className="td-swatch usual" /> Thường lệ: <b>{fmt(row.usual)}</b>/ngày</p>}
         <p className="td-tooltip-note">{row.segment}: tổng dự kiến {fmt(row.segmentTotal ?? 0)}</p>
       </>}
       {here.map((marker) => <p className="td-tooltip-marker" key={marker.label} style={{ color: TONES[marker.tone] }}>● {marker.label}</p>)}
@@ -58,18 +61,21 @@ function ChartTooltip({ active, payload, markers }: { active?: boolean; payload?
   );
 }
 
-export function DemandChart({ history, forecast, asOf, markers = [], perDay = true }: {
+export function DemandChart({ history, forecast, asOf, markers = [], perDay = true, reference = null }: {
   history: DemandPoint[]; forecast: DemandForecast | null; asOf: string | null; markers?: ChartMarker[];
+  /** The usual sales of each of the 28 days ahead (weekday mean of plain days), drawn as a dashed line next to the forecast. */
+  reference?: number[] | null;
   /** Draw the forecast day by day; when false the days ahead are left empty and only the totals over 7, 14 and 28 days are given. */
   perDay?: boolean;
 }) {
-  const rows = useMemo(() => buildRows(history, forecast, asOf, perDay), [history, forecast, asOf, perDay]);
+  const rows = useMemo(() => buildRows(history, forecast, asOf, perDay, reference), [history, forecast, asOf, perDay, reference]);
   if (!rows.length) return null;
 
   const summary = demandSummary(history, forecast);
   const forecastRows = rows.filter((row) => row.segment !== null);
   const visibleMarkers = markers.filter((marker) => rows.some((row) => row.day === marker.day));
   const hasAverage = rows.some((row) => row.average !== null);
+  const hasUsual = rows.some((row) => row.usual !== null);
   const label = `Biểu đồ số lượng bán: ${summary.days} ngày gần nhất bán ${fmt(summary.total)} sản phẩm${summary.next7 === null ? "" : `, dự báo 7 ngày tới khoảng ${fmt(summary.next7)} sản phẩm`}.`;
 
   return (
@@ -89,6 +95,7 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
             <Tooltip content={<ChartTooltip markers={visibleMarkers} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
             <Bar dataKey="actual" fill="#3b82f6" isAnimationActive={false} maxBarSize={14} name="Đã bán" radius={[2, 2, 0, 0]} stackId="demand" />
             {perDay && <Bar dataKey="forecast" fill="#fdba74" isAnimationActive={false} maxBarSize={14} name="Dự báo" radius={[2, 2, 0, 0]} stackId="demand" stroke="#ea580c" strokeDasharray="2 2" strokeWidth={0.8} />}
+            {hasUsual && <Line dataKey="usual" dot={false} isAnimationActive={false} name="Thường lệ" stroke="#64748b" strokeDasharray="5 4" strokeWidth={1.5} type="stepAfter" />}
             {hasAverage && <Line connectNulls dataKey="average" dot={false} isAnimationActive={false} name="Trung bình 7 ngày" stroke="#1e3a8a" strokeWidth={2} type="monotone" />}
             {visibleMarkers.map((marker, index) => (
               <ReferenceLine
@@ -122,6 +129,7 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
       <figcaption className="td-chart-legend">
         <span><i className="td-swatch actual" /> Đã bán (số liệu POS, chưa trừ hàng trả)</span>
         {hasAverage && <span><i className="td-swatch line" /> Trung bình 7 ngày</span>}
+        {hasUsual && <span><i className="td-swatch usual" /> Mức bán thường lệ theo thứ (không khuyến mãi)</span>}
         {forecastRows.length > 0 && perDay && <span><i className="td-swatch forecast" /> {forecast?.daily?.length === 28 ? "Dự báo từng ngày, đã tính khuyến mãi, ngày lễ và ngày nghỉ" : "Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày"}</span>}
         {forecastRows.length > 0 && !perDay && <span><i className="td-swatch forecast" /> Vùng 28 ngày tới: chỉ ghi tổng dự kiến, không chia từng ngày</span>}
       </figcaption>

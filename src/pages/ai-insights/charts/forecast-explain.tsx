@@ -2,6 +2,7 @@ import type { ForecastDetail, ForecastDriver } from "@/api/ai-insights";
 import { shopToday } from "../hide-utils";
 import { periodText } from "../today/demand-table";
 import { correctionSentence } from "../replenishment/forecast-check";
+import { adjustmentSentence } from "../replenishment/forecast-factors";
 
 type Forecast = ForecastDetail["forecast"];
 type ClosedRanges = NonNullable<ForecastDetail["closedRanges"]>;
@@ -70,6 +71,7 @@ export function ForecastExplain({ forecast, closedRanges = [], showRange = true,
   const model = backtest?.model?.wape;
   const events = details.events.map((event) => eventLabel(event, today)).filter((label): label is string => label !== null);
   const eventsMatter = details.drivers.some((driver) => driver.key === "events");
+  const adjusted = adjustmentSentence(details.adjustments, details.factorMultipliers);
   return (
     <section className="td-detail-section fc-explain" aria-label="Vì sao dự báo như vậy">
       <h4>Vì sao dự báo như vậy</h4>
@@ -84,6 +86,7 @@ export function ForecastExplain({ forecast, closedRanges = [], showRange = true,
         ? <ul className="fc-drivers">{drivers.map((text) => <li key={text}>{text}</li>)}</ul>
         : details.selectionReason === "MODEL" && <p className="bd-modal-note">Không có khuyến mãi, ngày lễ hay ngày nghỉ nào làm dự báo thay đổi đáng kể.</p>}
       {details.correction?.reason === "APPLIED" && <p className="fc-correction">{correctionSentence(details.correction, details.correction.windows)}</p>}
+      {adjusted && <p className="fc-correction">{adjusted}</p>}
       {events.length > 0 && (
         <p className="bd-modal-note">
           Sự kiện trong 4 tuần tới: {events.join("; ")}.
