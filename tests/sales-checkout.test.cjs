@@ -58,10 +58,12 @@ test('a fully discounted order can complete with zero cash collected', async () 
   assert.deepEqual(paid, ['free', 'CASH', '0.00', '']);
 });
 
-test('bank payment retains the selected method and transaction reference', async () => {
+test('bank checkout keeps a draft for the store bank QR step without recording an unverified payment', async () => {
   let paid;
-  await submitSaleCheckout({ create: async () => ({ id: 'bank', totalNetAmount: '125000.00' }), pay: async (...args) => { paid = args; } }, input, { ...payment, method: 'BANK_TRANSFER', reference: 'BANK-123' });
-  assert.deepEqual(paid, ['bank', 'BANK_TRANSFER', '125000.00', 'BANK-123']);
+  const result = await submitSaleCheckout({ create: async () => ({ id: 'bank', totalNetAmount: '125000.00' }), pay: async (...args) => { paid = args; } }, input, { ...payment, method: 'BANK_TRANSFER', reference: 'BANK-123' });
+  assert.equal(paid, undefined);
+  assert.equal(result.id, 'bank');
+  assert.match(result.notice, /QR ngân hàng của cửa hàng/);
 });
 
 test('cash checkout sends customer tender separately from the exact order total', async () => {
@@ -74,6 +76,7 @@ test('switching to bank or completing a free order omits stale cash tender', asy
   for (const [method, totalNetAmount] of [['BANK_TRANSFER', '125000.00'], ['CASH', '0.00']]) {
     let paid;
     await submitSaleCheckout({ create: async () => ({ id: 'order', totalNetAmount }), pay: async (...args) => { paid = args; } }, input, { ...payment, method, expectedAmount: totalNetAmount, cashReceived: '200000' });
-    assert.deepEqual(paid, ['order', method, totalNetAmount, '']);
+    if (method === 'BANK_TRANSFER') assert.equal(paid, undefined);
+    else assert.deepEqual(paid, ['order', method, totalNetAmount, '']);
   }
 });

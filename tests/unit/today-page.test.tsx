@@ -993,6 +993,7 @@ it("sends someone without analytics or lot permission back to the start page wit
   renderPage();
   expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   expect(mocks.api.summary).not.toHaveBeenCalled();
   expect(mocks.api.listAll).not.toHaveBeenCalled();
   expect(mocks.scrap.getLotAttention).not.toHaveBeenCalled();

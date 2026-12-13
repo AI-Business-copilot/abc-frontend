@@ -39,7 +39,7 @@ it("stores tender when paying a saved draft and reprints server values after reo
   const confirm = screen.getByRole("button", { name: "Xác nhận thanh toán" });
   await waitFor(() => expect(confirm).toBeEnabled());
   fireEvent.click(confirm);
-  await screen.findByText("Thanh toán thành công");
+  await screen.findByText("Đã thanh toán");
   expect(salesApi.pay).toHaveBeenCalledWith("order", "CASH", "150000.00", "", "200000");
   first.unmount();
 
@@ -47,7 +47,7 @@ it("stores tender when paying a saved draft and reprints server values after reo
   await screen.findByText("Tiền thối lại");
   expect(screen.getByText("Tiền khách đưa").nextElementSibling).toHaveTextContent("200.000");
   expect(screen.getByText("Tiền thối lại").nextElementSibling).toHaveTextContent("50.000");
-  fireEvent.click(screen.getByRole("button", { name: /In hóa đơn \/ In lại/ }));
+  fireEvent.click(screen.getByRole("button", { name: /In hóa đơn/ }));
   expect(printSaleReceipt).toHaveBeenCalledWith(saved, "80");
 });
 

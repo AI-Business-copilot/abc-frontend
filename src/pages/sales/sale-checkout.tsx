@@ -59,7 +59,6 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
   const [phone, setPhone] = useState("");
   const [method, setMethod] = useState<"CASH" | "BANK_TRANSFER">("CASH");
   const [received, setReceived] = useState("");
-  const [reference, setReference] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 300); return () => clearTimeout(timer); }, [search]);
   const customers = useLoad(() => step === 2 && customerMode === "existing" ? salesApi.customers({ search: term, pageSize: 50 }) : Promise.resolve({ items: [], pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 } }), [term, step === 2, customerMode]);
@@ -94,14 +93,14 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
           setStep(3); return;
         }
         if (!shiftReady || !shiftId) throw new Error("Ca bán chưa sẵn sàng. Kiểm tra và mở ca trước khi thanh toán.");
-        if (!previewReady || !confirmed || !cashValid) throw new Error("Kiểm tra tổng tiền và xác nhận đã nhận đủ tiền trước khi tiếp tục.");
+        if (!previewReady || ((freeOrder || method === "CASH") && !confirmed) || !cashValid) throw new Error("Kiểm tra tổng tiền và xác nhận đã nhận đủ tiền trước khi tiếp tục.");
         validateMoney(due);
         if (!freeOrder && method === "CASH") validateMoney(received);
         const result = await submitSaleCheckout(salesApi, {
           orderCode, shiftId, ...(activeCustomer ? { customerId: activeCustomer.id } : {}),
           items: lines.map(l => ({ variantId: l.variant.id, quantity: lineBaseQty(l) })),
-        }, { method, expectedAmount: due, reference: method === "BANK_TRANSFER" ? reference : "", ...(!freeOrder && method === "CASH" ? { cashReceived: received } : {}) });
-        navigate(`/sales/${result.id}`, { replace: true, state: { checkoutNotice: result.notice, autoPrintReceipt: !result.notice } });
+        }, { method, expectedAmount: due, reference: "", ...(!freeOrder && method === "CASH" ? { cashReceived: received } : {}) });
+        navigate(`/sales/${result.id}`, { replace: true, state: { checkoutNotice: result.notice, paymentMethod: method, autoPrintReceipt: !result.notice } });
       });
     }}>
       <fieldset disabled={action.busy}>
@@ -135,13 +134,13 @@ export function SaleCheckout({ step, setStep, lines, setLines, orderCode, shiftI
         {step === 3 && <>
           <div className="sales-payment-due"><span>Tổng tiền cần thu</span><strong>{money(due)}</strong><small>{activeCustomer ? `${activeCustomer.name} · ${activeCustomer.phone}` : "Khách vãng lai"}</small></div>
           {!freeOrder ? <>
-            <div className="sales-methods sales-checkout-methods">{([["CASH", "Tiền mặt", "Nhận tiền tại quầy", Banknote], ["BANK_TRANSFER", "Chuyển khoản", "Xác nhận tiền vào tài khoản", CreditCard]] as const).map(([value, label, hint, Icon]) => <button type="button" key={value} aria-pressed={method === value} className={method === value ? "selected" : ""} onClick={() => { setMethod(value); setConfirmed(false); }}><Icon size={25} /><strong>{label}</strong><small>{hint}</small></button>)}</div>
-            {method === "CASH" ? <><Field label="Tiền khách đưa (đ) *"><MoneyInput required value={received} min={due} max="9999999999.99" onValueChange={value => { setReceived(value); setConfirmed(false); }} placeholder="Nhập số tiền đã nhận" /></Field><div className="sales-cash-shortcuts"><button type="button" onClick={() => { setReceived(due); setConfirmed(false); }}>Đủ tiền</button>{[50000, 100000, 200000, 500000].filter(v => v > Number(due)).slice(0, 3).map(v => <button type="button" key={v} onClick={() => { setReceived(String(v)); setConfirmed(false); }}>{money(v)}</button>)}</div><div className="sales-change" aria-live="polite"><span>Tiền trả lại khách</span><strong>{change === null ? "—" : money(change)}</strong></div>{received && change === null && <p className="sales-out">Tiền khách đưa chưa đủ hoặc không hợp lệ.</p>}</> : <><Field label="Mã giao dịch (nếu có)"><input maxLength={100} value={reference} onChange={e => { setReference(e.target.value); setConfirmed(false); }} placeholder="Nhập mã giao dịch ngân hàng" /></Field><p className="purchase-hint">Kiểm tra tiền đã vào tài khoản trước khi xác nhận. Hệ thống ghi nhận chuyển khoản thủ công tại quầy.</p></>}
+            <div className="sales-methods sales-checkout-methods">{([["CASH", "Tiền mặt", "Nhận tiền tại quầy", Banknote], ["BANK_TRANSFER", "Chuyển khoản", "Quét mã QR ngân hàng", CreditCard]] as const).map(([value, label, hint, Icon]) => <button type="button" key={value} aria-pressed={method === value} className={method === value ? "selected" : ""} onClick={() => { setMethod(value); setConfirmed(false); }}><Icon size={25} /><strong>{label}</strong><small>{hint}</small></button>)}</div>
+            {method === "CASH" ? <><Field label="Tiền khách đưa (đ) *"><MoneyInput required value={received} min={due} max="9999999999.99" onValueChange={value => { setReceived(value); setConfirmed(false); }} placeholder="Nhập số tiền đã nhận" /></Field><div className="sales-cash-shortcuts"><button type="button" onClick={() => { setReceived(due); setConfirmed(false); }}>Đủ tiền</button>{[50000, 100000, 200000, 500000].filter(v => v > Number(due)).slice(0, 3).map(v => <button type="button" key={v} onClick={() => { setReceived(String(v)); setConfirmed(false); }}>{money(v)}</button>)}</div><div className="sales-change" aria-live="polite"><span>Tiền trả lại khách</span><strong>{change === null ? "—" : money(change)}</strong></div>{received && change === null && <p className="sales-out">Tiền khách đưa chưa đủ hoặc không hợp lệ.</p>}</> : <p className="purchase-hint">Bấm “Tiếp tục chuyển khoản” để lưu đơn nháp, sau đó tạo mã QR ngân hàng và kiểm tra tiền đã nhận.</p>}
           </> : <div className="sales-checkout-info"><CheckCircle2 size={20} /><p>Khuyến mãi thanh toán toàn bộ đơn hàng. Không cần thu tiền.</p></div>}
           {!shiftReady && <ErrorBox error="Ca bán chưa sẵn sàng. Kiểm tra lại ca trước khi thanh toán." />}
-          <label className="sales-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{freeOrder ? "Tôi xác nhận hoàn tất đơn được giảm 100%." : <>Tôi đã kiểm tra và nhận đủ <strong>{money(due)}</strong> từ khách.</>}</span></label>
+          {(freeOrder || method === "CASH") && <label className="sales-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{freeOrder ? "Tôi xác nhận hoàn tất đơn được giảm 100%." : <>Tôi đã kiểm tra và nhận đủ <strong>{money(due)}</strong> từ khách.</>}</span></label>}
         </>}
-        <div className="sales-checkout-actions"><button type="button" onClick={back}><ArrowLeft size={16} />{step === 1 ? "Chọn thêm sản phẩm" : "Quay lại"}</button><button type="submit" className="purchase-primary" disabled={invalidQty || (step === 3 && (!confirmed || !cashValid || !shiftReady || !previewReady))}>{action.busy ? "Đang xử lý…" : step === 1 ? <>Thông tin khách hàng <ArrowRight size={16} /></> : step === 2 ? <>{customerMode === "new" ? "Lưu khách & tiếp tục" : "Chọn thanh toán"}<ArrowRight size={16} /></> : <><CheckCircle2 size={17} />{freeOrder ? "Hoàn tất đơn miễn phí" : "Xác nhận thanh toán"}</>}</button></div>
+        <div className="sales-checkout-actions"><button type="button" onClick={back}><ArrowLeft size={16} />{step === 1 ? "Chọn thêm sản phẩm" : "Quay lại"}</button><button type="submit" className="purchase-primary" disabled={invalidQty || (step === 3 && (((freeOrder || method === "CASH") && !confirmed) || !cashValid || !shiftReady || !previewReady))}>{action.busy ? "Đang xử lý…" : step === 1 ? <>Thông tin khách hàng <ArrowRight size={16} /></> : step === 2 ? <>{customerMode === "new" ? "Lưu khách & tiếp tục" : "Chọn thanh toán"}<ArrowRight size={16} /></> : <><CheckCircle2 size={17} />{freeOrder ? "Hoàn tất đơn miễn phí" : method === "BANK_TRANSFER" ? "Tiếp tục chuyển khoản" : "Xác nhận thanh toán"}</>}</button></div>
       </fieldset>
     </PurchaseForm>
     <aside className="purchase-panel sales-checkout-summary"><div className="sales-section-title"><div><h3>Tóm tắt đơn hàng</h3><p>{lines.length} SKU · {lines.reduce((sum, l) => sum + (Number(l.qty) || 0), 0)} đơn vị</p></div><ShoppingBag size={21} /></div><div className="sales-order-code"><LockKeyhole size={13} /><span>{orderCode}</span><small>Tự động</small></div>

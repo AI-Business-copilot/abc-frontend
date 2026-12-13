@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api-client";
 
 export type NotificationItem = {
   id: string;
-  type: "LOT_EXPIRY" | "SCRAP_PENDING" | "AUDIT_ASSIGNED";
+  type: "LOT_EXPIRY" | "SCRAP_PENDING" | "AUDIT_ASSIGNED" | "SCRAP_ASSIGNED" | "BANK_SETUP_REQUIRED" | "PAYMENT_RECONCILIATION";
   title: string;
   message: string;
   href: string;

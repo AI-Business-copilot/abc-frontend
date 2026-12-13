@@ -60,6 +60,7 @@ export function renderReceiptVoucher(doc: Document, receipt: ReceiptDetail) {
   details.append(el("p", `Nhà cung cấp: ${supplier.name}`), el("p", `Mã NCC: ${supplier.supplierCode || "—"} · Mã số thuế: ${supplier.taxCode || "—"}`),
     el("p", `Địa chỉ: ${supplier.address || "—"}`), el("p", `Điện thoại: ${supplier.phone || "—"} · Người liên hệ: ${supplier.contactPerson || "—"}`),
     el("p", `Căn cứ đơn đặt mua: ${poCode || "Phiếu nhập trực tiếp"}`), el("p", `Người lập phiếu: ${creatorName || "—"}`));
+  details.append(el("p", `Căn cứ giao nhận: ${receipt.deliveryReference || "Chưa lưu"}`), el("p", `Ghi chú: ${receipt.deliveryNote || "—"}`));
   main.append(details);
   if (!snapshot) main.append(el("p", "Phiếu cũ chưa lưu bản thông tin tại thời điểm nhận. Tên hàng và thông tin đơn vị dưới đây lấy từ hồ sơ hiện tại.", "notice"));
   const table = el("table"); const thead = el("thead"); const heading = el("tr");
