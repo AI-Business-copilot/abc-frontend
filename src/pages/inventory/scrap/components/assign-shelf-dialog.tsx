@@ -10,7 +10,7 @@ import { shelfLocationText, type Shelf, type ShelfCell } from "@/types/shelf";
 import { Modal } from "./scrap-ui";
 
 const selectClass =
-  "mb-3 w-full rounded-xl border border-slate-200 p-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100";
+  "mb-3 w-full rounded-xl border-2 border-slate-300 p-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100";
 
 /**
  * Put a lot on a shelf: "Ke A2 - Tang 3 - O 04".

@@ -12,6 +12,7 @@ import { AuditHistoryGallery } from './components/audit-history-gallery';
 import { formatAuditDiff, resolveAuditDiff } from './audit-diff';
 import { useAudit } from './hooks/use-audit';
 import { useStaffMembers } from './audit-rows';
+import { usePermissions } from '../../../hooks/use-permissions';
 import { CatalogHeader } from '../../products/catalog-header';
 import { auditApi } from '../../../api/audit';
 import type { AuditItemHistory, StockAuditItem } from '../../../types/audit';
@@ -96,6 +97,7 @@ export function AuditItemDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { members, loading: membersLoading, error: membersError } = useStaffMembers();
+  const { isOwner } = usePermissions();
   const [targetUserId, setTargetUserId] = useState('');
   const [secondCounterUserId, setSecondCounterUserId] = useState('');
   const [reassigning, setReassigning] = useState(false);
@@ -390,13 +392,18 @@ export function AuditItemDetailPage() {
 
         {item.countAgreement && item.countAgreement !== 'SINGLE' && (
           <div className="rounded-lg border-0 border-t border-gray-200 p-4 pt-4">
-            <p className="text-sm font-semibold text-gray-900">Hai người kiểm kê độc lập</p>
-            <p className="mt-1 text-xs text-gray-600">
-              Mỗi người đếm riêng và không ai thấy số của người kia. Nếu hai số khác nhau, chủ cửa
-              hàng quyết định có yêu cầu kiểm kê lại hay không.
-            </p>
+            {isOwner && (
+              <>
+                <p className="text-sm font-semibold text-gray-900">Hai người kiểm kê độc lập</p>
+                <p className="mt-1 text-xs text-gray-600">
+                  Mỗi người đếm riêng và không ai thấy số của người kia. Nếu hai số khác nhau, chủ cửa
+                  hàng quyết định có yêu cầu kiểm kê lại hay không.
+                </p>
+              </>
+            )}
             {counterRows(item).length > 0 ? (
               <div className="mt-3 space-y-3">
+                {isOwner && (
                 <div className="overflow-hidden border-0 border-t border-gray-200">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -425,6 +432,7 @@ export function AuditItemDetailPage() {
                     </tbody>
                   </table>
                 </div>
+                )}
 
                 {/* The reasons are written freely, so they get their own full-width block instead
                     of a table column that would squeeze the numbers. */}
