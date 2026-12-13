@@ -1,23 +1,27 @@
 import { Suspense } from "react";
 import { Link } from "react-router-dom";
 
-import { aiInsightsApi, type Insight } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastDetail, type Insight } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { DetailLine } from "@/pages/business-data/shared";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { SupplyPanel } from "../supply/supply-panel";
 import { noSuggestionNote, supplyActions, supplyHeadline, supplyTodo } from "../supply/supply-text";
-import { DemandPart, EvidenceCards, ExplainPart, OtherSignals, Replenishment, StockChart, fmt, useForecast } from "./detail-parts";
+import { EvidenceCards, ForecastSummary, OtherSignals, Replenishment, StockChart, fmt } from "./detail-parts";
 import { describeFinding, formatDate, valueNote } from "./describe-finding";
 import { CompareBars } from "./finding-card";
 import { afterOrderCheck, confidenceSentence, incomingCard, quantityExplanation, rateCard, stockCard } from "./stock-evidence";
 
 /**
  * The evidence of a stock-risk alert in the order an owner reads it: the conclusion, the three things it rests on,
- * the sales and forecast, then what to order and why. Explanations are folded away until asked for.
+ * the sales and forecast in short (the rest is on the forecast tab), then what to order and why.
  */
-export function StockDetail({ finding }: { finding: Insight }) {
-  const forecast = useForecast(finding.variantId);
+export function StockDetail({ finding, forecast, onShowForecast }: {
+  finding: Insight;
+  /** The product's forecast, read once for both tabs of the alert. */
+  forecast: { data: ForecastDetail | null | undefined; loading: boolean };
+  onShowForecast: () => void;
+}) {
   const projection = useLoad(() => aiInsightsApi.stockProjection(finding.id), [finding.id]);
   const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
   const item = outlook.data?.state === "READY" ? outlook.data.items.find((entry) => entry.variantId === finding.variantId) ?? null : null;
@@ -58,18 +62,8 @@ export function StockDetail({ finding }: { finding: Insight }) {
           : <p className="bd-modal-note">Chưa vẽ được tồn kho dự kiến vì mặt hàng chưa có số liệu bán gần đây hoặc chưa có dự báo (hoặc dự báo đã cũ). Biểu đồ bán hàng bên dưới vẫn dùng được nếu có dữ liệu.</p>)}
       </section>
 
-      <section className="td-detail-section">
-        <h4>Bán hàng gần đây và dự báo</h4>
-        {forecast.loading
-          ? <p className="bd-modal-note" role="status">Đang tải lịch sử bán và dự báo…</p>
-          : <>
-            <DemandPart detail={detail} foldChart perDay={false} />
-            {detail && <>
-              {confidence && <p className="td-confidence">{confidence}</p>}
-              <details className="ai-details"><summary>Vì sao dự báo như vậy và độ tin cậy</summary><ExplainPart detail={detail} showRange={false} /></details>
-            </>}
-          </>}
-      </section>
+      <ForecastSummary detail={detail} loading={forecast.loading} onShowForecast={onShowForecast} title="Bán hàng gần đây và dự báo" />
+      {!forecast.loading && confidence && <p className="td-confidence">{confidence}</p>}
 
       <section className="td-detail-section">
         <h4>{supply ? "Tình hình nhập hàng và số lượng nên nhập" : "Nhập hàng"}</h4>

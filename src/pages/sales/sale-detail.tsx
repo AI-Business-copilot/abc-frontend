@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { Banknote, CheckCircle2, CreditCard, History, Printer, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowLeft, Banknote, CalendarDays, CheckCircle2, CreditCard, History, Plus, Printer, QrCode, RefreshCw, RotateCcw, Settings2, UserRound } from "lucide-react";
 import { salesApi } from "@/api/sales";
 import { Modal } from "@/components/ui/modal";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAuth } from "@/hooks/use-auth";
 import { MoneyInput } from "@/pages/purchases/money-input";
-import { Back, date, Empty, ErrorBox, Field, Heading, money, useAction, useLoad, validateMoney } from "@/pages/purchases/shared";
+import { date, Empty, ErrorBox, Field, money, useAction, useLoad, validateMoney } from "@/pages/purchases/shared";
 import { cashChange } from "./sale-money";
 import { printSaleReceipt, printSaleReceiptInFrame } from "./sale-receipt";
 import { claimAutomaticReceipt, readReceiptPreferences } from "./receipt-preferences";
 import { useSaleOrder } from "./use-sale-order";
+import { BankTransfer } from "./bank-transfer";
+import { ReceiptSettings } from "./receipt-settings";
+
+function BackToSales() {
+  return <Link to="/sales" className="sales-order-back sales-no-print" aria-label="Quay lại danh sách đơn bán hàng"><ArrowLeft size={18} aria-hidden="true" /><span>Đơn hàng</span></Link>;
+}
 
 function refundMethodLabel(method: string) {
   if (method === "CASH") return "Hoàn tiền mặt";
@@ -22,6 +28,7 @@ function refundMethodLabel(method: string) {
 export function SaleDetail() {
   const location = useLocation();
   const checkoutNotice = typeof location.state?.checkoutNotice === "string" ? location.state.checkoutNotice : "";
+  const transferNotice = checkoutNotice.startsWith("Tiếp tục bước chuyển khoản:");
   const { id = "" } = useParams();
   const { can } = usePermissions();
   const { profile } = useAuth();
@@ -31,15 +38,23 @@ export function SaleDetail() {
   const needsShift = result.data?.status === "DRAFT" && can("orders.create") && result.data.cashierId === profile?.user.id;
   const shift = useLoad(() => needsShift ? salesApi.shift() : Promise.resolve(null), [needsShift]);
   const action = useAction();
-  const [method, setMethod] = useState<"CASH" | "BANK_TRANSFER">("CASH");
-  const [reference, setReference] = useState("");
+  const [method, setMethod] = useState<"CASH" | "BANK_TRANSFER">(location.state?.paymentMethod === "BANK_TRANSFER" || new URLSearchParams(location.search).has("orderCode") ? "BANK_TRANSFER" : "CASH");
+  const [transferOpen, setTransferOpen] = useState(method === "BANK_TRANSFER" && (!checkoutNotice || transferNotice));
   const [received, setReceived] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
+  useEffect(() => { if (result.data?.payosOrderCode || result.data?.bankTransferQr) { setMethod("BANK_TRANSFER"); setTransferOpen(true); } }, [result.data?.payosOrderCode, result.data?.bankTransferQr]);
+  useEffect(() => {
+    const reopen = () => { if (method === "BANK_TRANSFER" && result.data?.status === "DRAFT") setTransferOpen(true); };
+    window.addEventListener("store-bank-settings-saved", reopen);
+    return () => window.removeEventListener("store-bank-settings-saved", reopen);
+  }, [method, result.data?.status]);
   const [cancel, setCancel] = useState(false);
   const [printError, setPrintError] = useState("");
   const [printMessage, setPrintMessage] = useState("");
   const [printing, setPrinting] = useState(false);
   const [showReturnsModal, setShowReturnsModal] = useState(false);
+  const [receiptSettingsOpen, setReceiptSettingsOpen] = useState(false);
   const [automaticRequested, setAutomaticRequested] = useState(location.state?.autoPrintReceipt === true);
   useEffect(() => {
     const order = result.data;
@@ -53,13 +68,13 @@ export function SaleDetail() {
     }
     setPrinting(true); setPrintError("");
     void printSaleReceiptInFrame(order, settings.width).then(() => {
-      setPrintMessage("Đã gọi lệnh in. Kiểm tra bill tại máy Epson; hệ thống chưa xác nhận được giấy đã in xong.");
+      setPrintMessage("Đã gửi lệnh in");
     }).catch((error: unknown) => {
       setPrintError(error instanceof Error ? error.message : "Không thể gửi in. Đơn đã được lưu; kiểm tra máy in rồi bấm in lại.");
     }).finally(() => setPrinting(false));
   }, [result.data, result.loading, result.error, automaticRequested, profile?.business?.id]);
   if (result.loading && !result.data) return <Empty>Đang tải đơn bán…</Empty>;
-  if (!result.data) return <><Back to="/sales">Đơn bán hàng</Back><ErrorBox error={result.error} /><button onClick={result.reload}>Thử lại</button></>;
+  if (!result.data) return <><BackToSales /><ErrorBox error={result.error} /><button onClick={result.reload}>Thử lại</button></>;
   const order = result.data;
   const writable = !result.loading && !result.error && can("orders.create") && order.cashierId === profile?.user.id && order.status === "DRAFT";
   const matchingShift = !shift.loading && !shift.error && shift.data?.id === order.shiftId;
@@ -81,28 +96,39 @@ export function SaleDetail() {
     .filter((r) => r.status === "COMPLETED")
     .reduce((sum, r) => sum + Number(r.totalRefundAmount || 0), 0);
   const refresh = () => { setConfirmed(false); result.reload(); if (needsShift) shift.reload(); };
+  const requestPrint = () => {
+    setPrintError(""); setPrintMessage("");
+    const settings = readReceiptPreferences();
+    if (settings.automatic) {
+      setPrinting(true);
+      void printSaleReceiptInFrame(order, settings.width).then(() => setPrintMessage("Đã gửi lệnh in")).catch((error: unknown) => setPrintError(error instanceof Error ? error.message : "Không thể gửi in.")).finally(() => setPrinting(false));
+      return;
+    }
+    try { printSaleReceipt(order, settings.width); }
+    catch (error) { setPrintError(error instanceof Error ? error.message : "Không thể mở cửa sổ in. Vui lòng thử lại."); }
+  };
   return <div className="sales-receipt-view">
-    <div className="sales-no-print"><Back to="/sales">Đơn bán hàng</Back></div>
-    <Heading title={order.orderCode} description={`${date(order.createdAt)} · ${order.customer?.name || "Khách vãng lai"}${order.customer ? ` · ${order.customer.phone}` : ""}`}>
-      <span className={`purchase-status ${order.status.toLowerCase()}`}>{completed ? "Đã thanh toán" : order.status === "DRAFT" ? "Chờ thanh toán" : "Đã hủy"}</span>
-      <button className="sales-no-print" disabled={action.busy || result.loading} onClick={refresh}><RefreshCw size={15} /> {result.loading ? "Đang cập nhật…" : "Tải lại"}</button>
-      {customerReturns.length > 0 && (
-        <button className="sales-no-print" type="button" onClick={() => setShowReturnsModal(true)}>
-          <History size={15} /> Lịch sử đổi / trả ({customerReturns.length})
-        </button>
-      )}
-      {completed && <><button className="sales-no-print" disabled={printing || result.loading || !!result.error} onClick={() => {
-        setPrintError("");
-        const settings = readReceiptPreferences();
-        if (settings.automatic) {
-          setPrinting(true);
-          void printSaleReceiptInFrame(order, settings.width).then(() => setPrintMessage("Đã gọi lệnh in. Vui lòng kiểm tra bill tại máy Epson.")).catch((error: unknown) => setPrintError(error instanceof Error ? error.message : "Không thể gửi in.")).finally(() => setPrinting(false));
-          return;
-        }
-        try { printSaleReceipt(order, settings.width); }
-        catch (error) { setPrintError(error instanceof Error ? error.message : "Không thể mở cửa sổ in. Vui lòng thử lại."); }
-      }}><Printer size={15} /> {printing ? "Đang gửi in…" : "In hóa đơn / In lại"}</button>{can("orders.create") && <Link className="sales-no-print" to={`/sales/returns?orderCode=${encodeURIComponent(order.orderCode)}`}><RotateCcw size={15} /> Đổi / Trả hàng</Link>}<Link className="purchase-primary sales-no-print" to="/sales/new">+ Đơn mới</Link></>}
-    </Heading>
+    <header className="sales-order-header">
+      <div className="sales-order-main">
+        <BackToSales />
+        <div className="sales-order-identity">
+          <div className="sales-order-title"><h1>{order.orderCode}</h1><span role="status" className={`sales-order-status ${order.status.toLowerCase()}`}>{completed && <CheckCircle2 size={14} aria-hidden="true" />}{completed ? freeOrder ? "Đã hoàn tất" : "Đã thanh toán" : order.status === "DRAFT" ? "Chờ thanh toán" : "Đã hủy"}</span></div>
+          <div className="sales-order-meta"><span><CalendarDays size={14} aria-hidden="true" />{date(order.createdAt)}</span><span><UserRound size={14} aria-hidden="true" />{order.customer?.name || "Khách vãng lai"}{order.customer?.phone ? ` · ${order.customer.phone}` : ""}</span></div>
+        </div>
+        <div className="sales-order-actions sales-no-print">
+          <div className="sales-order-tools">
+            <button type="button" className="sales-order-action sales-order-action--icon" aria-label={result.loading ? "Đang cập nhật đơn hàng" : "Tải lại"} aria-busy={result.loading} title="Tải lại đơn hàng" disabled={action.busy || result.loading} onClick={refresh}><RefreshCw size={17} aria-hidden="true" className={result.loading ? "animate-spin" : undefined} /></button>
+            <button type="button" className="sales-order-action sales-order-action--icon" aria-label="Cài đặt in hóa đơn" title="Cài đặt in hóa đơn" onClick={() => setReceiptSettingsOpen(true)}><Settings2 size={17} aria-hidden="true" /></button>
+            {customerReturns.length > 0 && <button type="button" className="sales-order-action" onClick={() => setShowReturnsModal(true)}><History size={16} aria-hidden="true" />Lịch sử đổi trả <span className="sales-order-count">{customerReturns.length}</span></button>}
+          </div>
+          {completed && <div className="sales-order-buttons">
+            <button type="button" className="sales-order-action" disabled={printing || result.loading || !!result.error} onClick={requestPrint}><Printer size={17} aria-hidden="true" />{printing ? "Đang gửi in…" : "In hóa đơn"}</button>
+            {can("orders.create") && <><Link className="sales-order-action" to={`/sales/returns?orderCode=${encodeURIComponent(order.orderCode)}`}><RotateCcw size={17} aria-hidden="true" />Đổi trả hàng</Link><Link className="sales-order-action sales-order-action--primary" to="/sales/new"><Plus size={18} aria-hidden="true" />Tạo đơn mới</Link></>}
+          </div>}
+        </div>
+      </div>
+      {printMessage && !printing && <p role="status" className="sales-order-print-status sales-no-print"><Printer size={14} aria-hidden="true" />{printMessage}</p>}
+    </header>
     {order.exchangeFromReturn?.originalOrder && (
       <div className="sales-no-print" style={{ marginBottom: "12px", padding: "10px 14px", borderRadius: "10px", border: "1px solid #b2ddff", background: "#f5faff", fontSize: "13px", color: "#175cd3" }}>
         Đây là <strong>đơn đổi hàng mới</strong> tạo từ phiếu trả <strong>{order.exchangeFromReturn.returnCode}</strong> của đơn gốc{" "}
@@ -111,13 +137,11 @@ export function SaleDetail() {
         </Link>.
       </div>
     )}
-    {completed && <p className="purchase-hint sales-no-print">In trên Windows: chọn máy in Epson, khổ giấy tương ứng, tỷ lệ 100% và tắt đầu/chân trang trong hộp thoại in. Nếu hủy hoặc in lỗi, bạn có thể bấm in lại mà không thanh toán lại.</p>}
     <ErrorBox error={printError} />
-    {printMessage && <p role="status" className="purchase-hint sales-no-print">{printMessage}</p>}
-    {!completed && checkoutNotice && <ErrorBox error={checkoutNotice} />}
+    {!completed && checkoutNotice && (transferNotice ? <p role="status" className="sales-checkout-notice sales-no-print"><CreditCard size={18} />Đơn đang chờ thanh toán. Mở mã QR để khách chuyển khoản.</p> : <ErrorBox error={checkoutNotice} />)}
     <ErrorBox error={result.error} />
     <ErrorBox error={action.error} />{action.error && <p className="purchase-hint">Tải lại đơn để kiểm tra kết quả trước khi thử lại. Nếu đã nhận tiền, đối chiếu ca và tồn kho trước khi xử lý tiếp.</p>}
-    {completed && <div className="sales-completed" role="status"><CheckCircle2 size={25} /><div><strong>{freeOrder ? "Đơn hàng đã hoàn tất" : "Thanh toán thành công"}</strong><p>{freeOrder ? "Đơn được thanh toán toàn bộ bằng khuyến mãi; hàng đã xuất kho." : "Đã ghi nhận tiền và xuất kho cho đơn hàng này."}</p></div></div>}
+
     <div className="sales-detail">
       <section className="purchase-panel">
         <div className="sales-section-title"><h3>Sản phẩm trong đơn</h3><small>{order.orderItems.reduce((sum, l) => sum + l.quantity, 0)} sản phẩm</small></div>
@@ -177,23 +201,33 @@ export function SaleDetail() {
         </div>)}
         {writable ? <><ErrorBox error={shift.error} />{shift.loading ? <p className="purchase-hint">Đang kiểm tra ca bán…</p> : !matchingShift && <ErrorBox error="Đơn cần thanh toán trong ca gốc đang mở của người tạo. Kiểm tra lại ca trước khi thu tiền." />}
           <form onSubmit={e => { e.preventDefault(); void action.run(async () => {
+            if (!freeOrder && method === "BANK_TRANSFER") return;
             if (!confirmed || !matchingShift || !cashValid) throw new Error("Kiểm tra ca, số tiền khách đưa và xác nhận đã nhận đủ tiền.");
             if (!freeOrder && method === "CASH") validateMoney(received);
-            await salesApi.pay(id, method, order.totalNetAmount, method === "BANK_TRANSFER" ? reference : "", !freeOrder && method === "CASH" ? received : undefined);
+            await salesApi.pay(id, method, order.totalNetAmount, "", !freeOrder && method === "CASH" ? received : undefined);
             setAutomaticRequested(true);
             refresh();
-          }); }}><fieldset disabled={action.busy}>
-            {!freeOrder && <><div className="sales-methods">{([["CASH", "Tiền mặt", Banknote], ["BANK_TRANSFER", "Chuyển khoản", CreditCard]] as const).map(([value, label, Icon]) => <button type="button" key={value} aria-pressed={method === value} className={method === value ? "selected" : ""} onClick={() => { setMethod(value); setConfirmed(false); }}><Icon size={21} />{label}</button>)}</div>
-            {method === "CASH" ? <><Field label="Tiền khách đưa (₫)"><MoneyInput required value={received} min={order.totalNetAmount} max="9999999999.99" onValueChange={value => { setReceived(value); setConfirmed(false); }} placeholder="Nhập số tiền đã nhận" /></Field><div className="sales-cash-shortcuts"><button type="button" onClick={() => { setReceived(order.totalNetAmount); setConfirmed(false); }}>Đủ tiền</button>{[50000, 100000, 200000, 500000].filter(v => v > Number(order.totalNetAmount)).slice(0, 3).map(v => <button type="button" key={v} onClick={() => { setReceived(String(v)); setConfirmed(false); }}>{money(v)}</button>)}</div><div className="sales-change" aria-live="polite"><span>Tiền trả lại khách</span><strong>{change === null ? "—" : money(change)}</strong></div>{received && change === null && <p className="sales-out">Tiền khách đưa chưa đủ hoặc không hợp lệ.</p>}<p className="purchase-hint">Tiền khách đưa và tiền thối lại được lưu cùng đơn và in trên bill.</p></> : <><Field label="Mã giao dịch (nếu có)"><input maxLength={100} value={reference} onChange={e => { setReference(e.target.value); setConfirmed(false); }} placeholder="Nhập mã giao dịch ngân hàng" /></Field><p className="purchase-hint">Kiểm tra tiền đã vào tài khoản. Chuyển khoản được xác nhận thủ công tại quầy.</p></>}</>}
+          }); }}><fieldset disabled={action.busy || transferBusy}>
+            {!freeOrder && <><div className="sales-methods">{([["CASH", "Tiền mặt", Banknote], ["BANK_TRANSFER", "Chuyển khoản", CreditCard]] as const).map(([value, label, Icon]) => <button type="button" key={value} aria-pressed={method === value} className={method === value ? "selected" : ""} onClick={() => { setMethod(value); setConfirmed(false); if (value === "BANK_TRANSFER") setTransferOpen(true); }}><Icon size={21} />{label}</button>)}</div>
+            {method === "CASH" ? <><Field label="Tiền khách đưa (₫)"><MoneyInput required value={received} min={order.totalNetAmount} max="9999999999.99" onValueChange={value => { setReceived(value); setConfirmed(false); }} placeholder="Nhập số tiền đã nhận" /></Field><div className="sales-cash-shortcuts"><button type="button" onClick={() => { setReceived(order.totalNetAmount); setConfirmed(false); }}>Đủ tiền</button>{[50000, 100000, 200000, 500000].filter(v => v > Number(order.totalNetAmount)).slice(0, 3).map(v => <button type="button" key={v} onClick={() => { setReceived(String(v)); setConfirmed(false); }}>{money(v)}</button>)}</div><div className="sales-change" aria-live="polite"><span>Tiền trả lại khách</span><strong>{change === null ? "—" : money(change)}</strong></div>{received && change === null && <p className="sales-out">Tiền khách đưa chưa đủ hoặc không hợp lệ.</p>}<p className="purchase-hint">Tiền khách đưa và tiền thối lại được lưu cùng đơn và in trên bill.</p></> : <div className="sales-transfer-launch"><QrCode size={30} /><strong>Thanh toán bằng mã QR</strong><p>Mở mã QR để khách quét và chuyển khoản.</p><button type="button" className="purchase-primary sales-full" disabled={!matchingShift || action.busy} onClick={() => setTransferOpen(true)}><QrCode size={18} />Mở mã QR thanh toán</button></div>}</>}
             {freeOrder && <p className="purchase-hint">Khuyến mãi thanh toán toàn bộ đơn hàng. Không cần thu tiền.</p>}
-            <label className="sales-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{freeOrder ? "Tôi xác nhận hoàn tất đơn được giảm 100%." : <>Tôi đã kiểm tra và nhận đủ <strong>{money(order.totalNetAmount)}</strong> từ khách.</>}</span></label>
-            <button className="purchase-primary sales-full" disabled={!confirmed || !matchingShift || !cashValid}>{action.busy ? "Đang xử lý…" : freeOrder ? "Xác nhận đơn miễn phí" : "Xác nhận thanh toán"}</button><p className="purchase-hint">Xác nhận sẽ hoàn tất đơn và trừ kho.</p>
+            {(freeOrder || method === "CASH") && <label className="sales-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{freeOrder ? "Tôi xác nhận hoàn tất đơn được giảm 100%." : <>Tôi đã kiểm tra và nhận đủ <strong>{money(order.totalNetAmount)}</strong> từ khách.</>}</span></label>}
+            {(freeOrder || method === "CASH") && <button className="purchase-primary sales-full" disabled={!confirmed || !matchingShift || !cashValid}>{action.busy ? "Đang xử lý…" : freeOrder ? "Xác nhận đơn miễn phí" : "Xác nhận thanh toán"}</button>}<p className="purchase-hint">Xác nhận sẽ hoàn tất đơn và trừ kho.</p>
             <button className="purchase-danger sales-full" type="button" onClick={() => setCancel(true)}>Hủy đơn nháp</button>
           </fieldset></form>
           {cancel && <div className="purchase-confirm" role="region" aria-label="Xác nhận hủy đơn"><p>Hủy đơn {order.orderCode}? Đơn chưa thanh toán sẽ không trừ kho.</p><div className="purchase-actions"><button disabled={action.busy} onClick={() => setCancel(false)}>Quay lại</button><button className="purchase-danger" disabled={action.busy} onClick={() => void action.run(async () => { await salesApi.cancel(id); setCancel(false); refresh(); })}>Xác nhận hủy</button></div></div>}
         </> : <p className="purchase-hint">{order.status === "DRAFT" ? "Chỉ người tạo đơn có quyền bán hàng mới được thanh toán hoặc hủy đơn nháp." : completed ? "Đơn đã hoàn tất và ghi nhận đủ tiền." : "Đơn đã hủy, không phát sinh thu tiền hoặc xuất kho."}</p>}
       </aside>
     </div>
+
+    <Modal open={receiptSettingsOpen} title="Cài đặt in hóa đơn" onClose={() => setReceiptSettingsOpen(false)}>
+      {receiptSettingsOpen && <><ReceiptSettings /><p className="purchase-hint">Khi in qua hộp thoại Windows: chọn máy in Epson, khổ giấy tương ứng, tỷ lệ 100% và tắt đầu/chân trang.</p></>}
+    </Modal>
+
+    {writable && method === "BANK_TRANSFER" && transferOpen && <Modal open size="wide" title="Thanh toán chuyển khoản" className="sales-transfer-modal" bodyClassName="sales-transfer-modal-body" closeDisabled={transferBusy} onClose={() => { if (!transferBusy) setTransferOpen(false); }}>
+      <div className="sales-transfer-order"><span>{order.orderCode}</span><span>{order.customer?.name || "Khách vãng lai"} · {order.orderItems.reduce((sum, line) => sum + line.quantity, 0)} sản phẩm</span></div>
+      <BankTransfer id={id} presentation="dialog" onBusyChange={setTransferBusy} disabled={!matchingShift || action.busy} onRequestBankSetup={() => { setTransferOpen(false); window.dispatchEvent(new Event("store-bank-settings-open")); }} onComplete={() => { setTransferOpen(false); setAutomaticRequested(true); refresh(); }} />
+    </Modal>}
 
     <Modal
       open={showReturnsModal}

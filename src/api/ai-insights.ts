@@ -311,16 +311,102 @@ export type OrderLineInput = { id: string; qty?: number; supplierId?: string };
 type ForecastTotals = { d7: number; d14: number; d28: number };
 export type QuantileBand = { p05: number; p10: number; p25: number; p50: number; p75: number; p90: number; p95: number };
 export type ForecastDriver = { key: string; effect: number; maxDiscount?: number; daysIn14?: number };
+/** One past week a forecast was scored on: its last known day, what sold over the next 7 days and each method's total. */
+export type BacktestWeek = {
+  asOf: string; actual: number; model: number; mean28: number; weekday: number; ses: number; croston: number;
+  /** Only when the forecast as served was scored. */
+  served?: number;
+};
 export type ForecastDetails = {
   quantiles: Record<"d7" | "d14" | "d28", QuantileBand> | null;
   drivers: ForecastDriver[];
   events: Array<{ id: string; date: string; daysFromOrigin: number }>;
   selectionReason: "MODEL" | "FEW_CLEAN_DAYS" | "LOW_VOLUME" | "CALENDAR_UNSUPPORTED" | "BACKTEST_WORSE";
-  backtest: { count: number; model: { wape: number | null; bias?: number | null } | null; mean28: { wape: number | null } | null } | null;
+  backtest: {
+    count: number; model: { wape: number | null; bias?: number | null } | null; mean28: { wape: number | null } | null;
+    /** Units sold over the compared weeks; absent from older forecasts. */
+    actual?: number;
+    simple?: Partial<Record<"weekday" | "ses" | "croston", { wape: number | null; bias: number | null } | null>>;
+    /** The forecast as served, with the shop's corrections of each week's time; absent from older forecasts. */
+    served?: { wape: number | null; bias: number | null } | null;
+    /** Each scored week, newest first; absent from older forecasts. */
+    weeks?: BacktestWeek[];
+  } | null;
+  /** What the product usually sells on each weekday on plain days (no promotion, in stock); absent from older forecasts. */
+  reference?: { method: "WEEKDAY_MEAN"; daily: number[]; totals: ForecastTotals };
   warnings: string[];
   /** What the product's past forecasts said about the level of this one; set by the analysis. */
   correction?: ForecastCorrection;
+  /** The product group the forecast model was told; set by the analysis. */
+  modelCategory?: ModelCategoryMatch;
+  /** The shop's weekday, promotion and event factors the forecast was made with; set by the analysis. */
+  adjustments?: ForecastAdjustments;
+  /** What each of the 28 days was multiplied by for them (1 = nothing). */
+  factorMultipliers?: number[];
 };
+export type ForecastAdjustments = {
+  weekday?: number[];
+  promotion?: number;
+  events?: Partial<Record<EventGroup, { buildup?: number; after?: number }>>;
+};
+export type ModelCategory = "ao_thun" | "ao_khoac" | "quan_jean" | "vay_dam" | "phu_kien" | "cham_soc_da" | "trang_diem" | "nuoc_hoa_qua_tang";
+export type ModelCategoryMatch = {
+  category: ModelCategory | null;
+  sector: "fashion" | "cosmetics" | null;
+  /** What the group was read from. */
+  source: "PRODUCT_NAME" | "CATEGORY" | "SECTOR_ONLY" | "UNKNOWN";
+};
+export type EventGroup = "tet" | "gift" | "shopping_day" | "school";
+/** One factor beyond the level that the shop's past forecasts were measured on; measured only, not applied yet. */
+export type ForecastFactorEstimate = {
+  key: "WEEKDAY" | "PROMOTION" | "EVENT";
+  scope: "SHOP" | "SEGMENT";
+  /** The products that reacted alike in their sales history (as `gift:STRONG_UP`) for a SEGMENT factor. */
+  segment: string | null;
+  group?: EventGroup;
+  phase?: "BUILDUP" | "AFTER";
+  status: "READY" | "NO_CHANGE" | "NOT_HELPFUL" | "WAITING";
+  waitingFor?: "DATA" | "CHECK";
+  /** Sold over forecast on these days; null until there is enough evidence. */
+  value: number | null;
+  /** Monday to Sunday, for the weekday factor. */
+  values?: number[];
+  evidence: { days: number; occasions: number; weeks: number };
+  required: { days: number; occasions: number; weeks: number };
+  /** Error on the newest two weeks before and after a factor learned from the weeks before them. */
+  check: { before: number; after: number; days: number } | null;
+};
+export type BehaviourDimension = "PROMOTION" | EventGroup;
+export type Reaction = "STRONG_UP" | "UP" | "FLAT" | "DOWN";
+/** How a product's own sales reacted to promotions or an event group, and which products it is measured with. */
+export type ProductSegment = {
+  segment: string | null;
+  /** Its own history, its category's pooled sales, or neither (the shop as a whole). */
+  source: "OWN_HISTORY" | "CATEGORY" | "NONE";
+  reaction: Reaction | null;
+  lift: number | null;
+  occasions: number;
+};
+export type ForecastFactors = {
+  measuredAt: string; days: number; products: number; factors: ForecastFactorEstimate[];
+  behaviour?: Record<string, Record<BehaviourDimension, ProductSegment>>;
+};
+/** SERVED: the forecast as the owner gets it (the model with the shop's corrections); MODEL: the model alone. */
+export type ComparedMethod = "SERVED" | "MODEL" | "WEEKDAY_MEAN" | "MEAN_28" | "SES" | "CROSTON_SBA";
+/** Every forecasting method scored on the same past weeks of the same products of the newest analysis, pooled by units sold. */
+export type MethodComparison = {
+  asOf: string | null;
+  products: number;
+  weeks: number;
+  units: number;
+  /** Best first. */
+  methods: Array<{ method: ComparedMethod; wape: number; bias: number }>;
+  /** Products where the model was closer than the weekday reference, about as close (within 5 points), or further off. */
+  versusReference: { better: number; equal: number; worse: number };
+  /** Products whose forecast in use is the 28-day mean instead of the model; absent from older servers. */
+  fallbackProducts?: number;
+};
+export type ForecastFactorsResult ={ measuredBy: string | null; factors: ForecastFactors | null };
 export type ForecastCorrection = {
   /** The factor the forecast was moved by; 1 when it was not. */
   scale: number;
@@ -445,6 +531,8 @@ export const aiInsightsApi = {
   variantStockProjection: (variantId: string) => request<StockProjectionResult>(`/forecasts/${variantId}/stock-projection`),
   salesHistory: (insightId: string) => request<SalesHistoryResult>(`/${insightId}/sales-history`),
   forecastHistory: (variantId: string) => request<ForecastHistory>(`/forecasts/${variantId}/history`),
+  forecastFactors: () => request<ForecastFactorsResult>("/forecast-factors"),
+  forecastMethods: () => request<MethodComparison>("/forecast-methods"),
   replenishmentSuppliers: (id: string) => request<{ items: ReplenishmentSupplierOption[] }>(`/replenishment/${id}/suppliers`),
   previewOrders: (items: OrderLineInput[]) => request<OrderPreview>("/replenishment/orders/preview", json("POST", { items })),
   /** Creates one placed order per supplier. `confirmed` agrees to order a product that stock and orders already cover. */

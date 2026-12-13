@@ -104,7 +104,7 @@ test("loose-only receiving preserves lot information and validates the combined 
 });
 test("rejects fractional quantities, negative amounts and unsupported precision", () => {
   for (const value of ["1.5", "-1", "2147483648", "", "1e2"]) assert.throws(() => validateQty(value));
-  for (const value of ["-1", "0.001", "10000000000", "NaN", "Infinity", "1e3"]) assert.throws(() => validateMoney(value));
+  for (const value of ["-1", "0.001", "1000000000000", "NaN", "Infinity", "1e3"]) assert.throws(() => validateMoney(value));
   assert.equal(validateQty("0", true), 0);
   assert.throws(() => validateQty("0"));
 });
@@ -136,7 +136,7 @@ test("payment uses a cumulative amount and enforces the cash transaction limit",
   assert.throws(() => paymentDelta("100000", "50000", "200000"));
   assert.throws(() => paymentDelta("100000", "100000", "200000"));
   assert.throws(() => paymentDelta("100000", "200000.01", "200000"));
-  assert.throws(() => paymentDelta("0", "10000000000", "20000000000"));
+  assert.throws(() => paymentDelta("0", "1000000000000", "2000000000000"));
 });
 
 test("paying an additional amount calculates the API total exactly and prevents overpayment", () => {
@@ -191,9 +191,10 @@ test("confirmation sends the preview token and payment sends the new cumulative 
   await purchasesApi.confirm("po-id", "signed-preview");
   assert.equal(globalThis.purchaseApiCalls.at(-1).path, "/purchases/orders/po-id/receipt-drafts/confirm");
   assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), { draftToken: "signed-preview" });
-  await purchasesApi.pay("receipt-id", "150000.00");
+  const payment = { paidAmount: "150000.00", expectedPaidAmount: "100000.00", paymentRequestId: "payment-id", paidAt: "2026-12-01T10:00:00+07:00", paymentMethod: "CASH" };
+  await purchasesApi.pay("receipt-id", payment);
   assert.equal(globalThis.purchaseApiCalls.at(-1).init.method, "PATCH");
-  assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), { paidAmount: "150000.00" });
+  assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), payment);
 });
 test("correction and debt reconciliation include their concurrency safeguards", async () => {
   const lines = [{ id: "item", receivedQty: 3, actualCost: "20", expectedReceivedQty: 2, expectedActualCost: "10" }];

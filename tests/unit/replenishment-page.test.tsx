@@ -7,7 +7,7 @@ import { shopToday } from "@/pages/ai-insights/hide-utils";
 import { ReplenishmentPage } from "@/pages/ai-insights/replenishment/replenishment-page";
 
 const api = vi.hoisted(() => ({
-  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), variantStockProjection: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
+  replenishment: vi.fn(), forecast: vi.fn(), forecastHistory: vi.fn(), forecastFactors: vi.fn(), forecastMethods: vi.fn(), variantStockProjection: vi.fn(), createOrders: vi.fn(), previewOrders: vi.fn(),
   replenishmentSuppliers: vi.fn(), hide: vi.fn(), unhide: vi.fn(),
 }));
 const env = vi.hoisted(() => ({ search: "", permissions: new Set<string>(), navigate: vi.fn(), setParams: vi.fn() }));
@@ -59,6 +59,8 @@ beforeEach(() => {
   api.replenishment.mockResolvedValue(list());
   api.forecast.mockResolvedValue({ asOf: "2026-11-29", stale: false, status: "INSUFFICIENT_DATA", forecast: {}, history: [] });
   api.forecastHistory.mockResolvedValue({ items: [] });
+  api.forecastFactors.mockResolvedValue({ measuredBy: null, factors: null });
+  api.forecastMethods.mockResolvedValue({ asOf: null, products: 0, weeks: 0, units: 0, methods: [], versusReference: { better: 0, equal: 0, worse: 0 } });
   api.variantStockProjection.mockReset().mockResolvedValue({ startDate: null, evaluatedAt: null, forecastAsOf: null, projection: null });
   api.previewOrders.mockResolvedValue(preview());
   api.createOrders.mockResolvedValue({ orders: [{ id: "order-1", poCode: "AI-TEST", supplierId: "supplier", lines: 1 }] });
@@ -408,6 +410,58 @@ it("shows how the past weeks compared with what sold and why the forecast was mo
     ["23/11/2026 – 29/11/2026", "140 (gốc 100)", "165", "thấp hơn 15%", "Đã điều chỉnh +40%"],
   ]);
   expect(await section.findByRole("img", { name: /Biểu đồ đối chiếu dự báo 7 ngày với thực bán của 2 tuần gần đây/ }, { timeout: 5000 })).toBeInTheDocument();
+});
+
+it("lists the factors that can move a forecast, measured on the products whose sales reacted alike", async () => {
+  const factor = (overrides: Record<string, unknown>) => ({
+    key: "EVENT", scope: "SHOP", segment: null, status: "WAITING", waitingFor: "DATA", value: null,
+    evidence: { days: 0, occasions: 0, weeks: 0 }, required: { days: 20, occasions: 2, weeks: 0 }, check: null, ...overrides,
+  });
+  const none = { segment: null, source: "NONE", reaction: null, lift: null, occasions: 0 };
+  api.forecastFactors.mockResolvedValue({ measuredBy: "2026-11-30T00:00:00.000Z", factors: {
+    measuredAt: "2026-11-29", days: 900, products: 30,
+    factors: [
+      factor({ key: "WEEKDAY", evidence: { days: 199, occasions: 31, weeks: 3 }, required: { days: 0, occasions: 40, weeks: 8 } }),
+      factor({ key: "PROMOTION", evidence: { days: 8, occasions: 2, weeks: 1 }, required: { days: 30, occasions: 3, weeks: 0 } }),
+      factor({ group: "shopping_day", phase: "BUILDUP", status: "READY", waitingFor: undefined, value: 0.76, evidence: { days: 218, occasions: 2, weeks: 2 }, check: { before: 0.5, after: 0.4, days: 60 } }),
+      factor({ group: "shopping_day", phase: "BUILDUP", scope: "SEGMENT", segment: "shopping_day:STRONG_UP", status: "READY", waitingFor: undefined, value: 1.3, evidence: { days: 56, occasions: 2, weeks: 2 }, check: { before: 0.45, after: 0.38, days: 20 } }),
+      factor({ group: "gift", phase: "BUILDUP", scope: "SEGMENT", segment: "gift:FLAT", evidence: { days: 35, occasions: 1, weeks: 1 } }),
+      factor({ group: "gift", phase: "BUILDUP", evidence: { days: 136, occasions: 1, weeks: 1 } }),
+    ],
+    behaviour: { variant: {
+      PROMOTION: { ...none, lift: 1.3, occasions: 1 },
+      tet: none,
+      gift: { segment: "gift:FLAT", source: "CATEGORY", reaction: "FLAT", lift: 1.02, occasions: 2 },
+      shopping_day: { segment: "shopping_day:STRONG_UP", source: "OWN_HISTORY", reaction: "STRONG_UP", lift: 1.62, occasions: 4 },
+      school: none,
+    } },
+  } });
+  api.forecastHistory.mockResolvedValue({ items: [] });
+  api.forecast.mockResolvedValue({
+    asOf: "2026-11-29", stale: false, status: "OK",
+    forecast: { model: "LIGHTGBM_V2", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 56,
+      details: { quantiles: null, drivers: [], events: [], selectionReason: "MODEL", backtest: null, warnings: [],
+        correction: { scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: 1.2 } } },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 3 })),
+  });
+  render(<ReplenishmentPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết Áo thử TEST-A" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
+  const table = within(await dialog.findByRole("table", { name: /Các yếu tố có thể điều chỉnh dự báo/ }));
+  const reactions = within(dialog.getByText("Lịch sử bán của sản phẩm này cho thấy:").parentElement as HTMLElement);
+  expect(reactions.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Khuyến mãi: chưa rõ (+30% qua 1 đợt, chưa đủ chắc để kết luận).",
+    "Dịp tặng quà: chưa đủ dữ liệu riêng, theo cả danh mục thì bán gần như không đổi.",
+    "Ngày hội mua sắm: bán tăng mạnh (+62% qua 4 dịp).",
+  ]);
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["Mức bán chung", "Riêng sản phẩm này", "Đang chờ dữ liệu", "Đang chờ thêm dữ liệu: 1/2 tuần so sánh được."],
+    ["Thói quen mua theo thứ", "Cả cửa hàng", "Đang chờ dữ liệu", "Đang chờ thêm dữ liệu: 3/8 tuần, 31/40 lượt sản phẩm-tuần."],
+    ["Khuyến mãi", "Cả cửa hàng", "Đang chờ dữ liệu", "Đang chờ thêm dữ liệu: 2/3 đợt khuyến mãi, 8/30 ngày bán."],
+    ["Dịp tặng quà (8/3, 20/10, 20/11…) — trước và trong dịp", "Cả cửa hàng", "Đang chờ dữ liệu", "Đang chờ thêm dữ liệu: 1/2 dịp, 136/20 ngày bán."],
+    ["Ngày hội mua sắm (11/11, 12/12, Black Friday…) — trước và trong dịp", "Các sản phẩm bán tăng mạnh ngày hội mua sắm", "Đang dùng",
+      "Đủ dữ liệu và đã kiểm chứng (bán thực cao hơn dự báo 30%), nên dự báo những ngày này được chỉnh theo. Thử trên các dịp gần nhất: sai lệch 45% → 38%."],
+  ]);
 });
 
 it("still explains a suggestion when there is no forecast history", async () => {

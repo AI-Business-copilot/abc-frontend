@@ -27,6 +27,7 @@ function MemberNotificationBell() {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
+  const isOwner = profile?.business?.role === "OWNER";
   const refresh = useCallback(async (targetPage = page.current) => {
     controller.current?.abort();
     const next = new AbortController();
@@ -57,17 +58,19 @@ function MemberNotificationBell() {
     const update = () => {
       if (document.visibilityState === "visible" && !mutation.current) void refresh();
     };
-    // Không còn poll theo chu kỳ: Realtime báo khi có thay đổi.
-    // Vẫn nghe focus / visibility để bắt trường hợp tab bị treo và mất kết nối WebSocket.
+    // Realtime handles operational updates; focus/visibility recover missed events.
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", update);
+    // Private bank settings have no browser Realtime access. Owners check for cashier requests.
+    const bankRequestTimer = isOwner ? window.setInterval(update, 30000) : undefined;
     return () => {
       alive.current = false;
       controller.current?.abort();
       window.removeEventListener("focus", update);
       document.removeEventListener("visibilitychange", update);
+      if (bankRequestTimer !== undefined) window.clearInterval(bankRequestTimer);
     };
-  }, [refresh]);
+  }, [refresh, isOwner]);
 
   // Chuông báo đếm từ dữ liệu thật (lô hàng, phiếu hủy, dòng kiểm kê được giao), nên
   // khi có thay đổi thì tải lại danh sách. Việc đánh dấu đã đọc là riêng của từng người,

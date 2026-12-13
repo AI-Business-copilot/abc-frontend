@@ -98,6 +98,10 @@ export type LedgerEntry = {
   imageUrl?: string | null;
   createdBy: string;
   sheetCode?: string | null;
+  docType?: string | null;
+  docId?: string | null;
+  docCode?: string | null;
+  docStatus?: string | null;
   lotNumber?: string | null;
 };
 

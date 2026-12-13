@@ -1,13 +1,15 @@
 import { Suspense, lazy } from "react";
 
 import { aiInsightsApi, type ForecastDetail, type InventoryOutlookItem } from "@/api/ai-insights";
+import { Button } from "@/components/ui/button";
 import { useLoad } from "@/pages/purchases/shared";
 import { demandSummary } from "../charts/chart-utils";
 import { ForecastExplain } from "../charts/forecast-explain";
 import { shopToday } from "../hide-utils";
 import { describeFinding, formatDate } from "./describe-finding";
-import { buildDemandPlan, periodText } from "./demand-table";
+import { buildDemandPlan, periodText, referenceNote, versusText } from "./demand-table";
 import { CompareBars, SeverityBadge } from "./finding-card";
+import { forecastHeadline } from "./forecast-model";
 import { TYPE_LABELS } from "./labels";
 import type { EvidenceCard } from "./stock-evidence";
 
@@ -45,10 +47,13 @@ export function DemandPart({ detail, foldChart = false, perDay = true }: { detai
   const forecast = ready ? { d7: detail.forecast.totals.d7, d14: detail.forecast.totals.d14, d28: detail.forecast.totals.d28, daily: detail.forecast.dailyRates } : null;
   const summary = demandSummary(detail.history, forecast);
   const plan = buildDemandPlan(detail);
+  const usual = plan?.rows.some((row) => row.reference !== null) ?? false;
+  const note = usual ? referenceNote(plan, detail.forecast.details) : null;
+  const reference = ready && perDay ? detail.forecast.details?.reference?.daily ?? null : null;
   // The dates of the alert are on the stock chart; this one is only the sales and the forecast.
   const chart = (
     <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}>
-      <DemandChart asOf={detail.asOf} forecast={forecast} history={detail.history} perDay={perDay} />
+      <DemandChart asOf={detail.asOf} forecast={forecast} history={detail.history} perDay={perDay} reference={reference} />
     </Suspense>
   );
   return (
@@ -62,18 +67,26 @@ export function DemandPart({ detail, foldChart = false, perDay = true }: { detai
         <div className="bd-table-wrap td-demand-wrap">
           <table className="bd-table td-demand-table">
             <caption className="sr-only">Số sản phẩm dự kiến bán trong 7, 14 và 28 ngày tới</caption>
-            <thead><tr><th>Dự kiến bán trong</th><th>Số sản phẩm</th><th>Khả năng cao (80%) trong khoảng</th></tr></thead>
+            <thead><tr><th>Dự kiến bán trong</th><th>Số sản phẩm</th><th>Khả năng cao (80%) trong khoảng</th>{usual && <th>Mức bán thường lệ</th>}</tr></thead>
             <tbody>
               {plan.rows.map((row) => (
                 <tr key={row.key}>
                   <th scope="row">{row.label}<small>{periodText(row.from, row.to)}{row.closedDays > 0 ? ` · gồm ${fmt(row.closedDays)} ngày nghỉ` : ""}</small></th>
                   <td><strong>{fmt(row.expected)}</strong></td>
                   <td>{row.low === null || row.high === null ? "—" : `${fmt(row.low)} – ${fmt(row.high)}`}</td>
+                  {usual && <td>{row.reference === null ? "—" : <>{fmt(row.reference)}{row.versus && <small className={`td-versus ${row.versus.kind.toLowerCase()}`}>{versusText(row.versus)}</small>}</>}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {usual && (
+        <p className="bd-modal-note td-reference-note">
+          {note && <>{note} </>}
+          Mức bán thường lệ là số bán trung bình của từng thứ trong tuần vào những ngày không khuyến mãi và còn hàng (8 tuần gần nhất),
+          chưa tính khuyến mãi hay ngày lễ sắp tới; chênh nhau không quá 10% (hoặc 1 sản phẩm) được coi là tương đương.
+        </p>
       )}
       {plan && plan.closed.length > 0 && (
         <p className="td-closure">
@@ -84,6 +97,32 @@ export function DemandPart({ detail, foldChart = false, perDay = true }: { detai
       {foldChart ? <details className="ai-details"><summary>Xem biểu đồ bán 28 ngày qua và dự báo</summary>{chart}</details> : chart}
       {!ready && <p className="bd-modal-note">Chưa đủ dữ liệu bán để dự báo mặt hàng này; biểu đồ chỉ hiển thị số đã bán.</p>}
     </>
+  );
+}
+
+/**
+ * The forecast in a few lines on the alert tab: what sold lately, the next 14 days against the usual sales and how sure it is,
+ * with the way to the forecast tab for everything else.
+ */
+export function ForecastSummary({ detail, loading, onShowForecast, title = "Dự báo bán hàng" }: {
+  detail: ForecastDetail | null; loading: boolean; onShowForecast: () => void; title?: string;
+}) {
+  const summary = detail ? demandSummary(detail.history, null) : null;
+  const headline = forecastHeadline(detail);
+  return (
+    <section aria-label={title} className="td-detail-section td-forecast-summary">
+      <h4>{title}</h4>
+      {loading ? <p className="bd-modal-note" role="status">Đang tải lịch sử bán và dự báo…</p> : <>
+        {summary && summary.days > 0 && (
+          <p className="td-chart-caption">
+            {summary.days} ngày gần nhất đã bán <strong>{fmt(summary.total)}</strong> sản phẩm (khoảng <strong>{summary.average === null ? "—" : fmt(summary.average)}</strong>/ngày, chưa trừ hàng trả).
+          </p>
+        )}
+        <p>{headline ?? "Chưa có dự báo cho mặt hàng này. Hệ thống cần đủ lịch sử bán để dự báo."}</p>
+        {detail?.stale && detail.status === "OK" && <p className="inventory-stale">Dự báo này đã cũ hoặc chưa được cập nhật; hãy phân tích lại trước khi dựa vào.</p>}
+        <Button onClick={onShowForecast} size="sm" type="button" variant="outline">Xem chi tiết dự báo và mô hình AI →</Button>
+      </>}
+    </section>
   );
 }
 

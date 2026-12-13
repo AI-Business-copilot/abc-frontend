@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Insight } from "@/api/ai-insights";
 import { Modal } from "@/components/ui/modal";
 import { ErrorBox } from "@/pages/purchases/shared";
 import { HideControl } from "../hide-control";
-import { ProductForecastCheck } from "../replenishment/forecast-check-section";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
+import { ForecastSummary, useForecast } from "./detail-parts";
 import { SeverityBadge } from "./finding-card";
+import { ForecastTab } from "./forecast-tab";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
 import { StockDetail } from "./stock-detail";
 import { DeclineDetail } from "./decline-detail";
@@ -14,14 +15,63 @@ import { ExcessDetail } from "./excess-detail";
 import { ExpiryDetail } from "./expiry-detail";
 
 type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
+type Forecast = ReturnType<typeof useForecast>;
 
-/** What every alert shows around its evidence: who it is about, a warning when it may be out of date, and how to hide it. */
-function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, children }: {
-  finding: Insight; canManage: boolean; busy: boolean; error: string; children: ReactNode;
+export const DETAIL_TABS = [
+  { id: "alert", label: "Cảnh báo & xử lý" },
+  { id: "forecast", label: "Dự báo & mô hình AI" },
+] as const;
+type TabId = (typeof DETAIL_TABS)[number]["id"];
+
+/** Two tabs as a tablist: arrows, Home and End move between them, as the ARIA pattern has it. */
+function DetailTabs({ active, onChange, idOf }: { active: TabId; onChange: (tab: TabId) => void; idOf: (tab: TabId, part: "tab" | "panel") => string }) {
+  const refs = useRef<Record<TabId, HTMLButtonElement | null>>({ alert: null, forecast: null });
+  const move = (event: KeyboardEvent) => {
+    const index = DETAIL_TABS.findIndex((tab) => tab.id === active);
+    const next = event.key === "ArrowRight" ? (index + 1) % DETAIL_TABS.length
+      : event.key === "ArrowLeft" ? (index - 1 + DETAIL_TABS.length) % DETAIL_TABS.length
+        : event.key === "Home" ? 0 : event.key === "End" ? DETAIL_TABS.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault();
+    onChange(DETAIL_TABS[next].id);
+    refs.current[DETAIL_TABS[next].id]?.focus();
+  };
+  return (
+    <div aria-label="Nội dung căn cứ" className="td-detail-tabs" onKeyDown={move} role="tablist">
+      {DETAIL_TABS.map((tab) => (
+        <button
+          aria-controls={idOf(tab.id, "panel")} aria-selected={active === tab.id} className={`td-detail-tab${active === tab.id ? " active" : ""}`}
+          id={idOf(tab.id, "tab")} key={tab.id} onClick={() => onChange(tab.id)} ref={(element) => { refs.current[tab.id] = element; }}
+          role="tab" tabIndex={active === tab.id ? 0 : -1} type="button"
+        >{tab.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What every alert shows around its evidence: who it is about, a warning when it may be out of date, the two tabs (the alert
+ * and what to do; the forecast and the model behind it) and how to hide it. The forecast is read once for both tabs; the
+ * forecast tab is only built the first time it is opened.
+ */
+function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, renderEvidence }: {
+  finding: Insight; canManage: boolean; busy: boolean; error: string;
+  renderEvidence: (forecast: Forecast, showForecast: () => void) => ReactNode;
 } & HideHandlers) {
   const today = shopToday();
   const hidden = isHidden(finding.hiddenUntil, today);
   const reminder = hideReminder(finding.hiddenUntil, expectedStockoutDate(finding.metrics, today), today);
+  const forecast = useForecast(finding.variantId);
+  const [tab, setTab] = useState<TabId>("alert");
+  const [opened, setOpened] = useState(false);
+  const base = useId();
+  const idOf = (id: TabId, part: "tab" | "panel") => `${base}-${id}-${part}`;
+  const change = (next: TabId) => {
+    setTab(next);
+    if (next === "forecast") setOpened(true);
+  };
+  const showForecast = () => change("forecast");
+  const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (
     <div className="bd-modal-content td-detail">
       <div className="bd-modal-intro">
@@ -32,8 +82,15 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, childr
         <SeverityBadge severity={finding.severity} />
       </div>
       {!finding.current && <p className="inventory-stale">Thông tin này có thể đã thay đổi hoặc chưa được cập nhật ở lần phân tích mới nhất. Hãy phân tích lại và kiểm tra thực tế trước khi xử lý.</p>}
-      {children}
-      <ProductForecastCheck variantId={finding.variantId} />
+      <DetailTabs active={tab} idOf={idOf} onChange={change} />
+      <div aria-labelledby={idOf("alert", "tab")} className="td-detail-panel" hidden={tab !== "alert"} id={idOf("alert", "panel")} role="tabpanel">
+        {renderEvidence(forecast, showForecast)}
+        {/* The stock alert places the forecast in its own reading order; the others end with it. */}
+        {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={showForecast} />}
+      </div>
+      <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
+        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} variantId={finding.variantId} />}
+      </div>
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}
       {canManage && (
@@ -46,9 +103,11 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, childr
 }
 
 /** The evidence of an alert, laid out for the kind of problem it is about. */
-function Evidence({ finding, canManage, onLotChanged }: { finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void }) {
+function Evidence({ finding, canManage, onLotChanged, forecast, onShowForecast }: {
+  finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void; forecast: Forecast; onShowForecast: () => void;
+}) {
   switch (GROUP_OF_TYPE[finding.type]) {
-    case "out_of_stock": return <StockDetail finding={finding} />;
+    case "out_of_stock": return <StockDetail finding={finding} forecast={forecast} onShowForecast={onShowForecast} />;
     case "declining": return <DeclineDetail finding={finding} />;
     case "excess": return <ExcessDetail finding={finding} />;
     case "expiry": return <ExpiryDetail canManage={canManage} finding={finding} onLotChanged={onLotChanged} />;
@@ -62,9 +121,12 @@ export function ProductDetail({ finding, canManage, busy, error, onClose, onHide
   return (
     <Modal onClose={onClose} open={finding !== null} size="wide" title="Căn cứ của cảnh báo">
       {finding && (
-        <DetailFrame busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}>
-          <Evidence canManage={canManage} finding={finding} onLotChanged={onLotChanged} />
-        </DetailFrame>
+        <DetailFrame
+          busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}
+          renderEvidence={(forecast, showForecast) => (
+            <Evidence canManage={canManage} finding={finding} forecast={forecast} onLotChanged={onLotChanged} onShowForecast={showForecast} />
+          )}
+        />
       )}
     </Modal>
   );

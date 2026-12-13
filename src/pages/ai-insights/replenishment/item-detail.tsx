@@ -148,7 +148,7 @@ function DetailBody({ item, canManage, forecastReady, busy, error, onHide, onUnh
         <p className="bd-modal-note">Thời gian giao hàng chỉ là ước tính, chưa có nghĩa là bạn đã đặt hàng. Các đơn đang chờ cũng có thể giao trễ.</p>
       </section>
 
-      <ForecastCheck correction={detail?.forecast.details?.correction} history={history.data} loading={history.loading} />
+      <ForecastCheck correction={detail?.forecast.details?.correction} history={history.data} loading={history.loading} variantId={item.variantId} />
 
       <ErrorBox error={error} />
       {canManage && pending && (

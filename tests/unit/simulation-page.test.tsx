@@ -184,6 +184,7 @@ it("sends someone without both permissions back to the start page without readin
   renderPage();
   expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Tìm sản phẩm hoặc SKU")).not.toBeInTheDocument();
   expect(mocks.basis).not.toHaveBeenCalled();
   expect(mocks.search).not.toHaveBeenCalled();
 });

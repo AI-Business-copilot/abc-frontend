@@ -9,6 +9,9 @@ export async function submitSaleCheckout(api: CheckoutApi, input: Parameters<Che
   if (cashChange(order.totalNetAmount, payment.expectedAmount) !== "0.00") {
     return { id: order.id, notice: "Giá hoặc khuyến mãi đã thay đổi. Vui lòng kiểm tra tổng tiền mới và xác nhận lại trước khi thu tiền." };
   }
+  if (payment.method === "BANK_TRANSFER" && Number(order.totalNetAmount) > 0) {
+    return { id: order.id, notice: "Tiếp tục bước chuyển khoản: tạo mã QR ngân hàng của cửa hàng và kiểm tra tiền đã nhận trước khi hoàn tất đơn." };
+  }
   try {
     if (payment.method === "CASH" && Number(order.totalNetAmount) > 0 && payment.cashReceived !== undefined) {
       await api.pay(order.id, payment.method, order.totalNetAmount, payment.reference, payment.cashReceived);

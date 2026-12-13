@@ -171,19 +171,21 @@ export function LotsPage() {
    *
    * A lot item without a code is left out, because a label without a QR would point at nothing.
    */
+  const printableOf = (product: ProductLotGroup, sku: ProductSkuLots, lot: ExpiringLot): PrintableLotItem => ({
+    id: lot.id,
+    barcode: lot.barcode ?? null,
+    lotNumber: lot.lotNumber,
+    expirationDate: lot.expirationDate,
+    productName: product.name,
+    sku: sku.sku,
+  });
+
   const printableLots = (): PrintableLotItem[] =>
     visible.flatMap((product) =>
       product.skus.flatMap((sku) =>
         sku.lots
           .filter((lot) => Boolean(lot.barcode))
-          .map((lot) => ({
-            id: lot.id,
-            barcode: lot.barcode ?? null,
-            lotNumber: lot.lotNumber,
-            expirationDate: lot.expirationDate,
-            productName: product.name,
-            sku: sku.sku,
-          })),
+          .map((lot) => printableOf(product, sku, lot)),
       ),
     );
 
@@ -357,14 +359,16 @@ export function LotsPage() {
                                       !assignedToOther &&
                                       scrapOrder?.status !== "PENDING" &&
                                       (broken > 0 || lot.onHand > 0);
-                                    // A lot can be handed over when it still holds goods, has no
-                                    // order waiting for review yet and nobody was given it yet.
+                                    // A lot can be handed over when it still holds goods and has no
+                                    // order waiting for review. A settled order (rejected, cancelled)
+                                    // does not block it, and a lot already handed over can be
+                                    // reassigned to another employee.
+                                    const orderInProgress = scrapOrder?.status === "PENDING";
                                     const canHandOver =
                                       canAssignTask &&
                                       !blocked &&
                                       (broken > 0 || lot.onHand > 0) &&
-                                      !scrapOrder &&
-                                      !task;
+                                      !orderInProgress;
                                     const handling = lot.handling ?? null;
                                     const showReturnSlip = canReturnVendor && !blocked && canReturnNow(handling);
                                     const showQuarantine = canQuarantineLots && !blocked && scrapOrder?.status !== "PENDING" && canQuarantine(handling);
@@ -395,10 +399,8 @@ export function LotsPage() {
                                           >
                                             {formatDaysLeft(lot.daysUntilExpiry)}
                                           </span>
-                                          <span className="font-semibold">{lotStock(lot)}</span>
-                                          {broken > 0 && (
-                                            <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
-                                          )}
+                                          <span className="text-xs text-emerald-700">Bán được: {lot.onHand}</span>
+                                          <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
                                           {lot.held ? (
                                             <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
                                           ) : null}
@@ -455,6 +457,15 @@ export function LotsPage() {
                                                 {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
                                               </Button>
                                             )}
+                                            {lot.barcode && (
+                                              <Button
+                                                onClick={() => setPrintLots([printableOf(product, sku, lot)])}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                In tem lô
+                                              </Button>
+                                            )}
                                             {scrapOrder ? (
                                               <div className="flex items-center gap-2">
                                                 {canFileScrap && (
@@ -466,7 +477,7 @@ export function LotsPage() {
                                                   className="font-semibold text-[#0f4c3a] hover:underline"
                                                   to={`/inventory/scrap/${scrapOrder.id}`}
                                                 >
-                                                  Xem phiếu {scrapOrder.scrapCode}
+                                                  Xem phiếu
                                                 </Link>
                                                 <span className="text-xs text-slate-500">
                                                   {scrapOrder.status === "PENDING"
@@ -501,18 +512,13 @@ export function LotsPage() {
                                               <span className="text-slate-400">—</span>
                                             )}
                                             {canAssignTask && task && (
-                                              <>
-                                                <span className="text-xs text-slate-500">
-                                                  Đã giao cho {task.assignedToUserName}
-                                                </span>
-                                                <Button
-                                                  onClick={() => void removeTask(lot)}
-                                                  size="sm"
-                                                  variant="outline"
-                                                >
-                                                  Gỡ giao
-                                                </Button>
-                                              </>
+                                              <Button
+                                                onClick={() => void removeTask(lot)}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                Gỡ giao
+                                              </Button>
                                             )}
                                             {canHandOver && (
                                               <Button

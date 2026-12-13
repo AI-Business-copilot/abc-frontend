@@ -5,6 +5,7 @@ import { SupplierImport } from "@/pages/purchases/supplier-import";
 import { SupplierForm } from "@/pages/purchases/supplier-form";
 import type { Supplier } from "@/api/purchases";
 
+vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, isOwner: true }) }));
 const mocks = vi.hoisted(() => ({ preview: vi.fn(), confirm: vi.fn(), lookup: vi.fn() }));
 vi.mock("@/api/purchases", () => ({ purchasesApi: { previewSupplierImport: mocks.preview, confirmSupplierImport: mocks.confirm, lookupSupplierTax: mocks.lookup } }));
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer}</div> }));

@@ -38,6 +38,8 @@ import { AuditItemDetailPage } from "@/pages/inventory/audit/audit-item-detail-p
 import { ShelvesPage } from "@/pages/inventory/shelves-page";
 import { ScrapListPage } from "@/pages/inventory/scrap/scrap-list-page";
 import { CashShiftsPage } from "@/pages/cash-shifts/cash-shifts-page";
+import { PayosReturnBoundary } from "@/pages/sales/payos-return-boundary";
+import { BankSettingsPage } from "@/pages/business/bank-settings-page";
 
 // Camera scanners and the PDF renderer belong to their own screens, not POS startup.
 const ProductsPage = lazy(() => import("@/pages/products/products-page"));
@@ -164,6 +166,7 @@ function NotFoundPage() {
 }
 
 export const router = createBrowserRouter([
+  { element: <PayosReturnBoundary />, children: [
   { path: "/", element: <HomePage /> },
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
@@ -280,6 +283,7 @@ export const router = createBrowserRouter([
       },
       { path: "/sales/returns", element: <RequireBusiness><AppLayout><Suspense fallback={<LoadingScreen />}><CustomerReturnsPage /></Suspense></AppLayout></RequireBusiness> },
       { path: "/sales/*", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><SalesPage /></Suspense></RequireBusiness> },
+      { path: "/app/business/payments", element: <RequireBusiness><BankSettingsPage /></RequireBusiness> },
       { path: "/promotions", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><PromotionsPage /></Suspense></RequireBusiness> },
       { path: "/business-data", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><BusinessDataPage /></Suspense></RequireBusiness> },
       { path: "/app/today", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><TodayPage /></Suspense></RequireBusiness> },
@@ -397,4 +401,5 @@ export const router = createBrowserRouter([
     ],
   },
   { path: "*", element: <NotFoundPage /> },
+  ] },
 ]);

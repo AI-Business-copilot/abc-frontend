@@ -1,5 +1,7 @@
 # ABC Copilot frontend
 
+Chọn **Chuyển khoản → Tiếp tục chuyển khoản** để mở bước QR PayOS. Cấu hình nằm ở backend; xem [hướng dẫn PayOS](../abc-backend/docs/PAYOS.md).
+
 React, TypeScript, Vite and shadcn-style UI components for the initial authentication, onboarding and role-aware workspace.
 
 ## Chạy unit test
