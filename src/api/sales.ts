@@ -4,6 +4,12 @@ import type { Page, Query, Shift } from "./purchases";
 import type { SearchVariantItem, SearchVariantsResponse } from "./inventory";
 
 export type Customer = { id: string; name: string; phone: string };
+export type BankTransferStatus = { configured: boolean; ownerNotified: boolean; completed?: boolean; status?: "PENDING" | "PROCESSING" | "PAID" | "CANCELLED" | "EXPIRED" | null; reason?: "BANK_MISSING" | "CONNECTION_REQUIRED" | "LEGACY_QR" | null; reconciliationRequired?: boolean; payment: { qrCode: string; amount: string; reference: string; checkoutUrl?: string; amountPaid?: number; amountRemaining?: number } | null };
+export type PayosStatus = {
+  configured: boolean;
+  status: "PENDING" | "PAID" | "CANCELLED" | "EXPIRED" | "PROCESSING" | null;
+  payment: { orderCode: number; amount: number; amountPaid: number; checkoutUrl: string; qrCode?: string; accountNumber?: string; accountName?: string; description?: string } | null;
+};
 export type SaleVariant = SearchVariantItem;
 export type SaleReturnRecord = {
   id: string;
@@ -33,6 +39,9 @@ export type Sale = {
   totalGrossAmount: string;
   discountAmount: string;
   totalNetAmount: string;
+  payosOrderCode?: string | null;
+  bankTransferQr?: string | null;
+  bankTransferReference?: string | null;
   returnCount?: number;
   returnedAmount?: number;
   itemsSummary?: string;
@@ -108,6 +117,13 @@ export const salesApi = {
   promotionPreview: (items: { variantId: string; quantity: number }[]) => promotionsApi.preview(items),
   pay: (id: string, paymentMethod: "CASH" | "BANK_TRANSFER", amount: string, paymentReference: string, cashReceived?: string) => write<Sale>(`/orders/${id}/payments`, { confirmed: true, paymentMethod, amount, ...(paymentReference.trim() ? { paymentReference: paymentReference.trim() } : {}), ...(paymentMethod === "CASH" && cashReceived !== undefined ? { cashReceived } : {}) }),
   cancel: (id: string) => write<Sale>(`/orders/${id}/cancel`, {}),
+  bankTransferStatus: (id: string) => read<BankTransferStatus>(`/orders/${id}/bank-transfer`),
+  createBankTransfer: (id: string) => write<BankTransferStatus>(`/orders/${id}/bank-transfer`, {}),
+  checkAutomaticBankTransfer: (id: string) => write<BankTransferStatus>(`/orders/${id}/bank-transfer/check`, {}),
+  confirmBankTransfer: (id: string) => write<{ completed: boolean }>(`/orders/${id}/bank-transfer/confirm`, { confirmed: true }),
+  payosStatus: (id: string) => read<PayosStatus>(`/orders/${id}/payos`),
+  createPayos: (id: string) => write<PayosStatus>(`/orders/${id}/payos`, {}),
+  confirmPayos: (id: string) => write<{ completed: boolean }>(`/orders/${id}/payos/confirm`, {}),
   shift: () => read<Shift | null>("/cash-shifts/current"),
   openShift: (openingCash: string) => write<Shift>("/cash-shifts", { openingCash }),
   customers: (params: Query) => read<Page<Customer>>(`/customers?${query(params)}`),

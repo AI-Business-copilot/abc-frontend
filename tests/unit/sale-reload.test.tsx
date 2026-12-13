@@ -34,13 +34,13 @@ it("keeps a paid bill visible during a fresh reload, skips cash-shift requests a
   expect(screen.getByText("POS-order")).toBeInTheDocument();
   expect(screen.queryByText("Đang tải đơn bán…")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Đang cập nhật/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: /In hóa đơn \/ In lại/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /In hóa đơn/ })).toBeDisabled();
   const updated = order();
   updated.orderPayments[0].cashReceived = "300000.00";
   updated.orderPayments[0].changeAmount = "150000.00";
   await act(async () => finish(updated));
   expect(screen.getByText("Tiền khách đưa").nextElementSibling).toHaveTextContent("300.000");
-  expect(screen.getByRole("button", { name: /In hóa đơn \/ In lại/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /In hóa đơn/ })).toBeEnabled();
   expect(salesApi.shift).not.toHaveBeenCalled();
 });
 
@@ -66,9 +66,9 @@ it("exposes refresh failure and prevents printing stale payment data until a suc
   fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được hóa đơn mới");
   expect(screen.getByText("POS-order")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /In hóa đơn \/ In lại/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /In hóa đơn/ })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: /In hóa đơn \/ In lại/ })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: /In hóa đơn/ })).toBeEnabled());
 });
 
 it("aborts old order requests and never reuses another order's paid receipt", async () => {
