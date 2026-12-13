@@ -7,10 +7,14 @@ export type OpeningStockItemDetail = {
   sku: string;
   productName: string;
   attributeText?: string;
+  unit?: string;
   unitOfMeasure?: string;
+  hasLotTracking?: boolean;
+  onHand?: number;
   quantity: number;
   unitCost: number;
   totalCost: number;
+  lineTotal?: number;
   lotId?: string | null;
   lotNumber?: string | null;
   expirationDate?: string | null;
@@ -177,6 +181,17 @@ export const inventoryApi = {
     return apiJson<OpeningStockSheetDetail>("/inventory/opening-sheets", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  importSheet: (file: File, options: { apply?: boolean; note?: string } = {}) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (options.apply) form.append("apply", "true");
+    if (options.note) form.append("note", options.note);
+    return apiJson<OpeningStockSheetDetail>("/inventory/opening-sheets/import", {
+      method: "POST",
+      body: form,
     });
   },
 

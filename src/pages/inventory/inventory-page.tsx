@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
@@ -31,6 +31,10 @@ export function InventoryPage() {
   const [showStockInModal, setShowStockInModal] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [applyingSheetId, setApplyingSheetId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const canReceive = can("inventory.receive");
 
   // Modal xem trước chứng từ A4
   const [activeSheet, setActiveSheet] = useState<OpeningStockSheetDetail | null>(null);
@@ -60,6 +64,30 @@ export function InventoryPage() {
     }, 200);
     return () => clearTimeout(timer);
   }, [keyword, statusFilter]);
+
+  const handleImportExcel = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/\.xlsx$/i.test(file.name)) {
+      setImportError("Chỉ hỗ trợ file Excel .xlsx.");
+      return;
+    }
+
+    setImporting(true);
+    setImportError("");
+    try {
+      // Backend tao phieu nhap de nguoi dung xem lai tung dong truoc khi ap dung.
+      const sheet = await inventoryApi.importSheet(file);
+      setEditingDraftId(sheet.id);
+      setShowStockInModal(true);
+      await loadSheets();
+    } catch (err: unknown) {
+      setImportError(err instanceof Error ? err.message : "Không thể nhập file Excel.");
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const viewSheet = async (id: string) => {
     setSheetLoading(true);
@@ -135,6 +163,30 @@ export function InventoryPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {canReceive && (
+              <>
+                <input
+                  ref={excelInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={(event) => void handleImportExcel(event)}
+                />
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => excelInputRef.current?.click()}
+                  title="File .xlsx cần cột Mã SKU, Số lượng, Số lô, Ngày sản xuất, Hạn sử dụng"
+                  className="rounded-lg border border-[#0f4c3a]/30 bg-white px-4 py-2.5 text-[13.5px] font-bold text-[#0f4c3a] hover:bg-[#ecfdf5] disabled:opacity-60 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Icon
+                    name={importing ? "progress_activity" : "upload_file"}
+                    className={`text-[18px] ${importing ? "animate-spin" : ""}`}
+                  />
+                  {importing ? "Đang đọc Excel..." : "Nhập Excel"}
+                </button>
+              </>
+            )}
             <button
               onClick={() => setShowStockInModal(true)}
               className="rounded-lg bg-[#0f4c3a] px-5 py-2.5 text-[13.5px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.25)] hover:bg-[#0a3528] transition-colors flex items-center gap-1.5 cursor-pointer"
@@ -144,6 +196,20 @@ export function InventoryPage() {
             </button>
           </div>
         </div>
+
+        {importError && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
+            <Icon name="error" className="text-[18px] mt-0.5 shrink-0" />
+            <span className="flex-1">{importError}</span>
+            <button
+              type="button"
+              onClick={() => setImportError("")}
+              className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-semibold text-red-700 hover:bg-red-100"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
 
         {/* 4 Summary Stats Cards */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
