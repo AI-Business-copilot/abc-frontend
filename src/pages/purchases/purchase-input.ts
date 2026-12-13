@@ -29,7 +29,7 @@ export function validateDeliveryDate(value: string, orderDate: string) {
   return value;
 }
 
-export function validateMoney(value: string, max = 10_000_000_000) {
+export function validateMoney(value: string, max = 1_000_000_000_000) {
   if (!/^\d+(\.\d{1,2})?$/.test(value) || Number(value) >= max) throw new Error("Số tiền phải không âm, tối đa 2 chữ số thập phân và trong giới hạn cho phép.");
   return value;
 }
