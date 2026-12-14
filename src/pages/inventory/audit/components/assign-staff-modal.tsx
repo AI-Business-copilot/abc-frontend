@@ -129,7 +129,7 @@ export function AssignStaffModal({
                 <Button
                   onClick={handleAdd}
                   disabled={submitting}
-                  className="flex-1 bg-[#0f4c3a] hover:bg-[#0a3528] text-white"
+                  className="flex-1 bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white"
                 >
                   {submitting ? 'Đang thêm...' : 'Thêm dòng'}
                 </Button>

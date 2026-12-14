@@ -446,7 +446,7 @@ export function CustomerReturnsPage() {
           </Link>
           <Link
             to="/sales/returns"
-            className="border-b-2 border-[#0f4c3a] py-2.5 text-[14px] font-semibold text-[#0f4c3a]"
+            className="border-b-2 border-[var(--erp-primary)] py-2.5 text-[14px] font-semibold text-[var(--erp-primary)]"
           >
             Đổi / Trả hàng &amp; Hoàn tiền
           </Link>
@@ -523,14 +523,14 @@ export function CustomerReturnsPage() {
                         }
                       }}
                       placeholder="Nhập mã hóa đơn (POS-...), SĐT hoặc tên khách hàng..."
-                      className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[#0f4c3a]"
+                      className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[var(--erp-primary)]"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={searchingOrders || busy}
                     onClick={() => void handleSearchOrders()}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-4 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:opacity-50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:opacity-50"
                   >
                     {searchingOrders ? "Đang tìm..." : "Tìm đơn hàng"}
                   </button>
@@ -559,7 +559,7 @@ export function CustomerReturnsPage() {
                         >
                           <div className="space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <strong className="text-[#0f4c3a]">{ord.orderCode}</strong>
+                              <strong className="text-[var(--erp-primary)]">{ord.orderCode}</strong>
                               <span className="text-[#344054]">
                                 {ord.customer ? `${ord.customer.name} (${ord.customer.phone})` : "Khách lẻ"}
                               </span>
@@ -596,7 +596,7 @@ export function CustomerReturnsPage() {
                     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                       <div>
                         <span className="block text-[12px] text-[#667085]">Mã đơn gốc</span>
-                        <strong className="text-[#0f4c3a]">{lookupResult.order.orderCode}</strong>
+                        <strong className="text-[var(--erp-primary)]">{lookupResult.order.orderCode}</strong>
                         <span className="block text-[12px] text-[#667085]">
                           {formatDateTimeVi(lookupResult.order.createdAt)}
                         </span>
@@ -664,7 +664,7 @@ export function CustomerReturnsPage() {
                     value={unverifiedSkuQuery}
                     onChange={(e) => setUnverifiedSkuQuery(e.target.value)}
                     placeholder="Gõ tên sản phẩm hoặc mã SKU / Barcode để thêm vào danh sách trả..."
-                    className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[#0f4c3a]"
+                    className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[var(--erp-primary)]"
                   />
                   {unverifiedSkuResults.length > 0 && (
                     <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-[#d0d5dd] bg-white shadow-lg">
@@ -681,7 +681,7 @@ export function CustomerReturnsPage() {
                             </div>
                             <div className="text-[12px] text-[#667085]">SKU: {v.sku}</div>
                           </div>
-                          <span className="font-semibold text-[#0f4c3a]">{formatVnd(v.basePrice)}</span>
+                          <span className="font-semibold text-[var(--erp-primary)]">{formatVnd(v.basePrice)}</span>
                         </button>
                       ))}
                     </div>
@@ -719,7 +719,7 @@ export function CustomerReturnsPage() {
                             <td className="p-2.5 text-center align-top">
                               <input
                                 type="checkbox"
-                                className="mt-1 h-4 w-4 accent-[#0f4c3a]"
+                                className="mt-1 h-4 w-4 accent-[var(--erp-primary)]"
                                 disabled={exhausted}
                                 checked={line.selected}
                                 onChange={(e) => {
@@ -794,7 +794,7 @@ export function CustomerReturnsPage() {
                                             ),
                                           );
                                         }}
-                                        className="h-8 w-28 rounded border border-[#0f4c3a] px-2 text-[13px] disabled:bg-[#f9fafb]"
+                                        className="h-8 w-28 rounded border border-[var(--erp-primary)] px-2 text-[13px] disabled:bg-[#f9fafb]"
                                       />
                                       <div className="flex items-center justify-between text-[12px] text-[#667085]">
                                         <span>{formatVnd(line.refundUnitPrice)}</span>
@@ -838,7 +838,7 @@ export function CustomerReturnsPage() {
                                               ),
                                             )
                                           }
-                                          className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0f4c3a] hover:underline"
+                                          className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--erp-primary)] hover:underline"
                                         >
                                           <Pencil size={11} /> Điều chỉnh giá
                                         </button>
@@ -897,11 +897,11 @@ export function CustomerReturnsPage() {
                     <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] font-semibold text-[#101828]">
                       <input
                         type="checkbox"
-                        className="h-4 w-4 accent-[#0f4c3a]"
+                        className="h-4 w-4 accent-[var(--erp-primary)]"
                         checked={isExchange}
                         onChange={(e) => setIsExchange(e.target.checked)}
                       />
-                      <ArrowLeftRight size={16} className="text-[#0f4c3a]" />
+                      <ArrowLeftRight size={16} className="text-[var(--erp-primary)]" />
                       Khách muốn đổi sang sản phẩm khác ngay
                     </label>
                   </div>
@@ -915,7 +915,7 @@ export function CustomerReturnsPage() {
                           value={exchangeQuery}
                           onChange={(e) => setExchangeQuery(e.target.value)}
                           placeholder="Tìm theo Tên, SKU hoặc Barcode sản phẩm khách muốn lấy thêm / đổi sang..."
-                          className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[#0f4c3a]"
+                          className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[var(--erp-primary)]"
                         />
                         {exchangeCandidates.length > 0 && (
                           <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-[#d0d5dd] bg-white shadow-lg">
@@ -940,7 +940,7 @@ export function CustomerReturnsPage() {
                                       </strong>
                                     </div>
                                   </div>
-                                  <span className="font-semibold text-[#0f4c3a]">{formatVnd(v.basePrice)}</span>
+                                  <span className="font-semibold text-[var(--erp-primary)]">{formatVnd(v.basePrice)}</span>
                                 </button>
                               );
                             })}
@@ -1022,7 +1022,7 @@ export function CustomerReturnsPage() {
             <aside className="space-y-4">
               <section className="rounded-xl border border-[#eaecf0] bg-white p-5 shadow-xs">
                 <h3 className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-[#101828]">
-                  <RotateCcw size={16} className="text-[#0f4c3a]" />
+                  <RotateCcw size={16} className="text-[var(--erp-primary)]" />
                   {isExchange ? "Tóm tắt đổi hàng & chênh lệch" : "Tóm tắt hoàn tiền"}
                 </h3>
 
@@ -1056,7 +1056,7 @@ export function CustomerReturnsPage() {
                             <strong className="text-[18px]">{formatVnd(Math.abs(delta))}</strong>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between text-[#0f4c3a]">
+                          <div className="flex items-center justify-between text-[var(--erp-primary)]">
                             <span className="font-semibold">Đổi ngang giá:</span>
                             <strong className="text-[16px]">0 ₫</strong>
                           </div>
@@ -1104,7 +1104,7 @@ export function CustomerReturnsPage() {
                 <label className="mt-4 flex cursor-pointer items-start gap-2 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-2.5 text-[12px] text-[#344054]">
                   <input
                     type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-[#0f4c3a]"
+                    className="mt-0.5 h-4 w-4 accent-[var(--erp-primary)]"
                     checked={receivedIntoStock}
                     onChange={(e) => setReceivedIntoStock(e.target.checked)}
                   />
@@ -1115,7 +1115,7 @@ export function CustomerReturnsPage() {
                   type="button"
                   disabled={busy || selectedReturnLines.length === 0 || !receivedIntoStock}
                   onClick={() => void handleSubmit()}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0f4c3a] py-2.5 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--erp-primary)] py-2.5 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CheckCircle2 size={16} />
                   {busy ? "Đang xử lý..." : "Xác nhận Hoàn / Đổi hàng"}
@@ -1164,7 +1164,7 @@ export function CustomerReturnsPage() {
                   return (
                     <tr key={ret.id} className="border-b border-[#f2f4f7]">
                       <td className="p-2.5">
-                        <div className="font-semibold text-[#0f4c3a]">{ret.returnCode}</div>
+                        <div className="font-semibold text-[var(--erp-primary)]">{ret.returnCode}</div>
                         <div className="text-[12px] text-[#667085]">{formatDateTimeVi(ret.createdAt)}</div>
                       </td>
                       <td className="p-2.5">
@@ -1179,7 +1179,7 @@ export function CustomerReturnsPage() {
                         </span>
                         {ret.orders?.map((eo) => (
                           <div key={eo.id} className="mt-0.5 text-[12px]">
-                            <Link to={`/sales/${eo.id}`} className="font-medium text-[#0f4c3a] hover:underline">
+                            <Link to={`/sales/${eo.id}`} className="font-medium text-[var(--erp-primary)] hover:underline">
                               → {eo.orderCode}
                             </Link>
                           </div>

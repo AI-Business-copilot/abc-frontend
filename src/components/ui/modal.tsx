@@ -28,7 +28,7 @@ export function Modal({ open, title, onClose, children, size = "default", classN
   return (
     <dialog
       aria-labelledby={titleId}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${size === "wide" ? "max-w-4xl" : "max-w-xl"} overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 open:flex open:flex-col ${className}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${size === "wide" ? "max-w-4xl" : "max-w-xl"} overflow-hidden rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-lg backdrop:bg-slate-950/40 open:flex open:flex-col ${className}`}
       onCancel={(event) => {
         event.preventDefault();
         if (!closeDisabled) onClose();

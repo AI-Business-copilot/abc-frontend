@@ -19,7 +19,7 @@
 .sl-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid #e2e8f0; }
 .sl-tab-button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 0.6rem 1rem; color: #475569; font-size: 0.9rem; font-weight: 650; cursor: pointer; }
 .sl-tab-button:hover { color: #0f172a; }
-.sl-tab-button.active { border-bottom-color: #0f4c3a; color: #0f4c3a; }
+.sl-tab-button.active { border-bottom-color: var(--erp-primary); color: var(--erp-primary); }
 .sl-tab { display: grid; gap: 1rem; min-width: 0; }
 
 /* Headline */
@@ -136,7 +136,7 @@
 .sl-bridge-products { display: grid; gap: 0.25rem; margin: 0.3rem 0 0 1.4rem; padding: 0; list-style: none; font-size: 0.84rem; color: #334155; }
 .sl-bridge-products li { display: flex; align-items: center; gap: 0.6rem; }
 .sl-bridge-products li span { flex: 1; }
-.sl-link-button { border: 0; background: none; padding: 0; color: #0f4c3a; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.sl-link-button { border: 0; background: none; padding: 0; color: var(--erp-primary); font-weight: 600; text-decoration: underline; cursor: pointer; }
 .sl-next { border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 0.85rem; }
 .sl-next h3 { display: flex; align-items: center; gap: 0.4rem; }
 .sl-next ul { display: grid; gap: 0.45rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }

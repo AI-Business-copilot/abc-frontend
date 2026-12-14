@@ -19,7 +19,7 @@ import { emptyRow, type AuditRowDraft } from '../audit-rows';
 import { LotBarcodeScannerModal } from '@/components/barcode/lot-barcode-scanner-modal';
 
 const selectClass =
-  'mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100';
+  'mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100';
 
 const formatDate = (value: string | Date) => new Date(value).toLocaleDateString('vi-VN');
 

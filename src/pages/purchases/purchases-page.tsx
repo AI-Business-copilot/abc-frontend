@@ -24,7 +24,7 @@ export function PurchasesPage() {
   return (
     <div className="purchase-workspace" key={profile?.business?.id}>
       <CatalogHeader active={active} mode="purchases" keyword={keyword} onKeywordChange={setKeyword} onSearch={search} />
-      <main className="purchases">
+      <main id="workspace-content" tabIndex={-1} className="purchases">
         {!allowed ? <Navigate replace to="/app" /> : (
           <Routes key={`${profile?.business?.id}:${location.search}`}>
             <Route index element={<OrderList />} />

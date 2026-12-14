@@ -376,7 +376,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
           {/* Header Modal */}
           <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 bg-gray-50">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
                 <Icon name="inventory" className="text-[22px]" />
               </span>
               <div>
@@ -402,11 +402,11 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
             <aside className="border-r border-gray-200 bg-[#f9fafb] p-4 flex flex-col overflow-hidden">
               <label className="text-[12.5px] font-bold text-gray-800 uppercase tracking-wide flex items-center justify-between">
                 <span>1. Chọn sản phẩm từ hệ thống</span>
-                <span className="text-[12px] font-normal text-[#0f4c3a]">Đã chọn ({selectedLines.length})</span>
+                <span className="text-[12px] font-normal text-[var(--erp-primary)]">Đã chọn ({selectedLines.length})</span>
               </label>
 
               <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white p-1.5">
-                <Icon name="barcode_scanner" className="text-[19px] text-[#0f4c3a] shrink-0" />
+                <Icon name="barcode_scanner" className="text-[19px] text-[var(--erp-primary)] shrink-0" />
                 <input
                   value={scanCode}
                   onChange={(e) => setScanCode(e.target.value)}
@@ -423,7 +423,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                   type="button"
                   disabled={scanBusy || !scanCode.trim()}
                   onClick={() => void handleScan()}
-                  className="h-8 shrink-0 rounded-md bg-[#0f4c3a] px-2.5 text-[12px] font-bold text-white disabled:opacity-40"
+                  className="h-8 shrink-0 rounded-md bg-[var(--erp-primary)] px-2.5 text-[12px] font-bold text-white disabled:opacity-40"
                 >
                   {scanBusy ? "..." : "Thêm"}
                 </button>
@@ -438,7 +438,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder="Gõ tên sản phẩm, mã SKU, barcode..."
-                  className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-[12.5px] text-gray-800 outline-none focus:border-[#0f4c3a] focus:ring-1 focus:ring-[#0f4c3a]"
+                  className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-[12.5px] text-gray-800 outline-none focus:border-[var(--erp-primary)] focus:ring-1 focus:ring-[var(--erp-primary)]"
                 />
               </div>
 
@@ -464,13 +464,13 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                           "p-2.5 rounded-xl border text-[12px] cursor-pointer transition-all flex items-start justify-between gap-2.5",
                           isSelected
                             ? "border-indigo-300 bg-emerald-50/50"
-                            : "border-gray-200 bg-white hover:border-[#0f4c3a] hover:shadow-xs",
+                            : "border-gray-200 bg-white hover:border-[var(--erp-primary)] hover:shadow-xs",
                         ].join(" ")}
                       >
                         <div className="flex-1 min-w-0">
                           <p className="font-bold text-gray-900 truncate">{v.productName}</p>
                           <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="font-mono font-semibold text-[#0f4c3a] text-[12px] truncate">
+                            <span className="font-mono font-semibold text-[var(--erp-primary)] text-[12px] truncate">
                               {v.sku}
                             </span>
                             {v.attributeText && (
@@ -499,7 +499,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                           type="button"
                           className={[
                             "w-7 h-7 rounded-lg grid place-items-center text-white shrink-0 mt-1",
-                            isSelected ? "bg-emerald-600" : "bg-[#0f4c3a] hover:bg-[#0a3528]",
+                            isSelected ? "bg-emerald-600" : "bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)]",
                           ].join(" ")}
                         >
                           <Icon name={isSelected ? "check" : "add"} className="text-[16px]" />
@@ -517,13 +517,13 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
               <div className="p-4 border-b border-gray-200 bg-emerald-50/30">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[12.5px] font-bold text-gray-800 flex items-center gap-1.5">
-                    <Icon name="layers" className="text-[17px] text-[#0f4c3a]" />
+                    <Icon name="layers" className="text-[17px] text-[var(--erp-primary)]" />
                     Áp dụng thông tin Lô nhanh cho Đợt đặt hàng (Cùng đợt có nhiều biến thể):
                   </span>
                   <button
                     type="button"
                     onClick={applyBatchLotToAll}
-                    className="px-3 py-1 rounded-lg bg-[#0f4c3a] text-white text-[12px] font-bold hover:bg-[#0a3528] shadow-xs"
+                    className="px-3 py-1 rounded-lg bg-[var(--erp-primary)] text-white text-[12px] font-bold hover:bg-[var(--erp-primary-hover)] shadow-xs"
                   >
                     Gán cho tất cả dòng bên dưới
                   </button>
@@ -535,7 +535,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                       value={batchLotNumber}
                       onChange={(e) => setBatchLotNumber(e.target.value.toUpperCase())}
                       placeholder="VD: LOT-2026-01"
-                      className="h-8 w-full rounded border border-gray-300 bg-white px-2.5 font-mono text-[12px] uppercase outline-none focus:border-[#0f4c3a]"
+                      className="h-8 w-full rounded border border-gray-300 bg-white px-2.5 font-mono text-[12px] uppercase outline-none focus:border-[var(--erp-primary)]"
                     />
                   </div>
                   <div>
@@ -544,7 +544,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                       type="date"
                       value={batchMfgDate}
                       onChange={(e) => setBatchMfgDate(e.target.value)}
-                      className="h-8 w-full rounded border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#0f4c3a]"
+                      className="h-8 w-full rounded border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                     />
                   </div>
                   <div>
@@ -553,7 +553,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                       type="date"
                       value={batchExpDate}
                       onChange={(e) => setBatchExpDate(e.target.value)}
-                      className="h-8 w-full rounded border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#0f4c3a]"
+                      className="h-8 w-full rounded border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                     />
                   </div>
                 </div>
@@ -597,7 +597,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                           <tr key={line.variant.id} className="hover:bg-gray-50/50">
                             <td className="p-2.5">
                               <p className="font-bold text-gray-900 truncate max-w-[200px]">{line.variant.productName}</p>
-                              <div className="flex items-center gap-1 text-[12px] font-mono text-[#0f4c3a]">
+                              <div className="flex items-center gap-1 text-[12px] font-mono text-[var(--erp-primary)]">
                                 <span>{line.variant.sku}</span>
                                 {line.variant.attributeText && (
                                   <span className="text-gray-400 font-sans">• {line.variant.attributeText}</span>
@@ -615,7 +615,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                   min={1}
                                   value={line.quantity}
                                   onChange={(e) => updateLine(line.variant.id, { quantity: Math.max(1, Number(e.target.value) || 0) })}
-                                  className="w-16 rounded border border-gray-300 px-2 py-1 text-right font-bold text-gray-900 outline-none focus:border-[#0f4c3a]"
+                                  className="w-16 rounded border border-gray-300 px-2 py-1 text-right font-bold text-gray-900 outline-none focus:border-[var(--erp-primary)]"
                                 />
                                 <select
                                   value={line.unitId}
@@ -630,7 +630,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                       unitCost: Math.round((Number(line.baseCost) || 0) * factor),
                                     });
                                   }}
-                                  className="h-[30px] max-w-[92px] rounded border border-gray-300 bg-white px-1 text-[12px] outline-none focus:border-[#0f4c3a]"
+                                  className="h-[30px] max-w-[92px] rounded border border-gray-300 bg-white px-1 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                                 >
                                   {unitOptionsOf(line.variant).map((unit) => (
                                     <option key={unit.unitId || "base"} value={unit.unitId}>
@@ -659,7 +659,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                     baseCost: unitCost / (Number(line.unitFactor) || 1),
                                   });
                                 }}
-                                className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-gray-800 outline-none focus:border-[#0f4c3a]"
+                                className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-gray-800 outline-none focus:border-[var(--erp-primary)]"
                               />
                               <div className="mt-0.5 text-[12px] text-gray-400">đ / {line.unitName}</div>
                             </td>
@@ -670,7 +670,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                                 value={line.lotNumber}
                                 onChange={(e) => updateLine(line.variant.id, { lotNumber: e.target.value.toUpperCase() })}
                                 placeholder="VD: LÔ-01"
-                                className="w-24 rounded border border-gray-300 px-2 py-1 font-mono text-[12px] uppercase outline-none focus:border-[#0f4c3a]"
+                                className="w-24 rounded border border-gray-300 px-2 py-1 font-mono text-[12px] uppercase outline-none focus:border-[var(--erp-primary)]"
                               />
                             </td>
 
@@ -722,19 +722,19 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
               <div className="border-t border-gray-200 bg-white px-4 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold text-gray-700">
-                    <Icon name="attach_file" className="text-[17px] text-[#0f4c3a]" />
+                    <Icon name="attach_file" className="text-[17px] text-[var(--erp-primary)]" />
                     Chứng từ đính kèm:
                   </span>
                   <input
                     value={docName}
                     onChange={(e) => setDocName(e.target.value)}
                     placeholder="Tên chứng từ (tuỳ chọn)"
-                    className="h-8 w-48 rounded-lg border border-gray-300 px-2 text-[12px] outline-none focus:border-[#0f4c3a]"
+                    className="h-8 w-48 rounded-lg border border-gray-300 px-2 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                   />
                   <select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
-                    className="h-8 rounded-lg border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[#0f4c3a]"
+                    className="h-8 rounded-lg border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                   >
                     <option value="INVOICE">Hoá đơn nhập hàng</option>
                     <option value="DELIVERY_NOTE">Phiếu giao hàng</option>
@@ -745,7 +745,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                     value={docNote}
                     onChange={(e) => setDocNote(e.target.value)}
                     placeholder="Ghi chú"
-                    className="h-8 w-40 rounded-lg border border-gray-300 px-2 text-[12px] outline-none focus:border-[#0f4c3a]"
+                    className="h-8 w-40 rounded-lg border border-gray-300 px-2 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                   />
                   <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-50">
                     <Icon name="upload" className="text-[15px]" />
@@ -769,7 +769,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                 {/* Dòng 1: Diễn giải / Căn cứ in phiếu A4 rõ ràng, rộng rãi */}
                 <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-gray-200 shadow-2xs">
                   <span className="flex items-center gap-1.5 text-[12px] font-bold text-gray-700 shrink-0">
-                    <Icon name="description" className="text-[17px] text-[#0f4c3a]" />
+                    <Icon name="description" className="text-[17px] text-[var(--erp-primary)]" />
                     Diễn giải in phiếu A4:
                   </span>
                   <input
@@ -788,7 +788,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                   <div className="text-[13px]">
                     <span className="text-gray-500">Tổng tồn quy đổi: <b className="text-gray-900">{totals.qty.toLocaleString("vi-VN")} đơn vị cơ sở</b></span>
                     <span className="mx-2.5 text-gray-300">•</span>
-                    <span className="text-gray-500">Tổng giá trị: <b className="text-[#0f4c3a] font-black">{vnd(totals.val)}</b></span>
+                    <span className="text-gray-500">Tổng giá trị: <b className="text-[var(--erp-primary)] font-black">{vnd(totals.val)}</b></span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -796,7 +796,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                       type="button"
                       disabled={selectedLines.length === 0}
                       onClick={() => setShowVoucherPreview(true)}
-                      className="h-10 px-3.5 rounded-xl border border-emerald-200 bg-white text-[12.5px] font-bold text-[#0f4c3a] hover:bg-emerald-50 shadow-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                      className="h-10 px-3.5 rounded-xl border border-emerald-200 bg-white text-[12.5px] font-bold text-[var(--erp-primary)] hover:bg-emerald-50 shadow-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
                     >
                       <Icon name="receipt_long" className="text-[18px]" />
                       Xem trước phiếu A4
@@ -815,7 +815,7 @@ export function StockInModal({ onClose, onSuccess, initialSheetId }: StockInModa
                       type="button"
                       disabled={saving || selectedLines.length === 0}
                       onClick={() => void handleSubmit(true)}
-                      className="h-10 px-5 rounded-xl bg-[#0f4c3a] text-[13px] font-bold text-white shadow-md hover:bg-[#0a3528] disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-5 rounded-xl bg-[var(--erp-primary)] text-[13px] font-bold text-white shadow-md hover:bg-[var(--erp-primary-hover)] disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
                     >
                       <Icon name="check_circle" className="text-[18px]" />
                       {saving ? "Đang xử lý..." : "Lưu & Áp dụng ngay"}

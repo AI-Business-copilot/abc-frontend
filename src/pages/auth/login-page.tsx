@@ -87,7 +87,7 @@ export function LoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="name@company.com"
                 required
-                className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
               />
               <Mail className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
             </div>
@@ -101,7 +101,7 @@ export function LoginPage() {
               </label>
               <Link
                 to="/forgot-password"
-                className="text-xs font-medium text-[#0f4c3a] hover:text-[#c1121f] transition-colors"
+                className="text-xs font-medium text-[var(--erp-primary)] hover:text-[#c1121f] transition-colors"
               >
                 Quên mật khẩu?
               </Link>
@@ -115,7 +115,7 @@ export function LoginPage() {
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Nhập mật khẩu"
                 required
-                className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
               />
               <button
                 type="button"

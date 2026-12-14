@@ -130,7 +130,7 @@ function CategoryTable({
                   checked={allChecked}
                   onChange={onToggleAll}
                   aria-label="Chọn tất cả danh mục"
-                  className="accent-[#0f4c3a] w-3.5 h-3.5"
+                  className="accent-[var(--erp-primary)] w-3.5 h-3.5"
                 />
               </th>
               <th className="text-left px-2 py-3 font-semibold">Mã &amp; tên danh mục (cấu trúc phân cấp)</th>
@@ -164,7 +164,7 @@ function CategoryTable({
                       checked={selected.has(node.id)}
                       onChange={() => onToggleRow(node.id)}
                       aria-label={`Chọn ${node.name}`}
-                      className="accent-[#0f4c3a] w-3.5 h-3.5 mt-1"
+                      className="accent-[var(--erp-primary)] w-3.5 h-3.5 mt-1"
                     />
                   </td>
 
@@ -192,7 +192,7 @@ function CategoryTable({
                         <div className="flex items-center gap-1.5">
                           <span className={isChild ? "font-medium text-[#344054]" : "font-semibold"}>{node.name}</span>
                           {!isChild && node.children && node.children.length > 0 && (
-                            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-100 text-[#0f4c3a] font-bold">
+                            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-100 text-[var(--erp-primary)] font-bold">
                               {node.children.length} con
                             </span>
                           )}
@@ -512,7 +512,7 @@ export default function CategoriesPage() {
         }}
       />
 
-      <main className="max-w-[1560px] mx-auto px-6 py-5">
+      <main id="workspace-content" tabIndex={-1} className="max-w-[1560px] mx-auto px-6 py-5">
         <section className="bg-white border border-[#eaecf0] rounded-2xl px-6 py-5 flex items-start justify-between gap-6 flex-wrap">
           <div>
             <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
@@ -652,7 +652,7 @@ export default function CategoriesPage() {
               <div className="rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-4">
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-                    <Icon name="account_tree" className="text-[17px] text-[#0f4c3a]" />
+                    <Icon name="account_tree" className="text-[17px] text-[var(--erp-primary)]" />
                     Phân cấp danh mục (Hierarchy Level) <span className="text-[#f04438]">*</span>
                   </span>
                   <span className="text-[12px] text-[#5f6b7a]">2 Cấp chuẩn ERP</span>

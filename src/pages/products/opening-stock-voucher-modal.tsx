@@ -303,7 +303,7 @@ export function OpeningStockVoucherModal({
           {/* Header Modal */}
           <div className="flex items-center justify-between border-b border-gray-200 px-6 py-3.5 bg-gray-50 shrink-0">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
                 <Icon name="receipt_long" className="text-[22px]" />
               </span>
               <div>
@@ -319,7 +319,7 @@ export function OpeningStockVoucherModal({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-4 py-2 text-[13px] font-bold text-white shadow-sm hover:bg-[#0a3528] transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] px-4 py-2 text-[13px] font-bold text-white shadow-sm hover:bg-[var(--erp-primary-hover)] transition-colors"
               >
                 <Icon name="print" className="text-[18px]" />
                 In Phiếu A4
@@ -348,7 +348,7 @@ export function OpeningStockVoucherModal({
                       Lưu hoá đơn, phiếu giao hàng, biên bản kiểm định… (ảnh hoặc PDF, tối đa 10 MB/file).
                     </p>
                   </div>
-                  <span className="rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#0f4c3a]">
+                  <span className="rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[var(--erp-primary)]">
                     {documents.length} file
                   </span>
                 </div>
@@ -376,7 +376,7 @@ export function OpeningStockVoucherModal({
                             href={doc.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0f4c3a] hover:bg-[#ecfdf5]"
+                            className="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--erp-primary)] hover:bg-[#ecfdf5]"
                           >
                             Mở file
                           </a>
@@ -405,12 +405,12 @@ export function OpeningStockVoucherModal({
                         value={docName}
                         onChange={(event) => setDocName(event.target.value)}
                         placeholder="Tên chứng từ (tuỳ chọn)"
-                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                       />
                       <select
                         value={docType}
                         onChange={(event) => setDocType(event.target.value)}
-                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                       >
                         <option value="INVOICE">Hoá đơn nhập hàng</option>
                         <option value="DELIVERY_NOTE">Phiếu giao hàng</option>
@@ -421,7 +421,7 @@ export function OpeningStockVoucherModal({
                         value={docNote}
                         onChange={(event) => setDocNote(event.target.value)}
                         placeholder="Ghi chú (tuỳ chọn)"
-                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[#0f4c3a]"
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-[12px] outline-none focus:border-[var(--erp-primary)]"
                       />
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -443,7 +443,7 @@ export function OpeningStockVoucherModal({
                         type="button"
                         disabled={docBusy || docFiles.length === 0}
                         onClick={() => void handleUploadDocuments()}
-                        className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-3 text-[12px] font-bold text-white hover:bg-[#0a3528] disabled:opacity-40"
+                        className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] px-3 text-[12px] font-bold text-white hover:bg-[var(--erp-primary-hover)] disabled:opacity-40"
                       >
                         {docBusy ? "Đang tải..." : "Tải lên"}
                       </button>
@@ -459,7 +459,7 @@ export function OpeningStockVoucherModal({
           <div className="flex items-center justify-between border-t border-gray-200 px-6 py-3.5 bg-gray-50 shrink-0">
             <div className="text-[12.5px] text-gray-600">
               Tổng tồn nhập: <b className="text-gray-900">{totals.quantity} cái</b> • Giá trị:{" "}
-              <b className="text-[#0f4c3a]">{vnd(totals.value)}</b>
+              <b className="text-[var(--erp-primary)]">{vnd(totals.value)}</b>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -474,7 +474,7 @@ export function OpeningStockVoucherModal({
                   type="button"
                   disabled={isPublishing}
                   onClick={onConfirmPublish}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#0f4c3a] px-5 py-2 text-[13px] font-bold text-white shadow-md hover:bg-[#0a3528] transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--erp-primary)] px-5 py-2 text-[13px] font-bold text-white shadow-md hover:bg-[var(--erp-primary-hover)] transition-colors disabled:opacity-50"
                 >
                   {isPublishing ? "Đang lưu kho..." : "Xác nhận Nhập kho & Hoàn tất"}
                 </button>

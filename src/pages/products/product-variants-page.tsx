@@ -388,14 +388,14 @@ export function ProductVariantsPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] pb-24 text-[#101828]">
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1560px] px-5 py-3">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1560px] px-5 py-3">
         {error && <div className="mb-3 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>}
         {notice && <div className="mb-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>}
 
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-[18px] font-bold">
-              <span className="mr-2 rounded bg-[#0f4c3a] px-2 py-1 text-[12px] text-white">BƯỚC 3 / 4</span>
+              <span className="mr-2 rounded bg-[var(--erp-primary)] px-2 py-1 text-[12px] text-white">BƯỚC 3 / 4</span>
               Sinh Biến thể SKU &amp; Định Giá Thương Mại
             </h1>
             <p className="mt-1 text-[12px] text-[#667085]">Quy trình Khởi tạo Hàng hóa &amp; Biến thể SKU Matrix • Chuẩn hóa dữ liệu ERP đa kênh</p>
@@ -405,7 +405,7 @@ export function ProductVariantsPage() {
               type="button"
               disabled={busy}
               onClick={resyncFromStep2}
-              className="flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white px-3.5 py-2 text-[12px] font-bold text-[#0f4c3a] hover:bg-[#ecfdf5] shadow-sm disabled:opacity-60"
+              className="flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white px-3.5 py-2 text-[12px] font-bold text-[var(--erp-primary)] hover:bg-[#ecfdf5] shadow-sm disabled:opacity-60"
               title="Đồng bộ lại toàn bộ biến thể theo thay đổi mới nhất từ Bước 2"
             >
               <Icon name="sync" className="text-[16px]" />
@@ -425,15 +425,15 @@ export function ProductVariantsPage() {
             ["3", "BƯỚC 3 • ĐANG THỰC HIỆN", "Sinh biến thể SKU", "Mã SKU, Barcode, Giá vốn / Bán"],
             ["4", "BƯỚC 4 • SẮP TỚI", "Số dư tồn ban đầu", "inventory_balances & Phân kho"],
           ].map(([number, eyebrow, title, subtitle], index) => (
-            <div key={title} className={["rounded-xl px-4 py-3", index === 2 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
+            <div key={title} className={["rounded-xl px-4 py-3", index === 2 ? "bg-[var(--erp-primary)] text-white" : "bg-white"].join(" ")}>
               <div className="flex items-center gap-3">
-                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 2 ? "bg-white text-[#0f4c3a]" : "bg-[#d1fadf] text-[#065f46]"].join(" ")}>{number}</span>
+                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 2 ? "bg-white text-[var(--erp-primary)]" : "bg-[#d1fadf] text-[#065f46]"].join(" ")}>{number}</span>
                 <div>
                   <p className={["text-[12px] font-semibold", index === 2 ? "text-white/80" : "text-[#667085]"].join(" ")}>{eyebrow}</p>
                   <p className="text-[14px] font-bold">{title}</p>
                   <p className={["text-[12px]", index === 2 ? "text-white/80" : "text-[#667085]"].join(" ")}>{subtitle}</p>
                 </div>
-                {index === 2 && <span className="ml-auto rounded bg-white px-2 py-1 text-[12px] font-bold text-[#0a3528]">75%</span>}
+                {index === 2 && <span className="ml-auto rounded bg-white px-2 py-1 text-[12px] font-bold text-[var(--erp-primary-hover)]">75%</span>}
               </div>
             </div>
           ))}
@@ -441,7 +441,7 @@ export function ProductVariantsPage() {
 
         <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[#0a3528]">
+            <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[var(--erp-primary-hover)]">
               {template?.imageUrl ? <img alt={template.name} className="h-full w-full object-cover" src={getPrimaryImage(template.imageUrl)} /> : <Icon name="inventory_2" className="text-[25px]" />}
             </span>
             <div>
@@ -449,7 +449,7 @@ export function ProductVariantsPage() {
               <p className="text-[12px] text-[#667085]">
                 Mã mẫu cha: <b>{template?.code}</b>　•　ĐVT chính: <b>{template?.unitOfMeasure}</b>　•　Lô FEFO: <b>{template?.hasLotTracking ? "Bật" : "Tắt"}</b>
               </p>
-              <p className="text-[12px] text-[#0a3528]">
+              <p className="text-[12px] text-[var(--erp-primary-hover)]">
                 {rows.length} biến thể được sinh tự động từ {dimensionCount} chiều thuộc tính.
               </p>
             </div>
@@ -468,7 +468,7 @@ export function ProductVariantsPage() {
 
         <section className="mt-4 grid grid-cols-[1.05fr_1.2fr_1.15fr] items-end gap-3 rounded-xl bg-white p-4">
           <label className="text-[12px] font-bold uppercase">
-            Quy tắc sinh mã SKU <span className="ml-8 font-mono text-[#0a3528]">[BRAND]-[CODE]-[VOL]-[VER]</span>
+            Quy tắc sinh mã SKU <span className="ml-8 font-mono text-[var(--erp-primary-hover)]">[BRAND]-[CODE]-[VOL]-[VER]</span>
             <div className="mt-1 truncate rounded-lg bg-[#ecfdf5] px-3 py-3 font-mono text-[13px] font-normal">
               <b># {rows[0]?.sku || "SKU"}</b>
             </div>
@@ -496,12 +496,12 @@ export function ProductVariantsPage() {
         <section className="mt-4 rounded-xl border border-[#a7f3d0] bg-gradient-to-r from-[#ecfdf5] via-white to-[#f5f6ff] p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#0f4c3a] text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--erp-primary)] text-white">
                 <Icon name="qr_code" className="text-[22px]" />
               </span>
               <div>
                 <h3 className="text-[15px] font-bold text-[#101828]">
-                  Cấu hình Tiền tố SKU: <code className="text-[#0f4c3a] font-mono">[TENANT]-[SLUG]-[VALUE]</code>
+                  Cấu hình Tiền tố SKU: <code className="text-[var(--erp-primary)] font-mono">[TENANT]-[SLUG]-[VALUE]</code>
                 </h3>
                 <p className="text-[12px] text-[#667085]">
                   Hệ thống hỗ trợ tự động đồng bộ theo danh mục hoặc bạn có thể chỉnh sửa thủ công từng mã SKU trực tiếp trong bảng.
@@ -514,12 +514,12 @@ export function ProductVariantsPage() {
                 value={skuPrefix}
                 onChange={(e) => setSkuPrefix(e.target.value)}
                 placeholder="Ví dụ: ABC-AOTHUN..."
-                className="h-10 w-48 rounded-lg border border-[#d0d5dd] bg-white px-3 font-mono text-[12px] uppercase outline-none focus:border-[#0f4c3a]"
+                className="h-10 w-48 rounded-lg border border-[#d0d5dd] bg-white px-3 font-mono text-[12px] uppercase outline-none focus:border-[var(--erp-primary)]"
               />
               <button
                 type="button"
                 onClick={applyCustomPrefix}
-                className="h-10 rounded-lg bg-[#0f4c3a] px-4 text-[12.5px] font-bold text-white shadow-sm hover:bg-[#0a3528]"
+                className="h-10 rounded-lg bg-[var(--erp-primary)] px-4 text-[12.5px] font-bold text-white shadow-sm hover:bg-[var(--erp-primary-hover)]"
               >
                 Gán tiền tố
               </button>
@@ -538,13 +538,13 @@ export function ProductVariantsPage() {
               <p className="font-bold text-[#101828] mb-1">Cấu trúc mã SKU chuẩn ERP:</p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>
-                  <b className="font-mono text-[#0f4c3a]">[TENANT]</b>: Mã viết tắt của doanh nghiệp/gian hàng của bạn (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">ABC</code>).
+                  <b className="font-mono text-[var(--erp-primary)]">[TENANT]</b>: Mã viết tắt của doanh nghiệp/gian hàng của bạn (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">ABC</code>).
                 </li>
                 <li>
-                  <b className="font-mono text-[#0f4c3a]">[SLUG]</b>: Tên rút gọn không dấu của danh mục sản phẩm (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">AOTHUN</code>, <code className="bg-gray-100 px-1 py-0.5 rounded">SERUM</code>). Các sản phẩm cùng danh mục sẽ tự động chia sẻ tiền tố này để dễ quản lý kho.
+                  <b className="font-mono text-[var(--erp-primary)]">[SLUG]</b>: Tên rút gọn không dấu của danh mục sản phẩm (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">AOTHUN</code>, <code className="bg-gray-100 px-1 py-0.5 rounded">SERUM</code>). Các sản phẩm cùng danh mục sẽ tự động chia sẻ tiền tố này để dễ quản lý kho.
                 </li>
                 <li>
-                  <b className="font-mono text-[#0f4c3a]">[VALUE]</b>: Ký hiệu viết tắt của các giá trị thuộc tính (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">DO-XL</code>, <code className="bg-gray-100 px-1 py-0.5 rounded">100ML</code>).
+                  <b className="font-mono text-[var(--erp-primary)]">[VALUE]</b>: Ký hiệu viết tắt của các giá trị thuộc tính (ví dụ: <code className="bg-gray-100 px-1 py-0.5 rounded">DO-XL</code>, <code className="bg-gray-100 px-1 py-0.5 rounded">100ML</code>).
                 </li>
               </ul>
               <p className="mt-2 text-[#065f46] font-medium">
@@ -565,7 +565,7 @@ export function ProductVariantsPage() {
                 <Icon name="filter_alt" className="mr-1 align-middle text-[15px]" />
                 {dimensionCount} chiều thuộc tính
               </span>
-              <button type="button" onClick={() => setShowPrintModal(true)} className="rounded-lg bg-[#ecfdf5] border border-[#a7f3d0] px-3.5 py-2 text-[12px] font-bold text-[#0f4c3a] hover:bg-[#e0e7ff] shadow-sm flex items-center gap-1.5">
+              <button type="button" onClick={() => setShowPrintModal(true)} className="rounded-lg bg-[#ecfdf5] border border-[#a7f3d0] px-3.5 py-2 text-[12px] font-bold text-[var(--erp-primary)] hover:bg-[#e0e7ff] shadow-sm flex items-center gap-1.5">
                 <Icon name="print" className="mr-1 align-middle text-[15px]" />
                 In tem mã vạch
               </button>
@@ -615,7 +615,7 @@ export function ProductVariantsPage() {
                           value={row.sku}
                           onChange={(e) => updateRow(row.id, { sku: e.target.value })}
                           placeholder="Mã SKU..."
-                          className="w-36 rounded-lg border border-[#d0d5dd] bg-[#f8f9fc] px-2.5 py-1.5 font-mono text-[12px] font-bold text-[#101828] outline-none focus:border-[#0f4c3a] focus:bg-white"
+                          className="w-36 rounded-lg border border-[#d0d5dd] bg-[#f8f9fc] px-2.5 py-1.5 font-mono text-[12px] font-bold text-[#101828] outline-none focus:border-[var(--erp-primary)] focus:bg-white"
                         />
                       </td>
                       <td className="px-2">
@@ -623,7 +623,7 @@ export function ProductVariantsPage() {
                           value={row.barcode}
                           onChange={(e) => updateRow(row.id, { barcode: e.target.value })}
                           placeholder="Mã vạch..."
-                          className="w-32 rounded-lg border border-[#d0d5dd] bg-[#f8f9fc] px-2 py-1.5 font-mono text-[12px] text-[#475467] outline-none focus:border-[#0f4c3a] focus:bg-white"
+                          className="w-32 rounded-lg border border-[#d0d5dd] bg-[#f8f9fc] px-2 py-1.5 font-mono text-[12px] text-[#475467] outline-none focus:border-[var(--erp-primary)] focus:bg-white"
                         />
                       </td>
                       <td className="px-2">
@@ -641,7 +641,7 @@ export function ProductVariantsPage() {
                           min={0}
                           type="number"
                           onChange={(event) => updateRow(row.id, { price: Math.max(0, Number(event.target.value)) })}
-                          className="w-28 rounded bg-[#ecfdf5] px-3 py-2 text-right font-semibold text-[#0a3528] outline-none focus:ring-2 focus:ring-[#a7f3d0]"
+                          className="w-28 rounded bg-[#ecfdf5] px-3 py-2 text-right font-semibold text-[var(--erp-primary-hover)] outline-none focus:ring-2 focus:ring-[#a7f3d0]"
                         />
                       </td>
                       <td className="px-2">
@@ -718,7 +718,7 @@ export function ProductVariantsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <b className="text-[13px]">{unit.name}</b>
-                        <span className="ml-2 rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[12px] text-[#0a3528]">
+                        <span className="ml-2 rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[12px] text-[var(--erp-primary-hover)]">
                           1 {unit.name} = {unit.factor} {baseUnitName}
                         </span>
                         {unit.salePrice != null && Number(unit.salePrice) > 0 && (
@@ -729,7 +729,7 @@ export function ProductVariantsPage() {
                         type="button"
                         disabled={unitBusy === unit.id}
                         onClick={() => void saveUnitSelection(unit.id)}
-                        className="rounded-lg bg-[#0f4c3a] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-[#0a3528] disabled:opacity-60"
+                        className="rounded-lg bg-[var(--erp-primary)] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-[var(--erp-primary-hover)] disabled:opacity-60"
                       >
                         {unitBusy === unit.id ? "Đang lưu..." : "Lưu áp dụng"}
                       </button>
@@ -769,7 +769,7 @@ export function ProductVariantsPage() {
                             {savedUnit ? (
                               <div className="flex flex-col items-end gap-0.5">
                                 {savedUnit.barcode && (
-                                  <span className="rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[12px] text-[#0a3528]">
+                                  <span className="rounded bg-[#ecfdf5] px-2 py-0.5 font-mono text-[12px] text-[var(--erp-primary-hover)]">
                                     {savedUnit.barcode}
                                   </span>
                                 )}
@@ -811,7 +811,7 @@ export function ProductVariantsPage() {
             <button
               disabled={busy || rows.length === 0}
               onClick={() => void goNext()}
-              className="rounded-lg bg-[#0f4c3a] px-7 py-3 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
+              className="rounded-lg bg-[var(--erp-primary)] px-7 py-3 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
             >
               {busy ? "Đang lưu..." : "Tiếp tục: Bước 4 - Thiết lập Tồn kho Ban đầu"}
               <Icon name="arrow_forward" className="ml-2 align-middle text-[20px]" />

@@ -205,7 +205,7 @@ export function LotLabelPrintModal({
         <div className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
                 <Icon name="qr_code_2" className="text-[22px]" />
               </span>
               <div>
@@ -236,13 +236,13 @@ export function LotLabelPrintModal({
                     className={[
                       "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
                       labelSize === "receipt-80"
-                        ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
+                        ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]"
                         : "border-gray-200 bg-white hover:border-gray-300",
                     ].join(" ")}
                   >
                     <input
                       checked={labelSize === "receipt-80"}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                       name="labelsize"
                       onChange={() => updatePrefs({ labelSize: "receipt-80" })}
                       type="radio"
@@ -261,7 +261,7 @@ export function LotLabelPrintModal({
                       <label className="flex cursor-pointer items-center gap-1.5">
                         <input
                           checked={receiptColumns === 1}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                           name="receipt_cols"
                           onChange={() => updatePrefs({ receiptColumns: 1 })}
                           type="radio"
@@ -271,7 +271,7 @@ export function LotLabelPrintModal({
                       <label className="flex cursor-pointer items-center gap-1.5">
                         <input
                           checked={receiptColumns === 2}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                           name="receipt_cols"
                           onChange={() => updatePrefs({ receiptColumns: 2 })}
                           type="radio"
@@ -285,13 +285,13 @@ export function LotLabelPrintModal({
                     className={[
                       "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
                       labelSize === "50x30"
-                        ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
+                        ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]"
                         : "border-gray-200 bg-white hover:border-gray-300",
                     ].join(" ")}
                   >
                     <input
                       checked={labelSize === "50x30"}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                       name="labelsize"
                       onChange={() => updatePrefs({ labelSize: "50x30" })}
                       type="radio"
@@ -306,13 +306,13 @@ export function LotLabelPrintModal({
                     className={[
                       "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
                       labelSize === "35x22"
-                        ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
+                        ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]"
                         : "border-gray-200 bg-white hover:border-gray-300",
                     ].join(" ")}
                   >
                     <input
                       checked={labelSize === "35x22"}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                       name="labelsize"
                       onChange={() => updatePrefs({ labelSize: "35x22" })}
                       type="radio"
@@ -327,13 +327,13 @@ export function LotLabelPrintModal({
                     className={[
                       "flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium transition-colors",
                       labelSize === "a4"
-                        ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]"
+                        ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]"
                         : "border-gray-200 bg-white hover:border-gray-300",
                     ].join(" ")}
                   >
                     <input
                       checked={labelSize === "a4"}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                       name="labelsize"
                       onChange={() => updatePrefs({ labelSize: "a4" })}
                       type="radio"
@@ -350,7 +350,7 @@ export function LotLabelPrintModal({
                       <label className="flex cursor-pointer items-center gap-1">
                         <input
                           checked={a4Orientation === "landscape"}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                           name="a4_orient"
                           onChange={() => updatePrefs({ a4Orientation: "landscape" })}
                           type="radio"
@@ -360,7 +360,7 @@ export function LotLabelPrintModal({
                       <label className="flex cursor-pointer items-center gap-1">
                         <input
                           checked={a4Orientation === "portrait"}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                           name="a4_orient"
                           onChange={() => updatePrefs({ a4Orientation: "portrait" })}
                           type="radio"
@@ -413,7 +413,7 @@ export function LotLabelPrintModal({
                         </p>
                       </div>
                       <input
-                        className="w-14 rounded border border-gray-300 px-1.5 py-1 text-center font-bold text-[#0f4c3a] outline-none"
+                        className="w-14 rounded border border-gray-300 px-1.5 py-1 text-center font-bold text-[var(--erp-primary)] outline-none"
                         max={500}
                         min={0}
                         onChange={(e) => updateQuantity(lot.id, Number(e.target.value))}
@@ -435,7 +435,7 @@ export function LotLabelPrintModal({
                   </p>
                 )}
                 <button
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0f4c3a] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 transition-all hover:bg-[#0a3528] disabled:opacity-50"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--erp-primary)] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 transition-all hover:bg-[var(--erp-primary-hover)] disabled:opacity-50"
                   disabled={printableItems.length === 0 || printing}
                   onClick={handlePrint}
                   type="button"
@@ -455,13 +455,13 @@ export function LotLabelPrintModal({
                 <span className="font-medium">
                   Xem trước: Tổng cộng <b>{printableItems.length}</b> con tem
                 </span>
-                <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[#0f4c3a]">
+                <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[var(--erp-primary)]">
                   {sizeBadgeLabel}
                 </span>
               </div>
 
               {isReceiptMode && (
-                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[#0f4c3a]">
+                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[var(--erp-primary)]">
                   <strong>In giống hệt bill bán hàng (EPSON TM-T82III):</strong> Chọn máy in Epson, khổ giấy{" "}
                   <b>80 mm</b>, tỷ lệ <b>100%</b> và <b>tắt Đầu &amp; chân trang (Headers and footers)</b>.
                   Trong Print Preview của Chrome có thể hiện chiều dài cuộn mặc định của driver Epson, nhưng khi bấm{" "}

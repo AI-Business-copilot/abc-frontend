@@ -37,7 +37,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[360px] gap-3">
-        <Spinner className="w-8 h-8 text-[#0f4c3a]" />
+        <Spinner className="w-8 h-8 text-[var(--erp-primary)]" />
         <p className="text-slate-500 text-sm">Đang tải không gian vận hành nhân viên...</p>
       </div>
     );
@@ -92,7 +92,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
             </div>
           </div>
           <div className="flex items-center gap-2.5 w-full md:w-auto">
-            <Button asChild className="bg-[#0f4c3a] hover:bg-[#0a3528] text-white flex-1 md:flex-initial shadow-xs">
+            <Button asChild className="bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white flex-1 md:flex-initial shadow-xs">
               <Link to="/sales">
                 <ShoppingCart size={16} className="mr-1.5" /> Bán hàng POS
               </Link>
@@ -165,12 +165,12 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
               <span>TIÊU CHUẨN THAO TÁC</span>
-              <span className="w-8 h-8 rounded-lg bg-teal-50 text-[#0f4c3a] flex items-center justify-center">
+              <span className="w-8 h-8 rounded-lg bg-teal-50 text-[var(--erp-primary)] flex items-center justify-center">
                 <Clock size={16} />
               </span>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
-              <strong className="text-2xl font-bold text-[#0f4c3a]">P95 ≤ 2s</strong>
+              <strong className="text-2xl font-bold text-[var(--erp-primary)]">P95 ≤ 2s</strong>
               <span className="text-xs text-slate-500">thao tác mượt mà</span>
             </div>
             <p className="mt-2 text-xs text-slate-500">Xuất hóa đơn &amp; quét barcode 3 giây</p>
@@ -181,21 +181,21 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
       {/* 3. Lối tắt tác vụ tác nghiệp hàng ngày */}
       <div>
         <h2 className="text-base font-semibold text-slate-800 mb-3 flex items-center gap-2">
-          <CalendarCheck size={18} className="text-[#0f4c3a]" />
+          <CalendarCheck size={18} className="text-[var(--erp-primary)]" />
           Tác vụ vận hành trong ngày
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Link
             to="/sales"
-            className="group block p-4 rounded-xl border border-slate-200 bg-white hover:border-[#0f4c3a] hover:shadow-sm transition-all"
+            className="group block p-4 rounded-xl border border-slate-200 bg-white hover:border-[var(--erp-primary)] hover:shadow-sm transition-all"
           >
             <div className="flex items-center justify-between mb-3">
               <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <ShoppingCart size={18} />
               </span>
-              <ArrowRight size={15} className="text-slate-400 group-hover:text-[#0f4c3a] group-hover:translate-x-0.5 transition-all" />
+              <ArrowRight size={15} className="text-slate-400 group-hover:text-[var(--erp-primary)] group-hover:translate-x-0.5 transition-all" />
             </div>
-            <strong className="text-sm font-semibold text-slate-900 block group-hover:text-[#0f4c3a]">
+            <strong className="text-sm font-semibold text-slate-900 block group-hover:text-[var(--erp-primary)]">
               POS Bán hàng &amp; Thu ngân
             </strong>
             <p className="text-xs text-slate-500 mt-1 line-clamp-2">
@@ -283,7 +283,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                 <Flame size={16} className="text-amber-600" />
                 Hàng sắp hết / Hết tại quầy
               </CardTitle>
-              <Link to="/products" className="text-xs text-[#0f4c3a] font-medium hover:underline">
+              <Link to="/products" className="text-xs text-[var(--erp-primary)] font-medium hover:underline">
                 Xem kho
               </Link>
             </CardHeader>
@@ -360,10 +360,10 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
           <Card className="border-slate-200 shadow-xs">
             <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                <Sparkles size={16} className="text-[#0f4c3a]" />
+                <Sparkles size={16} className="text-[var(--erp-primary)]" />
                 Khuyến mãi đang hiệu lực (Tư vấn khách)
               </CardTitle>
-              <span className="text-xs px-2 py-0.5 rounded bg-emerald-50 text-[#0f4c3a] font-semibold">
+              <span className="text-xs px-2 py-0.5 rounded bg-emerald-50 text-[var(--erp-primary)] font-semibold">
                 {promotions.length} ưu đãi
               </span>
             </CardHeader>
@@ -390,7 +390,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                           </span>
                         </div>
                       </div>
-                      <span className="font-bold text-[#0f4c3a] px-2 py-0.5 rounded bg-emerald-100/70 border border-emerald-200">
+                      <span className="font-bold text-[var(--erp-primary)] px-2 py-0.5 rounded bg-emerald-100/70 border border-emerald-200">
                         {p.discountType === "PERCENTAGE" ? `-${p.discountValue}%` : `-${formatVND(p.discountValue)}`}
                       </span>
                     </div>
@@ -407,7 +407,7 @@ export function StaffDashboardView({ data, loading, error, onRefresh }: StaffDas
                 <Truck size={16} className="text-slate-700" />
                 Đơn nhập NCC chờ giao tới
               </CardTitle>
-              <Link to="/purchases" className="text-xs text-[#0f4c3a] font-medium hover:underline">
+              <Link to="/purchases" className="text-xs text-[var(--erp-primary)] font-medium hover:underline">
                 Tất cả PO
               </Link>
             </CardHeader>

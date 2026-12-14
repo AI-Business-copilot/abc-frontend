@@ -234,7 +234,7 @@ export function LotBarcodeScannerModal({ onClose, onScan }: LotBarcodeScannerMod
       <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-5 py-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
               <Icon name="qr_code_scanner" className="text-[20px]" />
             </span>
             <div>

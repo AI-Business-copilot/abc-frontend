@@ -242,13 +242,13 @@ export function ProductAttributesPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] pb-24 text-[#101828]">
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1560px] px-5 py-3">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1560px] px-5 py-3">
         {error && <div className="mb-3 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>}
         {notice && <div className="mb-3 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>}
 
         <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-14 w-14 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[#0a3528]">
+            <div className="grid h-14 w-14 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[var(--erp-primary-hover)]">
               {template?.imageUrl ? (
                 <img alt={template.name} className="h-full w-full object-cover" src={getPrimaryImage(template.imageUrl)} />
               ) : (
@@ -257,7 +257,7 @@ export function ProductAttributesPage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[#0a3528]">{template?.code || "TMP"}</span>
+                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[var(--erp-primary-hover)]">{template?.code || "TMP"}</span>
                 <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[12px] text-[#667085]">Ngành: {template?.category?.parent?.name || template?.category?.name || "Chưa phân loại"}</span>
                 <span className={["rounded-full px-2 py-1 text-[12px] font-semibold", template?.hasLotTracking ? "bg-[#d1fadf] text-[#065f46]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
                   ● Quản lý Lô Date FEFO: {template?.hasLotTracking ? "BẬT" : "TẮT"}
@@ -273,7 +273,7 @@ export function ProductAttributesPage() {
               <Icon name="edit_note" className="mr-1 align-middle text-[17px]" />
               Xem / sửa mẫu cha
             </button>
-            <span className="rounded-lg bg-[#ecfdf5] px-4 py-3 text-[12px] font-semibold text-[#0a3528]">
+            <span className="rounded-lg bg-[#ecfdf5] px-4 py-3 text-[12px] font-semibold text-[var(--erp-primary-hover)]">
               <Icon name="info" className="mr-1 align-middle text-[17px]" />
               {categoryLabel}
             </span>
@@ -292,7 +292,7 @@ export function ProductAttributesPage() {
                 persist(selections);
                 navigate("/products/attributes");
               }}
-              className="rounded-lg border border-[#a7f3d0] bg-white px-4 py-3 text-[12px] font-semibold text-[#0a3528] hover:bg-[#ecfdf5]"
+              className="rounded-lg border border-[#a7f3d0] bg-white px-4 py-3 text-[12px] font-semibold text-[var(--erp-primary-hover)] hover:bg-[#ecfdf5]"
             >
               <Icon name="open_in_new" className="mr-1 align-middle text-[17px]" />
               Quản lý Thư viện Thuộc tính
@@ -307,9 +307,9 @@ export function ProductAttributesPage() {
             ["3", "BƯỚC 3 • SẮP TỚI", "Sinh biến thể SKU", "Mã SKU, Barcode, Giá"],
             ["4", "BƯỚC 4 • SẮP TỚI", "Sổ dư tồn đầu", "inventory_balances"],
           ].map(([number, eyebrow, title, subtitle], index) => (
-            <div key={title} className={["rounded-xl px-4 py-3", index === 1 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
+            <div key={title} className={["rounded-xl px-4 py-3", index === 1 ? "bg-[var(--erp-primary)] text-white" : "bg-white"].join(" ")}>
               <div className="flex items-center gap-3">
-                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 0 ? "bg-[#d1fadf] text-[#065f46]" : index === 1 ? "bg-white text-[#0f4c3a]" : "bg-[#ecfdf5] text-[#667085]"].join(" ")}>
+                <span className={["grid h-9 w-9 place-items-center rounded-full text-[18px] font-bold", index === 0 ? "bg-[#d1fadf] text-[#065f46]" : index === 1 ? "bg-white text-[var(--erp-primary)]" : "bg-[#ecfdf5] text-[#667085]"].join(" ")}>
                   {number}
                 </span>
                 <div>
@@ -317,7 +317,7 @@ export function ProductAttributesPage() {
                   <p className="text-[14px] font-bold">{title}</p>
                   <p className={["text-[12px]", index === 1 ? "text-white/80" : "text-[#667085]"].join(" ")}>{subtitle}</p>
                 </div>
-                {index === 1 && <span className="ml-auto rounded bg-white px-2 py-1 text-[12px] font-bold text-[#0a3528]">50%</span>}
+                {index === 1 && <span className="ml-auto rounded bg-white px-2 py-1 text-[12px] font-bold text-[var(--erp-primary-hover)]">50%</span>}
               </div>
             </div>
           ))}
@@ -325,7 +325,7 @@ export function ProductAttributesPage() {
 
         <div className="mt-4 flex items-center justify-between rounded-2xl bg-white px-4 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#0f4c3a] text-[20px] font-bold text-white">1.</span>
+            <span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--erp-primary)] text-[20px] font-bold text-white">1.</span>
             <div>
               <h1 className="text-[17px] font-bold">Thuộc Tính Sinh Biến Thể</h1>
               <p className="text-[12px] text-[#667085]">Gắn chiều thuộc tính để tự động tổ hợp mã SKU trong ma trận biến thể</p>
@@ -343,7 +343,7 @@ export function ProductAttributesPage() {
               <section key={attribute.id} className="rounded-2xl border border-[#e8eaf0] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
                 <div className="flex flex-wrap items-center gap-2">
                   <Icon name="drag_indicator" className="text-[20px] text-[#667085]" />
-                  <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[13px] font-bold text-[#0a3528]">#{index + 1}</span>
+                  <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[13px] font-bold text-[var(--erp-primary-hover)]">#{index + 1}</span>
                   <select
                     value={attribute.id}
                     onChange={(event) => updateSelection(attribute.id, { attributeId: event.target.value, valueIds: [] })}
@@ -386,7 +386,7 @@ export function ProductAttributesPage() {
                     placeholder={`Gõ giá trị mới cho ${attribute.name} và nhấn Enter...`}
                     className="h-8 flex-1 bg-transparent px-1 text-[12px] outline-none placeholder:text-[#5f6b7a]"
                   />
-                  <button onClick={() => void addValue(attribute.id)} className="rounded-md bg-[#0f4c3a] px-3 py-2 text-[12px] font-semibold text-white">
+                  <button onClick={() => void addValue(attribute.id)} className="rounded-md bg-[var(--erp-primary)] px-3 py-2 text-[12px] font-semibold text-white">
                     Thêm ↵
                   </button>
                   <button
@@ -408,7 +408,7 @@ export function ProductAttributesPage() {
                           <button
                             key={value.id}
                             onClick={() => toggleValue(attribute.id, value.id)}
-                            className={["rounded-md px-2.5 py-1.5 text-[12px] font-semibold", active ? "bg-[#0f4c3a] text-white" : "bg-white text-[#344054] ring-1 ring-[#d0d5dd] hover:bg-[#ecfdf5]"].join(" ")}
+                            className={["rounded-md px-2.5 py-1.5 text-[12px] font-semibold", active ? "bg-[var(--erp-primary)] text-white" : "bg-white text-[#344054] ring-1 ring-[#d0d5dd] hover:bg-[#ecfdf5]"].join(" ")}
                           >
                             {value.value}
                           </button>
@@ -425,7 +425,7 @@ export function ProductAttributesPage() {
 
         <button
           onClick={addAttribute}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#e8eaf0] bg-white py-4 text-[15px] font-bold text-[#0a3528] hover:bg-[#f8f7ff]"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#e8eaf0] bg-white py-4 text-[15px] font-bold text-[var(--erp-primary-hover)] hover:bg-[#f8f7ff]"
         >
           <Icon name="library_add" className="text-[20px]" />
           + Thêm thuộc tính khác (Ma trận biến thể đa chiều)
@@ -435,15 +435,15 @@ export function ProductAttributesPage() {
           <section className="rounded-2xl bg-[#ecfdf5] p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[17px] font-bold">
-                <Icon name="calculate" className="mr-2 align-middle text-[20px] text-[#0a3528]" />
+                <Icon name="calculate" className="mr-2 align-middle text-[20px] text-[var(--erp-primary-hover)]" />
                 Dự tính sinh biến thể SKU
               </h2>
-              <span className="rounded-lg bg-[#0f4c3a] px-3 py-2 text-[17px] font-bold text-white">{combinations.length} Biến thể SKU</span>
+              <span className="rounded-lg bg-[var(--erp-primary)] px-3 py-2 text-[17px] font-bold text-white">{combinations.length} Biến thể SKU</span>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-[13px]">
               {selectedAttributes.map((item, index) => (
                 <span key={item.attribute.id} className="font-semibold text-[#344054]">
-                  <b className="text-[#0a3528]">{item.values.length}</b> {item.attribute.name}
+                  <b className="text-[var(--erp-primary-hover)]">{item.values.length}</b> {item.attribute.name}
                   {index < selectedAttributes.length - 1 && <span className="mx-2 text-[#5f6b7a]">×</span>}
                 </span>
               ))}
@@ -459,8 +459,8 @@ export function ProductAttributesPage() {
               {combinations.length === 0 && <div className="col-span-3 rounded-lg bg-white px-3 py-3 text-[12px] text-[#5f6b7a]">Chọn ít nhất một giá trị cho mỗi thuộc tính để xem trước tổ hợp.</div>}
             </div>
             <p className="mt-3 text-[12px] text-[#667085]">
-              <Icon name="verified_user" className="mr-2 align-middle text-[16px] text-[#0a3528]" />
-              <b className="font-mono text-[#0a3528]">Ràng buộc toàn vẹn CSDL:</b> Một biến thể không được có 2 giá trị cùng thuộc tính.
+              <Icon name="verified_user" className="mr-2 align-middle text-[16px] text-[var(--erp-primary-hover)]" />
+              <b className="font-mono text-[var(--erp-primary-hover)]">Ràng buộc toàn vẹn CSDL:</b> Một biến thể không được có 2 giá trị cùng thuộc tính.
             </p>
           </section>
           <section className="rounded-2xl border border-[#dbe4f3] bg-white p-4">
@@ -492,7 +492,7 @@ export function ProductAttributesPage() {
               <Icon name="bookmark_border" className="mr-1 align-middle text-[18px]" />
               Lưu bản nháp
             </button>
-            <button onClick={goNext} className="rounded-lg bg-[#0f4c3a] px-7 py-3 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)]">
+            <button onClick={goNext} className="rounded-lg bg-[var(--erp-primary)] px-7 py-3 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)]">
               Tiếp tục: Bước 3 - Sinh biến thể SKU ({combinations.length} SKU)
               <Icon name="arrow_forward" className="ml-2 align-middle text-[20px]" />
             </button>

@@ -1,0 +1,22 @@
+dist/assets/sales-page-Bsl7NBt8.js                         67.81 kB │ gzip:  18.92 kB
+dist/assets/qa-page-BgRdJdXF.js                            72.65 kB │ gzip:  17.50 kB
+dist/assets/simulation-page-eK2kChA9.js                    72.85 kB │ gzip:  22.73 kB
+dist/assets/stock-evidence-I3_28QYe.js                     90.22 kB │ gzip:  28.54 kB
+dist/assets/products-page-BOxAd1ul.js                     106.51 kB │ gzip:  25.22 kB
+dist/assets/today-page-CfQMghLj.js                        109.26 kB │ gzip:  32.70 kB
+dist/assets/purchases-page-6ZgWybs0.js                    135.52 kB │ gzip:  36.48 kB
+dist/assets/CartesianChart-BdCJPmmS.js                    408.00 kB │ gzip: 118.15 kB
+dist/assets/index-BICq7WgA.js                           2,608.93 kB │ gzip: 826.05 kB
+node.exe :
+At C:\nvm4w\nodejs\npm.ps1:16 char:5
++     & "$basedir/node$exe"  "$basedir/node_modules/npm/bin/npm-cli.js" ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking:
+https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 39.70s

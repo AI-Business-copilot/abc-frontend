@@ -56,7 +56,7 @@ export function ForgotPasswordPage() {
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="name@company.com"
                   required
-                  className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                  className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
                 />
                 <Mail className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
               </div>
@@ -75,7 +75,7 @@ export function ForgotPasswordPage() {
         )}
 
         <p className="text-center text-xs text-slate-500 mt-1">
-          <Link to="/login" className="inline-flex items-center gap-1.5 text-[#0f4c3a] hover:text-[#c1121f] font-semibold transition-colors">
+          <Link to="/login" className="inline-flex items-center gap-1.5 text-[var(--erp-primary)] hover:text-[#c1121f] font-semibold transition-colors">
             <ArrowLeft size={14} /> Quay lại đăng nhập
           </Link>
         </p>

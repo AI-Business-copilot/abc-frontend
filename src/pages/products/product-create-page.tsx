@@ -6,12 +6,13 @@ import { productWizardApi, type TemplateRecord } from "@/api/product-wizard";
 import { getAllImages, serializeImages, uploadImageToStorage } from "@/lib/image-utils";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
+import { useConfirm } from "@/components/common/confirm-provider";
 
 const steps = [
-  { number: 1, title: "Mẫu sản phẩm cha", subtitle: "product_templates & Lô Date" },
-  { number: 2, title: "Thiết lập Thuộc tính", subtitle: "Attributes & Values Matrix" },
-  { number: 3, title: "Sinh biến thể SKU", subtitle: "Tự động hóa Giá vốn / Bán lẻ" },
-  { number: 4, title: "Số dư tồn ban đầu", subtitle: "inventory_balances & Kho" },
+  { number: 1, title: "Thông tin sản phẩm", subtitle: "Tên, danh mục và đơn vị" },
+  { number: 2, title: "Thuộc tính", subtitle: "Màu sắc, kích thước…" },
+  { number: 3, title: "Biến thể SKU", subtitle: "Giá vốn và giá bán" },
+  { number: 4, title: "Tồn kho ban đầu", subtitle: "Số lượng và vị trí kho" },
 ];
 
 const units = ["Chai (Bottle)", "Cái (Piece)", "Hộp (Box)", "Đôi (Pair)", "Gói (Pack)", "Tuýp (Tube)", "Lọ (Jar)", "ml"];
@@ -253,7 +254,9 @@ export function ProductCreatePage() {
     setExtraUnits((prev) => prev.filter((row) => row.key !== key));
   };
 
-  const resetAllProgress = () => {
+  const confirm = useConfirm();
+  const resetAllProgress = async () => {
+    if (!await confirm({ title: "Bỏ bản nháp sản phẩm?", message: "Thông tin chưa lưu trong quy trình tạo sản phẩm sẽ bị xóa.", confirmLabel: "Bỏ bản nháp", cancelLabel: "Giữ bản nháp", variant: "destructive" })) return;
     sessionStorage.removeItem("abc:wizard:draft:new");
     if (templateId) {
       sessionStorage.removeItem(`abc:wizard:draft:${templateId}`);
@@ -388,19 +391,19 @@ export function ProductCreatePage() {
   const currentActiveImage = images[activeImageIndex] || images[0] || "";
 
   return (
-    <div className="min-h-screen bg-[#f5f6fa] text-[#101828] pb-24">
+    <div className="erp-record-form min-h-screen bg-[#f5f6fa] text-[#101828] pb-24">
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
 
-      <main className="mx-auto max-w-[1560px] px-5 py-4">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1560px] px-5 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-[17px] font-bold">Quy trình Khởi tạo Hàng hóa &amp; Biến thể SKU Matrix</h1>
-            <p className="text-[12px] text-[#667085]">Bước 1: Thiết lập thông tin Mẫu Sản Phẩm Cha</p>
+            <h1 className="text-[17px] font-bold">Tạo sản phẩm</h1>
+            <p className="text-[12px] text-[#667085]">Bước 1 / 4 · Thông tin sản phẩm</p>
           </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={resetAllProgress}
+              onClick={() => void resetAllProgress()}
               className="flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#667085] hover:bg-[#fef3f2] hover:text-[#b42318] shadow-sm transition-colors"
               title="Xóa bản nháp và làm mới toàn bộ form Bước 1"
             >
@@ -408,15 +411,16 @@ export function ProductCreatePage() {
               Bỏ lưu tiến trình Bước 1
             </button>
             <span className="text-[12px] text-[#667085]">
-              Tiến độ: <b className="text-[#0f4c3a]">25%</b>
+              Tiến độ: <b className="text-[var(--erp-primary)]">25%</b>
             </span>
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-3">
+        <div className="erp-form-steps mt-3 grid grid-cols-4 gap-3">
           {steps.map((step) => (
             <div
               key={step.number}
+              aria-current={step.number === 1 ? "step" : undefined}
               className={[
                 "flex items-center gap-3 rounded-xl border px-3 py-2.5",
                 step.number === 1 ? "border-[#d7d2ff] bg-[#f8f7ff]" : "border-transparent bg-[#eef3fb]",
@@ -425,13 +429,13 @@ export function ProductCreatePage() {
               <span
                 className={[
                   "grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[20px] font-bold",
-                  step.number === 1 ? "bg-[#0f4c3a] text-white" : "bg-[#e2f6ed] text-[#667085]",
+                  step.number === 1 ? "bg-[var(--erp-primary)] text-white" : "bg-[#e2f6ed] text-[#667085]",
                 ].join(" ")}
               >
                 {step.number}
               </span>
               <div>
-                <p className={["text-[15px] font-bold", step.number === 1 ? "text-[#0a3528]" : "text-[#475467]"].join(" ")}>
+                <p className={["text-[15px] font-bold", step.number === 1 ? "text-[var(--erp-primary-hover)]" : "text-[#475467]"].join(" ")}>
                   {step.title} {step.number === 1 && <span className="text-[12px]">●</span>}
                 </p>
                 <p className="text-[12px] text-[#5f6b7a]">{step.subtitle}</p>
@@ -447,13 +451,13 @@ export function ProductCreatePage() {
           <div className="mt-4 rounded-lg border border-[#abefc6] bg-[#ecfdf3] px-4 py-2.5 text-[12.5px] text-[#065f46]">{notice}</div>
         )}
 
-        <div className="mt-4 grid grid-cols-[minmax(280px,0.65fr)_minmax(0,1.35fr)] gap-7">
+        <div className="erp-form-body mt-4 grid grid-cols-[minmax(280px,0.65fr)_minmax(0,1.35fr)] gap-7">
           <section className="rounded-2xl border border-[#e8eaf0] bg-white p-5 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-[17px] font-bold">
-                  <Icon name="photo_library" className="text-[22px] text-[#0f4c3a]" />
-                  Hình ảnh Mẫu cha
+                  <Icon name="photo_library" className="text-[22px] text-[var(--erp-primary)]" />
+                  Hình ảnh sản phẩm
                 </h2>
                 <span className="text-[12px] font-semibold text-[#667085]">
                   {images.length} ảnh
@@ -461,7 +465,7 @@ export function ProductCreatePage() {
               </div>
 
               {/* Main Image View */}
-              <div className="relative mt-4 h-[380px] overflow-hidden rounded-xl bg-gradient-to-b from-[#e7e9e4] to-[#9ea4a5]">
+              <div className="relative mt-4 h-[380px] overflow-hidden rounded-xl bg-slate-100">
                 {currentActiveImage ? (
                   <img alt="Ảnh mẫu sản phẩm" className="h-full w-full object-contain" src={currentActiveImage} />
                 ) : (
@@ -493,7 +497,7 @@ export function ProductCreatePage() {
                     onClick={() => fileInputRef.current?.click()}
                     className="h-9 flex-1 rounded-lg bg-white/95 text-[12px] font-semibold text-[#344054] shadow-sm hover:bg-white"
                   >
-                    <Icon name="add_photo_alternate" className="mr-1 align-middle text-[16px] text-[#0f4c3a]" />
+                    <Icon name="add_photo_alternate" className="mr-1 align-middle text-[16px] text-[var(--erp-primary)]" />
                     Thêm ảnh
                   </button>
                   {images.length > 0 && activeImageIndex !== 0 && (
@@ -501,7 +505,7 @@ export function ProductCreatePage() {
                       type="button"
                       onClick={() => setAsPrimary(activeImageIndex)}
                       title="Đặt ảnh này làm ảnh đại diện chính"
-                      className="h-9 px-3 rounded-lg bg-white/95 text-[12px] font-semibold text-[#0a3528] shadow-sm hover:bg-white"
+                      className="h-9 px-3 rounded-lg bg-white/95 text-[12px] font-semibold text-[var(--erp-primary-hover)] shadow-sm hover:bg-white"
                     >
                       <Icon name="star" className="mr-1 align-middle text-[16px] text-[#f59e0b]" />
                       Đặt làm đại diện
@@ -534,7 +538,7 @@ export function ProductCreatePage() {
                         onClick={() => setActiveImageIndex(idx)}
                         className={[
                           "group relative h-14 w-14 cursor-pointer overflow-hidden rounded-lg border-2 transition-all bg-white",
-                          activeImageIndex === idx ? "border-[#0f4c3a] ring-2 ring-[#a7f3d0]" : "border-[#e4e7ec] hover:border-[#b2ccff]",
+                          activeImageIndex === idx ? "border-[var(--erp-primary)] ring-2 ring-[#a7f3d0]" : "border-[#e4e7ec] hover:border-[#b2ccff]",
                         ].join(" ")}
                       >
                         <img src={img} alt={`Thumb ${idx + 1}`} className="h-full w-full object-cover" />
@@ -558,7 +562,7 @@ export function ProductCreatePage() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="h-14 w-14 grid place-items-center rounded-lg border-2 border-dashed border-[#a7f3d0] bg-[#f8f9ff] text-[#0f4c3a] hover:bg-[#ecfdf5]"
+                      className="h-14 w-14 grid place-items-center rounded-lg border-2 border-dashed border-[#a7f3d0] bg-[#f8f9ff] text-[var(--erp-primary)] hover:bg-[#ecfdf5]"
                       title="Tải thêm ảnh"
                     >
                       <Icon name="add" className="text-[20px]" />
@@ -580,13 +584,13 @@ export function ProductCreatePage() {
             {/* Information & Guidance */}
             <div className="mt-4 space-y-2.5">
               <div className="rounded-lg bg-[#ecfdf5] p-3 text-[12px] leading-[1.5] text-[#475467]">
-                <div className="flex items-start gap-1.5 font-semibold text-[#0f4c3a] mb-1">
+                <div className="flex items-start gap-1.5 font-semibold text-[var(--erp-primary)] mb-1">
                   <Icon name="lightbulb" className="text-[16px] shrink-0 text-[#f59e0b]" />
                   <span>Ảnh sản phẩm cha vs. Ảnh biến thể SKU:</span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-[#475467] text-[12px]">
                   <li><b>Mẫu cha:</b> Chứa ảnh đại diện chính và album tổng quan giới thiệu sản phẩm.</li>
-                  <li><b>Biến thể riêng:</b> Nếu từng mẫu mã (theo Màu sắc, Phiên bản...) có ảnh riêng, bạn sẽ gán ảnh trực tiếp cho từng biến thể ở <b>Bước 3 (Sinh biến thể SKU)</b> sau khi tạo xong.</li>
+                  <li><b>Biến thể riêng:</b> Nếu từng mẫu mã (theo Màu sắc, Phiên bản...) có ảnh riêng, bạn sẽ gán ảnh trực tiếp cho từng biến thể ở <b>Bước 3 (Biến thể SKU)</b> sau khi tạo xong.</li>
                 </ul>
               </div>
             </div>
@@ -595,14 +599,14 @@ export function ProductCreatePage() {
           <section className="rounded-2xl border border-[#e8eaf0] bg-white p-7">
             <div className="flex items-start justify-between border-b border-[#eaecf0] pb-3">
               <h2 className="text-[20px] font-bold">
-                Thông tin Mẫu Sản Phẩm Cha{" "}
-                <span className={["ml-1 rounded px-1.5 py-0.5 text-[12px]", template?.isActive ? "bg-[#6ce7b7]" : "bg-[#ecfdf5] text-[#0a3528]"].join(" ")}>
+                Thông tin sản phẩm{" "}
+                <span className={["ml-1 rounded px-1.5 py-0.5 text-[12px]", template?.isActive ? "bg-[#6ce7b7]" : "bg-[#ecfdf5] text-[var(--erp-primary-hover)]"].join(" ")}>
                   {template?.isActive ? "ACTIVE" : "BẢN NHÁP"}
                 </span>
               </h2>
               <span className="text-[12px] text-[#667085]">
                 Mã hiện tại:{" "}
-                <b className="rounded bg-[#ecfdf5] px-1.5 py-1 font-mono text-[#0a3528]">{customCode || template?.code || "Tự động cấp"}</b>
+                <b className="rounded bg-[#ecfdf5] px-1.5 py-1 font-mono text-[var(--erp-primary-hover)]">{customCode || template?.code || "Tự động cấp"}</b>
               </span>
             </div>
 
@@ -610,8 +614,8 @@ export function ProductCreatePage() {
             <div className="mt-4 rounded-xl border-0 border-t border-emerald-100 bg-transparent p-3.5 pt-3.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="product-code" className="text-[12px] font-bold text-gray-800 flex items-center gap-1.5">
-                  <Icon name="tag" className="text-[16px] text-[#0f4c3a]" />
-                  <span>Mã Mẫu Sản Phẩm (Template Code)</span>
+                  <Icon name="tag" className="text-[16px] text-[var(--erp-primary)]" />
+                  <span>Mã sản phẩm</span>
                 </label>
                 <span className="text-[12px] text-gray-500">Tùy chỉnh mã gợi nhớ cho kho</span>
               </div>
@@ -621,7 +625,7 @@ export function ProductCreatePage() {
                   value={customCode}
                   placeholder="Ví dụ: AOHOODIE-NU-02 (để trống hệ thống sẽ tự sinh TMP-...)"
                   onChange={(e) => setCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
-                  className="h-10 flex-1 rounded-lg border border-gray-300 bg-white px-3 font-mono text-[13px] font-bold text-[#0a3528] uppercase outline-none focus:border-[#0f4c3a] focus:ring-1 focus:ring-[#0f4c3a]"
+                  className="h-10 flex-1 rounded-lg border border-gray-300 bg-white px-3 font-mono text-[13px] font-bold text-[var(--erp-primary-hover)] uppercase outline-none focus:border-[var(--erp-primary)] focus:ring-1 focus:ring-[var(--erp-primary)]"
                 />
                 <button
                   type="button"
@@ -630,7 +634,7 @@ export function ProductCreatePage() {
                     const rand = Math.floor(1000 + Math.random() * 9000);
                     setCustomCode(`TMP-${year}-${rand}`);
                   }}
-                  className="h-10 px-3 inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white text-[12px] font-semibold text-[#0f4c3a] hover:bg-emerald-50 shadow-xs"
+                  className="h-10 px-3 inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white text-[12px] font-semibold text-[var(--erp-primary)] hover:bg-emerald-50 shadow-xs"
                 >
                   <Icon name="autorenew" className="text-[16px]" />
                   Tự sinh mã
@@ -655,7 +659,7 @@ export function ProductCreatePage() {
               <button
                 type="button"
                 onClick={() => selectIndustry("FASHION")}
-                className={["rounded-md py-3 text-[14px] font-bold", industry === "FASHION" ? "bg-white text-[#0a3528] shadow-sm" : "text-[#667085]"].join(" ")}
+                className={["rounded-md py-3 text-[14px] font-bold", industry === "FASHION" ? "bg-white text-[var(--erp-primary-hover)] shadow-sm" : "text-[#667085]"].join(" ")}
               >
                 <Icon name="checkroom" className="mr-2 align-middle text-[19px]" />
                 Thời trang &amp; May mặc
@@ -663,7 +667,7 @@ export function ProductCreatePage() {
               <button
                 type="button"
                 onClick={() => selectIndustry("BEAUTY")}
-                className={["rounded-md py-3 text-[14px] font-bold", industry === "BEAUTY" ? "bg-white text-[#0a3528] shadow-sm" : "text-[#667085]"].join(" ")}
+                className={["rounded-md py-3 text-[14px] font-bold", industry === "BEAUTY" ? "bg-white text-[var(--erp-primary-hover)] shadow-sm" : "text-[#667085]"].join(" ")}
               >
                 <Icon name="health_and_safety" className="mr-2 align-middle text-[19px]" />
                 Mỹ phẩm &amp; Làm đẹp
@@ -672,7 +676,7 @@ export function ProductCreatePage() {
 
             <div className="mt-5 flex items-center justify-between">
               <label htmlFor="product-name" className="text-[12px] font-semibold">
-                Tên Mẫu Sản Phẩm Đại Diện <span className="text-[#b42318]">*</span>
+                Tên sản phẩm <span className="text-[#b42318]">*</span>
               </label>
               <span className="text-[12px] text-[#667085]">{name.length} / 255 ký tự</span>
             </div>
@@ -688,7 +692,7 @@ export function ProductCreatePage() {
             <div className="mt-4 grid grid-cols-[1.25fr_0.85fr] gap-3">
               <label className="text-[12px] font-semibold">
                 Danh Mục Sản Phẩm <span className="text-[#b42318]">*</span>
-                <button type="button" onClick={() => setShowQuickCat(true)} className="float-right text-[#0a3528] hover:underline font-semibold">＋ Thêm nhanh danh mục</button>
+                <button type="button" onClick={() => setShowQuickCat(true)} className="float-right text-[var(--erp-primary-hover)] hover:underline font-semibold">＋ Thêm nhanh danh mục</button>
                 <select
                   value={categoryId}
                   onChange={(event) => handleCategoryChange(event.target.value)}
@@ -703,7 +707,7 @@ export function ProductCreatePage() {
                 </select>
               </label>
               <label className="text-[12px] font-semibold">
-                Đơn Vị Tính Cơ Sở (UoM) <span className="text-[#b42318]">*</span>
+                Đơn vị cơ sở <span className="text-[#b42318]">*</span>
                 <select
                   value={unit}
                   onChange={(event) => setUnit(event.target.value)}
@@ -722,7 +726,7 @@ export function ProductCreatePage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-[13px] font-bold text-gray-800">
-                    <Icon name="scale" className="text-[17px] text-[#0f4c3a]" />
+                    <Icon name="scale" className="text-[17px] text-[var(--erp-primary)]" />
                     Đơn vị quy đổi (thùng, hộp, lốc…)
                   </h3>
                   <p className="mt-1 text-[12px] leading-[1.4] text-[#667085]">
@@ -733,7 +737,7 @@ export function ProductCreatePage() {
                 <button
                   type="button"
                   onClick={addUnitRow}
-                  className="shrink-0 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[12px] font-semibold text-[#0f4c3a] shadow-sm hover:bg-emerald-50"
+                  className="shrink-0 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[12px] font-semibold text-[var(--erp-primary)] shadow-sm hover:bg-emerald-50"
                 >
                   <Icon name="add" className="mr-1 align-middle text-[16px]" />
                   Thêm đơn vị
@@ -755,7 +759,7 @@ export function ProductCreatePage() {
                         value={row.name}
                         placeholder="Tên đơn vị, vd: Thùng"
                         onChange={(event) => updateUnitRow(row.key, { name: event.target.value })}
-                        className="h-9 rounded-lg border border-[#d0d5dd] px-2.5 text-[12.5px] outline-none focus:border-[#0f4c3a]"
+                        className="h-9 rounded-lg border border-[#d0d5dd] px-2.5 text-[12.5px] outline-none focus:border-[var(--erp-primary)]"
                       />
                       <label className="flex items-center gap-1.5 text-[12px] text-[#475467]">
                         <span className="whitespace-nowrap">1 =</span>
@@ -766,7 +770,7 @@ export function ProductCreatePage() {
                           onChange={(event) =>
                             updateUnitRow(row.key, { factor: Math.max(2, Math.trunc(Number(event.target.value) || 2)) })
                           }
-                          className="h-9 w-16 rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[#0f4c3a]"
+                          className="h-9 w-16 rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[var(--erp-primary)]"
                         />
                         <span className="truncate">{((unit || "Cái").split(" (")[0] || "Cái")}</span>
                       </label>
@@ -777,7 +781,7 @@ export function ProductCreatePage() {
                           min={0}
                           value={row.salePrice}
                           onChange={(event) => updateUnitRow(row.key, { salePrice: Math.max(0, Number(event.target.value) || 0) })}
-                          className="h-9 w-full rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[#0f4c3a]"
+                          className="h-9 w-full rounded-lg border border-[#d0d5dd] px-2 text-right outline-none focus:border-[var(--erp-primary)]"
                         />
                       </label>
                       <button
@@ -816,7 +820,7 @@ export function ProductCreatePage() {
               </div>
             </div>
 
-            <label className="mt-5 block text-[12px] font-semibold">Mô Tả Tóm Tắt Dòng Sản Phẩm</label>
+            <label className="mt-5 block text-[12px] font-semibold">Mô tả sản phẩm</label>
             <textarea
               value={description}
               maxLength={1000}
@@ -826,15 +830,15 @@ export function ProductCreatePage() {
             />
 
             <div className="mt-4 flex items-center gap-3 rounded-lg bg-[#ecfdf5] px-3 py-3">
-              <Icon name="toggle_on" className="text-[23px] text-[#0a3528]" />
+              <Icon name="toggle_on" className="text-[23px] text-[var(--erp-primary-hover)]" />
               <div className="flex-1">
                 <b className="text-[14px]">Kích hoạt kinh doanh ngay sau khi tạo</b>
-                <p className="text-[12px] text-[#667085]">Sản phẩm chỉ được publish sau khi hoàn tất bước 4.</p>
+                <p className="text-[12px] text-[#667085]">Sản phẩm chỉ được hiển thị sau khi hoàn tất bước 4.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveAfterCreate((value) => !value)}
-                className={["relative h-7 w-14 rounded-full p-1", activeAfterCreate ? "bg-[#0a3528]" : "bg-[#98a2b3]"].join(" ")}
+                className={["relative h-7 w-14 rounded-full p-1", activeAfterCreate ? "bg-[var(--erp-primary-hover)]" : "bg-[#98a2b3]"].join(" ")}
                 aria-label="Kích hoạt kinh doanh"
               >
                 <span className={["block h-5 w-5 rounded-full bg-white", activeAfterCreate ? "translate-x-7" : ""].join(" ")} />
@@ -844,11 +848,12 @@ export function ProductCreatePage() {
         </div>
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eaecf0] bg-white px-5 py-3">
+      <footer className="erp-form-actions fixed inset-x-0 bottom-0 z-30 border-t border-[#eaecf0] bg-white px-5 py-3">
         <div className="mx-auto flex max-w-[1560px] items-center gap-2">
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              if (!await confirm({ title: "Rời quy trình tạo sản phẩm?", message: "Thông tin chưa lưu sẽ bị bỏ. Bạn có thể lưu nháp trước khi rời trang.", confirmLabel: "Rời trang", cancelLabel: "Tiếp tục chỉnh sửa", variant: "destructive" })) return;
               if (!templateId) {
                 sessionStorage.removeItem("abc:wizard:draft:new");
               }
@@ -856,7 +861,7 @@ export function ProductCreatePage() {
             }}
             className="h-12 rounded-lg bg-[#eaf0ff] px-5 text-[14px] font-semibold text-[#344054]"
           >
-            Hủy &amp; Quay lại
+            Hủy
           </button>
           <button
             type="button"
@@ -865,15 +870,15 @@ export function ProductCreatePage() {
             className="h-12 rounded-lg bg-[#ecfdf5] px-5 text-[14px] font-semibold text-[#344054] disabled:opacity-60"
           >
             <Icon name="save" className="mr-2 align-middle text-[17px]" />
-            Lưu bản nháp
+            Lưu nháp
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => void save(true)}
-            className="h-12 rounded-lg bg-[#0f4c3a] px-8 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
+            className="h-12 rounded-lg bg-[var(--erp-primary)] px-8 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
           >
-            {busy ? "Đang lưu..." : "Tiếp tục: Bước 2 - Thiết lập thuộc tính"}
+            {busy ? "Đang lưu…" : "Tiếp tục: Thuộc tính"}
             <Icon name="arrow_forward" className="ml-2 align-middle text-[20px]" />
           </button>
         </div>
@@ -885,7 +890,7 @@ export function ProductCreatePage() {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <h3 className="text-[17px] font-bold text-gray-900 flex items-center gap-2">
-                <Icon name="category" className="text-[22px] text-[#0f4c3a]" />
+                <Icon name="category" className="text-[22px] text-[var(--erp-primary)]" />
                 Thêm nhanh danh mục sản phẩm
               </h3>
               <button
@@ -909,7 +914,7 @@ export function ProductCreatePage() {
                   onChange={(e) => setQuickCatName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && void handleCreateQuickCategory()}
                   placeholder="Ví dụ: Áo hoodie, Giày sneaker, Túi xách, Serum..."
-                  className="mt-1.5 h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-[14px] outline-none focus:border-[#0f4c3a] focus:ring-2 focus:ring-[#0f4c3a]/20"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-[14px] outline-none focus:border-[var(--erp-primary)] focus:ring-2 focus:ring-[var(--erp-primary)]/20"
                 />
               </div>
 
@@ -920,7 +925,7 @@ export function ProductCreatePage() {
                 <select
                   value={quickCatParentId}
                   onChange={(e) => setQuickCatParentId(e.target.value)}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-[13px] outline-none focus:border-[#0f4c3a]"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-[13px] outline-none focus:border-[var(--erp-primary)]"
                 >
                   <option value="">(Không có - Tạo làm danh mục gốc)</option>
                   {categories?.items.map((cat) => (
@@ -945,7 +950,7 @@ export function ProductCreatePage() {
                 type="button"
                 disabled={quickCatBusy || !quickCatName.trim()}
                 onClick={() => void handleCreateQuickCategory()}
-                className="rounded-xl bg-[#0f4c3a] px-5 py-2.5 text-[13px] font-bold text-white hover:bg-[#0a3528] disabled:opacity-60"
+                className="rounded-xl bg-[var(--erp-primary)] px-5 py-2.5 text-[13px] font-bold text-white hover:bg-[var(--erp-primary-hover)] disabled:opacity-60"
               >
                 {quickCatBusy ? "Đang tạo..." : "Tạo danh mục ngay"}
               </button>

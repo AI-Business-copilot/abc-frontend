@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   productsListApi,
@@ -86,7 +86,7 @@ function StatCard({
         <span
           className={[
             'w-10 h-10 shrink-0 rounded-lg grid place-items-center',
-            warning ? 'bg-[#fee4e2] text-[#b42318]' : 'bg-[#ecfdf5] text-[#0f4c3a]',
+            warning ? 'bg-[#fee4e2] text-[#b42318]' : 'bg-[#ecfdf5] text-[var(--erp-primary)]',
           ].join(' ')}
         >
           <Icon name={icon} className="text-[20px]" />
@@ -199,7 +199,7 @@ function ProductCard({
           </span>
         ) : null}
 
-        <span className="absolute top-2.5 right-2.5 inline-flex items-center h-[22px] px-2.5 rounded-md bg-[#0f4c3a] text-white text-[12px] font-semibold shadow-sm">
+        <span className="absolute top-2.5 right-2.5 inline-flex items-center h-[22px] px-2.5 rounded-md bg-[var(--erp-primary)] text-white text-[12px] font-semibold shadow-sm">
           {product.variantCount} Biến thể SKU
         </span>
 
@@ -223,7 +223,7 @@ function ProductCard({
           <button
             type="button"
             onClick={() => onQuickCategory(product)}
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0f4c3a] bg-emerald-50 hover:bg-indigo-100 px-2 py-0.5 rounded transition-colors"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--erp-primary)] bg-emerald-50 hover:bg-indigo-100 px-2 py-0.5 rounded transition-colors"
             title="Bấm để thay đổi hoặc gỡ danh mục này"
           >
             <Icon name="sell" className="text-[15px]" />
@@ -244,7 +244,7 @@ function ProductCard({
           )}
           <div className={finance ? "mt-1 flex items-center justify-between text-[12px]" : "flex items-center justify-between text-[12px]"}>
             <span className="text-[#667085]">Giá bán lẻ niêm yết:</span>
-            <span className="font-bold text-[#0f4c3a]">{vnd(product.avgPrice)}</span>
+            <span className="font-bold text-[var(--erp-primary)]">{vnd(product.avgPrice)}</span>
           </div>
         </div>
 
@@ -259,7 +259,7 @@ function ProductCard({
               <button
                 type="button"
                 onClick={() => onQuickCategory(product)}
-                className="h-8 px-2.5 inline-flex items-center justify-center gap-1 rounded-md bg-[#ecfdf5] text-[#0f4c3a] text-[12px] font-bold whitespace-nowrap hover:bg-[#d1fae5] shadow-2xs"
+                className="h-8 px-2.5 inline-flex items-center justify-center gap-1 rounded-md bg-[#ecfdf5] text-[var(--erp-primary)] text-[12px] font-bold whitespace-nowrap hover:bg-[#d1fae5] shadow-2xs"
               >
                 <Icon name="sell" className="text-[15px]" />
                 Gán Danh Mục Nhanh
@@ -267,7 +267,7 @@ function ProductCard({
             ) : (
               <button
                 onClick={() => onView(product)}
-                className="h-8 px-2.5 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-[#d7d9e6] text-[#0f4c3a] text-[12px] font-semibold whitespace-nowrap hover:bg-[#ecfdf5]"
+                className="h-8 px-2.5 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-[#d7d9e6] text-[var(--erp-primary)] text-[12px] font-semibold whitespace-nowrap hover:bg-[#ecfdf5]"
               >
                 <Icon name="sell" className="text-[15px]" />
                 Xem {product.variantCount} SKU
@@ -278,8 +278,8 @@ function ProductCard({
             <button
               type="button"
               onClick={() => onPrintBarcode(product)}
-              title="In tem mã vạch Barcode cho sản phẩm này"
-              className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a] transition-colors"
+              aria-label="In tem mã vạch" title="In tem mã vạch Barcode cho sản phẩm này"
+              className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[var(--erp-primary)] transition-colors"
             >
               <Icon name="print" className="text-[15px]" />
             </button>
@@ -288,8 +288,8 @@ function ProductCard({
             {manage && (
               <button
                 onClick={() => onEdit(product)}
-                title="Chỉnh sửa sản phẩm"
-                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a] transition-colors"
+                aria-label="Chỉnh sửa sản phẩm" title="Chỉnh sửa sản phẩm"
+                className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[var(--erp-primary)] transition-colors"
               >
                 <Icon name="edit" className="text-[15px]" />
               </button>
@@ -299,7 +299,7 @@ function ProductCard({
             {manage && (
               <button
                 onClick={() => onDelete(product)}
-                title="Xóa sản phẩm"
+                aria-label="Xóa sản phẩm" title="Xóa sản phẩm"
                 className="w-8 h-8 grid place-items-center rounded-md border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#b42318] transition-colors"
               >
                 <Icon name="delete" className="text-[15px]" />
@@ -360,7 +360,7 @@ function SkuModal({
         <div className="px-6 py-4 border-b border-[#eaecf0] flex items-start justify-between gap-4 bg-gray-50/50">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[12px] font-mono font-bold tracking-wide text-[#0f4c3a] uppercase bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
+              <span className="text-[12px] font-mono font-bold tracking-wide text-[var(--erp-primary)] uppercase bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded">
                 {product.code}
               </span>
               <span className="text-[12px] text-[#667085]">{product.categoryPath || 'Chưa phân loại'}</span>
@@ -384,7 +384,7 @@ function SkuModal({
                 }));
                 onPrintVariants(printable);
               }}
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12px] font-bold shadow-xs hover:bg-[#0a3528] transition-colors"
+              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] text-white text-[12px] font-bold shadow-xs hover:bg-[var(--erp-primary-hover)] transition-colors"
             >
               <Icon name="print" className="text-[16px]" />
               In {product.variantCount} tem mã vạch
@@ -399,7 +399,7 @@ function SkuModal({
         {images.length > 0 && (
           <div className="px-6 py-2.5 bg-emerald-50/30 border-b border-gray-100 flex items-center gap-3 overflow-x-auto">
             <span className="text-[12px] font-bold text-gray-700 shrink-0 flex items-center gap-1">
-              <Icon name="photo_camera" className="text-[15px] text-[#0f4c3a]" />
+              <Icon name="photo_camera" className="text-[15px] text-[var(--erp-primary)]" />
               Các góc chụp ({images.length}):
             </span>
             <div className="flex items-center gap-2">
@@ -408,7 +408,7 @@ function SkuModal({
                   key={i}
                   type="button"
                   onClick={() => setPreviewImage(img)}
-                  className="w-10 h-10 rounded-lg border-2 border-white shadow-xs overflow-hidden hover:border-[#0f4c3a] transition-all hover:scale-105 shrink-0"
+                  className="w-10 h-10 rounded-lg border-2 border-white shadow-xs overflow-hidden hover:border-[var(--erp-primary)] transition-all hover:scale-105 shrink-0"
                   title={`Bấm để xem ảnh phóng to góc chụp #${i + 1}`}
                 >
                   <img src={img} alt={`Góc chụp #${i + 1}`} className="w-full h-full object-cover" />
@@ -446,7 +446,7 @@ function SkuModal({
                           <button
                             type="button"
                             onClick={() => setPreviewImage(variantImg)}
-                            className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200 hover:border-[#0f4c3a] shadow-xs block transition-transform group-hover:scale-105"
+                            className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200 hover:border-[var(--erp-primary)] shadow-xs block transition-transform group-hover:scale-105"
                             title="Bấm để xem ảnh phóng to"
                           >
                             <img
@@ -483,7 +483,7 @@ function SkuModal({
                       <div className="font-mono text-[12px] font-bold text-gray-900">{sku.sku}</div>
                       <div className="text-[12px] text-gray-500">Biến thể #{idx + 1}</div>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[12px] text-[#0f4c3a] font-semibold">
+                    <td className="px-3 py-2 font-mono text-[12px] text-[var(--erp-primary)] font-semibold">
                       {sku.barcode ? (
                         <span className="inline-flex items-center gap-1">
                           <Icon name="qr_code" className="text-[14px]" />
@@ -495,7 +495,7 @@ function SkuModal({
                     </td>
                     <td className="px-3 py-2 text-[12px] text-[#475467]">
                       {sku.shelf ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#0f4c3a]">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--erp-primary)]">
                           <Icon name="shelves" className="text-[14px]" />
                           {shelfText(sku.shelf)}
                         </span>
@@ -504,7 +504,7 @@ function SkuModal({
                       )}
                     </td>
                     {finance && <td className="px-3 py-2 text-right text-[#475467]">{vnd(sku.costPrice)}</td>}
-                    <td className="px-3 py-2 text-right font-bold text-[#0f4c3a]">{vnd(sku.basePrice)}</td>
+                    <td className="px-3 py-2 text-right font-bold text-[var(--erp-primary)]">{vnd(sku.basePrice)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="flex flex-col items-end">
                         <span className={["font-bold", isLowStock ? "text-red-600 bg-red-50 px-2 py-0.5 rounded text-[12px]" : "text-gray-900"].join(" ")}>
@@ -514,7 +514,7 @@ function SkuModal({
                           <button
                             type="button"
                             onClick={() => onOpenLots?.(sku, product)}
-                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-[#0f4c3a] hover:text-[#0a3528] bg-emerald-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded transition-colors"
+                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-[var(--erp-primary)] hover:text-[var(--erp-primary-hover)] bg-emerald-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded transition-colors"
                             title="Xem chi tiết phân bổ tồn kho theo từng Lô (FEFO)"
                           >
                             <Icon name="inventory" className="text-[12px]" />
@@ -541,7 +541,7 @@ function SkuModal({
                             price: sku.basePrice,
                           }]);
                         }}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-[#0f4c3a] hover:bg-emerald-50 transition-colors"
+                        className="p-1.5 rounded-lg text-gray-500 hover:text-[var(--erp-primary)] hover:bg-emerald-50 transition-colors"
                         title="In tem mã vạch cho riêng biến thể này"
                       >
                         <Icon name="print" className="text-[16px]" />
@@ -563,7 +563,7 @@ function SkuModal({
                   <h3 className="text-[15px] font-bold text-gray-900">
                     Chọn ảnh cho biến thể
                   </h3>
-                  <p className="font-mono text-[12px] text-[#0f4c3a] font-bold mt-0.5">{assigningSku.sku}</p>
+                  <p className="font-mono text-[12px] text-[var(--erp-primary)] font-bold mt-0.5">{assigningSku.sku}</p>
                 </div>
                 <button
                   onClick={() => setAssigningSku(null)}
@@ -583,11 +583,11 @@ function SkuModal({
                         key={i}
                         type="button"
                         onClick={() => handleAssignImage(assigningSku.id, img)}
-                        className={["relative h-18 w-full rounded-xl border-2 overflow-hidden hover:scale-105 transition-all", isSelected ? "border-[#0f4c3a] shadow-md ring-2 ring-emerald-200" : "border-gray-200"].join(" ")}
+                        className={["relative h-18 w-full rounded-xl border-2 overflow-hidden hover:scale-105 transition-all", isSelected ? "border-[var(--erp-primary)] shadow-md ring-2 ring-emerald-200" : "border-gray-200"].join(" ")}
                       >
                         <img src={img} alt={`Góc #${i + 1}`} className="w-full h-full object-cover" />
                         {isSelected && (
-                          <span className="absolute top-1 right-1 bg-[#0f4c3a] text-white rounded-full p-0.5">
+                          <span className="absolute top-1 right-1 bg-[var(--erp-primary)] text-white rounded-full p-0.5">
                             <Icon name="check" className="text-[12px]" />
                           </span>
                         )}
@@ -778,7 +778,7 @@ function QuickCategoryModal({
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-emerald-50 text-[#0f4c3a]"><Icon name="sell" className="text-[20px]" /></span>
+            <span className="p-2 rounded-xl bg-emerald-50 text-[var(--erp-primary)]"><Icon name="sell" className="text-[20px]" /></span>
             <div>
               <h3 className="text-[16px] font-bold text-gray-900">Gán / Gỡ danh mục sản phẩm</h3>
               <p className="text-[12px] text-gray-500 truncate max-w-[240px]">{product.name}</p>
@@ -796,7 +796,7 @@ function QuickCategoryModal({
           <select
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-xl border border-gray-300 bg-white text-[13.5px] font-medium text-gray-800 outline-none focus:border-[#0f4c3a]"
+            className="w-full h-11 px-3.5 rounded-xl border border-gray-300 bg-white text-[13.5px] font-medium text-gray-800 outline-none focus:border-[var(--erp-primary)]"
           >
             <option value="">-- Bỏ gán / Xóa danh mục hiện tại (Không gán) --</option>
             {categories.map((c) => (
@@ -812,7 +812,7 @@ function QuickCategoryModal({
 
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Hủy</button>
-          <button disabled={busy} onClick={() => void handleSave()} className="px-5 py-2 rounded-xl bg-[#0f4c3a] text-white text-[13px] font-bold shadow-md hover:bg-[#0a3528] disabled:opacity-50">
+          <button disabled={busy} onClick={() => void handleSave()} className="px-5 py-2 rounded-xl bg-[var(--erp-primary)] text-white text-[13px] font-bold shadow-md hover:bg-[var(--erp-primary-hover)] disabled:opacity-50">
             {busy ? 'Đang lưu...' : selectedId ? 'Lưu thay đổi danh mục' : 'Xác nhận gỡ danh mục'}
           </button>
         </div>
@@ -822,6 +822,11 @@ function QuickCategoryModal({
 }
 
 export default function ProductsPage() {
+  const { profile } = useAuth();
+  return <ProductsWorkspace key={`${profile?.user.id}:${profile?.business?.id}`} />;
+}
+
+function ProductsWorkspace() {
   const navigate = useNavigate();
   const location = useLocation();
   const [notice, setNotice] = useState((location.state as { notice?: string } | null)?.notice || '');
@@ -837,13 +842,26 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [keyword, setKeyword] = useState('');
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(12);
-  const [view, setView] = useState<'grid' | 'table'>('grid');
+  const filterKey = `abc:products:filters:${profile?.user.id}:${business?.id}`;
+  const savedFilters = useMemo(() => {
+    try {
+      const value: unknown = JSON.parse(sessionStorage.getItem(filterKey) || '{}');
+      return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    }
+    catch { return {}; }
+  }, [filterKey]);
+  const savedText = (key: string) => typeof savedFilters[key] === 'string' ? savedFilters[key] as string : '';
+  const [keyword, setKeyword] = useState(() => savedText('keyword'));
+  const [debouncedKeyword, setDebouncedKeyword] = useState(() => savedText('keyword'));
+  const [categoryId, setCategoryId] = useState(() => savedText('categoryId'));
+  const [status, setStatus] = useState(() => savedText('status'));
+  const [page, setPage] = useState(() => Math.max(1, Math.trunc(Number(savedFilters.page) || 1)));
+  const [pageSize, setPageSize] = useState(() => [6, 12, 24, 48].includes(Number(savedFilters.pageSize)) ? Number(savedFilters.pageSize) : 12);
+  const [view, setView] = useState<'grid' | 'table'>(() => savedFilters.view === 'grid' ? 'grid' : 'table');
+  useEffect(() => {
+    try { sessionStorage.setItem(filterKey, JSON.stringify({ keyword, categoryId, status, page, pageSize, view })); }
+    catch { /* Browsing remains available when session storage is full or blocked. */ }
+  }, [filterKey, keyword, categoryId, status, page, pageSize, view]);
   const [selected, setSelected] = useState<ProductItem | null>(null);
 
   // Modal Xóa sản phẩm
@@ -862,8 +880,11 @@ export default function ProductsPage() {
     return () => clearTimeout(t);
   }, [keyword]);
 
+  const previousFilters = useRef({ q: debouncedKeyword, categoryId, status, pageSize });
   useEffect(() => {
-    setPage(1);
+    const previous = previousFilters.current;
+    if (previous.q !== debouncedKeyword || previous.categoryId !== categoryId || previous.status !== status || previous.pageSize !== pageSize) setPage(1);
+    previousFilters.current = { q: debouncedKeyword, categoryId, status, pageSize };
   }, [debouncedKeyword, categoryId, status, pageSize]);
 
   const fetchProducts = async () => {
@@ -888,39 +909,8 @@ export default function ProductsPage() {
   const rawItems = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
 
-  // ==========================================
-  // MỤC 11: INSTANT IN-MEMORY FILTERING (< 15ms)
-  // Thực thi tức thì 0-2ms ngay khi người dùng gõ
-  // ==========================================
-  const filteredItems = useMemo(() => {
-    if (!rawItems.length) return [];
-    const kw = keyword.trim().toLowerCase();
-    if (!kw && !categoryId && !status) return rawItems;
-
-    return rawItems.filter((p) => {
-      const matchesKeyword =
-        !kw ||
-        p.name.toLowerCase().includes(kw) ||
-        p.code.toLowerCase().includes(kw) ||
-        (p.categoryPath && p.categoryPath.toLowerCase().includes(kw)) ||
-        p.skus.some(
-          (s) =>
-            s.sku.toLowerCase().includes(kw) ||
-            (s.barcode && s.barcode.toLowerCase().includes(kw)),
-        );
-
-      const matchesCat = !categoryId || p.categoryId === categoryId;
-      const matchesStatus =
-        !status ||
-        (status === 'active' && p.isActive) ||
-        (status === 'inactive' && !p.isActive) ||
-        (status === 'missing-category' && !p.categoryId);
-
-      return matchesKeyword && matchesCat && matchesStatus;
-    });
-  }, [rawItems, keyword, categoryId, status]);
-
-  const items = filteredItems;
+  // The API searches the full dataset and owns category/status semantics and totals.
+  const items = rawItems;
 
   const rangeFrom = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
   const rangeTo = Math.min(pagination.page * pagination.pageSize, pagination.total);
@@ -1002,25 +992,25 @@ export default function ProductsPage() {
     <div className="abc-products min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
 
-      <main className="max-w-[1560px] mx-auto px-6 py-5">
+      <main id="workspace-content" tabIndex={-1} aria-busy={loading} className="max-w-[1560px] mx-auto px-6 py-5">
         {/* Title */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <nav className="mb-1 flex items-center gap-1.5 text-[12px] text-[#5f6b7a]" aria-label="Breadcrumb">
-              <Link className="hover:text-[#0f4c3a]" to="/app/products">Vận hành</Link>
+              <Link className="hover:text-[var(--erp-primary)]" to="/app/products">Vận hành</Link>
               <span>/</span>
               <span className="font-semibold text-[#475467]">Sản phẩm</span>
               {business && <><span>•</span><span>{business.name}</span></>}
             </nav>
-            <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Quản lý Sản phẩm &amp; Biến thể</h1>
+            <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Sản phẩm</h1>
             <p className="mt-1 text-[12.5px] text-[#667085]">
-              Quản lý danh sách product_templates, chỉnh sửa thông tin, xóa an toàn và tra cứu tức thì dưới 15ms.
+              Danh mục sản phẩm, biến thể, giá bán và tình trạng tồn kho.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Link
               to="/inventory"
-              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[#0f4c3a] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
+              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[var(--erp-primary)] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
             >
               <Icon name="receipt_long" className="text-[18px]" />
               Phiếu kiểm kê kho
@@ -1028,7 +1018,7 @@ export default function ProductsPage() {
             <button
               type="button"
               onClick={handlePrintAll}
-              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[#0f4c3a] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
+              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[var(--erp-primary)] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
             >
               <Icon name="print" className="text-[18px]" />
               In tem mã vạch
@@ -1036,7 +1026,7 @@ export default function ProductsPage() {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[#0f4c3a] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
+              className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[var(--erp-primary)] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
             >
               <Icon name="qr_code_scanner" className="text-[18px]" />
               Quét mã vạch
@@ -1051,7 +1041,7 @@ export default function ProductsPage() {
               <Icon name="expand_more" className="text-[17px] text-[#5f6b7a]" />
             </button>
             {manage && (
-              <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12.5px] font-semibold shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:bg-[#0a3528]">
+              <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] text-white text-[12.5px] font-semibold  hover:bg-[var(--erp-primary-hover)]">
                 <Icon name="add_circle" className="text-[18px]" />
                 Thêm sản phẩm mới
               </button>
@@ -1062,7 +1052,7 @@ export default function ProductsPage() {
         {notice && (
           <div className="mt-4 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[#065f46] text-[12.5px] px-4 py-2.5 flex items-center justify-between">
             <span>{notice}</span>
-            <button onClick={() => setNotice('')} className="text-[#065f46] hover:opacity-75">✕</button>
+            <button aria-label="Đóng thông báo" onClick={() => setNotice('')} className="text-[#065f46] hover:opacity-75">✕</button>
           </div>
         )}
 
@@ -1074,9 +1064,9 @@ export default function ProductsPage() {
 
         {/* Stats */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Tổng sản phẩm cha" value={String(stats?.totalTemplates ?? 0)} suffix="mẫu hàng" icon="inventory_2">
-            <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0f4c3a] bg-[#ecfdf5] rounded-md px-2.5 py-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0f4c3a]" />
+          <StatCard label="Tổng sản phẩm" value={String(stats?.totalTemplates ?? 0)} suffix="mẫu hàng" icon="inventory_2">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--erp-primary)] bg-[#ecfdf5] rounded-md px-2.5 py-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--erp-primary)]" />
               {stats?.totalVariants ?? 0} Biến thể SKU
             </div>
           </StatCard>
@@ -1084,10 +1074,10 @@ export default function ProductsPage() {
           <StatCard label="Cơ cấu danh mục" value={String(stats?.totalCategories ?? 0)} suffix="Danh mục cấp 1 & 2" icon="category">
             <div className="flex items-center justify-between gap-2 text-[12px]">
               <span className="inline-flex items-center gap-1 text-[#667085] truncate">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#0f4c3a]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--erp-primary)]" />
                 {(stats?.topCategories ?? []).map((c) => `${c.name} (${c.count})`).join(' • ') || 'Chưa có danh mục'}
               </span>
-              <span className="font-bold text-[#101828] whitespace-nowrap">{stats?.activePercent ?? 0}% Active</span>
+              <span className="font-bold text-[#101828] whitespace-nowrap">{stats?.activePercent ?? 0}% đang bán</span>
             </div>
           </StatCard>
 
@@ -1102,7 +1092,7 @@ export default function ProductsPage() {
             </StatCard>
           )}
 
-          <StatCard label="Cảnh báo" value={String(stats?.missingCategoryCount ?? 0)} suffix="Sản phẩm chưa có Category" icon="warning" tone="warning">
+          <StatCard label="Cảnh báo" value={String(stats?.missingCategoryCount ?? 0)} suffix="Sản phẩm chưa phân loại" icon="warning" tone="warning">
             <button
               onClick={() => setStatus('missing-category')}
               className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#b42318] bg-[#fee4e2] rounded-md px-2.5 py-1.5 hover:bg-[#fdd8d5]"
@@ -1120,16 +1110,16 @@ export default function ProductsPage() {
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm kiếm sản phẩm theo tên, mã sản phẩm hoặc SKU (Tra cứu tức thì < 15ms)..."
-              className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#e4e7ec] text-[12.5px] outline-none focus:border-[#0f4c3a] focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#5f6b7a]"
+              aria-label="Tìm sản phẩm" placeholder="Tìm tên sản phẩm, mã hàng hoặc SKU…"
+              className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#e4e7ec] text-[12.5px] outline-none focus:border-[var(--erp-primary)] focus:ring-2 focus:ring-[#a7f3d0] placeholder:text-[#5f6b7a]"
             />
           </div>
 
           <div className="relative">
             <select
-              value={categoryId}
+              aria-label="Lọc theo danh mục" value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="h-10 min-w-[190px] appearance-none pl-9 pr-9 rounded-lg border border-[#e4e7ec] bg-white text-[12.5px] font-medium text-[#344054] outline-none focus:border-[#0f4c3a]"
+              className="h-10 min-w-[190px] appearance-none pl-9 pr-9 rounded-lg border border-[#e4e7ec] bg-white text-[12.5px] font-medium text-[#344054] outline-none focus:border-[var(--erp-primary)]"
             >
               <option value="">Tất cả danh mục ({stats?.totalCategories ?? 0})</option>
               {categories
@@ -1153,12 +1143,12 @@ export default function ProductsPage() {
 
           <div className="relative">
             <select
-              value={status}
+              aria-label="Lọc theo trạng thái" value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="h-10 min-w-[175px] appearance-none pl-9 pr-9 rounded-lg border border-[#e4e7ec] bg-white text-[12.5px] font-medium text-[#344054] outline-none focus:border-[#0f4c3a]"
+              className="h-10 min-w-[175px] appearance-none pl-9 pr-9 rounded-lg border border-[#e4e7ec] bg-white text-[12.5px] font-medium text-[#344054] outline-none focus:border-[var(--erp-primary)]"
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="active">Đang bán (Active)</option>
+              <option value="active">Đang bán</option>
               <option value="inactive">Ngừng bán</option>
               <option value="missing-category">Chưa phân loại</option>
             </select>
@@ -1168,20 +1158,20 @@ export default function ProductsPage() {
 
           <div className="ml-auto flex items-center gap-1 bg-white rounded-lg border border-[#e4e7ec] p-1">
             <button
-              onClick={() => setView('grid')}
+              aria-pressed={view === 'grid'} onClick={() => setView('grid')}
               className={[
                 'h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-[12px] font-semibold',
-                view === 'grid' ? 'bg-[#ecfdf5] text-[#0f4c3a]' : 'text-[#667085] hover:bg-[#f9fafb]',
+                view === 'grid' ? 'bg-[#ecfdf5] text-[var(--erp-primary)]' : 'text-[#667085] hover:bg-[#f9fafb]',
               ].join(' ')}
             >
               <Icon name="grid_view" className="text-[16px]" />
               Lưới thẻ
             </button>
             <button
-              onClick={() => setView('table')}
+              aria-pressed={view === 'table'} onClick={() => setView('table')}
               className={[
                 'h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-[12px] font-semibold',
-                view === 'table' ? 'bg-[#ecfdf5] text-[#0f4c3a]' : 'text-[#667085] hover:bg-[#f9fafb]',
+                view === 'table' ? 'bg-[#ecfdf5] text-[var(--erp-primary)]' : 'text-[#667085] hover:bg-[#f9fafb]',
               ].join(' ')}
             >
               <Icon name="table_rows" className="text-[16px]" />
@@ -1218,7 +1208,7 @@ export default function ProductsPage() {
             ))}
           </div>
         ) : (
-          <div className="mt-4 bg-white rounded-xl border border-[#e8eaf0] overflow-hidden shadow-sm">
+          <div className="erp-product-table mt-4 bg-white rounded-xl border border-[#e8eaf0] overflow-x-auto shadow-sm" tabIndex={0} role="region" aria-label="Danh sách sản phẩm · cuộn ngang để xem thêm cột">
             <table className="w-full text-[12.5px]">
               <thead className="bg-[#f9fafb] text-[#667085]">
                 <tr>
@@ -1236,11 +1226,11 @@ export default function ProductsPage() {
               <tbody>
                 {items.map((product) => (
                   <tr key={product.id} className="border-t border-[#f2f4f7] hover:bg-[#fafbff]">
-                    <td className="px-4 py-3 font-mono text-[12px] font-semibold text-[#0f4c3a]">{product.code}</td>
+                    <td className="px-4 py-3 font-mono text-[12px] font-semibold text-[var(--erp-primary)]">{product.code}</td>
                     <td className="px-4 py-3 font-semibold text-[#101828]">
                       <button
                         onClick={() => setSelected(product)}
-                        className="text-left hover:text-[#0f4c3a]"
+                        className="text-left hover:text-[var(--erp-primary)]"
                       >
                         {product.name}
                       </button>
@@ -1259,7 +1249,7 @@ export default function ProductsPage() {
                       )}
                     </td>
                     {finance && <td className="px-4 py-3 text-right text-[#475467]">{vnd(product.avgCost)}</td>}
-                    <td className="px-4 py-3 text-right font-semibold text-[#0f4c3a]">{vnd(product.avgPrice)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-[var(--erp-primary)]">{vnd(product.avgPrice)}</td>
                     <td className="px-4 py-3 text-right">{product.variantCount}</td>
                     <td className="px-4 py-3 text-right">{product.stockQty}</td>
                     <td className="px-4 py-3 text-center">
@@ -1270,23 +1260,23 @@ export default function ProductsPage() {
                         ].join(' ')}
                       >
                         <span className={['w-1.5 h-1.5 rounded-full', product.isActive ? 'bg-[#12b76a]' : 'bg-[#98a2b3]'].join(' ')} />
-                        {product.isActive ? 'Active' : 'Ngừng bán'}
+                        {product.isActive ? 'Đang bán' : 'Ngừng bán'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => handlePrintProduct(product)}
-                          title="In tem mã vạch Barcode"
-                          className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a]"
+                          aria-label="In tem mã vạch" title="In tem mã vạch Barcode"
+                          className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[var(--erp-primary)]"
                         >
                           <Icon name="print" className="text-[14px]" />
                         </button>
                         {manage && (
                           <button
                             onClick={() => handleEditProduct(product)}
-                            title="Chỉnh sửa sản phẩm"
-                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[#0f4c3a]"
+                            aria-label="Chỉnh sửa sản phẩm" title="Chỉnh sửa sản phẩm"
+                            className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#ecfdf5] hover:text-[var(--erp-primary)]"
                           >
                             <Icon name="edit" className="text-[14px]" />
                           </button>
@@ -1294,7 +1284,7 @@ export default function ProductsPage() {
                         {manage && (
                           <button
                             onClick={() => handleOpenDelete(product)}
-                            title="Xóa sản phẩm"
+                            aria-label="Xóa sản phẩm" title="Xóa sản phẩm"
                             className="w-7 h-7 grid place-items-center rounded border border-[#d7d9e6] text-[#475467] hover:bg-[#fef3f2] hover:text-[#b42318]"
                           >
                             <Icon name="delete" className="text-[14px]" />
@@ -1313,13 +1303,13 @@ export default function ProductsPage() {
         <div className="mt-4 bg-white rounded-xl border border-[#e8eaf0] px-4 py-3 flex flex-wrap items-center gap-4">
           <div className="text-[12px] text-[#667085]">
             Hiển thị <b className="text-[#344054]">{rangeFrom}–{rangeTo}</b> trong tổng số{' '}
-            <b className="text-[#344054]">{pagination.total}</b> sản phẩm cha ({stats?.totalVariants ?? 0} SKU)
+            <b className="text-[#344054]">{pagination.total}</b> sản phẩm ({stats?.totalVariants ?? 0} SKU)
           </div>
 
           <div className="flex items-center gap-2 text-[12px] text-[#667085]">
             Hiển thị mỗi trang:
             <select
-              value={pageSize}
+              aria-label="Số sản phẩm mỗi trang" value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
               className="h-8 px-2 rounded-md border border-[#e4e7ec] bg-white text-[12px] font-semibold text-[#344054] outline-none"
             >
@@ -1333,6 +1323,7 @@ export default function ProductsPage() {
 
           <div className="ml-auto flex items-center gap-1">
             <button
+              aria-label="Trang trước"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={pagination.page <= 1}
               className="w-8 h-8 grid place-items-center rounded-md text-[#667085] hover:bg-[#f2f4f7] disabled:opacity-40 disabled:hover:bg-transparent"
@@ -1348,7 +1339,7 @@ export default function ProductsPage() {
                   onClick={() => setPage(p)}
                   className={[
                     'min-w-8 h-8 px-2 rounded-md text-[12.5px] font-semibold',
-                    p === pagination.page ? 'bg-[#0f4c3a] text-white' : 'text-[#475467] hover:bg-[#f2f4f7]',
+                    p === pagination.page ? 'bg-[var(--erp-primary)] text-white' : 'text-[#475467] hover:bg-[#f2f4f7]',
                   ].join(' ')}
                 >
                   {p}
@@ -1356,6 +1347,7 @@ export default function ProductsPage() {
               )
             )}
             <button
+              aria-label="Trang tiếp theo"
               onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
               disabled={pagination.page >= pagination.totalPages}
               className="w-8 h-8 grid place-items-center rounded-md text-[#667085] hover:bg-[#f2f4f7] disabled:opacity-40 disabled:hover:bg-transparent"

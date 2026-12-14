@@ -1,0 +1,252 @@
+{
+  "dataset": "Isolated browser fixtures; financial values reuse tests/dashboard-role.test.cjs. No live backend or writes.",
+  "checks": [
+    {
+      "version": "before",
+      "page": "dashboard",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "dashboard",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "dashboard",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "dashboard",
+      "width": 768,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "dashboard",
+      "width": 390,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "products",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "products",
+      "width": 1440,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "products",
+      "width": 1280,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "products",
+      "width": 768,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "products",
+      "width": 390,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "product form",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "product form",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "product form",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "product form",
+      "width": 768,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "product form",
+      "width": 390,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "sale detail",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "sale detail",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "sale detail",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "before",
+      "page": "sale detail",
+      "width": 768,
+      "pageOverflow": true
+    },
+    {
+      "version": "before",
+      "page": "sale detail",
+      "width": 390,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "dashboard",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "dashboard",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "dashboard",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "dashboard",
+      "width": 768,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "dashboard",
+      "width": 390,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "launcher",
+      "escapeClosesAndRestoresFocus": true
+    },
+    {
+      "version": "after",
+      "page": "products",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "products",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "products",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "products",
+      "width": 768,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "products",
+      "width": 390,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "product form",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "product form",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "product form",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "product form",
+      "width": 768,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "product form",
+      "width": 390,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "sale detail",
+      "width": 1920,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "sale detail",
+      "width": 1440,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "sale detail",
+      "width": 1280,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "sale detail",
+      "width": 768,
+      "pageOverflow": false
+    },
+    {
+      "version": "after",
+      "page": "sale detail",
+      "width": 390,
+      "pageOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "blockedRequests": []
+}

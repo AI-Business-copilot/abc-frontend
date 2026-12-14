@@ -454,7 +454,7 @@ export function ManualScopePicker({
                       <span className="shrink-0 text-xs text-gray-500">tồn {variant.onHand}</span>
                       <button
                         type="button"
-                        className="shrink-0 text-xs text-[#0f4c3a] underline"
+                        className="shrink-0 text-xs text-[var(--erp-primary)] underline"
                         disabled={disabled}
                         onClick={() =>
                           setExpandedVariants((prev) =>

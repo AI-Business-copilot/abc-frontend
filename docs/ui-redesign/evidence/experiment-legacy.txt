@@ -1,0 +1,20 @@
+✔ price increases and expired or new discounts require review without collecting payment (1.0443ms)
+✔ a payment timeout preserves the created order for status checks without recreating or retrying (0.6974ms)
+✔ a failed order creation never triggers a payment (1.7807ms)
+✔ a fully discounted order can complete with zero cash collected (0.6731ms)
+✔ bank checkout keeps a draft for the store bank QR step without recording an unverified payment (0.8465ms)
+✔ cash checkout sends customer tender separately from the exact order total (0.7233ms)
+✔ switching to bank or completing a free order omits stale cash tender (0.6187ms)
+✔ exact cash returns zero change (2.5461ms)
+✔ excess cash returns change without altering the order total (1.1384ms)
+✔ decimal prices are calculated exactly (0.3492ms)
+✔ insufficient cash blocks confirmation (0.4777ms)
+✔ empty, negative, nonfinite and excess precision inputs are rejected (0.399ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1428.47

@@ -51,7 +51,7 @@ export function SalesPage() {
       onKeywordChange={setKeyword}
       onSearch={() => navigate(`/sales${active === "customers" ? "/customers" : active === "pos" ? "/new" : ""}?${new URLSearchParams({ search: keyword.trim() })}`)}
     />
-    <main className="purchases sales">
+    <main id="workspace-content" tabIndex={-1} className="purchases sales">
       {!isOrderDetail && <div className="purchase-breadcrumb"><Link to="/app/orders">Đơn hàng &amp; thanh toán</Link><span>›</span><strong>Bán lẻ &amp; thanh toán</strong></div>}
       {can("orders.read") && !isOrderDetail && <ReceiptSettings />}
       {!can("orders.read") ? <Navigate replace to="/app" /> : <Routes key={`${profile?.business?.id}:${location.pathname}${active === "pos" ? "" : location.search}`}>
@@ -91,8 +91,8 @@ function SaleList() {
           padding: "10px 2px",
           fontSize: "14px",
           fontWeight: 600,
-          color: "#0f4c3a",
-          borderBottom: "2px solid #0f4c3a",
+          color: "var(--erp-primary)",
+          borderBottom: "2px solid var(--erp-primary)",
           textDecoration: "none",
         }}
       >

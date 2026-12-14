@@ -250,7 +250,7 @@ export function AuditItemDetailPage() {
   const pageFrame = (content: React.ReactNode) => (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="stock-audit" mode="inventory" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1580px] px-5 py-5">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1580px] px-5 py-5">
         {content}
       </main>
     </div>
@@ -625,7 +625,7 @@ export function AuditItemDetailPage() {
                   disabled={acting}
                   rows={3}
                   placeholder="Ví dụ: hai số lệch nhau 5, vui lòng kiểm kê lại kệ B2."
-                  className="w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                  className="w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-500">
@@ -682,7 +682,7 @@ export function AuditItemDetailPage() {
                   disabled={acting}
                   rows={3}
                   placeholder="Ví dụ: vui lòng đếm lại kệ B2, số lượng có vẻ quá thấp."
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100 resize-none"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100 resize-none"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-500">
@@ -759,7 +759,7 @@ export function AuditItemDetailPage() {
                   value={targetUserId}
                   disabled={reassigning || membersLoading}
                   onChange={(e) => setTargetUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
                 >
                   <option value="" disabled>
                     Chọn nhân viên
@@ -780,7 +780,7 @@ export function AuditItemDetailPage() {
                   value={secondCounterUserId}
                   disabled={reassigning || membersLoading}
                   onChange={(e) => setSecondCounterUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
                 >
                   <option value="">Chọn người kiểm kê thứ hai</option>
                   {secondCounterOptions.map((member) => (
@@ -793,7 +793,7 @@ export function AuditItemDetailPage() {
               <Button
                 onClick={handleReassign}
                 disabled={reassigning || !targetUserId || !secondCounterUserId}
-                className="bg-[#0f4c3a] hover:bg-[#0a3528] text-white"
+                className="bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white"
               >
                 {reassigning ? 'Đang gán...' : 'Gán cho nhân viên này'}
               </Button>

@@ -38,7 +38,7 @@
   width: 18px;
   height: 18px;
   min-height: 18px;
-  accent-color: #0f4c3a;
+  accent-color: var(--erp-primary);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -70,7 +70,7 @@
 
 .returns-tab-btn.active {
   background: #ecfdf5;
-  color: #0f4c3a;
+  color: var(--erp-primary);
 }
 
 .returns-grid {
@@ -237,7 +237,7 @@
 }
 
 .exchange-box {
-  border: 1px dashed #0f4c3a;
+  border: 1px dashed var(--erp-primary);
   background: #f0fdf4;
   border-radius: 8px;
   padding: 16px;

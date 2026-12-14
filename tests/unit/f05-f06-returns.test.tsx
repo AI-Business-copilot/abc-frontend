@@ -191,12 +191,14 @@ vi.mock('@/hooks/use-permissions', () => ({
 }));
 vi.mock('@/components/layout/notification-bell', () => ({ NotificationBell: () => null }));
 
-it('routes split F05/F06 return pages cleanly while preserving dev sidebar navigation', () => {
+it('routes split F05/F06 return pages cleanly through the module launcher', () => {
   expect(matchRoutes(router.routes, '/sales/returns')?.at(-1)?.route.path).toBe('/sales/returns');
   expect(matchRoutes(router.routes, '/purchases/returns')?.at(-1)?.route.path).toBe('/purchases/returns');
   expect(matchRoutes(router.routes, '/returns')?.at(-1)?.route.path).toBe('/returns/*');
 
   render(<MemoryRouter><AppLayout>Body</AppLayout></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Mở ứng dụng' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tìm ứng dụng hoặc chức năng' }), { target: { value: 'trả hàng' } });
   const nav = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
   expect(nav.getByRole('link', { name: 'Đổi trả hàng' }).getAttribute('href')).toBe('/sales/returns');
   expect(nav.getByRole('link', { name: 'Xuất trả hàng NCC' }).getAttribute('href')).toBe('/purchases/returns');

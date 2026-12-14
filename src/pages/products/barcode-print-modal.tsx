@@ -202,7 +202,7 @@ export function BarcodePrintModal({
           {/* Header Modal */}
           <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 bg-gray-50">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
                 <Icon name="print" className="text-[22px]" />
               </span>
               <div>
@@ -231,13 +231,13 @@ export function BarcodePrintModal({
                   1. Chọn Máy in &amp; Khổ giấy
                 </label>
                 <div className="mt-2 space-y-2">
-                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-80" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-80" ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "receipt-80"}
                       onChange={() => updatePrefs({ labelSize: "receipt-80" })}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                     />
                     <div>
                       <b className="block">Máy in hóa đơn: Cuộn 80mm</b>
@@ -254,7 +254,7 @@ export function BarcodePrintModal({
                           name="receipt_cols"
                           checked={receiptColumns === 1}
                           onChange={() => updatePrefs({ receiptColumns: 1 })}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                         />
                         <span>1 tem / hàng (Lớn, nét — rộng 72mm)</span>
                       </label>
@@ -264,20 +264,20 @@ export function BarcodePrintModal({
                           name="receipt_cols"
                           checked={receiptColumns === 2}
                           onChange={() => updatePrefs({ receiptColumns: 2 })}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                         />
                         <span>2 tem / hàng (Tiết kiệm 50% giấy)</span>
                       </label>
                     </div>
                   )}
 
-                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-58" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "receipt-58" ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "receipt-58"}
                       onChange={() => updatePrefs({ labelSize: "receipt-58" })}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                     />
                     <div>
                       <b className="block">Máy in hóa đơn: Cuộn 58mm</b>
@@ -285,13 +285,13 @@ export function BarcodePrintModal({
                     </div>
                   </label>
 
-                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "50x30" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "50x30" ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "50x30"}
                       onChange={() => updatePrefs({ labelSize: "50x30" })}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                     />
                     <div>
                       <b className="block">Decal cuộn: 50mm × 30mm</b>
@@ -299,13 +299,13 @@ export function BarcodePrintModal({
                     </div>
                   </label>
 
-                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "35x22" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "35x22" ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "35x22"}
                       onChange={() => updatePrefs({ labelSize: "35x22" })}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                     />
                     <div>
                       <b className="block">Decal cuộn: 35mm × 22mm</b>
@@ -313,13 +313,13 @@ export function BarcodePrintModal({
                     </div>
                   </label>
 
-                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "a4" ? "border-[#0f4c3a] bg-emerald-50/50 text-[#0f4c3a]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
+                  <label className={["flex items-center gap-2 rounded-lg border p-2.5 text-[12.5px] font-medium cursor-pointer transition-colors", labelSize === "a4" ? "border-[var(--erp-primary)] bg-emerald-50/50 text-[var(--erp-primary)]" : "border-gray-200 bg-white hover:border-gray-300"].join(" ")}>
                     <input
                       type="radio"
                       name="labelsize"
                       checked={labelSize === "a4"}
                       onChange={() => updatePrefs({ labelSize: "a4" })}
-                      className="accent-[#0f4c3a]"
+                      className="accent-[var(--erp-primary)]"
                     />
                     <div>
                       <b className="block">Tờ Decal A4 (Tomy 145 / Grid)</b>
@@ -337,7 +337,7 @@ export function BarcodePrintModal({
                           value="landscape"
                           checked={a4Orientation === "landscape"}
                           onChange={() => updatePrefs({ a4Orientation: "landscape" })}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                         />
                         <span>Khổ ngang (Landscape - 5 cột)</span>
                       </label>
@@ -348,7 +348,7 @@ export function BarcodePrintModal({
                           value="portrait"
                           checked={a4Orientation === "portrait"}
                           onChange={() => updatePrefs({ a4Orientation: "portrait" })}
-                          className="accent-[#0f4c3a]"
+                          className="accent-[var(--erp-primary)]"
                         />
                         <span>Khổ dọc (4 cột)</span>
                       </label>
@@ -367,7 +367,7 @@ export function BarcodePrintModal({
                       type="checkbox"
                       checked={showShopName}
                       onChange={(e) => updatePrefs({ showShopName: e.target.checked })}
-                      className="rounded accent-[#0f4c3a]"
+                      className="rounded accent-[var(--erp-primary)]"
                     />
                     <span>Hiện tên doanh nghiệp ({shopName})</span>
                   </label>
@@ -376,7 +376,7 @@ export function BarcodePrintModal({
                       type="checkbox"
                       checked={showSku}
                       onChange={(e) => updatePrefs({ showSku: e.target.checked })}
-                      className="rounded accent-[#0f4c3a]"
+                      className="rounded accent-[var(--erp-primary)]"
                     />
                     <span>Hiện mã SKU nội bộ</span>
                   </label>
@@ -385,7 +385,7 @@ export function BarcodePrintModal({
                       type="checkbox"
                       checked={showPrice}
                       onChange={(e) => updatePrefs({ showPrice: e.target.checked })}
-                      className="rounded accent-[#0f4c3a]"
+                      className="rounded accent-[var(--erp-primary)]"
                     />
                     <span>Hiện giá bán lẻ niêm yết (VNĐ)</span>
                   </label>
@@ -435,7 +435,7 @@ export function BarcodePrintModal({
                         max={500}
                         value={quantities[v.id] ?? 1}
                         onChange={(e) => updateQuantity(v.id, Number(e.target.value))}
-                        className="w-14 rounded border border-gray-300 px-1.5 py-1 text-center font-bold text-[#0f4c3a] outline-none"
+                        className="w-14 rounded border border-gray-300 px-1.5 py-1 text-center font-bold text-[var(--erp-primary)] outline-none"
                       />
                     </div>
                   ))}
@@ -452,7 +452,7 @@ export function BarcodePrintModal({
                   type="button"
                   disabled={printableItems.length === 0 || printing}
                   onClick={handlePrint}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0f4c3a] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 hover:bg-[#0a3528] disabled:opacity-50 transition-all cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-[var(--erp-primary)] py-3.5 text-[14px] font-bold text-white shadow-lg shadow-emerald-200 hover:bg-[var(--erp-primary-hover)] disabled:opacity-50 transition-all cursor-pointer"
                 >
                   <Icon name="print" className="text-[20px]" />
                   {printing ? "Đang gửi máy in…" : `In ${printableItems.length} con tem ngay`}
@@ -469,13 +469,13 @@ export function BarcodePrintModal({
                 <span className="font-medium">
                   Xem trước: Tổng cộng <b>{printableItems.length}</b> con tem
                 </span>
-                <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[#0f4c3a]">
+                <span className="rounded bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-[var(--erp-primary)]">
                   {sizeBadgeLabel}
                 </span>
               </div>
 
               {isReceiptMode && (
-                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[#0f4c3a]">
+                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-[var(--erp-primary)]">
                   <strong>In giống hệt bill bán hàng (EPSON TM-T82III):</strong> Chọn máy in Epson, khổ giấy{" "}
                   <b>{receiptWidth} mm</b>, tỷ lệ <b>100%</b> và <b>tắt Đầu &amp; chân trang (Headers and footers)</b>.
                   Trong Print Preview của Chrome có thể hiện chiều dài cuộn mặc định của driver Epson, nhưng khi bấm{" "}

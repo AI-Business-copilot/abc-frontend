@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("rounded-2xl border border-slate-200/80 bg-white shadow-sm", className)}
+      className={cn("erp-panel rounded-md border border-[var(--erp-border)] bg-white", className)}
       {...props}
     />
   );
@@ -15,7 +15,7 @@ export function CardHeader({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1 p-6", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1 p-4", className)} {...props} />;
 }
 
 export function CardTitle({
@@ -23,7 +23,7 @@ export function CardTitle({
   ...props
 }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 className={cn("font-display text-lg font-bold text-slate-900", className)} {...props} />
+    <h2 className={cn("font-display text-base font-semibold text-slate-900", className)} {...props} />
   );
 }
 
@@ -31,5 +31,5 @@ export function CardContent({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-6 pb-6", className)} {...props} />;
+  return <div className={cn("px-4 pb-4", className)} {...props} />;
 }

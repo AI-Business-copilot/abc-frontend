@@ -115,14 +115,14 @@ export function ScrapDetailPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="scrap" mode="inventory" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1180px] space-y-5 px-5 py-5">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1180px] space-y-5 px-5 py-5">
         <PermissionGate permission="inventory.lot.read">
-          <Link className="text-sm font-semibold text-[#0f4c3a] hover:underline" to="/inventory/scrap">
+          <Link className="text-sm font-semibold text-[var(--erp-primary)] hover:underline" to="/inventory/scrap">
             ← Danh sách phiếu hủy
           </Link>
 
           {loading && !order ? (
-            <div className="flex justify-center py-16"><Spinner className="h-8 w-8 text-[#0f4c3a]" /></div>
+            <div className="flex justify-center py-16"><Spinner className="h-8 w-8 text-[var(--erp-primary)]" /></div>
           ) : error || !order ? (
             <Alert variant="destructive">{error || "Không tìm thấy phiếu hủy."}</Alert>
           ) : (
@@ -177,7 +177,7 @@ export function ScrapDetailPage() {
                       <div>
                         <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="edit-cause">Nguyên nhân hủy hàng</label>
                         <select
-                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[var(--erp-primary)] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={saving}
                           id="edit-cause"
                           onChange={(e) => setEditCauseCode(e.target.value as ScrapCauseCode | "")}
@@ -195,7 +195,7 @@ export function ScrapDetailPage() {
                             Thêm chi tiết
                           </label>
                           <textarea
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--erp-primary)] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={saving}
                             id="edit-detail"
                             maxLength={500}

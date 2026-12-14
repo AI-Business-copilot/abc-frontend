@@ -1,29 +1,10 @@
-import {
-  AlertTriangle,
-  ArrowRight,
-  ArrowUpRight,
-  BadgeAlert,
-  Boxes,
-  Calendar,
-  Clock,
-  DollarSign,
-  FileCheck,
-  RefreshCcw,
-  Scale,
-  ShieldAlert,
-  ShoppingCart,
-  Sparkles,
-  TrendingUp,
-  Truck,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, ClipboardCheck, Clock, PackageX, RefreshCcw, ShoppingCart, Sparkles, Truck } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { OwnerDashboardData } from "@/types/dashboard";
 
 interface OwnerDashboardViewProps {
@@ -34,450 +15,63 @@ interface OwnerDashboardViewProps {
   onPeriodChange: (period: string) => void;
   onRefresh: () => void;
 }
+const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
 
-function formatVND(value: number): string {
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+function QueueRow({ icon, label, count, to, tone = "" }: { icon: ReactNode; label: string; count: number; to?: string; tone?: string }) {
+  const content = <>{icon}<span>{label}</span><strong className={count > 0 ? tone : ""}>{count}</strong>{to && <ArrowRight size={14} aria-hidden="true" />}</>;
+  return to ? <Link className="erp-queue-row" to={to}>{content}</Link> : <div className="erp-queue-row">{content}</div>;
 }
 
-export function OwnerDashboardView({
-  data,
-  loading,
-  error,
-  period,
-  onPeriodChange,
-  onRefresh,
-}: OwnerDashboardViewProps) {
-  if (loading && !data) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[380px] gap-3">
-        <Spinner className="w-8 h-8 text-[#0f4c3a]" />
-        <p className="text-slate-500 text-sm">Đang tổng hợp dữ liệu kinh doanh &amp; tài chính...</p>
-      </div>
-    );
-  }
-
-  if (error && !data) {
-    return (
-      <Alert variant="destructive" className="my-6">
-        <span>{error}</span>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="ml-3 underline font-semibold text-sm hover:text-red-950"
-        >
-          Thử lại
-        </button>
-      </Alert>
-    );
-  }
-
-  const fin = data?.financials;
-  const inv = data?.inventory;
-  const approvals = data?.pendingApprovals;
-  const ai = data?.aiInsights;
-  const topProducts = data?.topProducts ?? [];
-
-  return (
-    <div className="space-y-6">
-      {/* 1. Thanh lọc kỳ thời gian & Lối tắt điều hành */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div className="flex items-center gap-2">
-          <Calendar size={17} className="text-slate-500" />
-          <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider mr-1">
-            Kỳ báo cáo:
-          </span>
-          <div className="inline-flex rounded-lg bg-transparent p-0.5">
-            {[
-              { id: "today", label: "Hôm nay" },
-              { id: "7d", label: "7 ngày qua" },
-              { id: "30d", label: "30 ngày qua" },
-            ].map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onPeriodChange(p.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
-                  period === p.id
-                    ? "bg-white text-slate-900 font-semibold shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Button asChild size="sm" className="bg-[#0f4c3a] hover:bg-[#0a3528] text-white shadow-xs">
-            <Link to="/sales">
-              <ShoppingCart size={15} className="mr-1.5" /> Mở POS Bán hàng
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <Link to="/app/team">
-              <Users size={15} className="mr-1.5" /> Đội ngũ
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={onRefresh}
-            className="text-slate-500 hover:text-slate-800"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCcw size={14} className={loading ? "animate-spin" : ""} />
-          </Button>
-        </div>
-      </div>
-
-      {/* 2. Dải KPI Tài chính Cốt lõi (4 Thẻ chỉ số chuẩn mực) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Doanh thu thuần */}
-        <Card className="border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
-              <span>DOANH THU THUẦN</span>
-              <span className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                <DollarSign size={17} />
-              </span>
-            </div>
-            <strong className="block text-2xl font-bold text-slate-900 mt-3 truncate">
-              {formatVND(fin?.netRevenue ?? 0)}
-            </strong>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>{fin?.orderCount ?? 0} đơn hàng</span>
-              <span>AOV: {formatVND(fin?.aov ?? 0)}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Lợi nhuận gộp & ước tính */}
-        <Card className="border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
-              <span>LỢI NHUẬN GỘP</span>
-              <span className="w-8 h-8 rounded-lg bg-teal-50 text-[#0f4c3a] flex items-center justify-center">
-                <TrendingUp size={17} />
-              </span>
-            </div>
-            <strong className="block text-2xl font-bold text-[#0f4c3a] mt-3 truncate">
-              {formatVND(fin?.grossProfit ?? 0)}
-            </strong>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>Giá vốn: {formatVND(fin?.totalCogs ?? 0)}</span>
-              <span className="font-medium text-emerald-800">
-                LN ròng ước tính: {formatVND(fin?.estNetProfit ?? 0)}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Tiền mặt tại két & Ca trực */}
-        <Card className="border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
-              <span>TIỀN MẶT TẠI KÉT</span>
-              <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                <Wallet size={17} />
-              </span>
-            </div>
-            <strong className="block text-2xl font-bold text-slate-900 mt-3 truncate">
-              {formatVND(fin?.currentCashInDrawer ?? 0)}
-            </strong>
-            <div className="mt-2 flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 text-slate-600">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    fin?.hasOpenShift ? "bg-emerald-600" : "bg-slate-300"
-                  }`}
-                />
-                {fin?.hasOpenShift ? "Có ca đang trực" : "Đã chốt hết ca"}
-              </span>
-              <Link to="/app/cash-shifts" className="text-[#0f4c3a] font-medium hover:underline">
-                Xem ca
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Chi phí & Công nợ NCC */}
-        <Card className="border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider">
-              <span>CÔNG NỢ NCC &amp; CHI PHÍ</span>
-              <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                <Scale size={17} />
-              </span>
-            </div>
-            <strong className="block text-2xl font-bold text-amber-900 mt-3 truncate">
-              {formatVND(fin?.totalSupplierDebt ?? 0)}
-            </strong>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>Chi phí kỳ: {formatVND(fin?.operatingExpenses ?? 0)}</span>
-              <Link to="/purchases" className="text-amber-800 font-medium hover:underline">
-                Công nợ PO
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 3. Phân hệ Cảnh báo vận hành (Rule-based) & Hàng đợi phê duyệt */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Cột 1: Cảnh báo Tồn kho & Date (Rule-based Alerts) */}
-        <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-              <ShieldAlert size={16} className="text-amber-600" />
-              Cảnh báo vận hành kho (Rule-based)
-            </CardTitle>
-            <span className="text-[12px] text-slate-500 font-medium">
-              {inv?.totalVariants ?? 0} SKUs
-            </span>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
-            <Link
-              to="/products"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
-                  <AlertTriangle size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Tồn dưới ngưỡng an toàn
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Chạm hoặc thấp hơn safetyStock</span>
-                </div>
-              </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                  (inv?.lowStockCount ?? 0) > 0
-                    ? "bg-amber-100 text-amber-900"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {inv?.lowStockCount ?? 0} SKU
-              </span>
-            </Link>
-
-            <Link
-              to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
-                  <Clock size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Lô hàng cận hạn (30 ngày)
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Ưu tiên xuất bán FEFO</span>
-                </div>
-              </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                  (inv?.nearExpiryLotsCount ?? 0) > 0
-                    ? "bg-teal-100 text-teal-900"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {inv?.nearExpiryLotsCount ?? 0} Lô
-              </span>
-            </Link>
-
-            <Link
-              to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-red-100 text-red-800 flex items-center justify-center">
-                  <BadgeAlert size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Lô hàng đã quá hạn
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Cần cách ly và tiêu hủy</span>
-                </div>
-              </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                  (inv?.expiredLotsCount ?? 0) > 0
-                    ? "bg-red-100 text-red-900"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {inv?.expiredLotsCount ?? 0} Lô
-              </span>
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Cột 2: Hàng đợi phê duyệt (Human Approval & Traceability) */}
-        <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-              <FileCheck size={16} className="text-[#0f4c3a]" />
-              Hàng đợi phê duyệt (Human-in-the-loop)
-            </CardTitle>
-            <span className="text-[12px] text-slate-500">Chờ chủ duyệt</span>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
-            <Link
-              to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
-                  <Boxes size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Đợt kiểm kê kho (F07)
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Đang kiểm đếm / chờ chốt</span>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900">
-                {approvals?.pendingAuditsCount ?? 0}
-              </span>
-            </Link>
-
-            <Link
-              to="/inventory"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
-                  <AlertTriangle size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Phiếu đề nghị hủy hàng (F08)
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Hàng hỏng / hết hạn cần duyệt</span>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
-                {approvals?.pendingScrapCount ?? 0}
-              </span>
-            </Link>
-
-            <Link
-              to="/purchases"
-              className="flex items-center justify-between p-3 rounded-xl border-0 border-t border-slate-200 bg-transparent hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
-                  <Truck size={16} />
-                </span>
-                <div>
-                  <strong className="text-xs font-semibold text-slate-800 block">
-                    Đơn đặt hàng NCC (PO)
-                  </strong>
-                  <span className="text-[12px] text-slate-500">Đang chờ nhà cung cấp giao</span>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-900">
-                {approvals?.pendingIncomingPOCount ?? 0}
-              </span>
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Cột 3: AI Business Copilot & Trợ lý Dự báo */}
-        <Card className="border-slate-200 shadow-xs bg-gradient-to-br from-white via-slate-50/50 to-emerald-50/30">
-          <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-              <Sparkles size={16} className="text-[#0f4c3a]" />
-              AI Business Advisor &amp; Dự báo
-            </CardTitle>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-[#0f4c3a] font-bold">
-              AI Copilot
-            </span>
-          </CardHeader>
-          <CardContent className="pt-4 flex flex-col justify-between h-[calc(100%-57px)] space-y-4">
-            <div className="space-y-3">
-              <div className="p-3 rounded-xl border-0 border-t border-emerald-100 bg-transparent pt-3">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-semibold text-slate-800">Cảnh báo thông minh</span>
-                  <span className="font-bold text-[#0f4c3a]">{ai?.openInsightsCount ?? 0} phát hiện</span>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Phân tích tự động rủi ro hết hàng, đọng vốn và xu hướng giảm bán theo thời gian thực.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl border-0 border-t border-slate-200/80 bg-transparent pt-3">
-                <strong className="text-xs font-semibold text-slate-800 block mb-1">
-                  Dự báo nhu cầu 7d &amp; 14d
-                </strong>
-                <p className="text-xs text-slate-600">
-                  Hỗ trợ tính lượng đặt hàng tối ưu (Replenishment) tránh thiếu hàng và hạn chế chôn vốn.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <Button asChild size="sm" className="bg-[#0f4c3a] hover:bg-[#0a3528] text-white flex-1 shadow-xs">
-                <Link to="/ai/replenishment">
-                  Gợi ý nhập hàng <ArrowRight size={14} className="ml-1" />
-                </Link>
-              </Button>
-              <Button asChild size="sm" variant="outline" className="border-slate-300">
-                <Link to="/ai-insights">AI Insights</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 4. Top sản phẩm bán chạy nhất trong kỳ */}
-      <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold text-slate-800">
-              Top sản phẩm bán chạy nhất
-            </CardTitle>
-            <p className="text-xs text-slate-500 mt-0.5">Xếp hạng theo số lượng xuất bán trong kỳ đã chọn</p>
-          </div>
-          <Link to="/products" className="text-xs text-[#0f4c3a] font-medium hover:underline flex items-center gap-1">
-            Xem toàn bộ kho <ArrowUpRight size={13} />
-          </Link>
-        </CardHeader>
-        <CardContent className="pt-3">
-          {topProducts.length === 0 ? (
-            <p className="text-xs text-slate-500 py-6 text-center">
-              Chưa có dữ liệu đơn bán hàng hoàn tất trong kỳ này.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 text-xs">
-              {topProducts.map((p, idx) => (
-                <div key={p.variantId} className="py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <strong className="text-slate-800 font-semibold block">{p.name}</strong>
-                      <span className="text-slate-500">Mã SKU: {p.sku}</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-bold text-slate-900 block">{p.unitsSold} sản phẩm</span>
-                    <small className="text-slate-500">{formatVND(p.salesAmount)}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+export function OwnerDashboardView({ data, loading, error, period, onPeriodChange, onRefresh }: OwnerDashboardViewProps) {
+  const { can } = usePermissions();
+  if (loading && !data) return <div className="flex min-h-[300px] flex-col items-center justify-center gap-3" role="status"><Spinner /><p>Đang tổng hợp dữ liệu kinh doanh…</p></div>;
+  if (!data) return <Alert variant={error ? "destructive" : "default"}><span>{error || "Chưa có dữ liệu kinh doanh."}</span><Button onClick={onRefresh} size="sm" variant="outline" className="ml-3">Thử lại</Button></Alert>;
+  const { financials: fin, inventory: inv, pendingApprovals: approvals, aiInsights: ai, topProducts } = data;
+  const canPurchase = can("inventory.read") && can("finance.read");
+  const periodLabel = period === "today" ? "Hôm nay" : period === "7d" ? "7 ngày qua" : "30 ngày qua";
+  return <div aria-busy={loading}>
+    <div className="erp-dashboard-controls">
+      <div><span className="text-xs text-slate-600">Kỳ báo cáo</span><div className="erp-segment" aria-label="Kỳ báo cáo">{[{ id: "today", label: "Hôm nay" }, { id: "7d", label: "7 ngày qua" }, { id: "30d", label: "30 ngày qua" }].map((item) => <button key={item.id} type="button" aria-pressed={period === item.id} onClick={() => onPeriodChange(item.id)}>{item.label}</button>)}</div></div>
+      <div>{can("orders.read") && can("orders.create") && <Button asChild size="sm"><Link to="/sales/new"><ShoppingCart size={15} />Bán tại quầy</Link></Button>}<Button size="sm" variant="outline" onClick={onRefresh} disabled={loading} aria-label="Làm mới dữ liệu"><RefreshCcw size={15} className={loading ? "animate-spin" : ""} /><span>Làm mới</span></Button></div>
     </div>
-  );
+    {error && <Alert variant="destructive" className="mb-4">{error} Dữ liệu bên dưới là lần tải thành công gần nhất.</Alert>}
+    <section className="erp-kpis" aria-label={`Chỉ số kinh doanh · ${periodLabel}`}>
+      <div className="erp-kpi"><span>Doanh thu thuần</span><strong>{money(fin.netRevenue)}</strong><small>{fin.orderCount} đơn hàng · Đơn trung bình {money(fin.aov)}</small></div>
+      <div className="erp-kpi accent"><span>Lợi nhuận gộp</span><strong>{money(fin.grossProfit)}</strong><small>Giá vốn {money(fin.totalCogs)}<br />Lãi ròng ước tính {money(fin.estNetProfit)}</small></div>
+      <div className="erp-kpi"><span>Tiền mặt tại két · Hiện tại</span><strong>{money(fin.currentCashInDrawer)}</strong><small>{fin.hasOpenShift ? "Có ca đang trực" : "Đã chốt hết ca"}{can("cash.shift.read") && <> · <Link className="underline" to="/app/cash-shifts">Xem ca</Link></>}</small></div>
+      <div className="erp-kpi"><span>Công nợ nhà cung cấp · Hiện tại</span><strong>{money(fin.totalSupplierDebt)}</strong><small>Chi phí trong kỳ {money(fin.operatingExpenses)}{canPurchase && <> · <Link className="underline" to="/purchases/suppliers">Xem công nợ</Link></>}</small></div>
+    </section>
+    <div className="erp-dashboard-grid">
+      <div className="erp-dashboard-main">
+      <section className="erp-section" aria-label="Sản phẩm bán chạy">
+        <div className="erp-section-heading"><div><h2>Sản phẩm bán chạy</h2><small>Theo số lượng bán · {periodLabel}</small></div>{can("products.read") && <Link to="/products">Danh mục<ArrowRight size={14} /></Link>}</div>
+        {topProducts.length ? <div className="erp-section-scroll"><table><caption className="sr-only">Sản phẩm bán chạy trong kỳ báo cáo</caption><thead><tr><th scope="col">Sản phẩm / SKU</th><th scope="col" className="number">Đã bán</th><th scope="col" className="number">Doanh thu</th></tr></thead><tbody>{topProducts.map((product) => <tr key={product.variantId}><td><strong className="font-medium">{product.name}</strong><small>{product.sku}</small></td><td className="number">{new Intl.NumberFormat("vi-VN").format(product.unitsSold)}</td><td className="number">{money(product.salesAmount)}</td></tr>)}</tbody></table></div> : <p className="erp-section-empty">Chưa có đơn bán hoàn tất trong kỳ này. Chọn kỳ báo cáo khác để xem dữ liệu.</p>}
+      </section>
+      <section className="erp-section" aria-label="Chi tiết kết quả kinh doanh">
+        <div className="erp-section-heading"><h2>Kết quả trong kỳ</h2><small>{periodLabel}</small></div>
+        <dl className="erp-financial-summary">
+          <div><dt>Doanh thu thuần</dt><dd>{money(fin.netRevenue)}</dd></div>
+          <div><dt>Giá vốn hàng bán</dt><dd>{money(fin.totalCogs)}</dd></div>
+          <div><dt>Lợi nhuận gộp</dt><dd>{money(fin.grossProfit)}</dd></div>
+          <div><dt>Chi phí hoạt động</dt><dd>{money(fin.operatingExpenses)}</dd></div>
+          <div className="total"><dt>Lợi nhuận ròng ước tính</dt><dd>{money(fin.estNetProfit)}</dd></div>
+        </dl>
+      </section>
+      </div>
+      <div className="erp-queues">
+        <section className="erp-section" aria-label="Cần chú ý"><div className="erp-section-heading"><h2>Cần chú ý</h2><small>{inv.totalVariants} SKU · Hiện tại</small></div>
+          <QueueRow icon={<AlertTriangle size={17} />} label="Tồn dưới ngưỡng an toàn" count={inv.lowStockCount} tone="warning" to={can("products.read") ? "/products" : undefined} />
+          <QueueRow icon={<Clock size={17} />} label="Lô cận hạn trong 30 ngày" count={inv.nearExpiryLotsCount} tone="warning" to={can("inventory.lot.read") ? "/inventory/lots" : undefined} />
+          <QueueRow icon={<PackageX size={17} />} label="Lô đã quá hạn" count={inv.expiredLotsCount} tone="danger" to={can("inventory.lot.read") ? "/inventory/lots" : undefined} />
+        </section>
+        <section className="erp-section" aria-label="Công việc đang chờ"><div className="erp-section-heading"><h2>Công việc đang chờ</h2><small>Hiện tại</small></div>
+          <QueueRow icon={<ClipboardCheck size={17} />} label="Kiểm kê đang đếm / chờ chốt" count={approvals.pendingAuditsCount} to={can("inventory.read") ? "/inventory/audit" : undefined} />
+          <QueueRow icon={<Boxes size={17} />} label="Phiếu hủy chờ duyệt" count={approvals.pendingScrapCount} to={can("inventory.lot.read") ? "/inventory/scrap" : undefined} />
+          <QueueRow icon={<Truck size={17} />} label="Đơn mua chờ giao" count={approvals.pendingIncomingPOCount} to={canPurchase ? "/purchases" : undefined} />
+        </section>
+      </div>
+    </div>
+    {can("analytics.read") && <aside className="erp-copilot-panel"><Sparkles size={25} /><div><h2>AI Copilot · {ai.openInsightsCount} phát hiện đang mở</h2><p>Xem cảnh báo, dữ liệu giải thích và gợi ý nhập hàng. Bạn quyết định trước khi thực hiện.</p></div><Link to="/app/today">Xem cảnh báo →</Link><Link to="/app/replenishment">Gợi ý nhập hàng →</Link></aside>}
+    <p className="erp-dashboard-note">Số liệu tài chính theo kỳ đã chọn; tồn kho, tiền tại két, công nợ và công việc là trạng thái hiện tại. Lợi nhuận ròng là ước tính từ dữ liệu hệ thống.</p>
+  </div>;
 }

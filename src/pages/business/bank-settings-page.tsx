@@ -41,7 +41,7 @@ export function BankSettingsForm({ onSaved }: { onSaved?: () => void }) {
       <label className="block space-y-2"><span className="font-medium">Tên chủ tài khoản</span><input required autoComplete="off" maxLength={100} value={form.accountName} disabled={action.busy} onChange={event => change("accountName", event.target.value.toUpperCase())} className="w-full rounded-lg border border-slate-300 p-3" placeholder="Tên đăng ký tại ngân hàng" /></label>
       <p className="text-sm text-slate-600">Kiểm tra kỹ số tài khoản trước khi lưu. QR mới sẽ nhận tiền vào tài khoản này; QR đã tạo cho đơn cũ giữ nguyên tài khoản nhận tiền.</p>
       <label className="flex items-start gap-3"><input type="checkbox" checked={verified} disabled={action.busy} onChange={event => setVerified(event.target.checked)} className="mt-1" /><span>Tôi đã kiểm tra và xác nhận đây là tài khoản nhận tiền của cửa hàng.</span></label>
-      <button type="submit" disabled={!verified || action.busy} className="rounded-lg bg-[#0f4c3a] px-5 py-3 font-medium text-white disabled:opacity-50">{action.busy ? "Đang lưu…" : "Lưu tài khoản nhận tiền"}</button>
+      <button type="submit" disabled={!verified || action.busy} className="rounded-lg bg-[var(--erp-primary)] px-5 py-3 font-medium text-white disabled:opacity-50">{action.busy ? "Đang lưu…" : "Lưu tài khoản nhận tiền"}</button>
       {saved && <p role="status" className="text-emerald-800">Đã lưu tài khoản nhận tiền.</p>}
     </form> : <button type="button" onClick={result.reload}>Tải lại</button>}
   </main>;

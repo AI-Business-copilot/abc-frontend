@@ -167,7 +167,7 @@ export function BusinessRolesPage() {
       {notice && <Alert className="mb-5" variant="success">{notice}</Alert>}
       <Card className="mb-5 border-emerald-200 bg-emerald-50/60">
         <CardContent className="flex items-start gap-3 py-4 text-sm text-emerald-950">
-          <ShieldCheck className="mt-0.5 shrink-0 text-[#0f4c3a]" size={18} />
+          <ShieldCheck className="mt-0.5 shrink-0 text-[var(--erp-primary)]" size={18} />
           <p className="m-0">Quyền quản trị doanh nghiệp, xem nhật ký hoạt động và các thao tác duyệt chỉ dành cho Owner luôn được giữ riêng. Thay đổi vai trò được ghi nhận trong nhật ký kiểm toán.</p>
         </CardContent>
       </Card>
@@ -178,7 +178,7 @@ export function BusinessRolesPage() {
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#0f4c3a]"><KeyRound size={18} /></span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[var(--erp-primary)]"><KeyRound size={18} /></span>
                     <div><CardTitle>{role.displayName}</CardTitle><p className="mt-1 text-sm text-slate-500">{role.isDefault ? "Vai trò nhân viên mặc định" : role.description || "Vai trò tùy chỉnh"}</p></div>
                   </div>
                   {role.isArchived && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Đã lưu trữ</span>}
@@ -230,7 +230,7 @@ export function BusinessRolesPage() {
                     const isDefaultStaffPermission = defaultStaffPermissions.has(permission.code);
                     return (
                       <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-sm transition-colors ${isDefaultStaffPermission ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100" : "border-transparent hover:bg-slate-50"}`} key={permission.code}>
-                        <input checked={selectedPermissions.includes(permission.code)} className="mt-1 accent-[#0f4c3a]" onChange={() => togglePermission(permission.code)} type="checkbox" />
+                        <input checked={selectedPermissions.includes(permission.code)} className="mt-1 accent-[var(--erp-primary)]" onChange={() => togglePermission(permission.code)} type="checkbox" />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="font-medium text-slate-800">{getPermissionLabel(permission.code)}</span>

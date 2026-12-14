@@ -47,12 +47,12 @@ export function SignupPage() {
 
         {sent ? (
           <div className="flex flex-col items-center text-center p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
-            <CheckCircle2 size={44} className="text-[#0f4c3a] mb-2" />
-            <h3 className="text-sm font-bold text-[#0f4c3a]">Email xác nhận đã được gửi!</h3>
+            <CheckCircle2 size={44} className="text-[var(--erp-primary)] mb-2" />
+            <h3 className="text-sm font-bold text-[var(--erp-primary)]">Email xác nhận đã được gửi!</h3>
             <p className="text-xs text-slate-600 mt-1 mb-4 leading-relaxed">
               Vui lòng kiểm tra hộp thư của bạn ({email}) và nhấp vào liên kết xác nhận để kích hoạt tài khoản.
             </p>
-            <Button asChild className="rounded-full bg-[#0f4c3a] hover:bg-[#093226] text-white text-xs px-5 py-2 font-semibold">
+            <Button asChild className="rounded-full bg-[var(--erp-primary)] hover:bg-[#093226] text-white text-xs px-5 py-2 font-semibold">
               <Link to="/login">Quay lại đăng nhập</Link>
             </Button>
           </div>
@@ -73,7 +73,7 @@ export function SignupPage() {
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Nguyễn Minh Anh"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
                   />
                   <UserRound className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
                 </div>
@@ -93,7 +93,7 @@ export function SignupPage() {
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@company.com"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
                   />
                   <Mail className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={17} />
                 </div>
@@ -114,7 +114,7 @@ export function SignupPage() {
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Tối thiểu 12 ký tự (chữ hoa, số, ký tự đặc biệt)"
                     required
-                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[#0f4c3a] focus:ring-[#0f4c3a]"
+                    className="h-10.5 rounded-lg border-slate-200 bg-slate-50/60 pr-10 text-xs md:text-sm focus:bg-white focus:border-[var(--erp-primary)] focus:ring-[var(--erp-primary)]"
                   />
                   <button
                     type="button"

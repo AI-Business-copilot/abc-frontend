@@ -42,7 +42,7 @@ export function ScrapListPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="scrap" mode="inventory" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1580px] space-y-5 px-5 py-5">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1580px] space-y-5 px-5 py-5">
         <PermissionGate permission="inventory.lot.read">
           <div>
             <h1 className="text-3xl font-bold text-slate-900">Phiếu hủy hàng</h1>
@@ -94,7 +94,7 @@ export function ScrapListPage() {
                       key={order.id}
                       onClick={() => navigate(`/inventory/scrap/${order.id}`)}
                     >
-                      <td className="px-4 py-3 font-mono font-semibold text-[#0f4c3a]">{order.scrapCode}</td>
+                      <td className="px-4 py-3 font-mono font-semibold text-[var(--erp-primary)]">{order.scrapCode}</td>
                       <td className="px-4 py-3">
                         <div className="font-semibold">{order.variant.template.name}</div>
                         <div className="font-mono text-xs text-slate-500">{order.variant.sku}</div>

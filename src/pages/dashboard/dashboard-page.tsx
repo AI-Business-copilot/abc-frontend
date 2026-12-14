@@ -10,6 +10,7 @@ import {
 import { Link, useSearchParams } from "react-router-dom";
 
 import { dashboardApi } from "@/api/dashboard";
+import { PageHeader } from "@/components/ui/page-header";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -111,50 +112,10 @@ export function DashboardPage() {
       )}
 
       {/* Banner chào mừng & Bộ chuyển đổi góc nhìn cho Chủ/Quản lý */}
-      <section className="dashboard-welcome">
-        <div>
-          <h1>Xin chào, {firstName}.</h1>
-          <p>
-            {profile?.business ? (
-              <>
-                Cửa hàng:{" "}
-                <strong className="text-slate-800 font-semibold">{profile.business.name}</strong> ·
-                Vai trò: <strong className="text-slate-800 font-semibold">{roleLabel}</strong>.
-              </>
-            ) : (
-              "Không gian quản trị tài khoản và hoạt động toàn nền tảng ABC Copilot."
-            )}
-          </p>
-        </div>
-
-        {/* Chuyển đổi góc nhìn: Chỉ hiển thị cho người có quyền quản trị/tài chính */}
-        {hasExecutiveAccess && (
-          <div className="inline-flex rounded-xl bg-transparent p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode("executive")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === "executive"
-                  ? "bg-white text-[#0f4c3a] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Store size={14} /> Góc nhìn Điều hành (Chủ)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("operational")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === "operational"
-                  ? "bg-white text-[#0f4c3a] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <UserCheck size={14} /> Góc nhìn Tác nghiệp (Nhân viên)
-            </button>
-          </div>
-        )}
-      </section>
+      <PageHeader title="Tổng quan kinh doanh" description={<>Xin chào, {firstName}. Theo dõi hoạt động và những việc cần xử lý tại {profile?.business?.name || "doanh nghiệp"}.</>} actions={hasExecutiveAccess && <div className="erp-segment" aria-label="Góc nhìn bảng điều khiển">
+        <button type="button" aria-pressed={viewMode === "executive"} onClick={() => setViewMode("executive")}><Store size={14} className="inline mr-1" />Điều hành</button>
+        <button type="button" aria-pressed={viewMode === "operational"} onClick={() => setViewMode("operational")}><UserCheck size={14} className="inline mr-1" />Tác nghiệp</button>
+      </div>} />
 
       {/* Nội dung bảng điều khiển theo vai trò */}
       {viewMode === "executive" && hasExecutiveAccess ? (
@@ -183,7 +144,7 @@ export function DashboardPage() {
               Danh tính &amp; Phạm vi bảo mật
             </CardTitle>
             <span className="inline-flex items-center gap-1 text-[12px] text-slate-500 font-medium">
-              <LockKeyhole size={12} /> RBAC Multi-tenant
+              <LockKeyhole size={12} /> Quyền truy cập của bạn
             </span>
           </CardHeader>
           <CardContent className="py-3 px-4">
@@ -200,7 +161,7 @@ export function DashboardPage() {
 
               <div className="flex flex-wrap items-center gap-4 text-slate-600">
                 <span className="inline-flex items-center gap-1">
-                  <ShieldCheck size={14} className="text-[#0f4c3a]" /> {roleLabel}
+                  <ShieldCheck size={14} className="text-[var(--erp-primary)]" /> {roleLabel}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Building2 size={14} className="text-slate-400" />{" "}
@@ -212,7 +173,7 @@ export function DashboardPage() {
                 </span>
               </div>
 
-              <Button asChild size="sm" variant="ghost" className="text-xs text-[#0f4c3a]">
+              <Button asChild size="sm" variant="ghost" className="text-xs text-[var(--erp-primary)]">
                 <Link to="/app/security">Bảo mật tài khoản</Link>
               </Button>
             </div>

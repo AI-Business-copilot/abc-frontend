@@ -28,7 +28,7 @@ type StockRow = {
 };
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
-const palette = ["#0f4c3a", "#12b76a", "#f79009", "#0ba5ec", "#9e77ed", "#f04438"];
+const palette = ["var(--erp-primary)", "#12b76a", "#f79009", "#0ba5ec", "#9e77ed", "#f04438"];
 
 const displayUnit = (unit: string | null | undefined) => (unit || "Cái").split(" (")[0];
 
@@ -309,12 +309,12 @@ export function ProductInventoryPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] pb-24 text-[#101828]">
       <CatalogHeader active="products" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1560px] px-5 py-3">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1560px] px-5 py-3">
         {error && <div className="mb-3 rounded-lg border border-[#fecdca] bg-[#fef3f2] px-4 py-2.5 text-[12.5px] text-[#b42318]">{error}</div>}
 
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[12px] font-bold uppercase tracking-wide text-[#0a3528]">QUY TRÌNH KHỞI TẠO HÀNG HÓA CHUẨN ERP RETAIL</p>
+            <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--erp-primary-hover)]">QUY TRÌNH KHỞI TẠO HÀNG HÓA CHUẨN ERP RETAIL</p>
             <div className="mt-1 flex items-center gap-2">
               <h1 className="text-[19px] font-bold">Bước 4: Tồn kho &amp; Phân bổ</h1>
             </div>
@@ -329,8 +329,8 @@ export function ProductInventoryPage() {
             ["✓", "BƯỚC 3 • ĐÃ TẠO MÃ", `${rows.length} SKU, Barcode & Giá vốn`],
             ["4", "BƯỚC 4 • CHỐT SỔ 100%", "Số dư tồn đầu kỳ (Kho hàng)"],
           ].map(([number, label, title], index) => (
-            <div key={label} className={["rounded-xl px-4 py-3", index === 3 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
-              <span className={["mr-2 inline-grid h-7 w-7 place-items-center rounded-full font-bold", index === 3 ? "bg-white text-[#0a3528]" : "bg-[#d1fadf] text-[#065f46]"].join(" ")}>{number}</span>
+            <div key={label} className={["rounded-xl px-4 py-3", index === 3 ? "bg-[var(--erp-primary)] text-white" : "bg-white"].join(" ")}>
+              <span className={["mr-2 inline-grid h-7 w-7 place-items-center rounded-full font-bold", index === 3 ? "bg-white text-[var(--erp-primary-hover)]" : "bg-[#d1fadf] text-[#065f46]"].join(" ")}>{number}</span>
               <span className="text-[12px] font-semibold">{label}</span>
               <p className="ml-9 text-[13px] font-bold">{title}</p>
             </div>
@@ -339,12 +339,12 @@ export function ProductInventoryPage() {
 
         <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[#0a3528]">
+            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg bg-[#ecfdf5] text-[var(--erp-primary-hover)]">
               {template?.imageUrl ? <img alt={template.name} className="h-full w-full object-cover" src={getPrimaryImage(template.imageUrl)} /> : <Icon name="inventory_2" className="text-[28px]" />}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[#0a3528]">{template?.code}</span>
+                <span className="rounded bg-[#ecfdf5] px-2 py-1 font-mono text-[12px] font-bold text-[var(--erp-primary-hover)]">{template?.code}</span>
                 <span className="rounded bg-[#ecfdf5] px-2 py-1 text-[12px]">{template?.category?.name || "Chưa phân loại"}</span>
                 <span className={["rounded-full px-2 py-1 text-[12px] font-semibold", template?.hasLotTracking ? "bg-[#6ce7b7] text-[#065f46]" : "bg-[#f2f4f7] text-[#667085]"].join(" ")}>
                   ⚙ FEFO Date Lô: {template?.hasLotTracking ? "ĐANG BẬT" : "ĐANG TẮT"}
@@ -361,7 +361,7 @@ export function ProductInventoryPage() {
             </div>
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
               <p className="text-[12px] text-[#667085]">TỔNG TỒN BAN ĐẦU</p>
-              <b className="text-[#0a3528]">{totals.quantity} {unit}</b>
+              <b className="text-[var(--erp-primary-hover)]">{totals.quantity} {unit}</b>
             </div>
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
               <p className="text-[12px] text-[#667085]">GIÁ TRỊ TÀI SẢN KHO</p>
@@ -374,7 +374,7 @@ export function ProductInventoryPage() {
         {template?.hasLotTracking ? (
           <section className="mt-4 rounded-xl border border-[#e1e7f2] bg-white p-4">
             <h2 className="text-[16px] font-bold">
-              <Icon name="qr_code_2" className="mr-2 align-middle text-[21px] text-[#0a3528]" />
+              <Icon name="qr_code_2" className="mr-2 align-middle text-[21px] text-[var(--erp-primary-hover)]" />
               Thiết Lập Lô &amp; Hạn Sử Dụng Mặc Định (FEFO Tracking)
               <span className="ml-2 rounded-full bg-[#6ce7b7] px-2 py-1 text-[12px] text-[#065f46]">⚙ Quản lý Date: Đang Bật</span>
             </h2>
@@ -393,7 +393,7 @@ export function ProductInventoryPage() {
                 Ngày sản xuất (MFG)
                 <input value={manufacturingDate} onChange={(event) => setManufacturingDate(event.target.value)} type="date" className="mt-1 h-10 w-full rounded-lg border-0 bg-[#ecfdf5] px-3 text-[13px] outline-none" />
               </label>
-              <button onClick={assignLotToAll} className="h-10 rounded-lg bg-[#0f4c3a] px-7 text-[14px] font-bold text-white">
+              <button onClick={assignLotToAll} className="h-10 rounded-lg bg-[var(--erp-primary)] px-7 text-[14px] font-bold text-white">
                 Gán toàn bộ SKU
               </button>
             </div>
@@ -408,7 +408,7 @@ export function ProductInventoryPage() {
           <div className="px-4 py-4">
             <h2 className="text-[16px] font-bold">
               Thiết Lập Số Dư Tồn Đầu Kỳ (Kho Cửa Hàng Chính)
-              <span className="ml-2 rounded-full bg-[#ecfdf5] px-2 py-1 text-[12px] font-semibold text-[#0a3528]">▣ Địa điểm: Kho Cửa Hàng Chính (Mặc định)</span>
+              <span className="ml-2 rounded-full bg-[#ecfdf5] px-2 py-1 text-[12px] font-semibold text-[var(--erp-primary-hover)]">▣ Địa điểm: Kho Cửa Hàng Chính (Mặc định)</span>
             </h2>
             <p className="text-[12px] text-[#667085]">Mô hình đơn kho tập trung: Nhập số lượng tồn đầu kỳ cho từng biến thể để ghi sổ cái.</p>
           </div>
@@ -428,7 +428,7 @@ export function ProductInventoryPage() {
                       <b className="block text-[14px]">
                         {template?.name} <span className="rounded bg-[#ecfdf5] px-1.5 py-1 text-[12px]">{row.attributeText}</span>
                       </b>
-                      <code className="font-semibold text-[#0a3528]">{row.sku}</code>　
+                      <code className="font-semibold text-[var(--erp-primary-hover)]">{row.sku}</code>　
                       <span className="font-mono text-[#667085]">{finance ? `• Vốn: ${vnd(row.cost)}　` : ""}• An toàn: {row.safety}</span>
                       {template?.hasLotTracking && (
                         <small className="block text-[#667085]">
@@ -457,7 +457,7 @@ export function ProductInventoryPage() {
                               unitFactor: picked.factor,
                             });
                           }}
-                          className="h-10 rounded-lg border border-[#d0d5dd] bg-white px-2 text-[12.5px] outline-none focus:border-[#0f4c3a]"
+                          className="h-10 rounded-lg border border-[#d0d5dd] bg-white px-2 text-[12.5px] outline-none focus:border-[var(--erp-primary)]"
                         >
                           {unitsOfVariant(row.id).map((unit) => (
                             <option key={unit.id} value={unit.id}>
@@ -521,7 +521,7 @@ export function ProductInventoryPage() {
                 <button
                   type="button"
                   onClick={() => setChartMetric("quantity")}
-                  className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "quantity" ? "bg-white text-[#0f4c3a] shadow-xs" : "text-gray-500"].join(" ")}
+                  className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "quantity" ? "bg-white text-[var(--erp-primary)] shadow-xs" : "text-gray-500"].join(" ")}
                 >
                   Số lượng
                 </button>
@@ -530,7 +530,7 @@ export function ProductInventoryPage() {
                   <button
                     type="button"
                     onClick={() => setChartMetric("value")}
-                    className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "value" ? "bg-white text-[#0f4c3a] shadow-xs" : "text-gray-500"].join(" ")}
+                    className={["px-2 py-0.5 rounded font-bold transition-all", chartMetric === "value" ? "bg-white text-[var(--erp-primary)] shadow-xs" : "text-gray-500"].join(" ")}
                   >
                     Giá trị
                   </button>
@@ -547,7 +547,7 @@ export function ProductInventoryPage() {
                     name="breakdown"
                     checked={chartBreakdown === "attribute"}
                     onChange={() => setChartBreakdown("attribute")}
-                    className="accent-[#0f4c3a]"
+                    className="accent-[var(--erp-primary)]"
                   />
                   <span>Thuộc tính</span>
                 </label>
@@ -557,7 +557,7 @@ export function ProductInventoryPage() {
                     name="breakdown"
                     checked={chartBreakdown === "sku"}
                     onChange={() => setChartBreakdown("sku")}
-                    className="accent-[#0f4c3a]"
+                    className="accent-[var(--erp-primary)]"
                   />
                   <span>Từng SKU</span>
                 </label>
@@ -599,7 +599,7 @@ export function ProductInventoryPage() {
           <section className="rounded-xl bg-white p-4">
             <h2 className="font-bold flex items-center justify-between">
               <span className="flex items-center">
-                <Icon name="print" className="mr-2 text-[19px] text-[#0a3528]" />
+                <Icon name="print" className="mr-2 text-[19px] text-[var(--erp-primary-hover)]" />
                 Tùy chọn Xuất phiếu &amp; Tài liệu Đính kèm
               </span>
               <span className="rounded bg-[#6ce7b7] px-2 py-0.5 text-[12px] font-bold text-[#065f46]">
@@ -614,7 +614,7 @@ export function ProductInventoryPage() {
                 <div>
                   <div className="flex items-center justify-between">
                     <b className="text-[13px] text-gray-900">Phiếu kiểm kê F02</b>
-                    <span className="text-[12px] font-bold text-[#0f4c3a] bg-white px-2 py-0.5 rounded border border-emerald-100">Khổ A4</span>
+                    <span className="text-[12px] font-bold text-[var(--erp-primary)] bg-white px-2 py-0.5 rounded border border-emerald-100">Khổ A4</span>
                   </div>
                   <p className="mt-1.5 text-[12px] text-[#667085] leading-relaxed">
                     Bao gồm chữ ký thủ kho, kế toán &amp; chủ shop, xuất file PDF A4 chuẩn ISO.
@@ -630,7 +630,7 @@ export function ProductInventoryPage() {
                     setError("");
                     setShowVoucherModal(true);
                   }}
-                  className="mt-4 w-full rounded-lg bg-[#0f4c3a] py-2 text-[12px] font-bold text-white shadow-sm hover:bg-[#0a3528] transition-colors flex items-center justify-center gap-1.5"
+                  className="mt-4 w-full rounded-lg bg-[var(--erp-primary)] py-2 text-[12px] font-bold text-white shadow-sm hover:bg-[var(--erp-primary-hover)] transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Icon name="visibility" className="text-[16px]" />
                   Xem trước Phiếu kiểm kê A4
@@ -652,7 +652,7 @@ export function ProductInventoryPage() {
                   onClick={() => setShowBarcodePrintModal(true)}
                   className="mt-4 w-full rounded-lg border border-gray-300 bg-white py-2 text-[12px] font-bold text-gray-800 shadow-sm hover:bg-gray-100 transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <Icon name="qr_code_2" className="text-[16px] text-[#0f4c3a]" />
+                  <Icon name="qr_code_2" className="text-[16px] text-[var(--erp-primary)]" />
                   In Tem Mã Vạch (Decal)
                 </button>
               </div>
@@ -677,7 +677,7 @@ export function ProductInventoryPage() {
                 setError("");
                 setShowVoucherModal(true);
               }}
-              className="rounded-lg border border-[#a7f3d0] bg-white px-4 py-2.5 text-[13px] font-bold text-[#0f4c3a] hover:bg-[#ecfdf5] shadow-sm transition-colors inline-flex items-center gap-1.5"
+              className="rounded-lg border border-[#a7f3d0] bg-white px-4 py-2.5 text-[13px] font-bold text-[var(--erp-primary)] hover:bg-[#ecfdf5] shadow-sm transition-colors inline-flex items-center gap-1.5"
             >
               <Icon name="receipt_long" className="text-[18px]" />
               Xem trước Phiếu kiểm kê (A4)
@@ -688,7 +688,7 @@ export function ProductInventoryPage() {
             <button
               disabled={busy}
               onClick={() => void publish(false)}
-              className="rounded-lg bg-[#0f4c3a] px-7 py-3 text-[14px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
+              className="rounded-lg bg-[var(--erp-primary)] px-7 py-3 text-[14px] font-bold text-white shadow-[0_4px_12px_rgba(79,70,229,0.3)] disabled:opacity-60"
             >
               {busy ? "Đang hoàn tất..." : "🚀 Hoàn tất & Đưa vào Kinh doanh (Publish)"}
             </button>

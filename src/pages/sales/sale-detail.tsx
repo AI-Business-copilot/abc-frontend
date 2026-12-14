@@ -155,7 +155,7 @@ export function SaleDetail() {
           <section className="sales-history sales-no-print">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
               <h3>Lịch sử đổi / trả hàng ({customerReturns.length})</h3>
-              <button type="button" onClick={() => setShowReturnsModal(true)} style={{ fontSize: "12px", fontWeight: 600, color: "#0f4c3a", background: "transparent", border: "none", cursor: "pointer", padding: 0 }}>
+              <button type="button" onClick={() => setShowReturnsModal(true)} style={{ fontSize: "12px", fontWeight: 600, color: "var(--erp-primary)", background: "transparent", border: "none", cursor: "pointer", padding: 0 }}>
                 Mở modal chi tiết
               </button>
             </div>
@@ -168,7 +168,7 @@ export function SaleDetail() {
                     {date(ret.createdAt)} · {ret.cashier?.fullName || ret.cashier?.email || "—"} · {ret.customerReturnItems.reduce((s, i) => s + i.returnQty, 0)} SP trả
                   </small>
                   {ret.orders.length > 0 && (
-                    <small style={{ display: "block", color: "#0f4c3a" }}>
+                    <small style={{ display: "block", color: "var(--erp-primary)" }}>
                       Đơn đổi mới: {ret.orders.map((eo) => (
                         <Link key={eo.id} to={`/sales/${eo.id}`} style={{ fontWeight: 600, marginRight: "6px" }}>
                           {eo.orderCode}
@@ -240,7 +240,7 @@ export function SaleDetail() {
           <div key={ret.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <div>
-                <strong className="text-[14px] text-[#0f4c3a]">{ret.returnCode}</strong>
+                <strong className="text-[14px] text-[var(--erp-primary)]">{ret.returnCode}</strong>
                 <span className="ml-2 text-[12px] text-slate-500">
                   {date(ret.createdAt)} · {ret.cashier?.fullName || ret.cashier?.email || "—"}
                 </span>
@@ -300,7 +300,7 @@ export function SaleDetail() {
                     key={eo.id}
                     to={`/sales/${eo.id}`}
                     onClick={() => setShowReturnsModal(false)}
-                    className="mr-3 font-semibold text-[#0f4c3a] underline"
+                    className="mr-3 font-semibold text-[var(--erp-primary)] underline"
                   >
                     {eo.orderCode} ({money(eo.totalNetAmount)})
                   </Link>

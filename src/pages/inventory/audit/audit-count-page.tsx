@@ -263,7 +263,7 @@ export function AuditCountPage() {
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="stock-audit" mode="inventory" keyword={keyword} onKeywordChange={setKeyword} />
-      <main className="mx-auto max-w-[1580px] space-y-6 px-5 py-5">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto max-w-[1580px] space-y-6 px-5 py-5">
       <div className="flex items-center gap-4">
         <Button variant="outline" onClick={() => backToAudit()}>
           ← Quay lại kiểm kê

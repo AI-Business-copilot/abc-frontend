@@ -219,8 +219,8 @@ export function AttendanceRecordsPage() {
                       </td>
                       <td>
                         <div className="hr-actions-row">
-                          {occurrence.checkInPhotoUrl && <a className="text-sm font-medium text-[#0f4c3a] underline underline-offset-2" href={occurrence.checkInPhotoUrl} rel="noreferrer" target="_blank">Ảnh vào</a>}
-                          {occurrence.checkOutPhotoUrl && <a className="text-sm font-medium text-[#0f4c3a] underline underline-offset-2" href={occurrence.checkOutPhotoUrl} rel="noreferrer" target="_blank">Ảnh ra</a>}
+                          {occurrence.checkInPhotoUrl && <a className="text-sm font-medium text-[var(--erp-primary)] underline underline-offset-2" href={occurrence.checkInPhotoUrl} rel="noreferrer" target="_blank">Ảnh vào</a>}
+                          {occurrence.checkOutPhotoUrl && <a className="text-sm font-medium text-[var(--erp-primary)] underline underline-offset-2" href={occurrence.checkOutPhotoUrl} rel="noreferrer" target="_blank">Ảnh ra</a>}
                           {!occurrence.checkInPhotoUrl && !occurrence.checkOutPhotoUrl && "—"}
                         </div>
                       </td>

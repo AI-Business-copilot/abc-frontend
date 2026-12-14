@@ -148,7 +148,7 @@ export function AuditItemList({
                 }
                 : undefined
             }
-            className={`rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow ${onViewDetails ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0f4c3a]' : ''
+            className={`rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow ${onViewDetails ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--erp-primary)]' : ''
               }`}
           >
             <div className="flex flex-col gap-3">

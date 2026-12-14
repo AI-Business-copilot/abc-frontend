@@ -185,7 +185,7 @@ export function AuditForm({
           </Label>
           <select
             id="scope-type"
-            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
             disabled={loading}
             onChange={(event) => setScopeType(event.target.value as AuditScopeType)}
             value={scopeType}
@@ -206,7 +206,7 @@ export function AuditForm({
             </Label>
             <select
               id="scope-category"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
               disabled={loading}
               onChange={(event) => setCategoryId(event.target.value)}
               value={categoryId}
@@ -228,7 +228,7 @@ export function AuditForm({
             </Label>
             <select
               id="scope-shelf-cell"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
               disabled={loading}
               onChange={(event) => setShelfCellId(event.target.value)}
               value={shelfCellId}
@@ -268,7 +268,7 @@ export function AuditForm({
             disabled={loading}
             maxLength={MAX_NOTE_LENGTH}
             rows={3}
-            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100 resize-none"
+            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100 resize-none"
           />
           <p className="mt-1 text-right text-xs text-gray-500">
             {note.length} / {MAX_NOTE_LENGTH}

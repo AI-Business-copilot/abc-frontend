@@ -1,0 +1,3 @@
+
+> abc-frontend@0.1.0 test:types
+> tsc -p tsconfig.test.json --noEmit

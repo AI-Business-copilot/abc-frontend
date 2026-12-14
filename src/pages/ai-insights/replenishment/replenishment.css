@@ -18,7 +18,7 @@
 .rp-card.sev-high { border-color: #fdba74; background: #fff7ed; }
 .rp-card.sev-medium { border-color: #fde047; background: #fefce8; }
 .rp-card.sev-low { border-color: #cbd5e1; background: #f8fafc; }
-.rp-card.selected { box-shadow: 0 0 0 2px #0f4c3a; }
+.rp-card.selected { box-shadow: 0 0 0 2px var(--erp-primary); }
 /* The suggestion the owner came from: an outline keeps the urgency edge and the selected frame readable. */
 .rp-card.is-linked, .rp-card.is-linked.is-covered { outline: 3px solid #f59e0b; outline-offset: 2px; background: #fffbeb; opacity: 1; scroll-margin-top: 6rem; }
 .td-chip.linked { background: #fde68a; color: #78350f; }
@@ -49,12 +49,12 @@
 .rp-suppliers small { display: block; color: #5f6b7a; font-size: 0.75rem; }
 
 /* Sticky cart: stays at the bottom-left; its right edge stops before the floating "Hỏi trợ lý" button (fixed, bottom-right, about 6.5rem wide) */
-.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid #0f4c3a; border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
+.rp-cart { position: sticky; bottom: 0.75rem; z-index: 20; display: grid; gap: 0.4rem; margin-right: 8.5rem; border: 1px solid var(--erp-primary); border-radius: 0.9rem; background: #fff; padding: 0.7rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / 18%); }
 /* On phones there is no room beside the button, so the cart goes above it */
 @media (max-width: 767px) { .rp-cart { bottom: 4.25rem; margin-right: 0; margin-bottom: 3.5rem; } }
 /* Narrow phones: cap the sticky cart so it never spills past the viewport edge */
 @media (max-width: 425px) { .rp-cart { width: min(100%, 22rem); margin-left: auto; } }
-.rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: #0f4c3a; }
+.rp-cart-summary { display: flex; align-items: flex-start; gap: 0.6rem; color: var(--erp-primary); }
 .rp-cart-summary strong { display: block; color: #0f172a; font-size: 0.88rem; }
 .rp-cart-summary small { color: #5f6b7a; font-size: 0.75rem; }
 .rp-cart-blockers { display: grid; gap: 0.2rem; margin: 0; padding: 0; list-style: none; color: #b45309; font-size: 0.78rem; }

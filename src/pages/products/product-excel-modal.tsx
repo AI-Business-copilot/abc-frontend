@@ -191,7 +191,7 @@ export function ProductExcelModal({
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50/70 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f4c3a] text-white">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--erp-primary)] text-white">
               <Icon name="table_view" className="text-[20px]" />
             </span>
             <div>
@@ -218,7 +218,7 @@ export function ProductExcelModal({
           <section className="rounded-xl border border-[#a7f3d0] bg-[#f6fef9] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-[13.5px] font-bold text-[#0f4c3a]">Xuất danh mục hiện tại</h3>
+                <h3 className="text-[13.5px] font-bold text-[var(--erp-primary)]">Xuất danh mục hiện tại</h3>
                 <p className="mt-1 text-[12px] text-[#475467]">
                   Tải toàn bộ sản phẩm, biến thể và đơn vị quy đổi kèm sheet hướng dẫn. Có thể sửa file rồi nhập lại.
                 </p>
@@ -227,7 +227,7 @@ export function ProductExcelModal({
                 type="button"
                 disabled={busy}
                 onClick={() => void exportFile()}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#0f4c3a] bg-white px-3.5 text-[12.5px] font-semibold text-[#0f4c3a] hover:bg-[#ecfdf5] disabled:opacity-50"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--erp-primary)] bg-white px-3.5 text-[12.5px] font-semibold text-[var(--erp-primary)] hover:bg-[#ecfdf5] disabled:opacity-50"
               >
                 <Icon name="download" className="text-[18px]" />
                 {operation === 'export' ? 'Đang xuất…' : 'Tải file Excel'}
@@ -268,7 +268,7 @@ export function ProductExcelModal({
                   type="button"
                   disabled={busy || shelfBusy}
                   onClick={() => shelfInputRef.current?.click()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f4c3a] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#0a3528] disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[var(--erp-primary-hover)] disabled:opacity-50"
                 >
                   <Icon name="upload" className="text-[18px]" />
                   Nhập file kệ
@@ -292,7 +292,7 @@ export function ProductExcelModal({
                 type="file"
                 accept=".xlsx,.csv"
                 disabled={busy}
-                className="mt-1.5 block w-full rounded-lg border border-[#d0d5dd] bg-white px-3 py-2 text-[12.5px] file:mr-3 file:rounded-md file:border-0 file:bg-[#ecfdf5] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-[#0f4c3a]"
+                className="mt-1.5 block w-full rounded-lg border border-[#d0d5dd] bg-white px-3 py-2 text-[12.5px] file:mr-3 file:rounded-md file:border-0 file:bg-[#ecfdf5] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-[var(--erp-primary)]"
                 onChange={(event) => {
                   const selected = event.target.files?.[0] ?? null;
                   setFile(selected);
@@ -346,7 +346,7 @@ export function ProductExcelModal({
                       type="button"
                       disabled={busy || !file}
                       onClick={() => file && void inspect(file, productMapping, unitMapping)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0f4c3a] bg-white px-3 text-[12.5px] font-semibold text-[#0f4c3a] hover:bg-[#ecfdf5] disabled:opacity-50"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--erp-primary)] bg-white px-3 text-[12.5px] font-semibold text-[var(--erp-primary)] hover:bg-[#ecfdf5] disabled:opacity-50"
                     >
                       <Icon name="refresh" className="text-[16px]" />
                       Xem trước lại
@@ -608,7 +608,7 @@ export function ProductExcelModal({
             type="button"
             disabled={busy || !preview?.valid || dirty}
             onClick={() => void confirm()}
-            className="rounded-xl bg-[#0f4c3a] px-5 py-2 text-[13px] font-bold text-white shadow-md hover:bg-[#0a3528] disabled:opacity-50"
+            className="rounded-xl bg-[var(--erp-primary)] px-5 py-2 text-[13px] font-bold text-white shadow-md hover:bg-[var(--erp-primary-hover)] disabled:opacity-50"
           >
             {operation === 'confirm'
               ? 'Đang nhập…'

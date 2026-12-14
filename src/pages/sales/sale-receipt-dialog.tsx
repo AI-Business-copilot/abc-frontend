@@ -63,7 +63,7 @@ export function SaleReceiptDialog({ orderId, onClose }: { orderId: string; onClo
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#0f4c3a] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-[var(--erp-primary)] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
             disabled={!ready || !!error}
             onClick={print}
           >

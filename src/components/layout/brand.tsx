@@ -11,16 +11,16 @@ export function Brand({ compact = false, tone = "light" }: { compact?: boolean; 
           ABC
         </span>
         <div className="flex items-center gap-1 mt-0.5">
-          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[#0f4c3a]")} />
+          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[var(--erp-primary)]")} />
           <span
             className={cn(
               "text-[12px] font-black uppercase tracking-wider",
-              isDark ? "text-[#34d399]" : "text-[#0f4c3a]",
+              isDark ? "text-[#34d399]" : "text-[var(--erp-primary)]",
             )}
           >
             AI BUSINESS COPILOT
           </span>
-          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[#0f4c3a]")} />
+          <span className={cn("w-2 h-[1.5px]", isDark ? "bg-[#34d399]" : "bg-[var(--erp-primary)]")} />
         </div>
       </div>
       {!compact && (

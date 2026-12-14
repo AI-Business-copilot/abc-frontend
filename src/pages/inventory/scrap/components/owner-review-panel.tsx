@@ -181,7 +181,7 @@ export function OwnerReviewPanel({
           {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
           <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="reject-reason">Lý do</label>
           <select
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[var(--erp-primary)] focus:ring-4 focus:ring-emerald-100"
             id="reject-reason"
             onChange={(event) => setReasonCode(event.target.value as RejectionReasonCode | "")}
             value={reasonCode}
@@ -195,7 +195,7 @@ export function OwnerReviewPanel({
             Ghi chú (không bắt buộc, tối đa 500 ký tự)
           </label>
           <textarea
-            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
+            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[var(--erp-primary)] focus:ring-4 focus:ring-emerald-100"
             id="reject-note"
             maxLength={500}
             onChange={(event) => setNote(event.target.value)}
@@ -230,7 +230,7 @@ export function OwnerReviewPanel({
             Ghi chú (không bắt buộc, tối đa 500 ký tự)
           </label>
           <textarea
-            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
+            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[var(--erp-primary)] focus:ring-4 focus:ring-emerald-100"
             id="cancel-note"
             maxLength={500}
             onChange={(event) => setCancelNote(event.target.value)}

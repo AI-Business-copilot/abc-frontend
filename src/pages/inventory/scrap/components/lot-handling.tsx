@@ -66,7 +66,7 @@ export function LotHandlingDetails({ handling, canEditPolicy = false }: { handli
       <li>
         {supplierLine(handling.return)}.{" "}
         {canEditPolicy && (
-          <Link className="font-semibold text-[#0f4c3a] underline" to={supplierPolicyLink(handling.return.supplier?.id)}>
+          <Link className="font-semibold text-[var(--erp-primary)] underline" to={supplierPolicyLink(handling.return.supplier?.id)}>
             {handling.return.status === "NOT_STATED" ? "Khai chính sách đổi trả" : "Xem hoặc sửa chính sách đổi trả"}
           </Link>
         )}
@@ -325,7 +325,7 @@ export function QuarantineDialog({
           <Alert>
             Lô đang đủ điều kiện trả NCC ({returnTermsLine(handling.return)}), còn trả được {handling.return.returnableQty.toLocaleString("vi-VN")} đơn vị.
             Hàng còn tốt nên{" "}
-            <Link className="font-semibold text-[#0f4c3a] underline" to={vendorReturnLink(lot.id)}>tạo phiếu trả nhà cung cấp</Link>; chỉ cách ly
+            <Link className="font-semibold text-[var(--erp-primary)] underline" to={vendorReturnLink(lot.id)}>tạo phiếu trả nhà cung cấp</Link>; chỉ cách ly
             phần hàng lỗi hoặc phần chưa trả kịp.
           </Alert>
         )}

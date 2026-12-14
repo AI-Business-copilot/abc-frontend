@@ -24,7 +24,7 @@ export function ReceiptList() {
     <div style={{ display: "flex", gap: "20px", borderBottom: "1px solid #eaecf0", marginBottom: "16px" }}>
       <Link
         to="/purchases/receipts"
-        style={{ padding: "10px 2px", fontSize: "14px", fontWeight: 600, color: "#0f4c3a", borderBottom: "2px solid #0f4c3a", textDecoration: "none" }}
+        style={{ padding: "10px 2px", fontSize: "14px", fontWeight: 600, color: "var(--erp-primary)", borderBottom: "2px solid var(--erp-primary)", textDecoration: "none" }}
       >
         Phiếu nhập kho
       </Link>

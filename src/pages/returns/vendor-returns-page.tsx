@@ -351,7 +351,7 @@ export function VendorReturnsPage() {
           </Link>
           <Link
             to="/purchases/returns"
-            className="border-b-2 border-[#0f4c3a] py-2.5 text-[14px] font-semibold text-[#0f4c3a]"
+            className="border-b-2 border-[var(--erp-primary)] py-2.5 text-[14px] font-semibold text-[var(--erp-primary)]"
           >
             Xuất trả hàng NCC
           </Link>
@@ -455,7 +455,7 @@ export function VendorReturnsPage() {
                   </div>
                   <div>
                     <span className="block text-[12px] text-[#667085]">Công nợ hiện tại</span>
-                    <strong className="text-[#0f4c3a]">{formatVnd(selectedSupplier.debtAmount)}</strong>
+                    <strong className="text-[var(--erp-primary)]">{formatVnd(selectedSupplier.debtAmount)}</strong>
                   </div>
                 </div>
               )}
@@ -524,7 +524,7 @@ export function VendorReturnsPage() {
                   value={skuQuery}
                   onChange={(e) => setSkuQuery(e.target.value)}
                   placeholder="Tìm kiếm thêm sản phẩm theo tên, mã SKU hoặc Barcode..."
-                  className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[#0f4c3a]"
+                  className="h-10 w-full rounded-lg border border-[#d0d5dd] pl-9 pr-3 text-[13px] outline-none focus:border-[var(--erp-primary)]"
                 />
                 {skuCandidates.length > 0 && (
                   <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-[#d0d5dd] bg-white shadow-lg">
@@ -548,7 +548,7 @@ export function VendorReturnsPage() {
                         </div>
                         <div className="text-right">
                           <div className="text-[12px] text-[#667085]">Giá vốn</div>
-                          <span className="font-semibold text-[#0f4c3a]">{formatVnd(v.costPrice)}</span>
+                          <span className="font-semibold text-[var(--erp-primary)]">{formatVnd(v.costPrice)}</span>
                         </div>
                       </button>
                     ))}
@@ -690,7 +690,7 @@ export function VendorReturnsPage() {
             <aside>
               <section className="rounded-xl border border-[#eaecf0] bg-white p-5 shadow-xs">
                 <h3 className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-[#101828]">
-                  <Truck size={16} className="text-[#0f4c3a]" />
+                  <Truck size={16} className="text-[var(--erp-primary)]" />
                   Tóm tắt xuất trả NCC
                 </h3>
                 <dl className="space-y-2.5 text-[13px]">
@@ -710,7 +710,7 @@ export function VendorReturnsPage() {
                   </div>
                   <div className="flex justify-between border-t border-[#eaecf0] pt-3">
                     <dt className="font-semibold text-[#101828]">Giá trị phiếu xuất trả:</dt>
-                    <dd className="text-[18px] font-bold text-[#0f4c3a]">{formatVnd(totalReturnValue)}</dd>
+                    <dd className="text-[18px] font-bold text-[var(--erp-primary)]">{formatVnd(totalReturnValue)}</dd>
                   </div>
                   <div className="flex justify-between text-[12px]">
                     <dt className="text-[#667085]">Công nợ dự kiến sau trả:</dt>
@@ -730,7 +730,7 @@ export function VendorReturnsPage() {
                 <label className="mt-4 flex cursor-pointer items-start gap-2 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-2.5 text-[12px] text-[#344054]">
                   <input
                     type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-[#0f4c3a]"
+                    className="mt-0.5 h-4 w-4 accent-[var(--erp-primary)]"
                     checked={confirmedHandover}
                     onChange={(e) => setConfirmedHandover(e.target.checked)}
                   />
@@ -747,7 +747,7 @@ export function VendorReturnsPage() {
                     !confirmedHandover
                   }
                   onClick={() => void handleSubmit()}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0f4c3a] py-2.5 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--erp-primary)] py-2.5 text-[13px] font-semibold text-white hover:bg-[#0b3b2c] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CheckCircle2 size={16} />
                   {busy ? "Đang xử lý..." : "Xác nhận Xuất trả NCC"}
@@ -790,7 +790,7 @@ export function VendorReturnsPage() {
                   return (
                     <tr key={vr.id} className="border-b border-[#f2f4f7]">
                       <td className="p-2.5">
-                        <div className="font-semibold text-[#0f4c3a]">{vr.returnCode}</div>
+                        <div className="font-semibold text-[var(--erp-primary)]">{vr.returnCode}</div>
                         <div className="text-[12px] text-[#667085]">{formatDateTimeVi(vr.createdAt)}</div>
                       </td>
                       <td className="p-2.5">
@@ -868,7 +868,7 @@ export function VendorReturnsPage() {
                     <Link
                       to={`/purchases/receipts/${detailRecord.receipt.id}`}
                       onClick={() => setDetailModalOpen(false)}
-                      className="font-semibold text-[#0f4c3a] underline"
+                      className="font-semibold text-[var(--erp-primary)] underline"
                     >
                       {detailRecord.receipt.receiptCode}
                     </Link>
@@ -878,7 +878,7 @@ export function VendorReturnsPage() {
                 </div>
                 <div>
                   <span className="block text-[12px] text-slate-500">Tổng giá trị trả</span>
-                  <strong className="text-[#0f4c3a]">
+                  <strong className="text-[var(--erp-primary)]">
                     {detailRecord.totalReturnValue !== undefined ? formatVnd(detailRecord.totalReturnValue) : "Đã ẩn"}
                   </strong>
                 </div>
