@@ -166,7 +166,6 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
             <Field label="Chi tiết" value={report.step3_decision.causeDetail} />
           ) : null}
           <Field label="Phương thức tiêu hủy" value={methodLabel} />
-          <Field label="Địa điểm tiêu hủy" value={report.step3_decision.disposalLocation} />
           <Field label="Thành viên hội đồng" value={report.step3_decision.witnesses.join(", ")} />
           <Field label="Người quyết định" value={report.step3_decision.approvedBy} />
           <Field label="Ngày quyết định" value={formatDateTime(report.step3_decision.approvedDate)} />

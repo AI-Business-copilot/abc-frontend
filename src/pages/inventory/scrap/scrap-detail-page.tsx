@@ -140,7 +140,6 @@ export function ScrapDetailPage() {
                         "Phương thức tiêu hủy",
                         disposalMethodText(order.disposalMethod),
                       ],
-                      ["Địa điểm tiêu hủy", order.disposalLocation ?? "Chưa ghi nhận"],
                       // The council is written when the Owner approves the order.
                       ["Thành viên hội đồng", order.witnessNames ?? "Chưa ghi nhận"],
                     ].map(([label, value]) => (

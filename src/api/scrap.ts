@@ -117,8 +117,6 @@ export const scrapApi = {
     causeDetail?: string;
     /** How the goods are destroyed. */
     disposalMethod: DisposalMethod;
-    /** Where the goods are destroyed. */
-    disposalLocation: string;
     /**
      * The code of the lot label the staff scanned. The server checks that it points at the lot
      * item of the order.
@@ -136,7 +134,6 @@ export const scrapApi = {
     form.append("causeCode", body.causeCode);
     if (body.causeDetail) form.append("causeDetail", body.causeDetail);
     form.append("disposalMethod", body.disposalMethod);
-    form.append("disposalLocation", body.disposalLocation);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
     if (body.quantity !== undefined) form.append("quantity", String(body.quantity));
     for (const image of body.images) form.append("files", image);
@@ -213,7 +210,6 @@ export const scrapApi = {
       /** What exactly happened to the goods, in the words of the staff. */
       causeDetail?: string;
       disposalMethod?: DisposalMethod;
-      disposalLocation?: string;
       disposalDate?: string;
       witnessNames?: string;
     },

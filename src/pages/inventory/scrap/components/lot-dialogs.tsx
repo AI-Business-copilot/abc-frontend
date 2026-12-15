@@ -77,7 +77,6 @@ export function CreateScrapDialog({
   const [causeCode, setCauseCode] = useState<ScrapCauseCode | "">("");
   const [causeDetail, setCauseDetail] = useState("");
   const [disposalMethod, setDisposalMethod] = useState<DisposalMethod | "">("");
-  const [disposalLocation, setDisposalLocation] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,7 +173,7 @@ export function CreateScrapDialog({
       );
       return;
     }
-    const disposal = validateDisposalFields(causeCode, disposalMethod, disposalLocation, causeDetail);
+    const disposal = validateDisposalFields(causeCode, disposalMethod, causeDetail);
     if (!disposal.ok) {
       setError(disposal.error);
       return;
@@ -215,7 +214,6 @@ export function CreateScrapDialog({
         causeCode: disposal.causeCode,
         causeDetail: disposal.causeDetail ?? undefined,
         disposalMethod: disposal.disposalMethod,
-        disposalLocation: disposal.disposalLocation,
         scannedBarcode: scannedCode,
         quantity: scrapQuantity,
         images: files,
@@ -326,11 +324,9 @@ export function CreateScrapDialog({
         causeDetail={causeDetail}
         disabled={submitting}
         disabledCauseCodes={disabledCauseCodes(lot, expired)}
-        disposalLocation={disposalLocation}
         disposalMethod={disposalMethod}
         onCauseCodeChange={setCauseCode}
         onCauseDetailChange={setCauseDetail}
-        onDisposalLocationChange={setDisposalLocation}
         onDisposalMethodChange={setDisposalMethod}
       />
 
