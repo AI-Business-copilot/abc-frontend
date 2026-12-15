@@ -249,12 +249,6 @@ export function CreateScrapDialog({
           duyệt, nên chưa thể tạo phiếu mới.
         </Alert>
       )}
-      {existingOrder && !existingBlocksNew && (
-        <Alert className="mb-3">
-          Phiếu hủy trước {existingOrder.scrapCode} đã bị xử lý ({scrapStatusText(existingOrder.status)}). Lô
-          hàng vẫn đang được cách ly, và bạn có thể tạo một phiếu hủy mới.
-        </Alert>
-      )}
       {error && <Alert className="mb-3" variant="destructive">{error}</Alert>}
       <p className="mb-3 text-xs text-slate-500">
         {partial

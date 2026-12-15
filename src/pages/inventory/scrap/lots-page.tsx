@@ -473,12 +473,15 @@ export function LotsPage() {
                                                     Tạo phiếu hủy hàng
                                                   </Button>
                                                 )}
-                                                <Link
-                                                  className="font-semibold text-[#0f4c3a] hover:underline"
-                                                  to={`/inventory/scrap/${scrapOrder.id}`}
-                                                >
-                                                  Xem phiếu
-                                                </Link>
+                                                {/* The second counter sees the order as soon as they are assigned, whether they accepted it yet or not. */}
+                                                {scrapOrder && (isOwner || myUserId === scrapOrder.createdBy || (Boolean(scrapOrder.secondCounterUserId) && myUserId === scrapOrder.secondCounterUserId)) && (
+                                                  <Link
+                                                    className="font-semibold text-[#0f4c3a] hover:underline"
+                                                    to={`/inventory/scrap/${scrapOrder.id}`}
+                                                  >
+                                                    Xem phiếu
+                                                  </Link>
+                                                )}
                                                 <span className="text-xs text-slate-500">
                                                   {scrapOrder.status === "PENDING"
                                                     ? "Đang chờ duyệt"

@@ -198,7 +198,7 @@ export interface ExpiringLot {
    * The scrap order already raised for this lot item, in any status. It is the audit trail and
    * the link the staff need, so it always points at the newest order.
    */
-  scrapOrder: { id: string; scrapCode: string; status: ScrapStatus } | null;
+  scrapOrder: { id: string; scrapCode: string; status: ScrapStatus; createdBy?: string; secondCounterUserId?: string | null } | null;
   /**
    * True when the newest scrap order still blocks a new one. Only a PENDING order does: a
    * rejected or cancelled order is settled, so any staff member can file a fresh order.
@@ -495,7 +495,7 @@ export const scrapCauseCodeLabel: Record<AnyScrapCauseCode, string> = {
 export const disposalMethodLabel: Record<AnyDisposalMethod, string> = {
   INCINERATION: "Đốt cháy",
   BURIAL: "Chôn lấp",
-  LANDFILL: "Vứt rác (chôn lấp rác)",
+  LANDFILL: "Vứt rác",
   MECHANICAL: "Biện pháp cơ học",
   CHEMICAL: "Sử dụng hóa chất",
   CONTRACTOR: "Thuê đơn vị tiêu hủy",
