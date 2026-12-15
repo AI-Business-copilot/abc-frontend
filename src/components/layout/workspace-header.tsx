@@ -71,8 +71,8 @@ export function WorkspaceHeader({ tools, navigation, moduleLabel }: { tools?: Re
       <div className="erp-launcher-search"><Search size={18} aria-hidden="true" /><input aria-label="Tìm ứng dụng hoặc chức năng" placeholder="Tìm ứng dụng hoặc chức năng…" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus /></div>
       <nav aria-label="Điều hướng chính" className={normalized ? "erp-launcher-results" : "erp-app-grid"}>
         {results.map((module) => <div key={module.id} className="erp-app-group">
-          <Link to={module.items[0].to} className="erp-app-tile"><span className={`erp-app-icon ${module.tone}`}><module.icon size={26} strokeWidth={1.6} /></span><strong>{module.label}</strong><small>{module.items.length} chức năng</small></Link>
-          {normalized && <div className="erp-app-matches">{module.items.filter((item) => item.label.toLocaleLowerCase("vi").includes(normalized) || module.label.toLocaleLowerCase("vi").includes(normalized)).map((item) => <Link key={item.to} to={item.to}>{item.label}</Link>)}</div>}
+          <Link to={module.items[0].to} onClick={() => setLauncherOpen(false)} className="erp-app-tile"><span className={`erp-app-icon ${module.tone}`}><module.icon size={26} strokeWidth={1.6} /></span><strong>{module.label}</strong><small>{module.items.length} chức năng</small></Link>
+          {normalized && <div className="erp-app-matches">{module.items.filter((item) => item.label.toLocaleLowerCase("vi").includes(normalized) || module.label.toLocaleLowerCase("vi").includes(normalized)).map((item) => <Link key={item.to} to={item.to} onClick={() => setLauncherOpen(false)}>{item.label}</Link>)}</div>}
         </div>)}
       </nav>
       {results.length === 0 && <p className="erp-launcher-empty" role="status">Không tìm thấy ứng dụng. Thử một tên hoặc chức năng khác.</p>}

@@ -1,0 +1,20 @@
+dist/assets/simulation-page-sdwqkwPN.js                    72.77 kB │ gzip:  22.72 kB
+dist/assets/stock-evidence-DNuvilSx.js                     90.22 kB │ gzip:  28.54 kB
+dist/assets/products-page-Z1O-iC1A.js                     108.82 kB │ gzip:  25.57 kB
+dist/assets/today-page-CItjLU_d.js                        108.87 kB │ gzip:  32.49 kB
+dist/assets/purchases-page-BmIATy9G.js                    133.88 kB │ gzip:  35.74 kB
+dist/assets/CartesianChart-D0FnNPsB.js                    408.00 kB │ gzip: 118.15 kB
+dist/assets/index-wSll63n8.js                           2,603.73 kB │ gzip: 826.23 kB
+npm.cmd :
+At line:2 char:156
++ ... y-final.log; npm.cmd run build *> ../feature-parity-build.log; npm.cm ...
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking:
+https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 37.95s

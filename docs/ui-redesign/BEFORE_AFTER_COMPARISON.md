@@ -1,5 +1,7 @@
 # Before / after: ABC enterprise UI experiment
 
+Follow-up, 2026-12-15: see the [feature parity review](FEATURE_PARITY_REVIEW.md) for the complete source/route/API comparison and updated regression results (648 unit tests, 34 legacy tests).
+
 ## Decision
 
 **Partially adopt, subject to development-account acceptance.** Adopt the shared header/launcher, permission-filtered contextual navigation, design tokens, table-first products and responsive form patterns as the direction for further validation. Keep this branch isolated until live workflow acceptance is complete. Automated tests and rendered fixture comparisons are positive evidence; they do not establish production transaction parity or measured user productivity.

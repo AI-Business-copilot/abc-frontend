@@ -31,6 +31,11 @@ it('keeps expired-lot access and narrower staff terminology without analytics pe
   expect(dialog.getByRole('link', { name: 'Lô hết hạn cần xử lý' })).toHaveAttribute('href', '/app/today');
   expect(dialog.queryByRole('link', { name: 'Cảnh báo & ưu tiên' })).not.toBeInTheDocument();
 });
+it('closes the launcher when the selected module is already the current route', () => {
+  const dialog = openLauncher('/products');
+  fireEvent.click(dialog.getByRole('link', { name: /Sản phẩm/ }));
+  expect(screen.queryByRole('dialog', { name: 'Ứng dụng' })).not.toBeInTheDocument();
+});
 it('separates platform-only accounts from business modules', () => {
   fixture.profile!.business = null;
   fixture.profile!.platformRoles = [{ code: 'SYSTEM_ADMIN', displayName: 'Admin' }];

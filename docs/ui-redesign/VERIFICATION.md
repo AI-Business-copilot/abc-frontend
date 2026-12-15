@@ -1,5 +1,7 @@
 # Verification record
 
+Follow-up on 2026-12-15: the [feature parity review](FEATURE_PARITY_REVIEW.md) checks all 347 original source files, 97 route declarations and 570 imported API/service call sites including arguments. It also fixes same-route launcher dismissal and adds one regression test. The follow-up full suite passes **648 unit tests and 34 legacy tests**; the 647 count below describes the original design commit's verification.
+
 Date: 2026-12-14, Asia/Saigon. Baseline commit: `137ffd40071f7b7c4a2e1d8f3c0816a31b2db5bf`. Checks run locally against the original checkout and dedicated experimental worktree. No database seeds, mutations, migrations or external account configuration changes were performed.
 
 | Check / exact invocation | Baseline | Experiment | Notes |
