@@ -22,7 +22,9 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 
 Open `http://127.0.0.1:5173/login` and `http://127.0.0.1:5174/login`. Dashboard is `/app`, products `/products`, create product `/products/new`, and sales detail `/sales/:id`. All existing routes remain compatible. `npm.cmd` avoids the argument-forwarding issue observed with this machine's PowerShell `npm.ps1` shim. Direct equivalent: `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort`.
 
-The experimental worktree currently uses a local `node_modules` junction to the baseline's installed dependencies; neither package manifest nor lockfile changed. On another machine, run `npm.cmd ci` independently in each checkout instead. Avoid installing/updating through the junction if you need dependency isolation. The ignored `.env` was copied locally, without printing or committing its contents. Confirm settings before connecting to any backend.
+The experiment's `predev` hook removes the five temporary root-level `feature-parity` logs from the review before `npm.cmd run dev` starts. It uses an explicit filename list, preserves unrelated/application logs and committed evidence, and skips files that are busy. Directly invoking the Vite executable bypasses npm lifecycle hooks; use `npm.cmd run dev` for automatic cleanup.
+
+The experimental worktree currently uses a local `node_modules` junction to the baseline's installed dependencies. Dependency versions and the lockfile are unchanged; `package.json` adds only the `predev` cleanup hook described above. On another machine, run `npm.cmd ci` independently in each checkout instead. Avoid installing/updating through the junction if you need dependency isolation. The ignored `.env` was copied locally, without printing or committing its contents. Confirm settings before connecting to any backend.
 
 ## Backend and authentication context
 
