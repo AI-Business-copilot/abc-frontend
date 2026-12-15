@@ -100,7 +100,7 @@ export function ScrapListPage() {
                         <div className="font-mono text-xs text-slate-500">{order.variant.sku}</div>
                       </td>
                       <td className="px-4 py-3 font-mono">{order.lotItem?.lot.lotNumber ?? "—"}</td>
-                      <td className="px-4 py-3 font-semibold">{order.scrapQty}</td>
+                      <td className="px-4 py-3 font-semibold">{order.scrapQty ?? "—"}</td>
                       <td className="px-4 py-3">{order.createdByUser?.fullName ?? "—"}</td>
                       <td className="px-4 py-3">{order._count.images}</td>
                       <td className="px-4 py-3"><ScrapStatusBadge status={order.status} /></td>

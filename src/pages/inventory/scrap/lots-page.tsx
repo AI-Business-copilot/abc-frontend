@@ -486,30 +486,29 @@ export function LotsPage() {
                                                 </span>
                                               </div>
                                             ) : canAct && !blocked ? (
-                                              assignedToOther ? (
-                                                <span className="text-xs text-slate-400">
-                                                  Đã giao cho {task?.assignedToUserName}
-                                                </span>
-                                              ) : (
-                                                <>
-                                                  {assignedToMe && (
-                                                    <span className="text-xs text-emerald-700">
-                                                      Bạn được giao lô này.
-                                                    </span>
-                                                  )}
-                                                  {canFileScrap ? (
-                                                    <Button onClick={() => setScrapLot(lot)} size="sm">
-                                                      Tạo phiếu hủy hàng
-                                                    </Button>
-                                                  ) : (
-                                                    <span className="text-xs text-slate-400">
-                                                      Lô không còn tồn để hủy
-                                                    </span>
-                                                  )}
-                                                </>
-                                              )
+                                              <>
+                                                <Button
+                                                  disabled={assignedToOther}
+                                                  onClick={() => setScrapLot(lot)}
+                                                  size="sm"
+                                                  title={assignedToOther ? `Lô đã giao cho ${task?.assignedToUserName || "nhân viên khác"}, chỉ người đó được lập phiếu hủy.` : undefined}
+                                                >
+                                                  Tạo phiếu hủy hàng
+                                                </Button>
+                                                {!canFileScrap && !assignedToOther && (
+                                                  <span className="text-xs text-slate-400">
+                                                    Lô không còn tồn để hủy
+                                                  </span>
+                                                )}
+                                              </>
                                             ) : (
                                               <span className="text-slate-400">—</span>
+                                            )}
+                                            {task && (
+                                              <span className="text-xs text-slate-400">
+                                                Đã giao cho {task.assignedToUserName || "nhân viên"}
+                                                {assignedToMe ? " (bạn)" : ""}
+                                              </span>
                                             )}
                                             {canAssignTask && task && (
                                               <Button

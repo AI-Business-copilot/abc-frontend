@@ -323,7 +323,11 @@ export interface ScrapOrder {
   variantId: string;
   /** The lot item the scrap is taken from (product_lot_items.id). */
   lotItemId: string | null;
-  scrapQty: number;
+  /**
+   * The creator's number. Null for the second counter, who counts blind: only the Owner and the
+   * creator see it.
+   */
+  scrapQty: number | null;
   unitCost: string;
   scrapSource: ScrapSource;
   /** What the order covers: the whole expired lot, or only the broken units of a sellable lot. */
@@ -381,7 +385,14 @@ export interface ScrapOrder {
   secondCounterNote?: string | null;
   secondCounterUser?: ScrapUser | null;
   counts?: ScrapOrderCount[];
-  countAgreement?: ScrapCountAgreement;
+  /** Only for the Owner: whether the two counts agree. The second counter never receives it. */
+  countAgreement?: ScrapCountAgreement | null;
+  /**
+   * The most either counter may enter: everything the lot still holds (held units included), the
+   * same pool the count is checked against on the server. The counts themselves are blind: the
+   * second counter never receives the creator's number, and only the Owner sees whether they agree.
+   */
+  maxCountable?: number | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;

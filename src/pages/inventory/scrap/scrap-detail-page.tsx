@@ -107,7 +107,10 @@ export function ScrapDetailPage() {
                             : []),
                         ]
                         : [["Cách ly", "Sản phẩm không có lô — hủy từ số lượng đã cách ly"]]),
-                      ["Số lượng hủy", String(order.scrapQty)],
+                      [
+                        "Số lượng hủy",
+                        order.scrapQty === null ? "Ẩn với người kiểm kê thứ hai" : String(order.scrapQty),
+                      ],
                       // The order may cover the broken units of a lot that is still sellable, the
                       // good units that are too old to keep, or the whole of an expired lot.
                       ...(order.scrapScope === "DEFECTIVE_UNITS"

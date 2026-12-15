@@ -52,7 +52,9 @@ export function ScrapCounterPanel({
   const isAssigned = Boolean(currentUserId && order.secondCounterUserId === currentUserId);
   const myCount = order.counts?.find((c) => c.counterUserId === currentUserId);
   const secondCount = order.counts?.[0];
-  const agreement = order.countAgreement ?? "SINGLE";
+  const agreement = order.countAgreement ?? null;
+  // The same ceiling the creator is checked against: what the lot holds. Undefined when unknown.
+  const maxCountable = order.maxCountable ?? undefined;
   // Both counters have sent their numbers, so there is nothing left to hand out.
   const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
   const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED" && !myCount?.submittedAt;
@@ -87,6 +89,7 @@ export function ScrapCounterPanel({
   const submitCount = () => {
     const qty = Number(countedQty);
     if (!Number.isInteger(qty) || qty < 0) { setError("Số lượng đếm phải là số nguyên ≥ 0."); return; }
+    if (maxCountable !== undefined && qty > maxCountable) { setError(`Số đếm không được vượt quá số lượng hàng hiện có của lô (tối đa ${maxCountable}).`); return; }
     if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
     void run(async () => {
       await scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles });
@@ -101,7 +104,9 @@ export function ScrapCounterPanel({
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           Hai người kiểm kê độc lập
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{agreementLabel[agreement] ?? agreement}</span>
+          {isOwner && agreement && (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{agreementLabel[agreement] ?? agreement}</span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
@@ -182,7 +187,10 @@ export function ScrapCounterPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
-              <input className={inputClass} id="count-qty" min={0} onChange={(e) => setCountedQty(e.target.value)} placeholder={myCount ? String(myCount.countedQty) : ""} type="number" value={countedQty} />
+              <input className={inputClass} id="count-qty" max={maxCountable} min={0} onChange={(e) => setCountedQty(e.target.value)} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
+              {maxCountable !== undefined && (
+                <p className="mt-1 text-xs text-slate-500">Tối đa {maxCountable} đơn vị trong lô.</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
