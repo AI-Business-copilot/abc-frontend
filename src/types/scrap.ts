@@ -187,6 +187,16 @@ export interface ExpiringLot {
   onHand: number;
   /** Units already marked damaged. */
   damaged: number;
+  /**
+   * The broken units no approved scrap order covers yet, so they can still be scrapped. Falls
+   * back to `damaged` when the server does not send it.
+   */
+  damagedAvailable?: number;
+  /**
+   * The broken units an F07 stock audit counted and no approved scrap order covers yet. The
+   * scrap dialog pre-fills only these, so units broken by F08 or a staff quarantine start at 0.
+   */
+  damagedFromAuditAvailable?: number;
   /** Units waiting for a scrap decision: they left the shelf and are not sellable. */
   held?: number;
   /**

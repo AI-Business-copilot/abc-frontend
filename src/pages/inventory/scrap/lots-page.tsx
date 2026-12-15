@@ -17,7 +17,7 @@ import {
   type ProductLotGroup,
   type ProductSkuLots,
 } from "@/types/scrap";
-import { CreateScrapDialog, brokenStock, lotStock } from "./components/lot-dialogs";
+import { CreateScrapDialog, brokenStock } from "./components/lot-dialogs";
 import { LotHandlingOverview, LotHandlingPills, QuarantineDialog } from "./components/lot-handling";
 import { canQuarantine, canReturnNow, NEXT_ACTION, quarantineButtonText, vendorReturnLink } from "@/lib/lot-handling-text";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
@@ -280,7 +280,7 @@ export function LotsPage() {
             <div className="space-y-4">
               {visible.map((product) => {
                 const productLots = product.skus.flatMap((sku) => sku.lots);
-                const productQty = productLots.reduce((sum, lot) => sum + lotStock(lot), 0);
+                const productQty = productLots.reduce((sum, lot) => sum + lot.onHand, 0);
                 const image = getPrimaryImage(product.imageUrl);
                 const open = productOpen(product);
                 return (
@@ -401,6 +401,11 @@ export function LotsPage() {
                                           </span>
                                           <span className="text-xs text-emerald-700">Bán được: {lot.onHand}</span>
                                           <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
+                                          {lot.damagedFromAuditAvailable ? (
+                                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                              Hàng lỗi từ kiểm kê: {lot.damagedFromAuditAvailable}
+                                            </span>
+                                          ) : null}
                                           {lot.held ? (
                                             <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
                                           ) : null}

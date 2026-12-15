@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { PermissionGate } from "@/components/common/permission-gate";
+import { useConfirm } from "@/components/common/confirm-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
 import { CatalogHeader } from "@/pages/products/catalog-header";
@@ -21,12 +22,14 @@ import {
   rejectionReasonLabel,
 } from "./components/scrap-ui";
 import { disposalMethodText, scrapCauseCodeLabel } from "@/types/scrap";
+import { scrapApi } from "@/api/scrap";
 import { useScrapOrder } from "./hooks/use-scrap-order";
 
 export function ScrapDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { profile } = useAuth();
   const { can, isOwner, isStaff } = usePermissions();
+  const confirm = useConfirm();
   const [keyword, setKeyword] = useState("");
   const { order, loading, error, refetch, refreshQuietly } = useScrapOrder(orderId);
   const [message, setMessage] = useState<string | null>(null);
@@ -34,6 +37,27 @@ export function ScrapDetailPage() {
 
   const pending = order?.status === "PENDING";
   const canReview = Boolean(pending && isOwner && can("inventory.scrap.approve"));
+  // An approved order stays in the stock until the goods are physically destroyed. Only the
+  // Owner records that day, once.
+  const canConfirmDisposal = Boolean(order && order.status === "COMPLETED" && !order.disposalDate && isOwner && can("inventory.scrap.approve"));
+
+  const confirmDisposal = async () => {
+    if (!order) return;
+    await confirm({
+      title: "Xác nhận tiêu hủy",
+      message: "Xác nhận hàng trên phiếu này đã được tiêu hủy thật? Tồn kho sẽ giảm đúng số lượng đã duyệt và thao tác không thể hoàn tác.",
+      confirmLabel: "Xác nhận tiêu hủy",
+      onConfirm: async () => {
+        try {
+          await scrapApi.confirmScrapDisposal(order.id);
+          setMessage("Đã xác nhận tiêu hủy. Tồn kho đã được cập nhật.");
+          await refreshQuietly();
+        } catch (err) {
+          setMessage(err instanceof Error ? err.message : "Không xác nhận được tiêu hủy.");
+        }
+      },
+    });
+  };
 
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
@@ -62,6 +86,11 @@ export function ScrapDetailPage() {
                   {order.status === "COMPLETED" && (
                     <Button onClick={() => setShowDossier(true)} size="sm" variant="outline">
                       Xem & tải hồ sơ tiêu hủy
+                    </Button>
+                  )}
+                  {canConfirmDisposal && (
+                    <Button onClick={() => void confirmDisposal()} size="sm">
+                      Xác nhận tiêu hủy
                     </Button>
                   )}
                   <ScrapStatusBadge status={order.status} />

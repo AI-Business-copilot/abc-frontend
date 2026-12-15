@@ -22,8 +22,7 @@ export function ItemCounter({
 }: ItemCounterProps) {
   const [countedQty, setCountedQty] = useState(initialCountedQty);
   const [countedDamagedQty, setCountedDamagedQty] = useState(initialCountedDamagedQty);
-  // The total is derived, never typed: usable + broken.
-  const totalQty = countedQty + countedDamagedQty;
+  const totalQty = countedQty;
   const diffQty = countedQty - snapshotQty;
   const hasDiscrepancy = diffQty !== 0;
 
@@ -101,7 +100,7 @@ export function ItemCounter({
               value={countedQty}
               onChange={handleChange}
               disabled={disabled}
-              className="w-20 text-center text-lg font-semibold"
+              className="w-40 text-center text-lg font-semibold"
             />
             <Button
               type="button"
@@ -173,7 +172,7 @@ export function ItemCounter({
           </div>
         </div>
         <p className="mt-2 text-xs text-gray-600">
-          Tổng số lượng = số lượng sử dụng được + số lượng hàng hỏng. Tổng được tính tự động, không cần nhập.
+          Tổng số lượng = số lượng sử dụng được. Tổng được tính tự động, không cần nhập.
         </p>
       </div>
 
