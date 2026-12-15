@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   value: { fontWeight: 700 },
   muted: { color: "#5f6b7a", fontStyle: "italic" },
   signatures: { flexDirection: "row", marginTop: 22, justifyContent: "space-between" },
-  signatureBlock: { width: "45%", alignItems: "center" },
+  signatureBlock: { width: "30%", alignItems: "center" },
   signatureRole: { fontWeight: 700, marginBottom: 2 },
   signatureLine: { marginTop: 42, fontSize: 9 },
   note: { marginTop: 18, fontSize: 9, color: "#4b5563" },
@@ -141,7 +141,8 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
         <Text style={styles.sectionTitle}>Thành lập hội đồng kiểm kê</Text>
         <View style={styles.table}>
           <Field label="Trưởng hội đồng" value={report.step1_council.leader} />
-          <Field label="Kế toán" value={report.step1_council.accountant} />
+          <Field label="Người đại diện" value={report.step1_council.accountant} />
+          <Field label="Người giám sát" value={report.step1_council.supervisor} />
           <Field label="Ngày lập biên bản" value={formatDateTime(report.step1_council.createdDate)} />
         </View>
 
@@ -165,7 +166,6 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
             <Field label="Chi tiết" value={report.step3_decision.causeDetail} />
           ) : null}
           <Field label="Phương thức tiêu hủy" value={methodLabel} />
-          <Field label="Địa điểm tiêu hủy" value={report.step3_decision.disposalLocation} />
           <Field label="Thành viên hội đồng" value={report.step3_decision.witnesses.join(", ")} />
           <Field label="Người quyết định" value={report.step3_decision.approvedBy} />
           <Field label="Ngày quyết định" value={formatDateTime(report.step3_decision.approvedDate)} />
@@ -188,16 +188,6 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
           ) : null}
         </View>
 
-        <Text style={styles.note}>
-          Bản biên bản này là một phần của hồ sơ tiêu hủy hàng hóa theo Nghị định 320/2025/NĐ-CP
-          và Thông tư 20/2026/TT-BTC (hồ sơ gồm quyết định của người có thẩm quyền về việc hủy
-          hàng, biên bản kiểm kê giá trị hàng hóa do đại diện hợp pháp xác nhận, quyết định thành
-          lập Hội đồng xử lý việc tiêu hủy và quyết định xử lý của Hội đồng) và Thông tư
-          173/2013/TT-BTC Điều 4 (hình thức tiêu hủy hàng hóa). Doanh nghiệp phải lưu giữ và xuất
-          trình hồ sơ này khi được yêu cầu. Bảng kê xuất nhập tồn phải được người đại diện theo
-          pháp luật của doanh nghiệp ký.
-        </Text>
-
 
         {/* The signature block is not fixed: a fixed block is repeated on every page, and the
             minutes carry exactly one set of signatures. */}
@@ -207,7 +197,11 @@ export function DisposalDossierDocument({ report }: { report: DisposalDossierRep
             <Text style={styles.signatureLine}>(Ký, ghi rõ họ tên)</Text>
           </View>
           <View style={styles.signatureBlock}>
-            <Text style={styles.signatureRole}>NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT</Text>
+            <Text style={styles.signatureRole}>NGƯỜI GIÁM SÁT</Text>
+            <Text style={styles.signatureLine}>(Ký, ghi rõ họ tên)</Text>
+          </View>
+          <View style={styles.signatureBlock}>
+            <Text style={styles.signatureRole}>NGƯỜI ĐẠI DIỆN</Text>
             <Text style={styles.signatureLine}>(Ký, ghi rõ họ tên, đóng dấu)</Text>
           </View>
         </View>

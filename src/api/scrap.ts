@@ -117,8 +117,6 @@ export const scrapApi = {
     causeDetail?: string;
     /** How the goods are destroyed. */
     disposalMethod: DisposalMethod;
-    /** Where the goods are destroyed. */
-    disposalLocation: string;
     /**
      * The code of the lot label the staff scanned. The server checks that it points at the lot
      * item of the order.
@@ -136,7 +134,6 @@ export const scrapApi = {
     form.append("causeCode", body.causeCode);
     if (body.causeDetail) form.append("causeDetail", body.causeDetail);
     form.append("disposalMethod", body.disposalMethod);
-    form.append("disposalLocation", body.disposalLocation);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
     if (body.quantity !== undefined) form.append("quantity", String(body.quantity));
     for (const image of body.images) form.append("files", image);
@@ -146,35 +143,22 @@ export const scrapApi = {
     });
   },
 
-  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode; causeDetail?: string }) {
-    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    });
-  },
-
-  deleteScrapOrder(id: string) {
-    return apiRequest<void>(`${base}/scrap-orders/${id}`, { method: "DELETE" });
-  },
-
   approveScrapOrder(id: string, reviewedImageIds: string[], countSource?: "CREATOR" | "SECOND_COUNTER") {
     return apiRequest<ApproveScrapResult>(`${base}/scrap-orders/${id}/approve`, {
       method: "PATCH",
       body: JSON.stringify({ reviewedImageIds, ...(countSource ? { countSource } : {}) }),
     });
   },
-  recordScrapCount(id: string, body: { countedQty: number; note?: string; images: File[] }) {
+  recordScrapCount(id: string, body: { countedQty: number; note?: string; images: File[]; scannedBarcode?: string }) {
     const form = new FormData();
     form.append("countedQty", String(body.countedQty));
     if (body.note) form.append("note", body.note);
+    if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
     for (const image of body.images) form.append("files", image);
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/count`, { method: "PATCH", body: form });
   },
   respondScrapSecondCounter(id: string, body: { action: "accept" | "decline"; note?: string }) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/respond`, { method: "PATCH", body: JSON.stringify(body) });
-  },
-  volunteerScrapSecondCounter(id: string) {
-    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/volunteer`, { method: "POST" });
   },
   assignScrapSecondCounter(id: string, secondCounterUserId: string) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter`, { method: "PATCH", body: JSON.stringify({ secondCounterUserId }) });
@@ -227,7 +211,6 @@ export const scrapApi = {
       /** What exactly happened to the goods, in the words of the staff. */
       causeDetail?: string;
       disposalMethod?: DisposalMethod;
-      disposalLocation?: string;
       disposalDate?: string;
       witnessNames?: string;
     },

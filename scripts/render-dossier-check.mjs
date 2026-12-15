@@ -46,7 +46,6 @@ const report = {
   step3_decision: {
     causeCode: "EXPIRED",
     disposalMethod: "INCINERATION",
-    disposalLocation: "Cong ty CP Xu ly moi truong Tan Phu",
     approvedBy: "Le Thi Cuong",
     approvedDate: "2026-11-21T14:00:00Z",
     witnesses: ["Nguyen Van An", "Tran Thi Bich"],
@@ -87,7 +86,6 @@ const clearedReport = {
     ...report.step3_decision,
     causeCode: null,
     disposalMethod: null,
-    disposalLocation: null,
     witnesses: [],
   },
   step5_disposal: { ...report.step5_disposal, actualDate: null },
@@ -131,12 +129,11 @@ function collectText(node, out = []) {
 
 const text = collectText(React.createElement(DisposalDossierDocument, { report })).join("\n");
 
-// The cause, the method, the location and the council members are all part of the dossier, so the
-// tax file carries the whole of step 3.
+// The cause, the method and the council members are all part of the dossier, so the tax file
+// carries the whole of step 3.
 for (const label of [
   "Nguyên nhân",
   "Phương thức tiêu hủy",
-  "Địa điểm tiêu hủy",
   "Thành viên hội đồng",
 ]) {
   assert.ok(text.includes(label), `The dossier must print "${label}".`);

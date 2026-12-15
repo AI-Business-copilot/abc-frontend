@@ -1,4 +1,3 @@
-import { Input } from "@/components/ui/input";
 import {
   DISPOSAL_METHODS,
   SCRAP_CAUSE_CODES,
@@ -23,7 +22,6 @@ const DAMAGE_CAUSE_CODES: readonly ScrapCauseCode[] = ["DAMAGED", "QUALITY_FAIL"
 export function validateDisposalFields(
   causeCode: ScrapCauseCode | "",
   disposalMethod: DisposalMethod | "",
-  disposalLocation: string,
   causeDetail: string,
 ):
   | { ok: false; error: string }
@@ -31,16 +29,10 @@ export function validateDisposalFields(
       ok: true;
       causeCode: ScrapCauseCode;
       disposalMethod: DisposalMethod;
-      disposalLocation: string;
       causeDetail: string | null;
     } {
   if (!causeCode) return { ok: false, error: "Vui lòng chọn nguyên nhân hủy hàng." };
   if (!disposalMethod) return { ok: false, error: "Vui lòng chọn phương thức tiêu hủy." };
-  const location = disposalLocation.trim();
-  if (!location) return { ok: false, error: "Vui lòng nhập địa điểm tiêu hủy." };
-  if (location.length > 255) {
-    return { ok: false, error: "Địa điểm tiêu hủy không được vượt quá 255 ký tự." };
-  }
   // Only the causes that mean physical damage take a detail.
   const detail = causeDetail.trim();
   if (detail.length > 500) {
@@ -53,15 +45,14 @@ export function validateDisposalFields(
     ok: true,
     causeCode,
     disposalMethod,
-    disposalLocation: location,
     causeDetail: DAMAGE_CAUSE_CODES.includes(causeCode) ? detail : null,
   };
 }
 
 /**
  * The parts of the disposal dossier that staff state when they open a scrap order: the cause of the
- * loss, how the goods are destroyed and where. The tax rules ask for all three, so the server
- * refuses an order that leaves one of them out.
+ * loss and how the goods are destroyed. The tax rules ask for both, so the server refuses an order
+ * that leaves one of them out.
  *
  * The council members are not here: they are the approver and the staff member who wrote the
  * minutes, and the server writes them when the Owner approves the order.
@@ -69,20 +60,17 @@ export function validateDisposalFields(
 export function DisposalFields({
   causeCode,
   causeDetail,
-  disposalLocation,
   disposalMethod,
   disabled,
   causeCodes,
   disabledCauseCodes,
   onCauseCodeChange,
   onCauseDetailChange,
-  onDisposalLocationChange,
   onDisposalMethodChange,
 }: {
   causeCode: ScrapCauseCode | "";
   causeDetail: string;
   disposalMethod: DisposalMethod | "";
-  disposalLocation: string;
   disabled?: boolean;
   /** The causes that may be picked. All of them when left out. */
   causeCodes?: readonly ScrapCauseCode[];
@@ -94,7 +82,6 @@ export function DisposalFields({
   onCauseCodeChange: (value: ScrapCauseCode | "") => void;
   onCauseDetailChange: (value: string) => void;
   onDisposalMethodChange: (value: DisposalMethod | "") => void;
-  onDisposalLocationChange: (value: string) => void;
 }) {
   const codes = causeCodes ?? SCRAP_CAUSE_CODES;
   // The reason a cause cannot be picked for this lot, or null when it can.
@@ -169,20 +156,6 @@ export function DisposalFields({
             </span>
           </div>
         ) : null}
-
-        <div className="sm:col-span-2">
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="scrap-location">
-            Địa điểm tiêu hủy
-          </label>
-          <Input
-            disabled={disabled}
-            id="scrap-location"
-            maxLength={255}
-            onChange={(event) => onDisposalLocationChange(event.target.value)}
-            placeholder="Ví dụ: Khu xử lý Quận 1"
-            value={disposalLocation}
-          />
-        </div>
       </div>
     </div>
   );
