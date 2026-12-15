@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
+import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +47,14 @@ export function ScrapCounterPanel({
   const [declineNote, setDeclineNote] = useState("");
   const [showDecline, setShowDecline] = useState(false);
   const [pickId, setPickId] = useState("");
+  /** True while the scanner modal is open. */
+  const [scanning, setScanning] = useState(false);
+  /** True while the scanned code is being looked up. */
+  const [checking, setChecking] = useState(false);
+  /** The code of the label the staff scanned, once it matched this order's lot. */
+  const [scannedCode, setScannedCode] = useState<string | null>(null);
+  /** The message shown when the scanned code does not belong to this order's lot. */
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const pending = order.status === "PENDING";
   const isCreator = Boolean(currentUserId && order.createdBy === currentUserId);
@@ -86,16 +95,44 @@ export function ScrapCounterPanel({
     setCountFiles((current) => [...current, ...chosen]);
   };
 
+  /**
+   * Looks the scanned code up and checks that it names this order's lot item. The counter stands
+   * in front of the goods, so a code that belongs to another lot stops the count.
+   */
+  const handleScan = async (code: string) => {
+    setScanning(false);
+    setChecking(true);
+    setScanError(null);
+    try {
+      const scanned = await scrapApi.getLotItemByBarcode(code);
+      if (scanned.lotItemId !== order.lotItemId) {
+        setScannedCode(null);
+        setScanError(
+          `Tem này thuộc lô ${scanned.lotNumber} (${scanned.sku}), không phải lô của phiếu hủy. Vui lòng quét đúng tem.`,
+        );
+      } else {
+        setScannedCode(code.trim());
+      }
+    } catch (err) {
+      setScannedCode(null);
+      setScanError(err instanceof Error ? err.message : "Không tìm thấy tem này.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const submitCount = () => {
     const qty = Number(countedQty);
     if (!Number.isInteger(qty) || qty < 0) { setError("Số lượng đếm phải là số nguyên ≥ 0."); return; }
     if (maxCountable !== undefined && qty > maxCountable) { setError(`Số đếm không được vượt quá số lượng hàng hiện có của lô (tối đa ${maxCountable}).`); return; }
     if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
+    if (!scannedCode) { setError("Vui lòng quét tem của lô trước khi gửi số đếm."); return; }
     void run(async () => {
-      await scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles });
+      await scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles, scannedBarcode: scannedCode });
       setCountedQty("");
       setNote("");
       setCountFiles([]);
+      setScannedCode(null);
     }, "Đã gửi số đếm thứ hai.");
   };
 
@@ -185,6 +222,19 @@ export function ScrapCounterPanel({
 
         {canCount && (
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <span className="mb-1 block font-medium text-slate-700">Tem của lô *</span>
+              <Button disabled={busy || checking} onClick={() => setScanning(true)} type="button" variant="outline">
+                {checking && <Spinner className="h-4 w-4" />}
+                {scannedCode ? "Quét lại" : "Quét tem lot"}
+              </Button>
+              {scannedCode && (
+                <p className="mt-1 text-xs text-emerald-700">
+                  Đã quét đúng tem: {scannedCode} · {order.variant?.sku}
+                </p>
+              )}
+              {scanError && <p className="mt-1 text-xs text-rose-600">{scanError}</p>}
+            </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
               <input className={inputClass} id="count-qty" max={maxCountable} min={0} onChange={(e) => {
@@ -194,7 +244,12 @@ export function ScrapCounterPanel({
                 setCountedQty(raw);
               }} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
               {maxCountable !== undefined && (
-                <p className="mt-1 text-xs text-slate-500">Tối đa {maxCountable} đơn vị trong lô.</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Tối đa {order.countHint?.maxSellable ?? maxCountable} đơn vị đang bán được.
+                  {order.countHint && order.countHint.damagedPending > 0 && (
+                    <> Lô còn {order.countHint.damagedPending} đơn vị hàng lỗi chưa xử lý; phần dùng được vẫn nằm trên kệ.</>
+                  )}
+                </p>
               )}
             </div>
             <div>
@@ -220,7 +275,7 @@ export function ScrapCounterPanel({
               <p className="mt-1 text-xs text-slate-500">JPEG, PNG, WebP · tối đa 5 MB/ảnh. Bắt buộc có ít nhất một ảnh, giống người lập phiếu.</p>
             </div>
             <div className="sm:col-span-2">
-              <Button disabled={busy || countedQty === "" || countFiles.length === 0} onClick={submitCount} type="button">
+              <Button disabled={busy || countedQty === "" || countFiles.length === 0 || !scannedCode} onClick={submitCount} type="button">
                 {busy && <Spinner className="h-4 w-4" />}Gửi số đếm
               </Button>
               <p className="mt-2 text-xs text-slate-500">Bạn không thấy số đếm của người lập phiếu. Số đếm chỉ gửi được một lần: sau khi gửi không thể sửa số hay thêm ảnh.</p>
@@ -228,6 +283,12 @@ export function ScrapCounterPanel({
           </div>
         )}
       </CardContent>
+      {scanning && (
+        <LotBarcodeScannerModal
+          onClose={() => setScanning(false)}
+          onScan={(code) => void handleScan(code)}
+        />
+      )}
     </Card>
   );
 }

@@ -403,6 +403,11 @@ export interface ScrapOrder {
    * second counter never receives the creator's number, and only the Owner sees whether they agree.
    */
   maxCountable?: number | null;
+  /**
+   * What the second counter is shown about the lot: the sellable units on the shelf, and the
+   * broken units still waiting in the lot. The broken units are not part of the count's ceiling.
+   */
+  countHint?: { maxSellable: number; damagedPending: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;

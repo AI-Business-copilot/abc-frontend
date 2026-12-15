@@ -116,11 +116,12 @@ export function CreateScrapDialog({
    */
   const [quantity, setQuantity] = useState(String(auditBroken));
   // The quantity follows the cause: the pools are not the same, so the number the staff typed
-  // for the old goods does not fit the damaged ones. Old stock starts empty.
+  // for the old goods does not fit the damaged ones. Old stock starts at 1: the staff is there
+  // to scrap at least one unit of the goods that sat too long.
   useEffect(() => {
     if (!causeCode) return;
     if (causeCode === "OLD_STOCK") {
-      setQuantity("");
+      setQuantity("1");
     } else {
       setQuantity(auditBroken > 0 ? String(auditBroken) : "0");
     }
