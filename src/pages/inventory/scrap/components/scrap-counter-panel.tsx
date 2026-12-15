@@ -187,7 +187,12 @@ export function ScrapCounterPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
-              <input className={inputClass} id="count-qty" max={maxCountable} min={0} onChange={(e) => setCountedQty(e.target.value)} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
+              <input className={inputClass} id="count-qty" max={maxCountable} min={0} onChange={(e) => {
+                const raw = e.target.value;
+                // Never let the number go past what the lot holds: held + on shelf.
+                if (maxCountable !== undefined && raw !== "" && Number(raw) > maxCountable) { setCountedQty(String(maxCountable)); return; }
+                setCountedQty(raw);
+              }} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
               {maxCountable !== undefined && (
                 <p className="mt-1 text-xs text-slate-500">Tối đa {maxCountable} đơn vị trong lô.</p>
               )}
