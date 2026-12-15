@@ -516,7 +516,7 @@ export interface DisposalDossierReport {
   scrapCode: string;
   businessName: string;
   businessAddress: string | null;
-  step1_council: { leader: string; accountant: string | null; createdDate: string | null };
+  step1_council: { leader: string; accountant: string | null; supervisor: string | null; createdDate: string | null };
   step2_inspection: {
     productName: string;
     sku: string;

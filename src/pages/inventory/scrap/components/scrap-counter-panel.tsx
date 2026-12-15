@@ -26,7 +26,6 @@ export function ScrapCounterPanel({
   isOwner,
   isStaff,
   canCreate,
-  canAssignSecondCounter,
   onChanged,
 }: {
   order: ScrapOrderDetail;
@@ -34,7 +33,6 @@ export function ScrapCounterPanel({
   isOwner: boolean;
   isStaff: boolean;
   canCreate: boolean;
-  canAssignSecondCounter: boolean;
   onChanged: (message: string) => void;
 }) {
   const { members, loading: membersLoading } = useStaffMembers();
@@ -55,8 +53,9 @@ export function ScrapCounterPanel({
   const myCount = order.counts?.find((c) => c.counterUserId === currentUserId);
   const secondCount = order.counts?.[0];
   const agreement = order.countAgreement ?? "SINGLE";
-  const eligibleToVolunteer = pending && isStaff && canCreate && !isCreator && !order.secondCounterUserId;
-  const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED";
+  // Both counters have sent their numbers, so there is nothing left to hand out.
+  const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
+  const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED" && !myCount?.submittedAt;
   const canRespond = pending && isStaff && isAssigned && order.secondCounterStatus === "PENDING";
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -89,7 +88,12 @@ export function ScrapCounterPanel({
     const qty = Number(countedQty);
     if (!Number.isInteger(qty) || qty < 0) { setError("Số lượng đếm phải là số nguyên ≥ 0."); return; }
     if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
-    void run(() => scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles }), "Đã gửi số đếm thứ hai.");
+    void run(async () => {
+      await scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles });
+      setCountedQty("");
+      setNote("");
+      setCountFiles([]);
+    }, "Đã gửi số đếm thứ hai.");
   };
 
   return (
@@ -126,7 +130,7 @@ export function ScrapCounterPanel({
           </div>
         </div>
 
-        {(isOwner || canAssignSecondCounter) && pending && (
+        {(isOwner || isCreator) && pending && !bothCounted && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-56 flex-1">
               <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">Gán người kiểm kê thứ hai</label>
@@ -141,12 +145,6 @@ export function ScrapCounterPanel({
               {busy && <Spinner className="h-4 w-4" />}Gán người đếm thứ hai
             </Button>
           </div>
-        )}
-
-        {eligibleToVolunteer && (
-          <Button disabled={busy} onClick={() => void run(() => scrapApi.volunteerScrapSecondCounter(order.id), "Bạn đã nhận đếm thứ hai.")} type="button" variant="outline">
-            {busy && <Spinner className="h-4 w-4" />}Nhận đếm thứ hai
-          </Button>
         )}
 
         {canRespond && !showDecline && (
@@ -174,6 +172,10 @@ export function ScrapCounterPanel({
               <Button disabled={busy} onClick={() => setShowDecline(false)} type="button" variant="outline">Quay lại</Button>
             </div>
           </div>
+        )}
+
+        {!canCount && myCount?.submittedAt && (
+          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">Đã gửi số đếm - không thể đếm lại hay thêm ảnh. Chủ cửa hàng chỉ có thể giao lại việc đếm cho người khác.</p>
         )}
 
         {canCount && (
@@ -208,7 +210,7 @@ export function ScrapCounterPanel({
               <Button disabled={busy || countedQty === "" || countFiles.length === 0} onClick={submitCount} type="button">
                 {busy && <Spinner className="h-4 w-4" />}Gửi số đếm
               </Button>
-              <p className="mt-2 text-xs text-slate-500">Bạn không thấy số đếm của người lập phiếu. Số đã gửi có thể gửi lại để sửa trước khi Owner duyệt.</p>
+              <p className="mt-2 text-xs text-slate-500">Bạn không thấy số đếm của người lập phiếu. Số đếm chỉ gửi được một lần: sau khi gửi không thể sửa số hay thêm ảnh.</p>
             </div>
           </div>
         )}

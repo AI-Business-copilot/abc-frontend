@@ -146,17 +146,6 @@ export const scrapApi = {
     });
   },
 
-  updateScrapOrder(id: string, body: { causeCode?: ScrapCauseCode; causeDetail?: string }) {
-    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    });
-  },
-
-  deleteScrapOrder(id: string) {
-    return apiRequest<void>(`${base}/scrap-orders/${id}`, { method: "DELETE" });
-  },
-
   approveScrapOrder(id: string, reviewedImageIds: string[], countSource?: "CREATOR" | "SECOND_COUNTER") {
     return apiRequest<ApproveScrapResult>(`${base}/scrap-orders/${id}/approve`, {
       method: "PATCH",
@@ -172,9 +161,6 @@ export const scrapApi = {
   },
   respondScrapSecondCounter(id: string, body: { action: "accept" | "decline"; note?: string }) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/respond`, { method: "PATCH", body: JSON.stringify(body) });
-  },
-  volunteerScrapSecondCounter(id: string) {
-    return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter/volunteer`, { method: "POST" });
   },
   assignScrapSecondCounter(id: string, secondCounterUserId: string) {
     return apiRequest<ScrapOrder>(`${base}/scrap-orders/${id}/second-counter`, { method: "PATCH", body: JSON.stringify({ secondCounterUserId }) });
