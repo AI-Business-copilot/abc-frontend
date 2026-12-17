@@ -93,6 +93,8 @@ export function AuditItemDetailPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [recounting, setRecounting] = useState(false);
   const [recountReason, setRecountReason] = useState('');
+  // Which counter's number the owner makes official when the two counts disagree.
+  const [countSource, setCountSource] = useState<'FIRST_COUNTER' | 'SECOND_COUNTER' | ''>('');
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -137,10 +139,19 @@ export function AuditItemDetailPage() {
 
   const handleApprove = async () => {
     if (!auditId || !item) return;
+    // A disputed row has two different numbers: the owner must say which one is official.
+    if (item.countAgreement === 'CONFLICT' && !countSource) {
+      setActionError('Hai người kiểm kê có số khác nhau. Chọn số của người thứ nhất hoặc người thứ hai trước khi duyệt.');
+      return;
+    }
     try {
       setActing(true);
       setActionError(null);
-      const result = await auditApi.approveAuditItem(auditId, item.id);
+      const result = await auditApi.approveAuditItem(
+        auditId,
+        item.id,
+        item.countAgreement === 'CONFLICT' && countSource ? countSource : undefined,
+      );
       backToAudit(
         result.auditAutoApplied
           ? `${item.sku} đã được duyệt. Tất cả dòng đã được duyệt nên đợt kiểm kê đã được áp dụng vào tồn kho.`
@@ -283,7 +294,11 @@ export function AuditItemDetailPage() {
   // The broken goods are counted separately from the usable quantity; the total is derived.
   const brokenQty = item.countedDamagedQty ?? 0;
   const totalQty = item.countedQty + brokenQty;
-  const canReview = audit?.status === 'IN_PROGRESS' && item.itemStatus === 'PENDING_APPROVAL';
+  // A disputed row can be approved once the owner picks which count is official, even while it
+  // still shows IN_PROGRESS, so the review card opens for a conflict too.
+  const canReview =
+    audit?.status === 'IN_PROGRESS' &&
+    (item.itemStatus === 'PENDING_APPROVAL' || item.countAgreement === 'CONFLICT');
   const wasRejected = item.itemStatus === 'IN_PROGRESS' && Boolean(item.rejectionReason);
   // The two counters disagreed, so the owner decides whether the row is counted again.
   const canRecount = audit?.status === 'IN_PROGRESS' && item.countAgreement === 'CONFLICT';
@@ -667,8 +682,44 @@ export function AuditItemDetailPage() {
 
       <PermissionGate permission="inventory.audit.approve_item" fallback={null}>
         {canReview && (
-          <Card className="p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">Duyệt dòng kiểm kê</h3>
+          <>
+            {item.countAgreement === 'CONFLICT' && (
+              <Card className="space-y-4 border-green-300 bg-green-50 p-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Chọn số đếm chính thức</h3>
+                  <p className="mt-1 text-sm text-gray-700">
+                    Hai người kiểm kê có số khác nhau. Chọn số của người bạn tin là đúng; số đó sẽ được
+                    ghi vào dòng kiểm kê và dùng khi duyệt.
+                  </p>
+                </div>
+                <div className="space-y-3">
+                  {[
+                  { value: 'FIRST_COUNTER' as const, name: item.assignedTo?.name ?? 'Người kiểm kê', count: item.counts?.[0] },
+                  { value: 'SECOND_COUNTER' as const, name: item.secondCounter?.name ?? 'Người kiểm kê thứ hai', count: item.counts?.[1] },
+                ].map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex cursor-pointer items-center gap-3 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name="countSource"
+                      value={option.value}
+                      checked={countSource === option.value}
+                      onChange={() => setCountSource(option.value)}
+                      disabled={acting}
+                    />
+                    <span className="font-semibold text-gray-900">{option.name}</span>
+                    <span className="text-gray-700">
+                      dùng được {option.count?.countedQty ?? '—'}, hàng hỏng {option.count?.countedDamagedQty ?? '—'}
+                    </span>
+                  </label>
+                  ))}
+                </div>
+              </Card>
+            )}
+            <Card className="p-6 space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900">Duyệt dòng kiểm kê</h3>
 
             {rejecting ? (
               <div className="space-y-3">
@@ -723,7 +774,8 @@ export function AuditItemDetailPage() {
                 </Button>
               </div>
             )}
-          </Card>
+            </Card>
+          </>
         )}
       </PermissionGate>
 
