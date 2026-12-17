@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Landmark } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -29,6 +29,8 @@ type CatalogHeaderProps = {
   onKeywordChange: (value: string) => void;
   mode?: "catalog" | "inventory" | "purchases" | "sales";
   onSearch?: () => void;
+  onBankSettings?: () => void;
+  showBackLink?: boolean;
 };
 
 const tabs = [
@@ -59,7 +61,7 @@ const salesTabs = [
   { key: "customers", label: "Khách hàng", to: "/sales/customers" },
 ] as const;
 
-export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalog", onSearch }: CatalogHeaderProps) {
+export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalog", onSearch, onBankSettings, showBackLink = true }: CatalogHeaderProps) {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const { isOwner, isStaff, can } = usePermissions();
@@ -209,7 +211,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
       </div>
 
       <nav className="h-12 px-4 sm:px-6 flex items-end gap-4 sm:gap-6 overflow-x-auto whitespace-nowrap scrollbar-none" aria-label="Danh mục chính">
-        {(mode === "purchases" || mode === "sales") && <div className="flex h-12 shrink-0 items-center gap-5"><Link className="workspace-back" to="/app/orders" aria-label="Quay lại Đơn hàng và thanh toán" title="Quay lại Đơn hàng & thanh toán"><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" /><span>Quay lại</span></Link><span className="h-5 w-px bg-[#e4e7ec]" aria-hidden="true" /></div>}
+        {showBackLink && (mode === "purchases" || mode === "sales") && <div className="flex h-12 shrink-0 items-center gap-5"><Link className="workspace-back" to="/app/orders" aria-label="Quay lại Đơn hàng và thanh toán" title="Quay lại Đơn hàng & thanh toán"><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" /><span>Quay lại</span></Link><span className="h-5 w-px bg-[#e4e7ec]" aria-hidden="true" /></div>}
         {(mode === "sales" ? salesTabs : mode === "inventory" ? inventoryTabs : mode === "purchases" ? purchaseTabs : tabs).map((tab) => (
           <NavLink
             key={tab.key}
@@ -225,6 +227,7 @@ export function CatalogHeader({ active, keyword, onKeywordChange, mode = "catalo
             {tab.label}
           </NavLink>
         ))}
+        {mode === "sales" && isOwner && <button type="button" onClick={() => onBankSettings ? onBankSettings() : navigate("/app/business/payments")} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2 border-b-2 border-transparent text-[13px] font-semibold text-[#0f4c3a]"><Landmark size={16} />Ngân hàng nhận tiền</button>}
         {mode !== "purchases" && mode !== "sales" && (can("orders.read") || (can("inventory.read") && can("finance.read"))) && <NavLink to="/app/orders" className="h-12 inline-flex items-center text-[13px] font-medium text-[#667085] hover:text-[#0f4c3a]">Đơn hàng &amp; thanh toán</NavLink>}
       </nav>
     </header>

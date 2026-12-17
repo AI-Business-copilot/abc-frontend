@@ -31,16 +31,29 @@ export function OwnerReviewPanel({
   const [note, setNote] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [cancelNote, setCancelNote] = useState("");
+  const [countSource, setCountSource] = useState<"CREATOR" | "SECOND_COUNTER" | "">("");
   const confirm = useConfirm();
 
   const noPhotos = order.images.length === 0;
-  const loss = Number(order.unitCost) * order.scrapQty;
+  const noSecondCounter = !order.secondCounterUserId;
+  const isConflict = order.countAgreement === "CONFLICT";
+  const secondCount = order.counts?.[0];
+  const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? order.scrapQty) : order.scrapQty;
+  const loss = Number(order.unitCost) * chosenQty;
+  // A damage order only reclassifies its units as broken stock at approval: the write-off comes
+  // when the Owner confirms the physical disposal.
+  const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";
 
   const approve = async () => {
     await confirm({
       title: "Duyệt hủy hàng",
       message:
-        `Duyệt hủy ${order.scrapQty} sản phẩm? Tồn kho sẽ giảm và tổn thất ${formatMoney(loss)} sẽ được ghi nhận. ` +
+        (reclassifies
+          ? `Duyệt ${chosenQty} sản phẩm lỗi? Số này được chuyển sang hàng lỗi của lô, tồn kho chỉ giảm khi xác nhận tiêu hủy. Tổn thất ${formatMoney(loss)} được ghi nhận. `
+          : `Duyệt hủy ${chosenQty} sản phẩm? Tồn kho sẽ giảm và tổn thất ${formatMoney(loss)} sẽ được ghi nhận. `) +
+        (isConflict
+          ? `Hai người đếm lệch số (người lập phiếu: ${order.scrapQty}, người đếm thứ hai: ${secondCount?.countedQty ?? "—"}). Phiếu sẽ duyệt theo số của ${countSource === "SECOND_COUNTER" ? "người đếm thứ hai" : "người lập phiếu"}. `
+          : "") +
         `Thao tác này không thể hoàn tác.`,
       confirmLabel: "Duyệt hủy hàng",
       variant: "destructive",
@@ -48,8 +61,8 @@ export function OwnerReviewPanel({
         setBusy(true);
         setError(null);
         try {
-          await scrapApi.approveScrapOrder(order.id, order.images.map((image) => image.id));
-          onFinished("Đã duyệt phiếu hủy. Tồn kho đã được cập nhật.");
+          await scrapApi.approveScrapOrder(order.id, order.images.map((image) => image.id), isConflict ? (countSource as "CREATOR" | "SECOND_COUNTER") : undefined);
+          onFinished(reclassifies ? "Đã duyệt phiếu hủy. Số hàng đã chuyển sang hàng lỗi, tồn kho giảm khi xác nhận tiêu hủy." : "Đã duyệt phiếu hủy. Tồn kho đã được cập nhật.");
         } catch (err) {
           setError(err instanceof Error ? err.message : "Không thể duyệt phiếu hủy.");
           // A 409 usually means the photos changed; reload so the next approval uses what is really there.
@@ -99,7 +112,7 @@ export function OwnerReviewPanel({
     <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
       <h3 className="font-semibold text-slate-900">Duyệt phiếu hủy</h3>
       <p className="text-sm text-slate-600">
-        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{order.scrapQty}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
+        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{chosenQty}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
       </p>
       {order.scannedBarcode && (
         <p className="text-sm text-slate-600">
@@ -110,8 +123,26 @@ export function OwnerReviewPanel({
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>
       )}
+      {noSecondCounter && (
+        <Alert>Phiếu chưa có người kiểm kê thứ hai. Hãy gán người đếm ở khung trên và chờ họ gửi số đếm.</Alert>
+      )}
+      {isConflict && (
+        <Alert variant="destructive">
+          Hai người đếm lệch số. Chọn số dùng để duyệt, hoặc từ chối phiếu.
+          <div className="mt-2 space-y-1">
+            <label className="flex items-start gap-2 font-medium">
+              <input checked={countSource === "CREATOR"} onChange={() => setCountSource("CREATOR")} type="radio" name="count-source" />
+              <span>Số của người lập phiếu: {order.scrapQty}</span>
+            </label>
+            <label className="flex items-start gap-2 font-medium">
+              <input checked={countSource === "SECOND_COUNTER"} onChange={() => setCountSource("SECOND_COUNTER")} type="radio" name="count-source" />
+              <span>Số của người đếm thứ hai: {secondCount?.countedQty ?? "—"}</span>
+            </label>
+          </div>
+        </Alert>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || noPhotos} onClick={() => void approve()} type="button">
+        <Button disabled={busy || noPhotos || noSecondCounter || (isConflict && !countSource)} onClick={() => void approve()} type="button">
           {busy && <Spinner className="h-4 w-4" />}Duyệt hủy hàng
         </Button>
         <Button

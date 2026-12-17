@@ -17,7 +17,7 @@ import {
   type ProductLotGroup,
   type ProductSkuLots,
 } from "@/types/scrap";
-import { CreateScrapDialog, brokenStock, lotStock } from "./components/lot-dialogs";
+import { CreateScrapDialog, brokenStock } from "./components/lot-dialogs";
 import { LotHandlingOverview, LotHandlingPills, QuarantineDialog } from "./components/lot-handling";
 import { canQuarantine, canReturnNow, NEXT_ACTION, quarantineButtonText, vendorReturnLink } from "@/lib/lot-handling-text";
 import { AssignShelfDialog } from "./components/assign-shelf-dialog";
@@ -171,19 +171,21 @@ export function LotsPage() {
    *
    * A lot item without a code is left out, because a label without a QR would point at nothing.
    */
+  const printableOf = (product: ProductLotGroup, sku: ProductSkuLots, lot: ExpiringLot): PrintableLotItem => ({
+    id: lot.id,
+    barcode: lot.barcode ?? null,
+    lotNumber: lot.lotNumber,
+    expirationDate: lot.expirationDate,
+    productName: product.name,
+    sku: sku.sku,
+  });
+
   const printableLots = (): PrintableLotItem[] =>
     visible.flatMap((product) =>
       product.skus.flatMap((sku) =>
         sku.lots
           .filter((lot) => Boolean(lot.barcode))
-          .map((lot) => ({
-            id: lot.id,
-            barcode: lot.barcode ?? null,
-            lotNumber: lot.lotNumber,
-            expirationDate: lot.expirationDate,
-            productName: product.name,
-            sku: sku.sku,
-          })),
+          .map((lot) => printableOf(product, sku, lot)),
       ),
     );
 
@@ -278,7 +280,7 @@ export function LotsPage() {
             <div className="space-y-4">
               {visible.map((product) => {
                 const productLots = product.skus.flatMap((sku) => sku.lots);
-                const productQty = productLots.reduce((sum, lot) => sum + lotStock(lot), 0);
+                const productQty = productLots.reduce((sum, lot) => sum + lot.onHand, 0);
                 const image = getPrimaryImage(product.imageUrl);
                 const open = productOpen(product);
                 return (
@@ -357,14 +359,16 @@ export function LotsPage() {
                                       !assignedToOther &&
                                       scrapOrder?.status !== "PENDING" &&
                                       (broken > 0 || lot.onHand > 0);
-                                    // A lot can be handed over when it still holds goods, has no
-                                    // order waiting for review yet and nobody was given it yet.
+                                    // A lot can be handed over when it still holds goods and has no
+                                    // order waiting for review. A settled order (rejected, cancelled)
+                                    // does not block it, and a lot already handed over can be
+                                    // reassigned to another employee.
+                                    const orderInProgress = scrapOrder?.status === "PENDING";
                                     const canHandOver =
                                       canAssignTask &&
                                       !blocked &&
                                       (broken > 0 || lot.onHand > 0) &&
-                                      !scrapOrder &&
-                                      !task;
+                                      !orderInProgress;
                                     const handling = lot.handling ?? null;
                                     const showReturnSlip = canReturnVendor && !blocked && canReturnNow(handling);
                                     const showQuarantine = canQuarantineLots && !blocked && scrapOrder?.status !== "PENDING" && canQuarantine(handling);
@@ -395,10 +399,13 @@ export function LotsPage() {
                                           >
                                             {formatDaysLeft(lot.daysUntilExpiry)}
                                           </span>
-                                          <span className="font-semibold">{lotStock(lot)}</span>
-                                          {broken > 0 && (
-                                            <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
-                                          )}
+                                          <span className="text-xs text-emerald-700">Bán được: {lot.onHand}</span>
+                                          <span className="text-xs text-rose-600">Hàng lỗi: {broken}</span>
+                                          {lot.damagedFromAuditAvailable ? (
+                                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                              Hàng lỗi từ kiểm kê: {lot.damagedFromAuditAvailable}
+                                            </span>
+                                          ) : null}
                                           {lot.held ? (
                                             <span className="text-xs text-amber-700">Đang chờ hủy: {lot.held}</span>
                                           ) : null}
@@ -455,6 +462,15 @@ export function LotsPage() {
                                                 {lot.shelfCell ? "Đổi ô kệ" : "Gán ô kệ"}
                                               </Button>
                                             )}
+                                            {lot.barcode && (
+                                              <Button
+                                                onClick={() => setPrintLots([printableOf(product, sku, lot)])}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                In tem lô
+                                              </Button>
+                                            )}
                                             {scrapOrder ? (
                                               <div className="flex items-center gap-2">
                                                 {canFileScrap && (
@@ -462,12 +478,15 @@ export function LotsPage() {
                                                     Tạo phiếu hủy hàng
                                                   </Button>
                                                 )}
-                                                <Link
-                                                  className="font-semibold text-[#0f4c3a] hover:underline"
-                                                  to={`/inventory/scrap/${scrapOrder.id}`}
-                                                >
-                                                  Xem phiếu {scrapOrder.scrapCode}
-                                                </Link>
+                                                {/* The second counter sees the order as soon as they are assigned, whether they accepted it yet or not. */}
+                                                {scrapOrder && (isOwner || myUserId === scrapOrder.createdBy || (Boolean(scrapOrder.secondCounterUserId) && myUserId === scrapOrder.secondCounterUserId)) && (
+                                                  <Link
+                                                    className="font-semibold text-[#0f4c3a] hover:underline"
+                                                    to={`/inventory/scrap/${scrapOrder.id}`}
+                                                  >
+                                                    Xem phiếu
+                                                  </Link>
+                                                )}
                                                 <span className="text-xs text-slate-500">
                                                   {scrapOrder.status === "PENDING"
                                                     ? "Đang chờ duyệt"
@@ -475,44 +494,38 @@ export function LotsPage() {
                                                 </span>
                                               </div>
                                             ) : canAct && !blocked ? (
-                                              assignedToOther ? (
-                                                <span className="text-xs text-slate-400">
-                                                  Đã giao cho {task?.assignedToUserName}
-                                                </span>
-                                              ) : (
-                                                <>
-                                                  {assignedToMe && (
-                                                    <span className="text-xs text-emerald-700">
-                                                      Bạn được giao lô này.
-                                                    </span>
-                                                  )}
-                                                  {canFileScrap ? (
-                                                    <Button onClick={() => setScrapLot(lot)} size="sm">
-                                                      Tạo phiếu hủy hàng
-                                                    </Button>
-                                                  ) : (
-                                                    <span className="text-xs text-slate-400">
-                                                      Lô không còn tồn để hủy
-                                                    </span>
-                                                  )}
-                                                </>
-                                              )
+                                              <>
+                                                <Button
+                                                  disabled={assignedToOther}
+                                                  onClick={() => setScrapLot(lot)}
+                                                  size="sm"
+                                                  title={assignedToOther ? `Lô đã giao cho ${task?.assignedToUserName || "nhân viên khác"}, chỉ người đó được lập phiếu hủy.` : undefined}
+                                                >
+                                                  Tạo phiếu hủy hàng
+                                                </Button>
+                                                {!canFileScrap && !assignedToOther && (
+                                                  <span className="text-xs text-slate-400">
+                                                    Lô không còn tồn để hủy
+                                                  </span>
+                                                )}
+                                              </>
                                             ) : (
                                               <span className="text-slate-400">—</span>
                                             )}
+                                            {task && (
+                                              <span className="text-xs text-slate-400">
+                                                Đã giao cho {task.assignedToUserName || "nhân viên"}
+                                                {assignedToMe ? " (bạn)" : ""}
+                                              </span>
+                                            )}
                                             {canAssignTask && task && (
-                                              <>
-                                                <span className="text-xs text-slate-500">
-                                                  Đã giao cho {task.assignedToUserName}
-                                                </span>
-                                                <Button
-                                                  onClick={() => void removeTask(lot)}
-                                                  size="sm"
-                                                  variant="outline"
-                                                >
-                                                  Gỡ giao
-                                                </Button>
-                                              </>
+                                              <Button
+                                                onClick={() => void removeTask(lot)}
+                                                size="sm"
+                                                variant="outline"
+                                              >
+                                                Gỡ giao
+                                              </Button>
                                             )}
                                             {canHandOver && (
                                               <Button

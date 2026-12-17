@@ -190,6 +190,11 @@ export interface StockAuditItem {
   rejectionReason?: string | null;
   rejectedBy?: UserRef | null;
   rejectedAt?: string | Date | null;
+  /**
+   * Which counter's number the owner made official when the two counts disagreed:
+   * FIRST_COUNTER or SECOND_COUNTER. Null while no choice was made.
+   */
+  resolvedCountSource?: 'FIRST_COUNTER' | 'SECOND_COUNTER' | null;
   /** Manufacturing date shown for the item (the employee's value if they corrected it). */
   manufacturingDate?: string | Date | null;
   /** What the system currently has on the existing lot. Differs from `expirationDate` after a correction. */

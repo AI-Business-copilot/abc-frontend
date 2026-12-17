@@ -517,13 +517,19 @@ export const auditApi = {
 
   /**
    * Owner: approve a submitted item. The audit is applied automatically when it was the last one.
+   * When the two counters disagreed, countSource picks whose number is official.
    */
-  async approveAuditItem(auditId: string, itemId: string): Promise<ApproveItemResult> {
+  async approveAuditItem(
+    auditId: string,
+    itemId: string,
+    countSource?: 'FIRST_COUNTER' | 'SECOND_COUNTER',
+  ): Promise<ApproveItemResult> {
     try {
       const headers = await getAuthHeaders();
       const response = await fetch(`${BASE_URL}/${auditId}/items/${itemId}/approve`, {
         method: 'PATCH',
         headers,
+        ...(countSource ? { body: JSON.stringify({ countSource }) } : {}),
       });
 
       if (!response.ok) {

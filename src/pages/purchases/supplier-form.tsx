@@ -1,3 +1,5 @@
+import { PaymentPolicyFields, policyDescription } from "./payment-policy";
+import { usePermissions } from "@/hooks/use-permissions";
 import { toast } from "react-toastify";
 import { Building2, ContactRound, Info, LockKeyhole, Save, Settings2, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -11,6 +13,7 @@ import { draftOf, policiesOf, type PolicyDraft } from "./return-policy-model";
 const editableFields = ["name", "phone", "contactPerson", "email", "taxCode", "address", "note"] as const;
 
 export function SupplierForm({ supplier, onSaved, onClose, openReturns = false }: { supplier?: Supplier; onSaved: () => void; onClose: () => void; /** Scroll to the return policy once it is loaded. */ openReturns?: boolean }) {
+  const { isOwner } = usePermissions();
   const [data, setData] = useState<SupplierPayload>(supplier ?? { name: "", isActive: true });
   const [supplierCode] = useState(() => supplier ? supplier.supplierCode ?? "" : code("NCC"));
   const formId = useId();
@@ -66,7 +69,7 @@ export function SupplierForm({ supplier, onSaved, onClose, openReturns = false }
     footer={<>
       <span className="supplier-required-note"><span>*</span> Thông tin bắt buộc</span>
       <button type="button" disabled={action.busy} onClick={onClose}>Hủy</button>
-      <button type="submit" form={formId} className="purchase-primary" disabled={action.busy || lookingUp}><Save size={16} aria-hidden="true" />{action.busy ? "Đang lưu…" : "Lưu nhà cung cấp"}</button>
+      <button type="submit" form={formId} className="purchase-primary" disabled={action.busy || lookingUp || supplier?.paymentPolicyAvailable === false}><Save size={16} aria-hidden="true" />{action.busy ? "Đang lưu…" : "Lưu nhà cung cấp"}</button>
     </>}
   >
     <PurchaseForm id={formId} onSubmit={event => {
@@ -75,13 +78,16 @@ export function SupplierForm({ supplier, onSaved, onClose, openReturns = false }
       void action.run(async () => {
         const payload = Object.fromEntries(editableFields.map(key => [key, data[key]?.trim() || null])) as SupplierPayload;
         payload.isActive = data.isActive;
+        if (isOwner && (data.paymentTerms !== undefined || data.paymentDueDays !== undefined)) { payload.paymentTerms = data.paymentTerms?.trim() || null; payload.paymentDueDays = data.paymentDueDays ?? null; }
+        if (isOwner && (data.paymentPolicy !== undefined || data.maxPayments !== undefined)) { payload.paymentPolicy = data.paymentPolicy ?? null; payload.maxPayments = data.paymentPolicy === "INSTALLMENTS" ? data.maxPayments ?? null : null; }
         if (policyState === "ready") payload.returnPolicies = policiesOf(policies);
         if (supplier) await purchasesApi.updateSupplier(supplier.id, payload);
         else await purchasesApi.createSupplier({ ...payload, supplierCode });
         onSaved();
       });
     }}>
-      <fieldset disabled={action.busy} className="supplier-profile-layout">
+      {supplier?.schemaWarning && <p className="purchase-confirm" role="status">{supplier.schemaWarning}</p>}
+      <fieldset disabled={action.busy || supplier?.paymentPolicyAvailable === false} className="supplier-profile-layout">
         <div className="supplier-profile-main">
           <section className="supplier-form-section" aria-labelledby={`${formId}-general`}>
             <div className="supplier-section-heading"><span className="supplier-section-icon"><Building2 size={18} aria-hidden="true" /></span><div><h3 id={`${formId}-general`}>Thông tin nhà cung cấp</h3><p>Thông tin dùng trên hồ sơ và chứng từ mua hàng.</p></div></div>
@@ -115,6 +121,13 @@ export function SupplierForm({ supplier, onSaved, onClose, openReturns = false }
             <Field label="Trạng thái hợp tác"><select value={String(data.isActive)} aria-describedby={statusHintId} onChange={e => setData(current => ({ ...current, isActive: e.target.value === "true" }))}><option value="true">Đang hợp tác</option><option value="false">Ngừng hợp tác</option></select></Field>
             <div id={statusHintId} className="supplier-status-hint"><Info size={16} aria-hidden="true" /><p>Ngừng hợp tác sẽ chặn đặt mua mới. Các đơn đã đặt vẫn được nhận hàng và thanh toán.</p></div>
             <div className="supplier-code-block"><Field label="Mã nhà cung cấp"><div className="supplier-code-control"><LockKeyhole size={15} aria-hidden="true" /><input readOnly value={supplierCode} placeholder="Chưa có mã" aria-describedby={codeHintId} /></div><small id={codeHintId} className="supplier-code-hint">{supplier ? "Mã do hệ thống quản lý, không thể chỉnh sửa." : "Mã được tạo tự động, bạn không cần nhập."}</small></Field></div>
+          </section>
+          <section className="supplier-form-section" aria-labelledby={`${formId}-payment`}>
+            <h3 id={`${formId}-payment`}>Điều kiện thanh toán mặc định</h3>
+            <p className="purchase-hint">Dùng lại khi duyệt đơn; chỉ chủ cửa hàng được thay đổi.</p>
+            <PaymentPolicyFields allowUnset disabled={!isOwner} mode={data.paymentPolicy} maximum={data.maxPayments} onChange={(paymentPolicy, maxPayments) => setData(current => ({ ...current, paymentPolicy, maxPayments }))} /><p className="purchase-hint">{policyDescription(data.paymentPolicy, data.maxPayments)}</p>
+            <Field label="Ghi chú điều kiện thanh toán"><textarea rows={3} maxLength={1000} readOnly={!isOwner} value={data.paymentTerms ?? ""} onChange={event => setData(current => ({ ...current, paymentTerms: event.target.value }))} placeholder="Ví dụ: trả theo từng đợt hàng thực nhận" /></Field>
+            <Field label="Số ngày thanh toán từ ngày duyệt mua"><input type="number" min="0" max="3650" step="1" readOnly={!isOwner} value={data.paymentDueDays ?? ""} onChange={event => setData(current => ({ ...current, paymentDueDays: event.target.value === "" ? null : Number(event.target.value) }))} /><small>Để trống nếu chưa chốt hạn. Đơn đã duyệt giữ điều kiện riêng của đơn.</small></Field>
           </section>
           <section className="supplier-form-section" aria-labelledby={`${formId}-note`}>
             <h3 id={`${formId}-note`}>Ghi chú nội bộ</h3>

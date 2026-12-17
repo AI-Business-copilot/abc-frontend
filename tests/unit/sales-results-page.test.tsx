@@ -284,5 +284,6 @@ it("sends someone without both permissions back to the start page without fetchi
   renderPage();
   expect(screen.getByTestId("where")).toHaveTextContent(/^\/app$/);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /Phân tích bán hàng/ })).not.toBeInTheDocument();
   expect(mocks.getSalesResults).not.toHaveBeenCalled();
 });

@@ -2,8 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { Icon } from "@/pages/products/ui-icon";
-import { inventoryApi, type LedgerListResponse, type OpeningStockSheetDetail } from "@/api/inventory";
+import { inventoryApi, type LedgerEntry, type LedgerListResponse, type OpeningStockSheetDetail } from "@/api/inventory";
 import { OpeningStockVoucherModal } from "@/pages/products/opening-stock-voucher-modal";
+import { DisposalDossierPreviewModal } from "@/pages/inventory/scrap/components/dossier-preview-modal";
+import { SaleReceiptDialog } from "@/pages/sales/sale-receipt-dialog";
+import { ReceiptVoucherDialog } from "@/pages/purchases/receipt-voucher-dialog";
+import "@/pages/purchases/purchases.css";
 import { usePermissions } from "@/hooks/use-permissions";
 
 const vnd = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0)) + " đ";
@@ -35,6 +39,8 @@ const mapTypeName = (type?: string, isPositive?: boolean) => {
     case "SCRAP":
     case "SCRAP_DISPOSAL":
       return "Xuất hủy hàng hỏng";
+    case "SCRAP_HELD":
+      return "Giữ hàng chờ hủy";
     case "CUSTOMER_RETURN":
       return "Khách trả hàng";
     case "VENDOR_RETURN":
@@ -137,6 +143,9 @@ export function StockLogPage() {
   const [data, setData] = useState<LedgerListResponse | null>(null);
   const [previewSheet, setPreviewSheet] = useState<OpeningStockSheetDetail | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [voucherReceiptId, setVoucherReceiptId] = useState("");
+  const [dossierOrderId, setDossierOrderId] = useState("");
+  const [saleOrderId, setSaleOrderId] = useState("");
 
   const refreshPreview = async () => {
     if (!previewSheet) return;
@@ -158,23 +167,32 @@ export function StockLogPage() {
     await refreshPreview();
   };
 
-  const openVoucherByCode = async (code: string) => {
-    if (!code) return;
+  const openSheetById = async (id: string) => {
     setPreviewLoading(true);
     try {
-      const res = await inventoryApi.listSheets({ search: code });
-      const match = res.items.find((item) => item.code === code) || res.items[0];
-      if (match) {
-        const detail = await inventoryApi.getSheet(match.id);
-        setPreviewSheet(detail);
-      } else {
-        setError(`Không tìm thấy chi tiết chứng từ mã "${code}".`);
-      }
+      setPreviewSheet(await inventoryApi.getSheet(id));
     } catch (err: any) {
       setError(`Lỗi khi mở chứng từ: ${err?.message || ""}`);
     } finally {
       setPreviewLoading(false);
     }
+  };
+
+  const openDocument = (row: LedgerEntry) => {
+    if (!row.docId || !row.docCode) return;
+    if (row.docType === "SCRAP_ORDER") {
+      setDossierOrderId(row.docId);
+      return;
+    }
+    if (row.docType === "PURCHASE_RECEIPT") {
+      setVoucherReceiptId(row.docId);
+      return;
+    }
+    if (row.docType === "ORDER") {
+      setSaleOrderId(row.docId);
+      return;
+    }
+    if (row.docType === "OPENING_STOCK_SHEET") void openSheetById(row.docId);
   };
 
   useEffect(() => {
@@ -408,7 +426,12 @@ export function StockLogPage() {
                     const dateStr = dateObj.toLocaleDateString("vi-VN");
                     const rawType = (row as any).transactionType || (row as any).type || (row as any).typeLabel;
                     const labelText = mapTypeName(rawType, isPositive);
-                    const voucherCode = (row as any).sheetCode || (row as any).reference || (row as any).sheet_code;
+                    // Only a real document gets a chip: a scrap order counts once it is approved,
+                    // and a row with no source document stays a plain diary line.
+                    const voucherCode =
+                      row.docId && row.docCode && (row.docType !== "SCRAP_ORDER" || row.docStatus === "COMPLETED")
+                        ? row.docCode
+                        : "";
 
                     return (
                       <tr key={row.id} className="hover:bg-emerald-50/20 transition-colors">
@@ -418,9 +441,9 @@ export function StockLogPage() {
                           {voucherCode && (
                             <button
                               type="button"
-                              onClick={() => void openVoucherByCode(voucherCode)}
+                              onClick={() => openDocument(row)}
                               className="mt-1.5 flex items-center gap-1 font-mono font-bold text-[#0f4c3a] hover:text-[#0a3528] text-[12px] bg-emerald-50 hover:bg-indigo-100 border border-emerald-200 rounded px-1.5 py-0.5 w-fit cursor-pointer transition-colors"
-                              title="Bấm để xem và in phiếu chứng từ gốc"
+                              title="Bấm để xem chứng từ gốc"
                             >
                               <Icon name="receipt" className="text-[13px]" />
                               <span>{voucherCode}</span>
@@ -572,6 +595,22 @@ export function StockLogPage() {
           onClose={() => setPreviewSheet(null)}
         />
       )}
+
+      {/* Phiếu nhập hàng mở từ chip chứng từ trong nhật ký. `purchases` scopes the voucher
+          dialog styles; `contents` keeps the wrapper out of the page layout. */}
+      {voucherReceiptId && (
+        <div className="purchases contents">
+          <ReceiptVoucherDialog receiptId={voucherReceiptId} onClose={() => setVoucherReceiptId("")} />
+        </div>
+      )}
+
+      {/* Hồ sơ tiêu hủy mở từ chip phiếu hủy đã duyệt */}
+      {dossierOrderId && (
+        <DisposalDossierPreviewModal orderId={dossierOrderId} onClose={() => setDossierOrderId("")} />
+      )}
+
+      {/* Hóa đơn bán xem trước trước khi in, mở từ chip đơn bán */}
+      {saleOrderId && <SaleReceiptDialog orderId={saleOrderId} onClose={() => setSaleOrderId("")} />}
     </div>
   );
 }

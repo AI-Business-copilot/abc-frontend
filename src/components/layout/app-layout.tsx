@@ -46,6 +46,7 @@ interface NavigationItem {
   end?: boolean;
   permission?: string;
   permissionGroups?: string[][];
+  ownerOnly?: boolean;
   /** The name shown to someone who lacks this permission, when the page is a narrower view for them. */
   labelWithout?: { permission: string; label: string };
 }
@@ -120,6 +121,7 @@ const navigation: NavigationGroup[] = [
     label: "Doanh nghiệp & Đội ngũ",
     items: [
       { to: "/app/business", label: "Hồ sơ doanh nghiệp", icon: BriefcaseBusiness, permission: "business.read" },
+      { to: "/app/business/payments", label: "Ngân hàng nhận tiền", icon: CreditCard, ownerOnly: true },
       { to: "/app/team", label: "Nhân viên cửa hàng", icon: UsersRound, permission: "invitations.manage" },
       { to: "/app/business/roles", label: "Vai trò & Phân quyền", icon: KeyRound, permission: "business.roles.manage" },
       { to: "/app/activity", label: "Nhật ký kiểm toán", icon: ShieldCheck, permission: "business.audit.read" },
@@ -138,7 +140,7 @@ function initials(value: string) {
 
 export function AppLayout({ children, contentClassName }: { children?: ReactNode; contentClassName?: string }) {
   const { profile, logout } = useAuth();
-  const { can, isSystemAdmin } = usePermissions();
+  const { can, isSystemAdmin, isOwner } = usePermissions();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -155,9 +157,9 @@ export function AppLayout({ children, contentClassName }: { children?: ReactNode
     (item) => item.permission === undefined || can(item.permission),
   );
   const canAccessNavigationItem = (item: NavigationItem) =>
-    item.permissionGroups
+    (!item.ownerOnly || isOwner) && (item.permissionGroups
       ? item.permissionGroups.some((group) => group.every((permission) => can(permission)))
-      : item.permission === undefined || can(item.permission);
+      : item.permission === undefined || can(item.permission));
   const canViewAdminDashboard =
     can("platform.users.manage") && can("platform.businesses.manage");
   const hasActiveBusinessContext =

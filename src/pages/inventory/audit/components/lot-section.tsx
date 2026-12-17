@@ -20,20 +20,22 @@ interface LotSectionProps {
   industryType?: string | null;
   /** Called whenever one of the lot's dates changes. `systemQty` is the quantity on hand for that lot. */
   onChange: (selection: LotSelection, systemQty: number) => void;
+  /** Called when the entered dates are out of order (manufacturing date after expiry), so the parent can block sending. */
+  onDateOrderChange?: (invalid: boolean) => void;
 }
 
 /**
  * Lot section for the count page. The lot was chosen by the owner and is fixed: the employee counts
  * it and may correct its dates. The number is never typed here.
  */
-export function LotSection({ item, disabled, industryType, onChange }: LotSectionProps) {
+export function LotSection({ item, disabled, industryType, onChange, onDateOrderChange }: LotSectionProps) {
   const [expiry, setExpiry] = useState(toDateInput(item.expirationDate));
   const [mfg, setMfg] = useState(toDateInput(item.manufacturingDate));
 
   const isFashion = industryType === "FASHION";
   const isCosmetics = industryType === "COSMETICS";
 
-  const emit = (nextExpiry: string, nextMfg: string) =>
+  const emit = (nextExpiry: string, nextMfg: string) => {
     onChange(
       {
         lotItemId: item.lotItemId ?? undefined,
@@ -42,6 +44,8 @@ export function LotSection({ item, disabled, industryType, onChange }: LotSectio
       },
       item.snapshotQty
     );
+    onDateOrderChange?.(Boolean(nextExpiry && nextMfg && nextMfg > nextExpiry));
+  };
 
   const expiryChanged = expiry !== toDateInput(item.lotExpirationDate);
   const mfgChanged = mfg !== toDateInput(item.lotManufacturingDate);
@@ -58,7 +62,7 @@ export function LotSection({ item, disabled, industryType, onChange }: LotSectio
           <Label htmlFor="lot-expiry" className="text-xs font-medium">
             Hạn sử dụng {isCosmetics ? "(bắt buộc)" : "(không bắt buộc)"}
           </Label>
-          {isCosmetics && (
+          {!isFashion && (
             <>
               <Input
                 id="lot-expiry"
@@ -74,9 +78,11 @@ export function LotSection({ item, disabled, industryType, onChange }: LotSectio
               {expiryChanged && (
                 <p className="mt-1 text-xs text-amber-700">Hệ thống: {toDateInput(item.lotExpirationDate)}</p>
               )}
-              <p className="mt-1 text-xs text-gray-600">
-                Mỹ phẩm bắt buộc nhập hạn sử dụng của lô.
-              </p>
+              {isCosmetics && (
+                <p className="mt-1 text-xs text-gray-600">
+                  Mỹ phẩm bắt buộc nhập hạn sử dụng của lô.
+                </p>
+              )}
             </>
           )}
           {isFashion && (

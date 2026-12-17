@@ -11,7 +11,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-[#0f4c3a] text-white shadow-xs hover:bg-[#0a3528]",
         outline:
-          "border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-[#0f4c3a]",
+          "border-2 border-slate-300 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-[#0f4c3a]",
         ghost: "text-slate-600 hover:bg-emerald-50/60 hover:text-[#0f4c3a]",
         secondary: "bg-emerald-50 text-[#0f4c3a] hover:bg-emerald-100",
         destructive: "bg-[#c1121f] text-white hover:bg-[#991b1b]",

@@ -11,21 +11,17 @@ interface AuditCountPhotoPickerProps {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
-  /** True when the counter found broken goods, so a photo is required. */
-  required: boolean;
 }
 
 /**
- * The evidence photos of the broken goods one counter found.
+ * The evidence photos of one count.
  *
- * A photo is required when broken goods were counted; otherwise the counter may still add one
- * to document what they saw.
+ * At least one photo is required for every count: it is what the owner judges the row by.
  */
 export function AuditCountPhotoPicker({
   files,
   onChange,
   disabled = false,
-  required,
 }: AuditCountPhotoPickerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,19 +57,17 @@ export function AuditCountPhotoPicker({
     <div>
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-gray-700">
-          Ảnh bằng chứng hàng hỏng
-          {required && <span className="ml-1 text-red-600">*</span>}
+          Ảnh bằng chứng
+          <span className="ml-1 text-red-600">*</span>
         </span>
         <span className="text-xs text-gray-500">
           {files.length}/{MAX_AUDIT_IMAGES} ảnh · JPEG, PNG, WebP · tối đa 5 MB
         </span>
       </div>
 
-      {required && (
-        <p className="mt-1 text-xs text-amber-700">
-          Bạn đã đếm ra hàng hỏng, nên cần ít nhất một ảnh để chủ cửa hàng đối chiếu.
-        </p>
-      )}
+      <p className="mt-1 text-xs text-amber-700">
+        Cần ít nhất một ảnh cho mỗi lần đếm.
+      </p>
 
       <input
         accept={ALLOWED_AUDIT_IMAGE_TYPES.join(",")}

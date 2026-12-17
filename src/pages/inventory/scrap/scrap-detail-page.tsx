@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
-import { scrapApi } from "@/api/scrap";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +12,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { DisposalDossierPreviewModal } from "./components/dossier-preview-modal";
 import { OwnerReviewPanel } from "./components/owner-review-panel";
+import { ScrapCounterPanel } from "./components/scrap-counter-panel";
 import { ScrapGallery } from "./components/scrap-gallery";
 import {
   ScrapStatusBadge,
@@ -21,91 +21,39 @@ import {
   formatMoney,
   rejectionReasonLabel,
 } from "./components/scrap-ui";
-import {
-  SCRAP_CAUSE_CODES,
-  disposalMethodText,
-  scrapCauseCodeLabel,
-  type ScrapCauseCode,
-} from "@/types/scrap";
+import { disposalMethodText, scrapCauseCodeLabel } from "@/types/scrap";
+import { scrapApi } from "@/api/scrap";
 import { useScrapOrder } from "./hooks/use-scrap-order";
-
-/** The causes that mean physical damage, so the staff have to say what exactly happened. */
-const DAMAGE_CAUSE_CODES: readonly ScrapCauseCode[] = ["DAMAGED", "QUALITY_FAIL"];
 
 export function ScrapDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
-  const navigate = useNavigate();
   const { profile } = useAuth();
   const { can, isOwner, isStaff } = usePermissions();
+  const confirm = useConfirm();
   const [keyword, setKeyword] = useState("");
   const { order, loading, error, refetch, refreshQuietly } = useScrapOrder(orderId);
   const [message, setMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [editCauseCode, setEditCauseCode] = useState<ScrapCauseCode | "">("");
-  const [editCauseDetail, setEditCauseDetail] = useState("");
-  const [saving, setSaving] = useState(false);
   const [showDossier, setShowDossier] = useState(false);
-  const confirm = useConfirm();
 
   const pending = order?.status === "PENDING";
-  // Same rule as the server: only the staff member who created a PENDING order can change it.
-  const isCreator = Boolean(order && profile && order.createdBy === profile.user.id);
-  const canEdit = Boolean(pending && isStaff && isCreator && can("inventory.scrap.create"));
   const canReview = Boolean(pending && isOwner && can("inventory.scrap.approve"));
+  // An approved order stays in the stock until the goods are physically destroyed. Only the
+  // Owner records that day, once.
+  const canConfirmDisposal = Boolean(order && order.status === "COMPLETED" && !order.disposalDate && isOwner && can("inventory.scrap.approve"));
 
-  const startEdit = () => {
-    if (!order) return;
-    setEditCauseCode(order.causeCode ?? "");
-    setEditCauseDetail(order.causeDetail ?? "");
-    setActionError(null);
-    setEditing(true);
-  };
-
-  const saveEdit = async () => {
-    if (!order) return;
-    if (!editCauseCode) {
-      setActionError("Vui lòng chọn nguyên nhân hủy hàng.");
-      return;
-    }
-    // The causes that mean physical damage need their detail: the server refuses those without it.
-    if (DAMAGE_CAUSE_CODES.includes(editCauseCode) && !editCauseDetail.trim()) {
-      setActionError("Vui lòng nhập chi tiết lý do hư hỏng.");
-      return;
-    }
-    setSaving(true);
-    setActionError(null);
-    try {
-      await scrapApi.updateScrapOrder(order.id, {
-        causeCode: editCauseCode,
-        causeDetail: editCauseDetail.trim() || undefined,
-      });
-      setEditing(false);
-      setMessage("Đã cập nhật phiếu hủy.");
-      await refetch();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Không thể cập nhật phiếu hủy.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const removeOrder = async () => {
+  const confirmDisposal = async () => {
     if (!order) return;
     await confirm({
-      title: "Xoá phiếu hủy",
-      message: "Xóa phiếu hủy này cùng toàn bộ ảnh? Lô hàng vẫn được giữ ở trạng thái cách ly.",
-      confirmLabel: "Xoá phiếu",
-      variant: "destructive",
+      title: "Xác nhận tiêu hủy",
+      message: "Xác nhận hàng trên phiếu này đã được tiêu hủy thật? Tồn kho sẽ giảm đúng số lượng đã duyệt và thao tác không thể hoàn tác.",
+      confirmLabel: "Xác nhận tiêu hủy",
       onConfirm: async () => {
-        setSaving(true);
-        setActionError(null);
         try {
-          await scrapApi.deleteScrapOrder(order.id);
-          navigate("/inventory/scrap", { replace: true });
+          await scrapApi.confirmScrapDisposal(order.id);
+          setMessage("Đã xác nhận tiêu hủy. Tồn kho đã được cập nhật.");
+          await refreshQuietly();
         } catch (err) {
-          setActionError(err instanceof Error ? err.message : "Không thể xóa phiếu hủy.");
-          setSaving(false);
+          setMessage(err instanceof Error ? err.message : "Không xác nhận được tiêu hủy.");
         }
       },
     });
@@ -140,12 +88,16 @@ export function ScrapDetailPage() {
                       Xem & tải hồ sơ tiêu hủy
                     </Button>
                   )}
+                  {canConfirmDisposal && (
+                    <Button onClick={() => void confirmDisposal()} size="sm">
+                      Xác nhận tiêu hủy
+                    </Button>
+                  )}
                   <ScrapStatusBadge status={order.status} />
                 </div>
               </div>
 
               {message && <Alert variant="success">{message}</Alert>}
-              {actionError && <Alert variant="destructive">{actionError}</Alert>}
 
               {order.status === "COMPLETED" && (
                 <Alert variant="success">
@@ -171,88 +123,42 @@ export function ScrapDetailPage() {
               <Card>
                 <CardHeader><CardTitle>Thông tin phiếu</CardTitle></CardHeader>
                 <CardContent>
-                  {editing ? (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="edit-cause">Nguyên nhân hủy hàng</label>
-                        <select
-                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={saving}
-                          id="edit-cause"
-                          onChange={(e) => setEditCauseCode(e.target.value as ScrapCauseCode | "")}
-                          value={editCauseCode}
-                        >
-                          <option value="">— Chọn nguyên nhân —</option>
-                          {SCRAP_CAUSE_CODES.map((code) => (
-                            <option key={code} value={code}>{scrapCauseCodeLabel[code]}</option>
-                          ))}
-                        </select>
-                      </div>
-                      {DAMAGE_CAUSE_CODES.includes(editCauseCode as ScrapCauseCode) ? (
-                        <div className="sm:col-span-2">
-                          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="edit-detail">
-                            Thêm chi tiết
-                          </label>
-                          <textarea
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                            disabled={saving}
-                            id="edit-detail"
-                            maxLength={500}
-                            onChange={(e) => setEditCauseDetail(e.target.value)}
-                            placeholder="Ví dụ: bị chuột gặm, móp vỏ, ôi thiu"
-                            rows={3}
-                            value={editCauseDetail}
-                          />
-                        </div>
-                      ) : null}
-                      <div className="flex gap-2 sm:col-span-2">
-                        <Button disabled={saving} onClick={() => void saveEdit()} type="button">
-                          {saving && <Spinner className="h-4 w-4" />}Lưu
-                        </Button>
-                        <Button disabled={saving} onClick={() => setEditing(false)} type="button" variant="outline">Hủy</Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-                      {[
-                        ["Sản phẩm", `${order.variant.template.name} (${order.variant.sku})`],
-                        // A product with no lot has no lot number and no expiry: the order was taken
-                        // from the quantity that was quarantined on the variant itself.
-                        ...(order.lotItemId
-                          ? [
-                            ["Số lô", order.lotItem?.lot.lotNumber ?? "—"],
-                            ...(order.business?.industryType === "COSMETICS"
-                              ? [["Hạn sử dụng", formatDate(order.lotItem?.expirationDate)]]
-                              : []),
-                          ]
-                          : [["Cách ly", "Sản phẩm không có lô — hủy từ số lượng đã cách ly"]]),
-                        ["Số lượng hủy", String(order.scrapQty)],
-                        // The order may cover the broken units of a lot that is still sellable, the
-                        // good units that are too old to keep, or the whole of an expired lot.
-                        ...(order.scrapScope === "DEFECTIVE_UNITS"
-                          ? [["Phạm vi hủy", "Hủy hàng lỗi · phần còn lại của lô vẫn bán được"]]
-                          : order.scrapScope === "SELLABLE_UNITS"
-                            ? [["Phạm vi hủy", "Hủy hàng tồn lâu ngày · phần còn lại của lô vẫn bán được"]]
+                  <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                    {[
+                      ["Sản phẩm", `${order.variant.template.name} (${order.variant.sku})`],
+                      // A product with no lot has no lot number and no expiry: the order was taken
+                      // from the quantity that was quarantined on the variant itself.
+                      ...(order.lotItemId
+                        ? [
+                          ["Số lô", order.lotItem?.lot.lotNumber ?? "—"],
+                          ...(order.business?.industryType === "COSMETICS"
+                            ? [["Hạn sử dụng", formatDate(order.lotItem?.expirationDate)]]
                             : []),
-                        // The detail only exists for the causes that mean physical damage.
-                        ...(order.causeDetail ? [["Chi tiết hư hỏng", order.causeDetail]] : []),
+                        ]
+                        : [["Cách ly", "Sản phẩm không có lô — hủy từ số lượng đã cách ly"]]),
+                      [
+                        "Số lượng hủy",
+                        order.scrapQty === null ? "Ẩn với người kiểm kê thứ hai" : String(order.scrapQty),
+                      ],
+                      // The order may cover the broken units of a lot that is still sellable, the
+                      // good units that are too old to keep, or the whole of an expired lot.
+                      ...(order.scrapScope === "DEFECTIVE_UNITS"
+                        ? [["Phạm vi hủy", "Hủy hàng lỗi · phần còn lại của lô vẫn bán được"]]
+                        : order.scrapScope === "SELLABLE_UNITS"
+                          ? [["Phạm vi hủy", "Hủy hàng tồn lâu ngày · phần còn lại của lô vẫn bán được"]]
+                          : []),
+                      // The detail only exists for the causes that mean physical damage.
+                      ...(order.causeDetail ? [["Chi tiết hư hỏng", order.causeDetail]] : []),
 
-                        // F10: gia von chi Owner (co `finance.read`) moi xem.
-                        ...(can("finance.read") ? [["Giá vốn / sản phẩm", formatMoney(order.unitCost)]] : []),
-                      ].map(([label, value]) => (
-                        <div key={label}>
-                          <dt className="text-slate-500">{label}</dt>
-                          <dd className="font-semibold text-slate-900">{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {canEdit && !editing && (
-                    <div className="mt-4 flex gap-2">
-                      <Button onClick={startEdit} size="sm" variant="outline">Sửa phiếu</Button>
-                      <Button disabled={saving} onClick={() => void removeOrder()} size="sm" variant="destructive">Xóa phiếu</Button>
-                    </div>
-                  )}
+                      // F10: gia von chi Owner (co `finance.read`) moi xem.
+                      ...(can("finance.read") ? [["Giá vốn / sản phẩm", formatMoney(order.unitCost)]] : []),
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-slate-500">{label}</dt>
+                        <dd className="font-semibold text-slate-900">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </CardContent>
               </Card>
 
@@ -266,7 +172,6 @@ export function ScrapDetailPage() {
                         "Phương thức tiêu hủy",
                         disposalMethodText(order.disposalMethod),
                       ],
-                      ["Địa điểm tiêu hủy", order.disposalLocation ?? "Chưa ghi nhận"],
                       // The council is written when the Owner approves the order.
                       ["Thành viên hội đồng", order.witnessNames ?? "Chưa ghi nhận"],
                     ].map(([label, value]) => (
@@ -288,6 +193,18 @@ export function ScrapDetailPage() {
                   />
                 </CardContent>
               </Card>
+
+              <ScrapCounterPanel
+                canCreate={can("inventory.scrap.create")}
+                currentUserId={profile?.user.id}
+                isOwner={isOwner}
+                isStaff={isStaff}
+                onChanged={(text) => {
+                  setMessage(text);
+                  void refetch();
+                }}
+                order={order}
+              />
 
               {canReview && (
                 <OwnerReviewPanel

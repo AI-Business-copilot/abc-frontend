@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Info, RotateCcw, ShoppingBag } from "lucide-react";
 import { salesApi, type Sale } from "@/api/sales";
@@ -12,6 +12,8 @@ import "./sales.css";
 import { SaleEditor } from "./sale-editor";
 import { SaleDetail } from "./sale-detail";
 import { ReceiptSettings } from "./receipt-settings";
+import { Modal } from "@/components/ui/modal";
+import { BankSettingsForm } from "@/pages/business/bank-settings-page";
 
 const labels = { DRAFT: "Chờ thanh toán", COMPLETED: "Đã thanh toán", CANCELLED: "Đã hủy" };
 
@@ -20,28 +22,38 @@ function SaleStatus({ value }: { value: Sale["status"] }) {
 }
 
 export function SalesPage() {
-  const { can } = usePermissions();
+  const { can, isOwner } = usePermissions();
   const { profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
+  const [bankSettingsOpen, setBankSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!isOwner) return;
+    const open = () => setBankSettingsOpen(true);
+    window.addEventListener("store-bank-settings-open", open);
+    return () => window.removeEventListener("store-bank-settings-open", open);
+  }, [isOwner]);
   const active = location.pathname === "/sales/new"
     ? "pos"
     : location.pathname.startsWith("/sales/customers")
       ? "customers"
       : "sales";
+  const isOrderDetail = active === "sales" && location.pathname !== "/sales" && location.pathname !== "/sales/";
 
   return <div className="purchase-workspace" key={profile?.business?.id}>
     <CatalogHeader
       mode="sales"
+      showBackLink={!isOrderDetail}
+      onBankSettings={() => setBankSettingsOpen(true)}
       active={active}
       keyword={keyword}
       onKeywordChange={setKeyword}
       onSearch={() => navigate(`/sales${active === "customers" ? "/customers" : active === "pos" ? "/new" : ""}?${new URLSearchParams({ search: keyword.trim() })}`)}
     />
     <main className="purchases sales">
-      <div className="purchase-breadcrumb"><Link to="/app/orders">Đơn hàng &amp; thanh toán</Link><span>›</span><strong>Bán lẻ &amp; thanh toán</strong></div>
-      {can("orders.read") && <ReceiptSettings />}
+      {!isOrderDetail && <div className="purchase-breadcrumb"><Link to="/app/orders">Đơn hàng &amp; thanh toán</Link><span>›</span><strong>Bán lẻ &amp; thanh toán</strong></div>}
+      {can("orders.read") && !isOrderDetail && <ReceiptSettings />}
       {!can("orders.read") ? <Navigate replace to="/app" /> : <Routes key={`${profile?.business?.id}:${location.pathname}${active === "pos" ? "" : location.search}`}>
         <Route index element={<SaleList />} />
         <Route path="new" element={<SaleEditor />} />
@@ -50,6 +62,7 @@ export function SalesPage() {
         <Route path="*" element={<Empty>Không tìm thấy trang. <Link to="/sales">Về đơn bán</Link></Empty>} />
       </Routes>}
     </main>
+    {isOwner && bankSettingsOpen && <Modal open title="Ngân hàng nhận tiền" onClose={() => setBankSettingsOpen(false)}><BankSettingsForm onSaved={() => setBankSettingsOpen(false)} /></Modal>}
   </div>;
 }
 

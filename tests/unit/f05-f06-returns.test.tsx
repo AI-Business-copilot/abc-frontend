@@ -222,7 +222,7 @@ it('shows inline return history, returned item count, and opens history modal on
   expect(screen.getByText('Đã trả 1/3')).toBeInTheDocument();
   expect(screen.getByText(/Lịch sử đổi \/ trả hàng \(1\)/)).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: /Lịch sử đổi \/ trả \(1\)/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lịch sử đổi trả 1' }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText('Lịch sử đổi / trả hàng · POS-999')).toBeInTheDocument();
   expect(within(dialog).getByText('RET-888123')).toBeInTheDocument();
