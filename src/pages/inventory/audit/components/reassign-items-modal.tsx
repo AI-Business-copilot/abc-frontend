@@ -254,7 +254,12 @@ export function ReassignItemsModal({ auditId, onClose, onReassigned }: ReassignI
                     id="reassign-target"
                     value={targetUserId}
                     disabled={submitting}
-                    onChange={(e) => setTargetUserId(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setTargetUserId(value);
+                      // The second counter must differ from the first, so an old pick may no longer apply.
+                      if (value === secondCounterUserId) setSecondCounterUserId('');
+                    }}
                     className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                   >
                     <option value="" disabled>
@@ -282,7 +287,7 @@ export function ReassignItemsModal({ auditId, onClose, onReassigned }: ReassignI
                   <select
                     id="reassign-second-counter"
                     value={secondCounterUserId}
-                    disabled={submitting}
+                    disabled={submitting || !targetUserId}
                     onChange={(e) => setSecondCounterUserId(e.target.value)}
                     className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                   >
@@ -293,6 +298,9 @@ export function ReassignItemsModal({ auditId, onClose, onReassigned }: ReassignI
                       </option>
                     ))}
                   </select>
+                  {!targetUserId && (
+                    <p className="mt-1 text-xs text-gray-500">Chọn nhân viên đầu tiên trước</p>
+                  )}
                   <p className="mt-1 text-xs text-gray-500">
                     Hai người kiểm kê độc lập. Nếu hai số khác nhau, chủ cửa hàng quyết định có kiểm kê
                     lại hay không.
