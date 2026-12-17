@@ -40,8 +40,7 @@ export function OwnerReviewPanel({
   const secondCount = order.counts?.[0];
   const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? order.scrapQty) : order.scrapQty;
   const loss = Number(order.unitCost) * chosenQty;
-  // A damage order only reclassifies its units as broken stock at approval: the write-off comes
-  // when the Owner confirms the physical disposal.
+  // A damage order reclassifies its units as broken stock and destroys them in the same step.
   const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";
 
   const approve = async () => {
@@ -49,7 +48,7 @@ export function OwnerReviewPanel({
       title: "Duyệt hủy hàng",
       message:
         (reclassifies
-          ? `Duyệt ${chosenQty} sản phẩm lỗi? Số này được chuyển sang hàng lỗi của lô, tồn kho chỉ giảm khi xác nhận tiêu hủy. Tổn thất ${formatMoney(loss)} được ghi nhận. `
+          ? `Duyệt ${chosenQty} sản phẩm lỗi? Số này được chuyển sang hàng lỗi của lô và tiêu hủy ngay. Tổn thất ${formatMoney(loss)} được ghi nhận. `
           : `Duyệt hủy ${chosenQty} sản phẩm? Tồn kho sẽ giảm và tổn thất ${formatMoney(loss)} sẽ được ghi nhận. `) +
         (isConflict
           ? `Hai người đếm lệch số (người lập phiếu: ${order.scrapQty}, người đếm thứ hai: ${secondCount?.countedQty ?? "—"}). Phiếu sẽ duyệt theo số của ${countSource === "SECOND_COUNTER" ? "người đếm thứ hai" : "người lập phiếu"}. `
@@ -62,7 +61,7 @@ export function OwnerReviewPanel({
         setError(null);
         try {
           await scrapApi.approveScrapOrder(order.id, order.images.map((image) => image.id), isConflict ? (countSource as "CREATOR" | "SECOND_COUNTER") : undefined);
-          onFinished(reclassifies ? "Đã duyệt phiếu hủy. Số hàng đã chuyển sang hàng lỗi, tồn kho giảm khi xác nhận tiêu hủy." : "Đã duyệt phiếu hủy. Tồn kho đã được cập nhật.");
+          onFinished(reclassifies ? "Đã duyệt phiếu hủy. Số hàng đã chuyển sang hàng lỗi và tiêu hủy." : "Đã duyệt phiếu hủy. Tồn kho đã được cập nhật.");
         } catch (err) {
           setError(err instanceof Error ? err.message : "Không thể duyệt phiếu hủy.");
           // A 409 usually means the photos changed; reload so the next approval uses what is really there.

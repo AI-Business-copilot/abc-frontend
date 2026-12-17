@@ -404,10 +404,11 @@ export interface ScrapOrder {
    */
   maxCountable?: number | null;
   /**
-   * What the second counter is shown about the lot: the sellable units on the shelf, and the
-   * broken units still waiting in the lot. The broken units are not part of the count's ceiling.
+   * What the second counter is shown about the lot: the sellable units on the shelf, the broken
+   * units still waiting in the lot, and the broken units an F07 count found (offered as the
+   * starting number, like the creator gets). The broken units are not part of the count's ceiling.
    */
-  countHint?: { maxSellable: number; damagedPending: number } | null;
+  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
@@ -64,6 +64,14 @@ export function ScrapCounterPanel({
   const agreement = order.countAgreement ?? null;
   // The same ceiling the creator is checked against: what the lot holds. Undefined when unknown.
   const maxCountable = order.maxCountable ?? undefined;
+  // The broken units an F07 count found are offered as the starting number, like the creator
+  // gets. Clamped to the ceiling so the prefilled number is always one the server accepts.
+  const auditBroken = Math.min(order.countHint?.damagedFromAudit ?? 0, maxCountable ?? Number.MAX_SAFE_INTEGER);
+  // Prefill only while the box is empty: the counter may have typed their own number already.
+  useEffect(() => {
+    if (auditBroken <= 0) return;
+    setCountedQty((prev) => (prev === "" ? String(auditBroken) : prev));
+  }, [auditBroken]);
   // Both counters have sent their numbers, so there is nothing left to hand out.
   const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
   const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED" && !myCount?.submittedAt;
@@ -249,6 +257,7 @@ export function ScrapCounterPanel({
                   {order.countHint && order.countHint.damagedPending > 0 && (
                     <> Lô còn {order.countHint.damagedPending} đơn vị hàng lỗi chưa xử lý; phần dùng được vẫn nằm trên kệ.</>
                   )}
+                  {auditBroken > 0 && <> Đã điền sẵn {auditBroken} đơn vị hàng lỗi từ kiểm kê F07, bạn có thể sửa lại.</>}
                 </p>
               )}
             </div>
