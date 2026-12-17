@@ -67,6 +67,8 @@ function counterRows(item: StockAuditItem) {
       countedQty: count?.countedQty,
       countedDamagedQty: count?.countedDamagedQty,
       discrepancyReason: count?.discrepancyReason,
+      newLotExpirationDate: count?.newLotExpirationDate,
+      newLotManufacturingDate: count?.newLotManufacturingDate,
       submittedAt: count?.submittedAt,
     };
   });
@@ -432,6 +434,7 @@ export function AuditItemDetailPage() {
                           <th className="px-3 py-2">Số dùng được</th>
                           <th className="px-3 py-2">Hàng hỏng</th>
                           <th className="px-3 py-2">Tổng</th>
+                          <th className="px-3 py-2">Ngày sửa (HSD / NSX)</th>
                           <th className="px-3 py-2">Đã nộp</th>
                         </tr>
                       </thead>
@@ -443,6 +446,18 @@ export function AuditItemDetailPage() {
                             <td className="px-3 py-2">{row.countedDamagedQty ?? '—'}</td>
                             <td className="px-3 py-2 font-semibold">
                               {row.countedQty === undefined ? '—' : row.countedQty + (row.countedDamagedQty ?? 0)}
+                            </td>
+                            <td className="px-3 py-2 text-xs">
+                              {/* Both dates are always shown. The backend only stores a date when it
+                                  differs from the lot, so null means the lot's value was kept: it is
+                                  shown in the normal ink, while a corrected date stands out. */}
+                              <span className={row.newLotExpirationDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                                HSD {formatDate(row.newLotExpirationDate ?? item.lotExpirationDate)}
+                              </span>
+                              {' / '}
+                              <span className={row.newLotManufacturingDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                                NSX {formatDate(row.newLotManufacturingDate ?? item.lotManufacturingDate)}
+                              </span>
                             </td>
                             <td className="px-3 py-2 text-xs text-gray-600">
                               {row.submittedAt ? formatDateTime(row.submittedAt) : 'Chưa nộp'}
@@ -717,6 +732,15 @@ export function AuditItemDetailPage() {
                       <span className="font-semibold text-gray-900">{option.name}</span>
                       <span className="text-gray-700">
                         dùng được {option.count?.countedQty ?? '—'}, hàng hỏng {option.count?.countedDamagedQty ?? '—'}
+                      </span>
+                      <span className="text-xs">
+                        <span className={option.count?.newLotExpirationDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                          HSD {formatDate(option.count?.newLotExpirationDate ?? item.lotExpirationDate)}
+                        </span>
+                        {' • '}
+                        <span className={option.count?.newLotManufacturingDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                          NSX {formatDate(option.count?.newLotManufacturingDate ?? item.lotManufacturingDate)}
+                        </span>
                       </span>
                     </label>
                   ))}
