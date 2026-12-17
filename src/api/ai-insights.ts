@@ -310,7 +310,11 @@ export type OrderLineInput = { id: string; qty?: number; supplierId?: string };
 
 type ForecastTotals = { d7: number; d14: number; d28: number };
 export type QuantileBand = { p05: number; p10: number; p25: number; p50: number; p75: number; p90: number; p95: number };
-export type ForecastDriver = { key: string; effect: number; maxDiscount?: number; daysIn14?: number };
+export type ForecastDriver = {
+  key: string; effect: number; maxDiscount?: number; daysIn14?: number;
+  /** Promotion days the events also moved: there the two share what they did together, so the split is an estimate. */
+  overlapDays?: number;
+};
 /** One past week a forecast was scored on: its last known day, what sold over the next 7 days and each method's total. */
 export type BacktestWeek = {
   asOf: string; actual: number; model: number; mean28: number; weekday: number; ses: number; croston: number;
@@ -343,11 +347,30 @@ export type ForecastDetails = {
   adjustments?: ForecastAdjustments;
   /** What each of the 28 days was multiplied by for them (1 = nothing). */
   factorMultipliers?: number[];
+  /** The ranges as the forecast service gave them, when the shop's own calibration moved `quantiles`. */
+  serviceQuantiles?: Record<"d7" | "d14" | "d28", QuantileBand>;
+  intervalStrata?: Record<"d7" | "d14" | "d28", IntervalStratum>;
+};
+export type IntervalStratum = "ORDINARY" | "SPECIAL";
+export type IntervalScales = Record<"p05" | "p10" | "p25" | "p75" | "p90" | "p95", number>;
+/** The shop's calibration of the expected range for one kind of week. */
+export type StratumCalibration = {
+  status: "READY" | "NO_CHANGE" | "NOT_HELPFUL" | "WAITING";
+  waitingFor?: "DATA" | "CHECK";
+  weeks: number;
+  /** Whole weeks of the kind needed before it is measured; missing on analyses made before it was sent. */
+  requiredWeeks?: number;
+  scales: IntervalScales | null;
+  /** Share of the past weeks inside the 10-90 range as the service drew it. */
+  coverage80: number | null;
+  check: { weeks: number; before: number; after: number; coverageBefore: number; coverageAfter: number } | null;
 };
 export type ForecastAdjustments = {
   weekday?: number[];
   promotion?: number;
   events?: Partial<Record<EventGroup, { buildup?: number; after?: number }>>;
+  /** Promotion days inside an event phase: on top of the promotion and event factors. */
+  overlaps?: Partial<Record<EventGroup, { buildup?: number; after?: number }>>;
 };
 export type ModelCategory = "ao_thun" | "ao_khoac" | "quan_jean" | "vay_dam" | "phu_kien" | "cham_soc_da" | "trang_diem" | "nuoc_hoa_qua_tang";
 export type ModelCategoryMatch = {
@@ -359,7 +382,8 @@ export type ModelCategoryMatch = {
 export type EventGroup = "tet" | "gift" | "shopping_day" | "school";
 /** One factor beyond the level that the shop's past forecasts were measured on; measured only, not applied yet. */
 export type ForecastFactorEstimate = {
-  key: "WEEKDAY" | "PROMOTION" | "EVENT";
+  /** PROMO_EVENT: promotion days inside an event phase, measured on top of the promotion and event factors. */
+  key: "WEEKDAY" | "PROMOTION" | "EVENT" | "PROMO_EVENT";
   scope: "SHOP" | "SEGMENT";
   /** The products that reacted alike in their sales history (as `gift:STRONG_UP`) for a SEGMENT factor. */
   segment: string | null;
@@ -371,6 +395,8 @@ export type ForecastFactorEstimate = {
   value: number | null;
   /** Monday to Sunday, for the weekday factor. */
   values?: number[];
+  /** PROMO_EVENT: what those days sell against the model all told (promotion x event x this factor, for the whole shop). */
+  combined?: number | null;
   evidence: { days: number; occasions: number; weeks: number };
   required: { days: number; occasions: number; weeks: number };
   /** Error on the newest two weeks before and after a factor learned from the weeks before them. */
@@ -386,10 +412,14 @@ export type ProductSegment = {
   reaction: Reaction | null;
   lift: number | null;
   occasions: number;
+  /** Why it did not take its category's reaction: its own sales lean another way, or the category's products differ. */
+  declined?: "OWN_DIFFERS" | "CATEGORY_MIXED";
 };
 export type ForecastFactors = {
   measuredAt: string; days: number; products: number; factors: ForecastFactorEstimate[];
   behaviour?: Record<string, Record<BehaviourDimension, ProductSegment>>;
+  /** The shop's calibration of the expected range, per kind of week. */
+  intervals?: Record<IntervalStratum, StratumCalibration>;
 };
 /** SERVED: the forecast as the owner gets it (the model with the shop's corrections); MODEL: the model alone. */
 export type ComparedMethod = "SERVED" | "MODEL" | "WEEKDAY_MEAN" | "MEAN_28" | "SES" | "CROSTON_SBA";
@@ -410,7 +440,7 @@ export type ForecastFactorsResult ={ measuredBy: string | null; factors: Forecas
 export type ForecastCorrection = {
   /** The factor the forecast was moved by; 1 when it was not. */
   scale: number;
-  reason: "APPLIED" | "NOT_ENOUGH_WINDOWS" | "INCONSISTENT" | "SMALL_DEVIATION";
+  reason: "APPLIED" | "NOT_ENOUGH_WINDOWS" | "INCONSISTENT" | "WITHIN_NOISE" | "SMALL_DEVIATION";
   /** Past weeks the decision rests on. */
   windows: number;
   /** Median of sold divided by forecast before correction. */

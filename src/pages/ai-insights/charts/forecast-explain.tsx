@@ -5,6 +5,7 @@ import { correctionSentence } from "../replenishment/forecast-check";
 import { adjustmentSentence } from "../replenishment/forecast-factors";
 
 type Forecast = ForecastDetail["forecast"];
+type Details = NonNullable<Forecast["details"]>;
 type ClosedRanges = NonNullable<ForecastDetail["closedRanges"]>;
 
 const EVENT_NAMES: Record<string, string> = {
@@ -32,9 +33,15 @@ function describeDriver(driver: ForecastDriver, closed: ClosedRanges): string {
   if (driver.key === "promotion") {
     const depth = driver.maxDiscount ? ` giảm tối đa ${percent(driver.maxDiscount)}` : "";
     const days = driver.daysIn14 ? ` (${driver.daysIn14} ngày trong 14 ngày tới)` : "";
-    return `Khuyến mãi${depth}${days} làm lượng bán 14 ngày tới ${signed(driver.effect)}.`;
+    const shared = driver.overlapDays
+      ? ` ${driver.overlapDays} ngày khuyến mãi trùng dịp lễ: phần tăng chung của hai yếu tố được chia đều cho mỗi bên, nên con số này là ước tính.`
+      : "";
+    return `Khuyến mãi${depth}${days} làm lượng bán 14 ngày tới ${signed(driver.effect)}.${shared}`;
   }
-  if (driver.key === "events") return `Ngày lễ và sự kiện trong 4 tuần tới làm lượng bán ${signed(driver.effect)}.`;
+  if (driver.key === "events") {
+    const shared = driver.overlapDays ? " (ước tính, vì có ngày trùng khuyến mãi)" : "";
+    return `Ngày lễ và sự kiện trong 4 tuần tới làm lượng bán ${signed(driver.effect)}${shared}.`;
+  }
   if (driver.key === "closure") {
     if (closed.length === 0) return `Ngày cửa hàng nghỉ đã khai báo làm lượng bán 4 tuần tới ${signed(driver.effect)}.`;
     const ranges = closed.map((range) => `${periodText(range.from, range.to)}${range.note ? ` (${range.note})` : ""}`).join("; ");
@@ -62,6 +69,14 @@ function accuracyText(backtest: NonNullable<NonNullable<Forecast["details"]>["ba
 }
 
 /** "Vì sao dự báo như vậy": factors, events and recent accuracy of one forecast, and the expected range unless it is given elsewhere. */
+/** Which of the two ranges shown the shop's own calibration moved, in words; nothing when neither moved. */
+function calibratedNote(shown: Details["quantiles"], service: Details["serviceQuantiles"]): string {
+  if (!shown || !service) return "";
+  const moved = (key: "d7" | "d28") => shown[key].p10 !== service[key].p10 || shown[key].p90 !== service[key].p90;
+  const which = moved("d7") && moved("d28") ? "Hai khoảng này" : moved("d7") ? "Khoảng 7 ngày" : moved("d28") ? "Khoảng 28 ngày" : null;
+  return which ? ` ${which} đã được chỉnh theo mức dao động thực tế của cửa hàng trong những tuần tương tự.` : "";
+}
+
 export function ForecastExplain({ forecast, closedRanges = [], showRange = true, today = shopToday() }: { forecast: Forecast; closedRanges?: ClosedRanges; showRange?: boolean; today?: string }) {
   const details = forecast.details;
   if (!details) return null;
@@ -80,6 +95,7 @@ export function ForecastExplain({ forecast, closedRanges = [], showRange = true,
         <p>
           Khả năng cao (khoảng 80%) cửa hàng bán được <strong>{count(band.d7.p10)}–{count(band.d7.p90)}</strong> sản phẩm trong 7 ngày tới
           và <strong>{count(band.d28.p10)}–{count(band.d28.p90)}</strong> sản phẩm trong 28 ngày tới.
+          {calibratedNote(band, details.serviceQuantiles)}
         </p>
       )}
       {drivers.length > 0

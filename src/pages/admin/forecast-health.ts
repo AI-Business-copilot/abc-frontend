@@ -11,7 +11,8 @@ export function healthSummary(item: ForecastHealthItem): string {
   const lean = item.bias === null || Math.abs(item.bias) < 0.05 ? "không lệch hẳn về phía nào" : item.bias > 0 ? "thường cao hơn thực bán" : "thường thấp hơn thực bán";
   const raw = item.rawError !== null && item.error !== null && Math.round(item.rawError * 100) > Math.round(item.error * 100) ? ` (nếu chưa điều chỉnh: ${pct(item.rawError)})` : "";
   const share = item.largeShare === null ? "" : `, ${pct(item.largeShare)} sản phẩm còn lệch nhiều`;
-  return `Sai số ${pct(item.error)}${raw}, ${lean}${share}. Đã điều chỉnh ${item.corrected} sản phẩm; đo trên ${item.variants} sản phẩm, ${item.windows} tuần.`;
+  const chance = item.chanceError == null ? "" : ` Với lượng bán này, riêng dao động ngẫu nhiên đã cho sai số khoảng ${pct(item.chanceError)}.`;
+  return `Sai số ${pct(item.error)}${raw}, ${lean}${share}.${chance} Đã điều chỉnh ${item.corrected} sản phẩm; đo trên ${item.variants} sản phẩm, ${item.windows} tuần.`;
 }
 
 export function recommendationText(recommendation: ForecastHealthItem["recommendation"]): string {

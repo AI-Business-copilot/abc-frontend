@@ -77,6 +77,8 @@ export interface ForecastHealthItem {
   rawError: number | null;
   bias: number | null;
   largeShare: number | null;
+  /** The error chance alone gives at these products' sales; missing on analyses made before it was measured. */
+  chanceError?: number | null;
   corrected: number;
   measuredAt: string;
 }
