@@ -845,7 +845,7 @@ export function AuditItemDetailPage() {
                     // The second counter must differ from the first, so an old pick may no longer apply.
                     if (value === secondCounterUserId) setSecondCounterUserId('');
                   }}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                  className="mt-1 h-10 w-full rounded-md border border-gray-300 px-3 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
                 >
                   <option value="" disabled>
                     Chọn nhân viên
@@ -866,7 +866,7 @@ export function AuditItemDetailPage() {
                   value={secondCounterUserId}
                   disabled={reassigning || membersLoading || !targetUserId}
                   onChange={(e) => setSecondCounterUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                  className="mt-1 h-10 w-full rounded-md border border-gray-300 px-3 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
                 >
                   <option value="">Chọn người kiểm kê thứ hai</option>
                   {secondCounterOptions.map((member) => (
@@ -875,18 +875,20 @@ export function AuditItemDetailPage() {
                     </option>
                   ))}
                 </select>
-                {!targetUserId && (
-                  <p className="mt-1 text-xs text-gray-500">Chọn nhân viên đầu tiên trước</p>
-                )}
               </div>
               <Button
                 onClick={handleReassign}
                 disabled={reassigning || !targetUserId || !secondCounterUserId}
-                className="bg-[#0f4c3a] hover:bg-[#0a3528] text-white"
+                className="h-10 bg-[#0f4c3a] hover:bg-[#0a3528] text-white"
               >
                 {reassigning ? 'Đang gán...' : 'Gán cho nhân viên này'}
               </Button>
             </div>
+            {/* The hint sits below the row instead of inside the second column, so it cannot
+                push that select up and break the alignment with the first one. */}
+            {!targetUserId && (
+              <p className="text-xs text-gray-500">Chọn nhân viên đầu tiên trước</p>
+            )}
 
             {!membersLoading && reassignOptions.length === 0 && (
               <p className="text-sm text-amber-700">
