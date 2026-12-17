@@ -28,6 +28,25 @@ it("explains promotions, events and the expected range without mentioning how th
   expect(container.textContent).not.toMatch(/mô phỏng|giả lập|synthetic/i);
 });
 
+it("says the split is an estimate when promotion days fall inside an event", () => {
+  render(<ForecastExplain today="2027-01-27" forecast={forecast({
+    drivers: [{ key: "promotion", effect: 0.25, maxDiscount: 0.2, daysIn14: 5, overlapDays: 3 }, { key: "events", effect: 0.4, overlapDays: 3 }],
+  })} />);
+  expect(screen.getByText(/3 ngày khuyến mãi trùng dịp lễ: phần tăng chung của hai yếu tố được chia đều cho mỗi bên, nên con số này là ước tính\./)).toBeTruthy();
+  expect(screen.getByText(/tăng khoảng 40% \(ước tính, vì có ngày trùng khuyến mãi\)\./)).toBeTruthy();
+});
+
+it("says which range was calibrated to how the shop really sells", () => {
+  const { container } = render(<ForecastExplain today="2027-01-27" forecast={forecast({ serviceQuantiles: { d7: band(6), d14: band(13), d28: band(27) } })} />);
+  expect(container.textContent).toContain("Hai khoảng này đã được chỉnh theo mức dao động thực tế của cửa hàng");
+  // An ordinary week ahead keeps the service's 7-day range; only the 28 days, which hold a special week, moved.
+  const { container: month } = render(<ForecastExplain today="2027-01-27" forecast={forecast({ serviceQuantiles: { d7: band(7), d14: band(13), d28: band(27) } })} />);
+  expect(month.textContent).toContain("Khoảng 28 ngày đã được chỉnh");
+  expect(month.textContent).not.toContain("Hai khoảng này");
+  const { container: plain } = render(<ForecastExplain today="2027-01-27" forecast={forecast({})} />);
+  expect(plain.textContent).not.toContain("đã được chỉnh theo mức dao động");
+});
+
 it("names the closed days, drops past events, labels Christmas and says when an event is too small to matter", () => {
   render(<ForecastExplain today="2026-12-04" showRange={false} closedRanges={[{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }]} forecast={forecast({
     drivers: [{ key: "closure", effect: -0.16 }],
