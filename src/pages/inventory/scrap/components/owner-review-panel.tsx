@@ -39,7 +39,7 @@ export function OwnerReviewPanel({
   const isConflict = order.countAgreement === "CONFLICT";
   const secondCount = order.counts?.[0];
   const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? order.scrapQty) : order.scrapQty;
-  const loss = Number(order.unitCost) * chosenQty;
+  const loss = Number(order.unitCost) * (chosenQty ?? 0);
   // A damage order only reclassifies its units as broken stock at approval: the write-off comes
   // when the Owner confirms the physical disposal.
   const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";

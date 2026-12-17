@@ -20,6 +20,9 @@ describe("forecast health text", () => {
   it("tells the error, how it leans, what the correction did and how many products are still far off", () => {
     expect(healthSummary(item())).toBe("Sai số 34% (nếu chưa điều chỉnh: 41%), thường thấp hơn thực bán, 50% sản phẩm còn lệch nhiều. Đã điều chỉnh 3 sản phẩm; đo trên 8 sản phẩm, 28 tuần.");
     expect(healthSummary(item({ rawError: 0.34, bias: 0.01, largeShare: null }))).toBe("Sai số 34%, không lệch hẳn về phía nào. Đã điều chỉnh 3 sản phẩm; đo trên 8 sản phẩm, 28 tuần.");
+    expect(healthSummary(item({ rawError: 0.34, bias: 0.01, largeShare: null, chanceError: 0.31 }))).toBe(
+      "Sai số 34%, không lệch hẳn về phía nào. Với lượng bán này, riêng dao động ngẫu nhiên đã cho sai số khoảng 31%. Đã điều chỉnh 3 sản phẩm; đo trên 8 sản phẩm, 28 tuần.",
+    );
   });
 
   it("recommends retraining, a correction first, or only watching", () => {

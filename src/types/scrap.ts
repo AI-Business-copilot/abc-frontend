@@ -366,6 +366,8 @@ export interface ScrapOrder {
   causeDetail: string | null;
   /** How the goods are destroyed, as recorded in the disposal dossier. */
   disposalMethod: AnyDisposalMethod | null;
+  /** The day the goods were physically destroyed; null until the Owner confirms the disposal. */
+  disposalDate?: string | null;
   /**
    * The code of the lot label the staff scanned when the order was raised, like LI-2026-00001.
    * Null for an order raised without a scan.
