@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const cp = require('node:child_process');
 const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
-const baseline = process.argv[2] || '137ffd40071f7b7c4a2e1d8f3c0816a31b2db5bf';
+const baseline = process.argv[2] || 'faeb4e51c35fbe71ecf829b4499f3f404d9a5f6d';
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 const files = git('ls-tree', '-r', '--name-only', baseline, 'src').trim().split(/\r?\n/).filter(Boolean);
 const blobs = cp.execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: files.map((file) => `${baseline}:${file}`).join('\n') + '\n', maxBuffer: 32 * 1024 * 1024 });

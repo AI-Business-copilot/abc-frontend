@@ -5,9 +5,9 @@ import { inventoryApi, type SearchVariantItem } from "@/api/inventory";
 import { purchasesApi, type Receipt, type ReceiptDetail, type ReceiptItem } from "@/api/purchases";
 import { returnsApi, type VendorReturnLotSource, type VendorReturnRecord } from "@/api/returns";
 import { Modal } from "@/components/ui/modal";
-import { formatDateTimeVi, formatDateVi, formatVnd } from "@/lib/format";
+import { formatDateTimeVi, formatDateVi } from "@/lib/format";
 import { usePermissions } from "@/hooks/use-permissions";
-import { useLoad } from "@/pages/purchases/shared";
+import { money as formatVnd, useLoad } from "@/pages/purchases/shared";
 import { lotReturnPrefill, parseRefundPct, type LotReturnPrefill } from "./lot-prefill";
 
 interface VendorReturnLine {
@@ -71,6 +71,7 @@ export function VendorReturnsPage() {
   const [confirmedHandover, setConfirmedHandover] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  const [returnRequestId, setReturnRequestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [historySearch, setHistorySearch] = useState("");
@@ -254,7 +255,7 @@ export function VendorReturnsPage() {
   }, [lotItemId, canCreate]);
 
   const totalReturnValue = useMemo(
-    () => items.reduce((sum, x) => sum + Math.round(x.returnQty * x.returnUnitPrice), 0),
+    () => items.reduce((sum, x) => sum + x.returnQty * Math.round(x.returnUnitPrice * 100), 0) / 100,
     [items],
   );
 
@@ -293,6 +294,7 @@ export function VendorReturnsPage() {
       setError("Vui lòng chọn Nhà cung cấp.");
       return;
     }
+    if (!selectedReceiptId) { setError("Chọn phiếu nhập gốc trước khi xuất trả."); return; }
     if (items.length === 0) {
       setError("Vui lòng thêm ít nhất một sản phẩm cần xuất trả.");
       return;
@@ -314,13 +316,14 @@ export function VendorReturnsPage() {
     setBusy(true);
     try {
       const res = await returnsApi.createVendorReturn({
+        requestId: returnRequestId,
         supplierId: selectedSupplierId,
         receiptId: selectedReceiptId || null,
         items: items.map((x) => ({
           variantId: x.variant.id,
           lotId: x.variant.hasLotTracking && x.lotId ? x.lotId : null,
           returnQty: x.returnQty,
-          returnUnitPrice: Math.round(x.returnUnitPrice),
+          returnUnitPrice: x.returnUnitPrice,
           source: x.source,
           itemCondition: x.source === "DAMAGED_STOCK" ? "DAMAGED_QUARANTINE" : "RESTOCKABLE",
         })),
@@ -328,6 +331,7 @@ export function VendorReturnsPage() {
 
       setNotice(`Đã xuất trả NCC thành công phiếu ${res.returnCode} và cập nhật công nợ.`);
       setItems([]);
+      setReturnRequestId(crypto.randomUUID());
       setSelectedReceiptId("");
       setConfirmedHandover(false);
       suppliersResult.reload();
@@ -360,7 +364,7 @@ export function VendorReturnsPage() {
         <div>
           <h1 className="text-[20px] font-bold text-[#101828]">Xuất trả hàng Nhà cung cấp</h1>
           <p className="text-[13px] text-[#667085]">
-            Chọn Nhà cung cấp hoặc phiếu nhập gốc để xuất trả hàng và giảm trừ công nợ.
+            Chọn Nhà cung cấp và phiếu nhập gốc để xuất trả hàng và giảm trừ công nợ.
           </p>
         </div>
 
@@ -425,15 +429,15 @@ export function VendorReturnsPage() {
 
                 <div>
                   <label className="mb-1.5 block text-[13px] font-medium text-[#344054]">
-                    Liên kết phiếu nhập gốc (Tùy chọn)
+                    Phiếu nhập gốc (Bắt buộc)
                   </label>
                   <select
                     disabled={!canCreate || !selectedSupplierId}
                     value={selectedReceiptId}
-                    onChange={(e) => setSelectedReceiptId(e.target.value)}
+                    onChange={(e) => { setSelectedReceiptId(e.target.value); setItems([]); setConfirmedHandover(false); }}
                     className="h-10 w-full rounded-lg border border-[#d0d5dd] bg-white px-3 text-[13px]"
                   >
-                    <option value="">-- Không liên kết phiếu nhập --</option>
+                    <option value="">-- Chọn phiếu nhập gốc --</option>
                     {receipts.map((rec) => (
                       <option key={rec.id} value={rec.id}>
                         {rec.receiptCode} · {formatDateVi(rec.receivedAt)} · Tổng {formatVnd(rec.totalAmount)}
@@ -548,7 +552,7 @@ export function VendorReturnsPage() {
                         </div>
                         <div className="text-right">
                           <div className="text-[12px] text-[#667085]">Giá vốn</div>
-                          <span className="font-semibold text-[var(--erp-primary)]">{formatVnd(v.costPrice)}</span>
+                          <span className="font-semibold text-[var(--erp-primary)]">{v.costPrice == null ? "—" : formatVnd(v.costPrice)}</span>
                         </div>
                       </button>
                     ))}
@@ -659,7 +663,7 @@ export function VendorReturnsPage() {
                               <div className="mt-0.5 text-[12px] text-[#667085]">{formatVnd(item.returnUnitPrice)}</div>
                             </td>
                             <td className="p-2.5 text-right font-semibold">
-                              {formatVnd(Math.round(item.returnQty * item.returnUnitPrice))}
+                              {formatVnd(item.returnQty * item.returnUnitPrice)}
                             </td>
                             <td className="p-2.5 text-center">
                               <button
@@ -741,6 +745,7 @@ export function VendorReturnsPage() {
                   type="button"
                   disabled={
                     !canCreate ||
+                    !selectedReceiptId ||
                     busy ||
                     items.length === 0 ||
                     Boolean(invalidStockLine) ||
@@ -891,8 +896,8 @@ export function VendorReturnsPage() {
                       <th className="py-2 pr-3">Sản phẩm / SKU</th>
                       <th className="py-2 pr-3">Lô hàng</th>
                       <th className="py-2 pr-3">SL trả</th>
-                      <th className="py-2 pr-3">Đơn giá trả</th>
-                      <th className="py-2 text-right">Thành tiền</th>
+                      <th className="py-2 pr-3">Giá NCC chấp nhận / sp</th>
+                      <th className="py-2 text-right">Giảm nợ / tín dụng NCC</th><th className="py-2 text-right">Giá vốn đã lưu / Chênh lệch</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -914,6 +919,7 @@ export function VendorReturnsPage() {
                             ? formatVnd(item.returnQty * item.returnUnitPrice)
                             : "—"}
                         </td>
+                        <td className="py-2 text-right">{item.stockCostValue == null ? "Chưa có giá vốn lưu" : <>{formatVnd(item.stockCostValue)}<div className="text-xs text-slate-500">Chênh lệch: {formatVnd(item.costDifference ?? 0)}</div></>}</td>
                       </tr>
                     ))}
                   </tbody>

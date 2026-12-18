@@ -88,7 +88,9 @@ export function useAuditItems(auditId: string | undefined, options: { mine?: boo
       lot?: Pick<
         UpdateAuditItemRequest,
         'lotItemId' | 'newLotExpirationDate' | 'newLotManufacturingDate'
-      >
+      >,
+      /** The evidence photos of this count. At least one is required by the server. */
+      images: File[] = []
     ) => {
       if (!auditId) return;
 
@@ -98,7 +100,7 @@ export function useAuditItems(auditId: string | undefined, options: { mine?: boo
           countedDamagedQty,
           discrepancyReason,
           ...lot,
-        });
+        }, images);
 
         setState((prev) => ({
           ...prev,

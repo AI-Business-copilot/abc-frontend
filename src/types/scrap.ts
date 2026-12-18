@@ -187,6 +187,16 @@ export interface ExpiringLot {
   onHand: number;
   /** Units already marked damaged. */
   damaged: number;
+  /**
+   * The broken units no approved scrap order covers yet, so they can still be scrapped. Falls
+   * back to `damaged` when the server does not send it.
+   */
+  damagedAvailable?: number;
+  /**
+   * The broken units an F07 stock audit counted and no approved scrap order covers yet. The
+   * scrap dialog pre-fills only these, so units broken by F08 or a staff quarantine start at 0.
+   */
+  damagedFromAuditAvailable?: number;
   /** Units waiting for a scrap decision: they left the shelf and are not sellable. */
   held?: number;
   /**
@@ -198,7 +208,7 @@ export interface ExpiringLot {
    * The scrap order already raised for this lot item, in any status. It is the audit trail and
    * the link the staff need, so it always points at the newest order.
    */
-  scrapOrder: { id: string; scrapCode: string; status: ScrapStatus } | null;
+  scrapOrder: { id: string; scrapCode: string; status: ScrapStatus; createdBy?: string; secondCounterUserId?: string | null } | null;
   /**
    * True when the newest scrap order still blocks a new one. Only a PENDING order does: a
    * rejected or cancelled order is settled, so any staff member can file a fresh order.
@@ -323,7 +333,11 @@ export interface ScrapOrder {
   variantId: string;
   /** The lot item the scrap is taken from (product_lot_items.id). */
   lotItemId: string | null;
-  scrapQty: number;
+  /**
+   * The creator's number. Null for the second counter, who counts blind: only the Owner and the
+   * creator see it.
+   */
+  scrapQty: number | null;
   unitCost: string;
   scrapSource: ScrapSource;
   /** What the order covers: the whole expired lot, or only the broken units of a sellable lot. */
@@ -352,8 +366,8 @@ export interface ScrapOrder {
   causeDetail: string | null;
   /** How the goods are destroyed, as recorded in the disposal dossier. */
   disposalMethod: AnyDisposalMethod | null;
-  /** Where the goods are destroyed. */
-  disposalLocation: string | null;
+  /** The day the goods were physically destroyed; null until the Owner confirms the disposal. */
+  disposalDate?: string | null;
   /**
    * The code of the lot label the staff scanned when the order was raised, like LI-2026-00001.
    * Null for an order raised without a scan.
@@ -383,7 +397,20 @@ export interface ScrapOrder {
   secondCounterNote?: string | null;
   secondCounterUser?: ScrapUser | null;
   counts?: ScrapOrderCount[];
-  countAgreement?: ScrapCountAgreement;
+  /** Only for the Owner: whether the two counts agree. The second counter never receives it. */
+  countAgreement?: ScrapCountAgreement | null;
+  /**
+   * The most either counter may enter: everything the lot still holds (held units included), the
+   * same pool the count is checked against on the server. The counts themselves are blind: the
+   * second counter never receives the creator's number, and only the Owner sees whether they agree.
+   */
+  maxCountable?: number | null;
+  /**
+   * What the second counter is shown about the lot: the sellable units on the shelf, the broken
+   * units still waiting in the lot, and the broken units an F07 count found (offered as the
+   * starting number, like the creator gets). The broken units are not part of the count's ceiling.
+   */
+  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;
@@ -486,7 +513,7 @@ export const scrapCauseCodeLabel: Record<AnyScrapCauseCode, string> = {
 export const disposalMethodLabel: Record<AnyDisposalMethod, string> = {
   INCINERATION: "Đốt cháy",
   BURIAL: "Chôn lấp",
-  LANDFILL: "Vứt rác (chôn lấp rác)",
+  LANDFILL: "Vứt rác",
   MECHANICAL: "Biện pháp cơ học",
   CHEMICAL: "Sử dụng hóa chất",
   CONTRACTOR: "Thuê đơn vị tiêu hủy",
@@ -516,7 +543,7 @@ export interface DisposalDossierReport {
   scrapCode: string;
   businessName: string;
   businessAddress: string | null;
-  step1_council: { leader: string; accountant: string | null; createdDate: string | null };
+  step1_council: { leader: string; accountant: string | null; supervisor: string | null; createdDate: string | null };
   step2_inspection: {
     productName: string;
     sku: string;
@@ -534,7 +561,6 @@ export interface DisposalDossierReport {
     /** The detail of the loss in the words of the staff. Null when the cause does not need one. */
     causeDetail: string | null;
     disposalMethod: AnyDisposalMethod | null;
-    disposalLocation: string | null;
     approvedBy: string | null;
     approvedDate: string | null;
     witnesses: string[];

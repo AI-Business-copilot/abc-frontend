@@ -36,6 +36,8 @@ export function AuditCountPage() {
   const [discrepancyReason, setDiscrepancyReason] = useState<string | null>(null);
   /** The evidence photos of the broken goods, sent with the count. */
   const [photos, setPhotos] = useState<File[]>([]);
+  /** True when the entered lot dates are out of order (manufacturing date after expiry). */
+  const [dateOrderInvalid, setDateOrderInvalid] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -199,21 +201,28 @@ export function AuditCountPage() {
    *
    * A row with a lot must have had its label scanned first, so a label of another lot can never
    * be counted as this one. A row without a lot has nothing to compare, so it is free.
+   * The dates must also make sense: a manufacturing date after the expiry is never accepted.
    */
-  const canSubmit = !item?.lotItemId || scannedLotItemId === item.lotItemId;
+  const canSubmit = (!item?.lotItemId || scannedLotItemId === item.lotItemId) && !dateOrderInvalid;
 
   /** Save the count and lot choice. Returns false (and shows an error) when validation fails. */
   const saveCurrent = async (): Promise<boolean> => {
     if (!item || !auditId) return false;
+
+    if (dateOrderInvalid) {
+      setSubmitError('Ngày sản xuất không được sau hạn sử dụng.');
+      return false;
+    }
 
     if (!discrepancyReason || !discrepancyReason.trim()) {
       setSubmitError('Vui lòng nhập lý do chênh lệch.');
       return false;
     }
 
-    // Broken goods are documented with photos, so the owner can see what was found.
-    if (countedDamagedQty > 0 && photos.length === 0) {
-      setSubmitError('Khi phát hiện hàng hỏng, bắt buộc có ít nhất một ảnh bằng chứng.');
+    // Every count is the evidence of the row, so it must carry at least one photo. The photos
+    // are cleared after each save, so this always asks for a fresh one.
+    if (photos.length === 0) {
+      setSubmitError('Bắt buộc có ít nhất một ảnh bằng chứng.');
       return false;
     }
 
@@ -356,6 +365,7 @@ export function AuditCountPage() {
               industryType={item?.industryType}
               disabled={saving || !editable}
               onChange={handleLotChange}
+              onDateOrderChange={setDateOrderInvalid}
             />
 
             <ItemCounter
@@ -379,7 +389,6 @@ export function AuditCountPage() {
                 disabled={saving || !editable}
                 files={photos}
                 onChange={setPhotos}
-                required={countedDamagedQty > 0}
               />
             </div>
           </div>

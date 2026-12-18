@@ -15,7 +15,10 @@ vi.mock("@/app/router", async () => {
     { path: "/", element: <h1>Landing page</h1> },
   ]) };
 });
-vi.mock("@/hooks/use-auth", () => ({ AuthProvider: ({ children }: { children: ReactNode }) => children }));
+vi.mock("@/hooks/use-auth", () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => ({ refreshProfile: mocks.getApplicationProfile }),
+}));
 vi.mock("@/components/common/confirm-provider", () => ({ ConfirmProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/lib/supabase", () => ({ supabase: { auth: { getSession: mocks.getSession, setSession: mocks.setSession } } }));
 vi.mock("@/services/auth.service", () => ({ getApplicationProfile: mocks.getApplicationProfile }));

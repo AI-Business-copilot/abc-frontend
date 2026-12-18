@@ -1,3 +1,6 @@
+import { InventoryCostHistory } from "./inventory-cost-history";
+import { SellingPricePolicyDialog } from "./selling-price-policy-dialog";
+import { usePermissions } from "@/hooks/use-permissions";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { type CategoryOption, type ProductItem } from "@/api/products-list";
 import { productWizardApi, type TemplateDetail } from "@/api/product-wizard";
@@ -34,6 +37,8 @@ export function ProductEditModal({
   onClose,
   onSaved,
 }: ProductEditModalProps) {
+  const { can } = usePermissions();
+  const finance = can("finance.read");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<"general" | "variants">("general");
 
@@ -76,6 +81,9 @@ export function ProductEditModal({
   });
 
   const [assigningSkuIndex, setAssigningSkuIndex] = useState<number | null>(null);
+  const [priceSkuId, setPriceSkuId] = useState(product.skus[0]?.id || "");
+  const priceSku = skus.find((s) => s.id === priceSkuId) || skus[0];
+  const [priceBaselines, setPriceBaselines] = useState<Record<string, number>>(() => Object.fromEntries(product.skus.map(s => [s.id, Number(s.basePrice) || 0])));
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -159,7 +167,7 @@ export function ProductEditModal({
             sku: s.sku.trim(),
             barcode: s.barcode.trim() || undefined,
             basePrice: Number(s.basePrice) || 0,
-            costPrice: Number(s.costPrice) || 0,
+            expectedBasePrice: priceBaselines[s.id],
             safetyStockQty: Number(s.safetyStockQty) || 0,
           })),
         );
@@ -437,15 +445,45 @@ export function ProductEditModal({
           ) : (
             /* TAB 2: BIẾN THỂ SKU VÀ GIÁ */
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
+              <div className="mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-[15px] font-bold text-gray-900">
                     Danh Sách Biến Thể SKU ({skus.length} SKU)
                   </h3>
-                  <p className="text-[12px] text-gray-500">
-                    Cập nhật mã SKU, mã vạch barcode, đơn giá vốn net, giá bán lẻ niêm yết và mức tồn tối thiểu an toàn.
-                  </p>
+                  {finance && priceSku && (
+                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                      {skus.length > 1 && (
+                        <select
+                          aria-label="Chọn SKU để thiết lập giá bán"
+                          value={priceSku.id}
+                          onChange={(event) => setPriceSkuId(event.target.value)}
+                          disabled={saving}
+                          className="h-8 max-w-full rounded border border-gray-300 bg-white px-2 text-[12px] outline-none focus:border-[var(--erp-primary)] disabled:opacity-50"
+                        >
+                          {skus.map((s) => <option key={s.id} value={s.id}>{s.sku}</option>)}
+                        </select>
+                      )}
+                      <div className="shrink-0 whitespace-nowrap">
+                        <SellingPricePolicyDialog
+                          key={priceSku.id}
+                          variantId={priceSku.id}
+                          sku={priceSku.sku}
+                          productName={name}
+                          sellingPrice={priceSku.basePrice}
+                          costPrice={priceSku.costPrice}
+                          disabled={saving}
+                          onPriceApplied={(basePrice) => {
+                            setSkus(current => current.map(s => s.id === priceSku.id ? { ...s, basePrice } : s));
+                            setPriceBaselines(current => ({ ...current, [priceSku.id]: basePrice }));
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
+                <p className="mt-1 text-[12px] text-gray-500">
+                  Cập nhật mã SKU, mã vạch, giá bán và tồn tối thiểu. Giá vốn do hệ thống tính từ phiếu tồn đầu, nhận hàng và các biến động kho.
+                </p>
               </div>
 
               <div className="overflow-x-auto rounded-xl border border-gray-200">
@@ -505,13 +543,7 @@ export function ProductEditModal({
                             />
                           </td>
                           <td className="px-3 py-2 text-right">
-                            <input
-                              type="number"
-                              min={0}
-                              value={s.costPrice}
-                              onChange={(e) => updateSku(index, { costPrice: Number(e.target.value) })}
-                              className="h-8 w-28 rounded border border-gray-300 px-2 text-right font-medium text-gray-800 outline-none focus:border-[var(--erp-primary)]"
-                            />
+                            {finance ? <><span>{s.costPrice.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span><InventoryCostHistory variantId={s.id} /></> : "—"}
                           </td>
                           <td className="px-3 py-2 text-right">
                             <input

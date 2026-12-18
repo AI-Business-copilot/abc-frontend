@@ -498,7 +498,7 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
             </Label>
             <select
               value={row.secondCounterUserId}
-              disabled={disabled}
+              disabled={disabled || !row.assignedToUserId}
               onChange={(e) => updateRow(row.key, { secondCounterUserId: e.target.value })}
               className={selectClass}
             >
@@ -511,6 +511,9 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
                   </option>
                 ))}
             </select>
+            {!row.assignedToUserId && (
+              <p className="mt-1 text-xs text-gray-500">Chọn nhân viên thứ nhất trước.</p>
+            )}
             <p className="mt-1 text-xs text-gray-600">
               Hai người kiểm kê độc lập, không ai thấy số của người kia. Nếu hai số khác nhau, chủ
               cửa hàng sẽ quyết định có kiểm kê lại hay không.

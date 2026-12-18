@@ -16,9 +16,9 @@ const productFields: readonly [keyof ProductImportMapping, string][] = [
   ['sku', 'Mã SKU *'],
   ['barcode', 'Mã vạch'],
   ['attributes', 'Thuộc tính'],
-  ['costPrice', 'Giá vốn'],
+  ['costPrice', 'Đơn giá tồn đầu'],
   ['basePrice', 'Giá bán *'],
-  ['stockQuantity', 'Tồn kho'],
+  ['stockQuantity', 'Số lượng tồn đầu'],
   ['safetyStockQty', 'Tồn an toàn'],
   ['isActive', 'Đang bán'],
 ];
@@ -106,9 +106,10 @@ export function ProductExcelModal({
         `Đã nhập ${result.total} dòng: ${result.templatesCreated} sản phẩm cha mới, ` +
           `${result.variantsCreated} biến thể tạo mới, ${result.variantsUpdated} biến thể cập nhật, ` +
           `${result.unitsCreated + result.unitsUpdated} đơn vị quy đổi.` +
+          (result.openingSheetId ? ` Đã tạo phiếu tồn đầu ${result.openingSheetId}.` : '') +
           (result.openingStockApplied ? ` Đã cộng tồn ban đầu cho ${result.openingStockApplied} đơn vị.` : '') +
           (result.skipped ? ` Bỏ qua ${result.skipped} dòng thiếu SKU.` : '') +
-          (result.warnings?.length ? ` Lưu ý: ${result.warnings.length} dòng tồn ban đầu bị bỏ qua.` : ''),
+          (result.warnings?.length ? ` Lưu ý: ${result.warnings.join(" ")}` : ''),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể nhập file.');
@@ -197,7 +198,7 @@ export function ProductExcelModal({
             <div>
               <h2 id="product-excel-title" className="text-[18px] font-extrabold text-gray-900">
                 Nhập / Xuất Excel sản phẩm
-              </h2>
+              </h2><p className="mt-1 max-w-xl text-xs text-slate-600">Cột đơn giá và số lượng chỉ dùng để tạo phiếu tồn đầu cho SKU chưa có biến động kho. Khi cập nhật danh mục, để trống số lượng tồn; giá vốn hiện có được giữ nguyên. SKU quản lý lô nhập tồn bằng phiếu có mã lô và hạn sử dụng.</p>
               <p className="text-[12px] text-gray-500">
                 Sản phẩm, biến thể, mã vạch và đơn vị quy đổi trong một file.
               </p>
@@ -475,9 +476,9 @@ export function ProductExcelModal({
                           <th className="px-3 py-2">SKU</th>
                           <th className="px-3 py-2">Sản phẩm</th>
                           <th className="px-3 py-2">Thuộc tính</th>
-                          <th className="px-3 py-2">Giá vốn</th>
+                          <th className="px-3 py-2" title="Chỉ dùng cho tồn đầu của SKU chưa có giao dịch; không ghi đè giá vốn SKU hiện có.">Đơn giá tồn đầu</th>
                           <th className="px-3 py-2">Giá bán</th>
-                          <th className="px-3 py-2">Tồn kho</th>
+                          <th className="px-3 py-2">Số lượng tồn đầu</th>
                           <th className="px-3 py-2">Tồn an toàn</th>
                           <th className="px-3 py-2">Trạng thái</th>
                         </tr>

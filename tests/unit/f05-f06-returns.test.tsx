@@ -1,11 +1,12 @@
 import { MemoryRouter, Route, Routes, matchRoutes } from 'react-router-dom';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { router } from '@/app/router';
 import { AppLayout } from '@/components/layout/app-layout';
 import { VendorReturnsPage } from '@/pages/returns/vendor-returns-page';
 import { SaleDetail } from '@/pages/sales/sale-detail';
+import { returnsApi } from '@/api/returns';
 
 const mockOrderDetail = {
   id: 'ord-1',
@@ -74,6 +75,7 @@ vi.mock('@/api/sales', () => ({
 
 vi.mock('@/api/returns', () => ({
   returnsApi: {
+    createVendorReturn: vi.fn(),
     getSuppliers: vi.fn().mockResolvedValue([
       { id: 'sup-1', name: 'NCC Minh Anh', phone: '0909000111', contactPerson: 'Lan', debtAmount: 300000 },
     ]),
@@ -260,4 +262,20 @@ it('prefills receipt items on VendorReturnsPage, shows damaged stock, keeps conf
   fireEvent.click(screen.getByRole('button', { name: /Chi tiết/ }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(/VRET-1001/)).toBeInTheDocument();
+});
+it('retains the vendor-return request on a network retry and sends the selected source receipt', async () => {
+  const create = vi.mocked(returnsApi.createVendorReturn);
+  create.mockRejectedValueOnce(new Error('Mất kết nối')).mockResolvedValueOnce({ returnCode: 'VRET-NEW' });
+  render(<MemoryRouter initialEntries={['/purchases/returns?supplierId=sup-1&receiptId=rec-1']}><Routes><Route path="/purchases/returns" element={<VendorReturnsPage />} /></Routes></MemoryRouter>);
+  await screen.findByText(/Mặt hàng từ phiếu nhập REC-001/);
+  fireEvent.click(screen.getByRole('button', { name: '+ Thêm trả' }));
+  await screen.findByText(/Tồn lỗi:/);
+  fireEvent.click(screen.getByLabelText(/Tôi xác nhận đã kiểm đếm hàng xuất trả/));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận Xuất trả NCC' }));
+  await screen.findByText('Mất kết nối');
+  const first = create.mock.calls[0][0];
+  expect(first.requestId).toMatch(/^[a-f0-9-]{36}$/); expect(first.receiptId).toBe('rec-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận Xuất trả NCC' }));
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  expect(create.mock.calls[1][0]).toEqual(first);
 });

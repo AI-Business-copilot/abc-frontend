@@ -70,6 +70,12 @@ export function LoginPage() {
       description="Đăng nhập để tiếp tục quản lý cửa hàng và đội ngũ của bạn."
     >
       <div className="flex flex-col gap-3.5 w-full">
+        {searchParams.get("accountDeletion") === "deleted" && (
+          <Alert>Tài khoản đăng nhập đã được xóa vĩnh viễn. Dữ liệu cửa hàng vẫn được giữ lại.</Alert>
+        )}
+        {searchParams.get("accountDeletion") === "pending" && (
+          <Alert>Yêu cầu xóa đã được xác nhận và quyền truy cập đã bị thu hồi. Hệ thống đang hoàn tất xóa tài khoản đăng nhập; dữ liệu cửa hàng vẫn được giữ lại.</Alert>
+        )}
         {error && <Alert variant="destructive">{error}</Alert>}
 
         <form className="flex flex-col gap-3.5" onSubmit={(event) => void submit(event)}>

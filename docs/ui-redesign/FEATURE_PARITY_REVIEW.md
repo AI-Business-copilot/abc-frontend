@@ -1,5 +1,7 @@
 # Đối chiếu chức năng FE gốc và FE thử nghiệm
 
+> Cập nhật ngày 18/12/2026: bản Odoo đã tích hợp thay đổi từ FE gốc tại `faeb4e5`. Xem [đối chiếu mã nguồn mới nhất](FEATURE_PARITY_UPDATE_2026-12-18.md). Các kết quả test, build và trình duyệt bên dưới thuộc lần rà soát ngày 15/12, không xác nhận bản cập nhật ngày 18/12. Phiên cập nhật mới không chạy test, build hoặc ứng dụng theo `AGENTS.md`.
+
 Ngày kiểm tra: 15/12/2026. FE gốc: `feature/payment-purchase-workflow`, commit `137ffd40071f7b7c4a2e1d8f3c0816a31b2db5bf`. FE thử nghiệm: `experiment/odoo-inspired-ui`, tiếp nối commit thiết kế `1bf7abd`. Checkout gốc đang sạch và không bị sửa.
 
 ## Kết luận về phạm vi chức năng

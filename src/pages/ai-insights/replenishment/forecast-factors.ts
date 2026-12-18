@@ -1,4 +1,7 @@
-import type { BehaviourDimension, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastFactorEstimate, ForecastFactors, ProductSegment, Reaction } from "@/api/ai-insights";
+import type {
+  BehaviourDimension, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastFactorEstimate, ForecastFactors, IntervalStratum, ProductSegment, Reaction,
+  StratumCalibration,
+} from "@/api/ai-insights";
 
 const GROUP_LABELS: Record<EventGroup, string> = {
   tet: "Tết", gift: "Dịp tặng quà (8/3, 20/10, 20/11…)", shopping_day: "Ngày hội mua sắm (11/11, 12/12, Black Friday…)", school: "Mùa tựu trường",
@@ -53,6 +56,10 @@ export function behaviourLines(behaviour: Partial<Record<BehaviourDimension, Pro
       lines.push(`${name}: ${REACTION_LABELS[item.reaction]} (${signed(item.lift)} qua ${item.occasions} ${unit(dimension)}).`);
     } else if (item.source === "CATEGORY" && item.reaction) {
       lines.push(`${name}: chưa đủ dữ liệu riêng, theo cả danh mục thì ${REACTION_LABELS[item.reaction]}.`);
+    } else if (item.declined === "OWN_DIFFERS" && item.lift !== null) {
+      lines.push(`${name}: chưa đủ dữ liệu riêng (${signed(item.lift)} qua ${item.occasions} ${unit(dimension)}), nhưng khác cách bán của danh mục nên không áp theo danh mục.`);
+    } else if (item.declined === "CATEGORY_MIXED") {
+      lines.push(`${name}: chưa đủ dữ liệu riêng; các sản phẩm cùng danh mục phản ứng khác nhau nên chưa dựa vào danh mục.`);
     } else if (item.occasions > 0 && item.lift !== null) {
       lines.push(`${name}: chưa rõ (${signed(item.lift)} qua ${item.occasions} ${unit(dimension)}, chưa đủ chắc để kết luận).`);
     }
@@ -60,17 +67,21 @@ export function behaviourLines(behaviour: Partial<Record<BehaviourDimension, Pro
   return lines;
 }
 
+/** What a factor's occasions are called: "đợt khuyến mãi", "dịp", "dịp có khuyến mãi". */
+const occasionName = (factor: ForecastFactorEstimate) =>
+  factor.key === "PROMOTION" ? "đợt khuyến mãi" : factor.key === "PROMO_EVENT" ? "dịp có khuyến mãi" : "dịp";
+
 function waitingText(factor: ForecastFactorEstimate): string {
   if (factor.waitingFor === "CHECK") {
     return factor.key === "WEEKDAY"
       ? "Đủ dữ liệu, đang chờ kiểm chứng trên 2 tuần gần nhất."
-      : `Đủ dữ liệu, đang chờ ${factor.key === "PROMOTION" ? "các đợt khuyến mãi" : "các dịp"} gần nhất đủ ngày bán để kiểm chứng.`;
+      : `Đủ dữ liệu, đang chờ các ${occasionName(factor)} gần nhất đủ ngày bán để kiểm chứng.`;
   }
   const parts: string[] = [];
   if (factor.required.weeks) parts.push(`${factor.evidence.weeks}/${factor.required.weeks} tuần`);
   if (factor.key === "WEEKDAY") parts.push(`${factor.evidence.occasions}/${factor.required.occasions} lượt sản phẩm-tuần`);
   else {
-    parts.push(`${factor.evidence.occasions}/${factor.required.occasions} ${factor.key === "PROMOTION" ? "đợt khuyến mãi" : "dịp"}`);
+    parts.push(`${factor.evidence.occasions}/${factor.required.occasions} ${occasionName(factor)}`);
     parts.push(`${factor.evidence.days}/${factor.required.days} ngày bán`);
   }
   return `Đang chờ thêm dữ liệu: ${parts.join(", ")}.`;
@@ -81,6 +92,10 @@ function effectText(factor: ForecastFactorEstimate): string {
     return factor.values.map((value, index) => `${WEEKDAYS[index]} ×${fmt(value)}`).join(" · ");
   }
   if (factor.value === null) return "";
+  if (factor.key === "PROMO_EVENT") {
+    const all = factor.combined ? `; tính chung cả khuyến mãi và dịp: ×${fmt(factor.combined)} so với mô hình` : "";
+    return `bán thực ${factor.value >= 1 ? "cao" : "thấp"} hơn ${percent(factor.value)} so với nhân riêng hệ số khuyến mãi và hệ số dịp${all}`;
+  }
   return factor.value >= 1 ? `bán thực cao hơn dự báo ${percent(factor.value)}` : `bán thực thấp hơn dự báo ${percent(factor.value)}`;
 }
 
@@ -90,11 +105,13 @@ export function factorState(factor: ForecastFactorEstimate): FactorState {
 
 export function factorText(factor: ForecastFactorEstimate): string {
   const effect = effectText(factor);
-  const where = factor.key === "WEEKDAY" ? "2 tuần gần nhất" : factor.key === "PROMOTION" ? "các đợt khuyến mãi gần nhất" : "các dịp gần nhất";
+  const where = factor.key === "WEEKDAY" ? "2 tuần gần nhất" : `các ${occasionName(factor)} gần nhất`;
   const check = factor.check ? ` Thử trên ${where}: sai lệch ${Math.round(factor.check.before * 100)}% → ${Math.round(factor.check.after * 100)}%.` : "";
   switch (factor.status) {
     case "READY": return `Đủ dữ liệu và đã kiểm chứng (${effect}), nên dự báo những ngày này được chỉnh theo.${check}`;
-    case "NO_CHANGE": return "Đủ dữ liệu, dự báo đã sát với thực tế nên không cần chỉnh.";
+    case "NO_CHANGE": return factor.key === "PROMO_EVENT"
+      ? "Đủ dữ liệu, nhân hệ số khuyến mãi với hệ số dịp đã sát với thực tế nên không cần chỉnh thêm."
+      : "Đủ dữ liệu, dự báo đã sát với thực tế nên không cần chỉnh.";
     case "NOT_HELPFUL": return `Đủ dữ liệu (${effect}) nhưng chỉnh thử không làm dự báo sát hơn, nên chưa dùng.${check}`;
     default: return waitingText(factor);
   }
@@ -104,12 +121,39 @@ function levelRow(correction: ForecastCorrection | undefined): FactorRow {
   const base = { key: "LEVEL", label: "Mức bán chung", scope: "Riêng sản phẩm này" };
   if (!correction) return { ...base, state: "WAITING", text: "Chưa có đối chiếu cho sản phẩm này." };
   switch (correction.reason) {
-    case "APPLIED": return { ...base, state: "IN_USE", text: `Đang dùng: dự báo được nhân ×${fmt(correction.scale)} theo ${correction.windows} tuần đối chiếu.` };
+    case "APPLIED": return { ...base, state: "IN_USE", text: `Đang dùng: dự báo được nhân ×${fmt(correction.scale)} theo ${correction.windows} tuần đối chiếu, chỉ tính ngày thường (không khuyến mãi, không dịp lễ).` };
     case "SMALL_DEVIATION": return { ...base, state: "NO_CHANGE", text: "Dự báo đã sát với thực tế nên không cần chỉnh." };
     case "INCONSISTENT": return { ...base, state: "NOT_HELPFUL", text: "Các tuần gần đây lệch không cùng chiều nên chưa chỉnh." };
+    case "WITHIN_NOISE": return { ...base, state: "NO_CHANGE", text: "Độ lệch vẫn nằm trong mức dao động ngẫu nhiên của lượng bán này nên chưa chỉnh." };
     default: return { ...base, state: "WAITING", text: `Đang chờ thêm dữ liệu: ${correction.windows}/2 tuần so sánh được.` };
   }
 }
+
+const share = (value: number) => `${Math.round(value * 100)}%`;
+const side = (scale: number) => (Math.abs(scale - 1) < 0.005 ? "giữ nguyên" : `${scale > 1 ? "nới rộng" : "thu hẹp"} ${percent(scale)}`);
+
+/** How the shop's expected range for one kind of week is calibrated, in words. */
+export function intervalText(calibration: StratumCalibration): string {
+  const shown = calibration.coverage80 === null ? "" : ` Trước đây ${share(calibration.coverage80)} số tuần nằm trong khoảng dự kiến (cam kết 80%).`;
+  const check = calibration.check
+    ? ` Thử trên ${calibration.check.weeks} tuần gần nhất: tỷ lệ nằm trong khoảng ${share(calibration.check.coverageBefore)} → ${share(calibration.check.coverageAfter)}.`
+    : "";
+  switch (calibration.status) {
+    case "READY": {
+      const scales = calibration.scales!;
+      return `Đang dùng: cận trên ${side(scales.p90)}, cận dưới ${side(scales.p10)}.${shown}${check}`;
+    }
+    case "NO_CHANGE": return `Khoảng dự kiến đã khớp với thực tế nên không cần chỉnh.${shown}`;
+    case "NOT_HELPFUL": return `Đủ dữ liệu nhưng chỉnh thử không làm khoảng dự kiến sát hơn trên các tuần gần nhất, nên chưa dùng.${shown}${check}`;
+    default: return calibration.waitingFor === "CHECK"
+      ? "Đủ dữ liệu, đang chờ đủ tuần gần nhất để kiểm chứng."
+      : `Đang chờ thêm dữ liệu: ${calibration.weeks}/${calibration.requiredWeeks ?? 60} tuần trọn vẹn.`;
+  }
+}
+
+const INTERVAL_LABELS: Record<IntervalStratum, string> = {
+  ORDINARY: "Khoảng dự kiến — tuần thường", SPECIAL: "Khoảng dự kiến — tuần có khuyến mãi hoặc dịp",
+};
 
 /** The factor of the product's segment when that segment has its own evidence, otherwise the shop's. */
 function pick(factors: readonly ForecastFactorEstimate[], segment: string | null, matches: (factor: ForecastFactorEstimate) => boolean) {
@@ -142,6 +186,22 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
       add(`EVENT-${group}-${phase}`, `${GROUP_LABELS[group]} — ${phase === "BUILDUP" ? "trước và trong dịp" : "sau dịp"}`, factor);
     }
   }
+  // Promotion days inside an event phase, a context of their own measured for the whole shop; shown once the shop has had one.
+  for (const group of ["tet", "gift", "shopping_day", "school"] as const) {
+    for (const phase of ["BUILDUP", "AFTER"] as const) {
+      const factor = list.find((item) => item.key === "PROMO_EVENT" && item.group === group && item.phase === phase);
+      if (!factor) continue;
+      add(`PROMO_EVENT-${group}-${phase}`, `Khuyến mãi trùng ${EVENT_NAMES[group]} — ${phase === "BUILDUP" ? "trước và trong dịp" : "sau dịp"}`, factor);
+    }
+  }
+  for (const stratum of ["ORDINARY", "SPECIAL"] as const) {
+    const calibration = factors?.intervals?.[stratum];
+    if (!calibration) continue;
+    rows.push({
+      key: `INTERVAL-${stratum}`, label: INTERVAL_LABELS[stratum], scope: "Cả cửa hàng",
+      state: calibration.status === "READY" ? "IN_USE" : calibration.status, text: intervalText(calibration),
+    });
+  }
   return rows;
 }
 
@@ -163,6 +223,10 @@ export function adjustmentSentence(adjustments: ForecastAdjustments | undefined,
   for (const [group, phases] of Object.entries(adjustments.events ?? {}) as Array<[EventGroup, { buildup?: number; after?: number }]>) {
     if (phases.buildup !== undefined) parts.push(`trước và trong ${EVENT_NAMES[group]} ${signed(phases.buildup)}`);
     if (phases.after !== undefined) parts.push(`sau ${EVENT_NAMES[group]} ${signed(phases.after)}`);
+  }
+  for (const [group, phases] of Object.entries(adjustments.overlaps ?? {}) as Array<[EventGroup, { buildup?: number; after?: number }]>) {
+    if (phases.buildup !== undefined) parts.push(`khuyến mãi trùng ${EVENT_NAMES[group]} thêm ${signed(phases.buildup)}`);
+    if (phases.after !== undefined) parts.push(`khuyến mãi ngay sau ${EVENT_NAMES[group]} thêm ${signed(phases.after)}`);
   }
   if (!parts.length) return null;
   return `Dự báo đã được chỉnh theo cách cửa hàng thực sự bán trong các lần trước: ${parts.join("; ")}.`;

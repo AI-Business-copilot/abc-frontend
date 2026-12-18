@@ -18,6 +18,7 @@ import { BarcodeScannerModal, stopAllGlobalMediaStreams } from '@/pages/products
 import { BarcodePrintModal, type PrintableVariant } from '@/pages/products/barcode-print-modal';
 import { ProductEditModal } from '@/pages/products/product-edit-modal';
 import { ProductExcelModal } from '@/pages/products/product-excel-modal';
+import { SellingPriceDefaultsDialog } from '@/pages/products/selling-price-defaults-dialog';
 
 const vnd = (value: number) => new Intl.NumberFormat('vi-VN').format(Math.round(value || 0)) + ' đ';
 const compactVnd = (value: number) => {
@@ -870,6 +871,7 @@ function ProductsWorkspace() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [showExcelModal, setShowExcelModal] = useState(false);
+  const [showPriceDefaults, setShowPriceDefaults] = useState(false);
   const [quickCategoryProduct, setQuickCategoryProduct] = useState<ProductItem | null>(null);
   const [barcodeVariants, setBarcodeVariants] = useState<PrintableVariant[] | null>(null);
   const [viewingLots, setViewingLots] = useState<{ sku: ProductSku; product: ProductItem } | null>(null);
@@ -1007,7 +1009,7 @@ function ProductsWorkspace() {
               Danh mục sản phẩm, biến thể, giá bán và tình trạng tồn kho.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/inventory"
               className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[var(--erp-primary)] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
@@ -1040,6 +1042,12 @@ function ProductsWorkspace() {
               Nhập/Xuất Excel
               <Icon name="expand_more" className="text-[17px] text-[#5f6b7a]" />
             </button>
+            {finance && manage && (
+              <button type="button" onClick={() => setShowPriceDefaults(true)} className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[var(--erp-primary)] text-[12.5px] font-semibold hover:bg-[#ecfdf5]">
+                <Icon name="sell" className="text-[18px]" />
+                Thiết lập giá chung
+              </button>
+            )}
             {manage && (
               <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--erp-primary)] text-white text-[12.5px] font-semibold  hover:bg-[var(--erp-primary-hover)]">
                 <Icon name="add_circle" className="text-[18px]" />
@@ -1393,6 +1401,10 @@ function ProductsWorkspace() {
           }}
           onSelectProduct={(p) => setSelected(p)}
         />
+      )}
+
+      {showPriceDefaults && (
+        <SellingPriceDefaultsDialog onClose={() => setShowPriceDefaults(false)} onSaved={(message) => { setNotice(message); void fetchProducts(); }} />
       )}
 
       {showExcelModal && (

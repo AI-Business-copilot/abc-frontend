@@ -1,3 +1,4 @@
+import { webcrypto } from "node:crypto";
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -19,7 +20,18 @@ const order: Order = {
   purchaseReceipts: [], totals: { orderedQty: 28, receivedQty: 0, orderedAmount: "400", receivedAmount: "0", paidAmount: "0", debtAmount: "0" },
 };
 
+function attachReceiptPhoto() {
+  if (screen.queryByRole("button", { name: "Bỏ ảnh 1" })) return;
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const file = new File([bytes], "giao-nhan.png", { type: "image/png" });
+  Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.buffer });
+  fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [file] } });
+}
+
 beforeEach(() => {
+  vi.stubGlobal("crypto", webcrypto);
+  const NativeURL = globalThis.URL;
+  vi.stubGlobal("URL", class extends NativeURL { static createObjectURL = vi.fn(() => "blob:receipt"); static revokeObjectURL = vi.fn(); });
   mocks.suppliers.mockResolvedValue({ items: [supplier], pagination: { total: 1 } });
   mocks.supplierProducts.mockResolvedValue({ items: [], pagination: { total: 0 } });
   mocks.saveOrder.mockResolvedValue({ id: "saved" });
@@ -256,7 +268,7 @@ it("receiving previews converted counts and confirms the signed draft", async ()
   expect(screen.getByLabelText("Thực nhận SHIRT")).toHaveAttribute("max", "4");
   expect(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "2" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await screen.findByText("SHIRT: 2 Thùng × 7 → 14 Cái");
   expect(mocks.preview.mock.calls[0][1].items[0]).toMatchObject({ receivedQty: 14, actualCost: "14.29", purchasePrice: "100", unitsPerPurchase: 7 });
@@ -266,7 +278,7 @@ it("receiving previews converted counts and confirms the signed draft", async ()
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
-  expect(mocks.confirm).toHaveBeenCalledWith("order", "token");
+  expect(mocks.confirm).toHaveBeenCalledWith("order", "token", [expect.objectContaining({ name: "giao-nhan.png" })]);
   expect(screen.getByRole("button", { name: "Đang ghi nhận…" })).toBeDisabled();
   finishConfirm({ id: "received" });
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("received"));
@@ -277,7 +289,7 @@ it("permits a loose receipt after turning off the ordered packaging", async () =
   fireEvent.change(screen.getByLabelText("Cách nhập SHIRT dòng 1"), { target: { value: "loose" } });
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "3" } });
   fireEvent.change(screen.getByLabelText("Giá nhận / Cái (đ)"), { target: { value: "15" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalled());
   expect(mocks.preview.mock.calls.at(-1)?.[1].items[0]).toMatchObject({ receivedQty: 3, actualCost: "15" });
@@ -393,7 +405,7 @@ it("receives packages and loose products together in one signed receipt", async 
   fireEvent.click(screen.getByRole("button", { name: "Thêm hàng lẻ SHIRT 1" }));
   fireEvent.change(screen.getByLabelText("Số lượng lẻ SHIRT 1"), { target: { value: "3" } });
   fireEvent.change(screen.getByLabelText("Đơn giá lẻ SHIRT 1"), { target: { value: "15" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   const items = mocks.preview.mock.calls[0][1].items;
@@ -408,7 +420,7 @@ it("blocks a combined package and loose receipt exceeding the remaining stock", 
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "4" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm hàng lẻ SHIRT 1" }));
   fireEvent.change(screen.getByLabelText("Số lượng lẻ SHIRT 1"), { target: { value: "1" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/vượt/);
   expect(mocks.preview).not.toHaveBeenCalled();
@@ -423,7 +435,7 @@ it("receives the remainder of a partial order as one package and loose units", a
   expect(screen.getByLabelText("Số lượng lẻ SHIRT 1")).toHaveAttribute("max", "3");
   fireEvent.change(screen.getByLabelText("Số lượng lẻ SHIRT 1"), { target: { value: "3" } });
   expect(screen.getByText("1 Thùng + 3 Cái lẻ → 10 Cái")).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   expect(mocks.preview.mock.calls[0][1].items).toEqual([
@@ -438,12 +450,12 @@ it("shares remaining stock across duplicate receiving rows", async () => {
   fireEvent.click(screen.getByRole("button", { name: "+ Dòng SHIRT" }));
   expect(screen.getByLabelText("Thực nhận SHIRT dòng 2")).toHaveAttribute("max", "1");
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT dòng 2"), { target: { value: "2" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/vượt/);
   expect(mocks.preview).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT dòng 2"), { target: { value: "1" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   expect(mocks.preview.mock.calls[0][1].items.map((item: { receivedQty: number }) => item.receivedQty)).toEqual([21, 7]);
@@ -456,7 +468,7 @@ it("ignores unfinished prices, packaging and lots on products not delivered in t
   fireEvent.change(screen.getByLabelText("Đơn vị mua UNUSED dòng 2"), { target: { value: "" } });
   fireEvent.change(screen.getAllByLabelText(/Giá nhận \/.*\(đ\)/)[1], { target: { value: "" } });
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "1" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   expect(mocks.preview.mock.calls[0][1].items).toHaveLength(1);
@@ -469,13 +481,13 @@ it("requires lot data for delivered products and applies the same lot to package
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm hàng lẻ SHIRT 1" }));
   fireEvent.change(screen.getByLabelText("Số lượng lẻ SHIRT 1"), { target: { value: "2" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Mã lô sản xuất");
   expect(mocks.preview).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Mã lô sản xuất"), { target: { value: "LOT-RECEIVE" } });
   fireEvent.change(screen.getByLabelText("Hạn sử dụng"), { target: { value: "2099-12-31" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   const items = mocks.preview.mock.calls[0][1].items;
@@ -487,7 +499,7 @@ it("blocks an expired preview and preserves the count when returning to the rece
   mocks.preview.mockImplementation(async (_id, payload) => ({ receipt: payload, totalAmount: "100", debtAmount: "100", draftToken: "expired", expiresAt: new Date(Date.now() - 1000).toISOString() }));
   render(<ReceiveForm order={order} onClose={vi.fn()} onSaved={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "1" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("button", { name: "Xác nhận nhập kho & thanh toán" })).toBeDisabled();
   expect(screen.getByLabelText("Thực nhận SHIRT")).not.toBeVisible();
@@ -501,13 +513,14 @@ it("prevents overpayment and previews only the entered payment", async () => {
   render(<ReceiveForm order={order} onClose={vi.fn()} onSaved={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "1" } });
   fireEvent.change(screen.getByLabelText("Trả ngay NCC (đ)"), { target: { value: "101" } });
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Minh chứng trả tiền: giao-nhan.png/ }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/vượt/);
   expect(mocks.preview).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Trả ngay NCC (đ)"), { target: { value: "50" } });
   expect(screen.getByText(/^Còn nợ: 50/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Mã phiếu giao hàng / Người giao"), { target: { value: "PG-NCC-01" } });
+  attachReceiptPhoto();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
   expect(mocks.preview.mock.calls[0][1].paidAmount).toBe("50");

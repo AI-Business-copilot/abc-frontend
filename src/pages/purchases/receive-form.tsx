@@ -1,5 +1,7 @@
-import { policyDescription } from "./payment-policy";
+import { policyDescription, assertSupplierPaymentMinimum, supplierPaymentMinimum } from "./payment-policy";
 import { ReceiptPhotoPicker, receiptPhotoManifest } from "./receipt-photos";
+import { ReceiptSellingPriceReview } from "./receipt-selling-price-review";
+import type { PriceChoice } from "@/api/selling-price-policy";
 import { usePermissions } from "@/hooks/use-permissions";
 import { MoneyInput } from "./money-input";
 import { PurchaseForm } from "./purchase-form";
@@ -27,11 +29,14 @@ export function ReceiveForm({ order, onClose, onSaved }: { order: Order; onClose
   const formId = useId();
   const [receiptCode] = useState(() => code("PR"));
   const [receivedAt, setReceivedAt] = useState(purchaseTimeInput);
-  const [deliveryReference, setDeliveryReference] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
+  const [showDeliveryNote, setShowDeliveryNote] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [initialMethod, setInitialMethod] = useState<"CASH" | "CASH_EXTERNAL" | "BANK_TRANSFER">("CASH"); const [bankSource, setBankSource] = useState(""); const [proofIndexes, setProofIndexes] = useState<number[]>([]);
+  const [paymentReference, setPaymentReference] = useState("");
   const [paid, setPaid] = useState("0");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [priceChoices, setPriceChoices] = useState<PriceChoice[]>([]);
   const [now, setNow] = useState(Date.now());
   const newLine = (item: Order["purchaseOrderItems"][number]): CountLine => ({ key: crypto.randomUUID(), poItemId: item.id, qty: "0", price: item.purchasePrice ?? item.unitPrice, lot: "", expiration: "", manufacturing: "", ...purchaseUnitInput(item), extraQty: item.extraQty ? "0" : undefined, extraPrice: item.extraQty ? item.extraPrice ?? item.unitPrice : undefined });
   const remainingItems = order.purchaseOrderItems.filter(item => item.remainingQty > 0);
@@ -40,37 +45,40 @@ export function ReceiveForm({ order, onClose, onSaved }: { order: Order; onClose
   useEffect(() => { if (!draft) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [draft]);
   const expired = draft ? now >= new Date(draft.expiresAt).getTime() : false;
   const sum = total(lines);
-  const mustPayNow = order.paymentPolicy === "FULL_ON_RECEIPT";
-  const effectivePaid = !isOwner ? "0" : mustPayNow ? sum : paid;
+  const effectivePaid = isOwner ? paid : "0";
   const hasQuantity = (line: CountLine) => Number(line.qty) > 0 || Number(line.extraQty) > 0;
   const change = (key: string, patch: Partial<CountLine>) => setLines(current => current.map(line => line.key === key ? { ...line, ...patch } : line));
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void action.run(async () => {
-      const body = { ...buildReceiptPayload(order, receiptCode, effectivePaid, lines), receivedAt: purchaseTimeIso(receivedAt), deliveryReference: deliveryReference.trim() || null, deliveryNote: deliveryNote.trim() || null, photoManifest: await receiptPhotoManifest(photos) };
-      if (!body.deliveryReference && !photos.length) throw new Error("Đính kèm ảnh giao nhận hoặc nhập mã phiếu giao hàng / người giao.");
+      const payload = buildReceiptPayload(order, receiptCode, effectivePaid, lines);
+      if (order.paymentPolicy) assertSupplierPaymentMinimum(effectivePaid, sum);
+      if (!photos.length) throw new Error("Đính kèm ít nhất 1 ảnh giao nhận trước khi tiếp tục.");
+      if (Number(effectivePaid) > 0 && !proofIndexes.length) throw new Error("Chọn ít nhất 1 ảnh làm minh chứng khoản trả trong bộ ảnh giao nhận.");
+      const manifest = await receiptPhotoManifest(photos);
+      const body = { ...payload, receivedAt: purchaseTimeIso(receivedAt), deliveryReference: null, deliveryNote: deliveryNote.trim() || null, photoManifest: manifest, ...(Number(effectivePaid) > 0 ? { initialPayment: { paymentMethod: initialMethod === "BANK_TRANSFER" ? "BANK_TRANSFER" as const : "CASH" as const, ...(initialMethod !== "BANK_TRANSFER" ? { cashSource: initialMethod === "CASH_EXTERNAL" ? "OUTSIDE_SHIFT" as const : "SHIFT" as const } : {}), bankSource: bankSource.trim() || undefined, evidencePhotoHashes: manifest.filter((_, index) => proofIndexes.includes(index)).map(p => p.sha256), paidAt: purchaseTimeIso(receivedAt), ...(initialMethod === "BANK_TRANSFER" ? { paymentReference: paymentReference.trim() } : {}) } } : {}) };
       const preview = await purchasesApi.preview(order.id, body);
-      setNow(Date.now()); setDraft(preview);
+      setNow(Date.now()); setPriceChoices([]); setDraft(preview);
     });
   };
-  if (mustPayNow && !isOwner) return <PurchaseDialog title="Đơn yêu cầu trả đủ khi nhận" onClose={onClose}><p className="purchase-approval-waiting">Chủ cửa hàng cần đối chiếu, nhận hàng và xác nhận đủ khoản chi trong cùng phiếu. Nhân viên không thể nhận đợt này với khoản trả bằng 0.</p></PurchaseDialog>;
   const footer = <div className="purchase-receive-footer">
-    <div className="purchase-editor-total"><span>Tiền hàng thực nhận</span><strong>{money(draft?.totalAmount ?? sum)}</strong><small>Còn nợ: {money(draft?.debtAmount ?? receiptDebt(sum, effectivePaid))}</small></div>
-    <div className="purchase-actions">{draft ? <><button type="button" disabled={action.busy} onClick={() => setDraft(null)}>Quay lại kiểm đếm</button><button type="button" disabled={action.busy || expired} className="purchase-primary" onClick={() => void action.run(async () => { const saved = photos.length ? await purchasesApi.confirm(order.id, draft.draftToken, photos) : await purchasesApi.confirm(order.id, draft.draftToken); onSaved(saved.id); })}>{action.busy ? "Đang ghi nhận…" : isOwner ? "Xác nhận nhập kho & thanh toán" : "Xác nhận nhập kho"}</button></> : <><button type="button" disabled={action.busy} onClick={onClose}>Hủy</button><button className="purchase-primary" form={formId} type="submit" disabled={action.busy || !lines.some(hasQuantity)}>{action.busy ? "Đang kiểm tra…" : "Tiếp tục: kiểm tra phiếu nhận"}</button></>}</div>
+    <div className="purchase-editor-total"><span>Tiền hàng thực nhận</span><strong>{money(draft?.totalAmount ?? sum)}</strong><small>Trả ngay: {money(draft?.receipt.paidAmount ?? effectivePaid)}</small><small>Còn nợ: {money(draft?.debtAmount ?? receiptDebt(sum, effectivePaid))}</small></div>
+    <div className="purchase-actions">{draft ? <><button type="button" disabled={action.busy} onClick={() => setDraft(null)}>Quay lại kiểm đếm</button><button type="button" disabled={action.busy || expired} className="purchase-primary" onClick={() => void action.run(async () => { const saved = await purchasesApi.confirm(order.id, draft.draftToken, photos, priceChoices); onSaved(saved.id); })}>{action.busy ? "Đang ghi nhận…" : isOwner ? "Xác nhận nhập kho & thanh toán" : "Xác nhận nhập kho"}</button></> : <><button type="button" disabled={action.busy} onClick={onClose}>Hủy</button><button className="purchase-primary" form={formId} type="submit" disabled={action.busy || !lines.some(hasQuantity)}>{action.busy ? "Đang kiểm tra…" : "Tiếp tục: kiểm tra phiếu nhận"}</button></>}</div>
   </div>;
   return <PurchaseDialog className="purchase-receive-dialog" title="Kiểm đếm & nhận hàng" description={`${order.poCode} · ${order.supplier.name}`} busy={action.busy} onClose={onClose} footer={footer}>
     <section className="purchase-panel purchase-editor-panel purchase-receive-panel">
-      <ErrorBox error={action.error} />{order.paymentPolicy && !mustPayNow && <p className="purchase-approval-terms">{policyDescription(order.paymentPolicy, order.maxPayments)}</p>}{action.error && <p className="purchase-hint">Nếu mất kết nối lúc xác nhận, tra cứu mã phiếu {receiptCode} trong danh sách phiếu nhận trước khi thử lại.</p>}
-      {!draft && Number(effectivePaid) > 0 && <ShiftPanel />}
+      <ErrorBox error={action.error} />{order.paymentPolicy && <p className="purchase-approval-terms">{policyDescription(order.paymentPolicy, order.maxPayments)}</p>}{action.error && <p className="purchase-hint">Nếu mất kết nối lúc xác nhận, tra cứu mã phiếu {receiptCode} trong danh sách phiếu nhận trước khi thử lại.</p>}
+      {!draft && Number(effectivePaid) > 0 && initialMethod === "CASH" && <ShiftPanel />}
+      {!draft && initialMethod === "CASH_EXTERNAL" && <p className="purchase-hint">Ghi nhận tiền mặt đã trả từ nguồn có sẵn ngoài ca. Khoản này không trừ tiền trong ca.</p>}
       <PurchaseForm id={formId} hidden={!!draft} className="purchase-receive-form" onSubmit={submit} validateControl={control => {
         const row = control.closest<HTMLElement>("[data-receive-line]");
         if (!row || control.hasAttribute("data-purchase-quantity")) return true;
         const line = lines.find(line => line.key === row.dataset.receiveLine);
         return !!line && hasQuantity(line);
       }}><fieldset disabled={action.busy || !!draft}>
-        {isOwner && !mustPayNow && <div className="purchase-grid purchase-receive-document"><Field label="Trả ngay NCC (đ)"><MoneyInput aria-label="Trả ngay NCC (đ)" aria-describedby={`${formId}-payment-hint`} required min="0" max={sum} value={effectivePaid} onValueChange={setPaid} /><small id={`${formId}-payment-hint`}>Ghi nhận tiền mặt đã trả từ ca hiện tại. Để 0 nếu trả sau.</small></Field></div>}
-        <div className="purchase-grid"><Field label="Thời điểm thực nhận (giờ Việt Nam) *"><input required type="datetime-local" max={purchaseTimeInput()} value={receivedAt} onChange={event => setReceivedAt(event.target.value)} /></Field><Field label="Mã phiếu giao hàng / Người giao"><input maxLength={255} value={deliveryReference} onChange={event => setDeliveryReference(event.target.value)} placeholder="Tùy chọn khi đã đính kèm ảnh" /></Field><Field label="Ghi chú giao thiếu / sai lệch"><textarea maxLength={1000} value={deliveryNote} onChange={event => setDeliveryNote(event.target.value)} /></Field></div>
-        <ReceiptPhotoPicker files={photos} onChange={setPhotos} />
+        {isOwner && <div className="purchase-grid purchase-receive-document"><Field label="Trả ngay NCC (đ)"><MoneyInput aria-label="Trả ngay NCC (đ)" aria-describedby={`${formId}-payment-hint`} required min="0" max={sum} value={effectivePaid} onValueChange={setPaid} /><small id={`${formId}-payment-hint`}>{order.paymentPolicy ? `Để 0 nếu trả sau. ${Number(sum) <= 100000 ? "Nếu trả ngay, trả hết tiền hàng." : `Từ ${money(supplierPaymentMinimum(sum))}/lần hoặc trả hết nợ.`}` : "Nhập số tiền đã trả theo phương thức đã chọn. Để 0 nếu trả sau. Khoản trả được lưu kèm người ghi nhận theo tài khoản đăng nhập."}</small></Field></div>}
+        <div className="purchase-grid">{isOwner && <Field label="Phương thức trả ngay"><select value={initialMethod} onChange={e => setInitialMethod(e.target.value as typeof initialMethod)}><option value="CASH">Tiền mặt từ ca</option><option value="CASH_EXTERNAL">Tiền mặt có sẵn ngoài ca</option><option value="BANK_TRANSFER">Chuyển khoản đã thực hiện</option></select></Field>}{Number(effectivePaid) > 0 && initialMethod === "BANK_TRANSFER" && <><Field label="Mã giao dịch chuyển khoản *"><input required maxLength={255} value={paymentReference} onChange={e => setPaymentReference(e.target.value)} /></Field><Field label="Tài khoản nguồn trả ngay *"><input required maxLength={255} value={bankSource} onChange={e => setBankSource(e.target.value)} /></Field></>}<Field label={Number(effectivePaid) > 0 ? "Ngày giờ nhận hàng / trả ngay (giờ Việt Nam) *" : "Ngày giờ nhận hàng (giờ Việt Nam) *"}><input required type="datetime-local" max={purchaseTimeInput()} value={receivedAt} onChange={event => setReceivedAt(event.target.value)} /></Field></div>
+        <ReceiptPhotoPicker files={photos} onChange={next => { setPhotos(next); setProofIndexes([]); }} extraActions={<button type="button" aria-expanded={showDeliveryNote} aria-controls={`${formId}-delivery-note`} onClick={() => setShowDeliveryNote(value => !value)}>{showDeliveryNote ? "Ẩn ghi chú" : "Thêm ghi chú giao thiếu / sai lệch"}</button>}>{showDeliveryNote && <Field label="Ghi chú giao thiếu / sai lệch"><textarea id={`${formId}-delivery-note`} autoFocus maxLength={1000} value={deliveryNote} onChange={event => setDeliveryNote(event.target.value)} /></Field>}</ReceiptPhotoPicker>{Number(effectivePaid) > 0 && !!photos.length && <div className="purchase-confirm"><strong>Chọn ảnh làm minh chứng khoản trả (tối đa 5)</strong>{photos.map((_, index) => <label className="purchase-review-check" key={index}><input type="checkbox" checked={proofIndexes.includes(index)} onChange={e => setProofIndexes(current => e.target.checked ? [...current, index] : current.filter(i => i !== index))} /><span>Ảnh {index + 1} · Minh chứng trả tiền</span></label>)}<p>Chỉ chọn ảnh biên nhận/chuyển khoản của lần trả này. Ảnh giao hàng không tự chứng minh đã trả tiền.</p></div>}
         <div className="purchase-counts">{lines.map((line, index) => {
           const item = order.purchaseOrderItems.find(item => item.id === line.poItemId)!;
           const baseUnit = item.variant.template.unitOfMeasure || "sản phẩm";
@@ -91,7 +99,8 @@ export function ReceiveForm({ order, onClose, onSaved }: { order: Order; onClose
         <div className="purchase-actions purchase-receive-add-lines">{remainingItems.map(item => <button type="button" key={item.id} onClick={() => setLines(current => [...current, newLine(item)])}>+ Dòng {item.variant.sku}</button>)}</div>
         <p className="purchase-hint">Đổi trả cận date của hàng theo lô tự áp dụng theo chính sách đổi trả của NCC (kể cả điều kiện số lượng đặt tối thiểu); chỉ đổi khi lần nhập này có thỏa thuận khác. Nhận chỉ hàng lẻ: để số thùng bằng 0, bấm Thêm hàng lẻ. Thêm dòng cho cùng SKU khi mã lô hoặc hạn dùng khác nhau. Tổng thùng và hàng lẻ của các dòng không được vượt số còn thiếu.</p>
       </fieldset></PurchaseForm>
-      {draft && <div className="purchase-confirm purchase-receive-review"><h3>Xác nhận phiếu {draft.receipt.receiptCode}</h3><p>{draft.receipt.deliveryReference && <>Mã phiếu / Người giao: {draft.receipt.deliveryReference} · </>}Thực nhận: {receivedAt.replace("T", " ")} (giờ Việt Nam)</p><p>{draft.receipt.deliveryNote}</p><p>{draft.receipt.items.length} dòng · Tiền hàng {money(draft.totalAmount)} · Trả ngay {money(draft.receipt.paidAmount)} · Còn nợ {money(draft.debtAmount)}</p>{!!photos.length && <ReceiptPhotoPicker files={photos} onChange={setPhotos} review />}<ul>{draft.receipt.items.map((line, index) => { const item = order.purchaseOrderItems.find(item => item.id === line.poItemId)!; return <li key={index}>{item.variant.sku}: {line.purchaseQty != null ? `${line.purchaseQty} ${line.purchaseUnit} × ${line.unitsPerPurchase} → ` : ""}{line.receivedQty} {item.variant.template.unitOfMeasure}{line.lotNumber ? ` · Lô ${line.lotNumber} · ${returnTermsText(line)}` : ""}</li>; })}</ul><p role="status">{expired ? "Bản kiểm đếm đã hết hạn. Quay lại để kiểm tra lại." : `Còn ${Math.ceil((new Date(draft.expiresAt).getTime() - now) / 60000)} phút để xác nhận.`}</p></div>}
+      {draft && <div className="purchase-confirm purchase-receive-review"><h3>Xác nhận phiếu {draft.receipt.receiptCode}</h3><p>Thực nhận: {receivedAt.replace("T", " ")} (giờ Việt Nam)</p><p>{draft.receipt.deliveryNote}</p>{draft.receipt.initialPayment && <p>{draft.receipt.initialPayment.paymentMethod === "BANK_TRANSFER" ? "Chuyển khoản" : draft.receipt.initialPayment.cashSource === "OUTSIDE_SHIFT" ? "Tiền mặt có sẵn ngoài ca" : "Tiền mặt từ ca"} trả NCC {order.supplier.name} · Căn cứ: {draft.receipt.initialPayment.paymentReference || "Ảnh minh chứng đã chọn"}</p>}<p>{draft.receipt.items.length} dòng · Tiền hàng {money(draft.totalAmount)} · Trả ngay {money(draft.receipt.paidAmount)} · Còn nợ {money(draft.debtAmount)}</p>{!!photos.length && <ReceiptPhotoPicker files={photos} onChange={setPhotos} review />}<ul>{draft.receipt.items.map((line, index) => { const item = order.purchaseOrderItems.find(item => item.id === line.poItemId)!; return <li key={index}>{item.variant.sku}: {line.purchaseQty != null ? `${line.purchaseQty} ${line.purchaseUnit} × ${line.unitsPerPurchase} → ` : ""}{line.receivedQty} {item.variant.template.unitOfMeasure}{line.lotNumber ? ` · Lô ${line.lotNumber} · ${returnTermsText(line)}` : ""}</li>; })}</ul><p role="status">{expired ? "Bản kiểm đếm đã hết hạn. Quay lại để kiểm tra lại." : `Còn ${Math.ceil((new Date(draft.expiresAt).getTime() - now) / 60000)} phút để xác nhận.`}</p></div>}
+      {draft && <ReceiptSellingPriceReview proposals={draft.receipt.sellingPriceSnapshot ?? []} choices={priceChoices} onChange={setPriceChoices} isOwner={isOwner} disabled={action.busy || expired} />}
     </section>
   </PurchaseDialog>;
 }

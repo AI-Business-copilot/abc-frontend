@@ -67,6 +67,8 @@ function counterRows(item: StockAuditItem) {
       countedQty: count?.countedQty,
       countedDamagedQty: count?.countedDamagedQty,
       discrepancyReason: count?.discrepancyReason,
+      newLotExpirationDate: count?.newLotExpirationDate,
+      newLotManufacturingDate: count?.newLotManufacturingDate,
       submittedAt: count?.submittedAt,
     };
   });
@@ -93,6 +95,8 @@ export function AuditItemDetailPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [recounting, setRecounting] = useState(false);
   const [recountReason, setRecountReason] = useState('');
+  // Which counter's number the owner makes official when the two counts disagree.
+  const [countSource, setCountSource] = useState<'FIRST_COUNTER' | 'SECOND_COUNTER' | ''>('');
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -137,10 +141,19 @@ export function AuditItemDetailPage() {
 
   const handleApprove = async () => {
     if (!auditId || !item) return;
+    // A disputed row has two different numbers: the owner must say which one is official.
+    if (item.countAgreement === 'CONFLICT' && !countSource) {
+      setActionError('Hai người kiểm kê có số khác nhau. Chọn số của người thứ nhất hoặc người thứ hai trước khi duyệt.');
+      return;
+    }
     try {
       setActing(true);
       setActionError(null);
-      const result = await auditApi.approveAuditItem(auditId, item.id);
+      const result = await auditApi.approveAuditItem(
+        auditId,
+        item.id,
+        item.countAgreement === 'CONFLICT' && countSource ? countSource : undefined,
+      );
       backToAudit(
         result.auditAutoApplied
           ? `${item.sku} đã được duyệt. Tất cả dòng đã được duyệt nên đợt kiểm kê đã được áp dụng vào tồn kho.`
@@ -219,6 +232,8 @@ export function AuditItemDetailPage() {
       setItem(updated);
       setTargetUserId('');
       setSecondCounterUserId('');
+      // The counts changed with the new counters, so an old conflict choice no longer applies.
+      setCountSource('');
       setNotice(
         `Đã gán ${updated.sku} cho ${updated.assignedTo?.name ?? 'nhân viên mới'} và ${updated.secondCounter?.name ?? 'người kiểm kê thứ hai'}`,
       );
@@ -283,7 +298,11 @@ export function AuditItemDetailPage() {
   // The broken goods are counted separately from the usable quantity; the total is derived.
   const brokenQty = item.countedDamagedQty ?? 0;
   const totalQty = item.countedQty + brokenQty;
-  const canReview = audit?.status === 'IN_PROGRESS' && item.itemStatus === 'PENDING_APPROVAL';
+  // A disputed row can be approved once the owner picks which count is official, even while it
+  // still shows IN_PROGRESS, so the review card opens for a conflict too.
+  const canReview =
+    audit?.status === 'IN_PROGRESS' &&
+    (item.itemStatus === 'PENDING_APPROVAL' || item.countAgreement === 'CONFLICT');
   const wasRejected = item.itemStatus === 'IN_PROGRESS' && Boolean(item.rejectionReason);
   // The two counters disagreed, so the owner decides whether the row is counted again.
   const canRecount = audit?.status === 'IN_PROGRESS' && item.countAgreement === 'CONFLICT';
@@ -293,8 +312,11 @@ export function AuditItemDetailPage() {
   const secondCount = item.counts?.[1]
     ? item.counts[1].countedQty + (item.counts[1].countedDamagedQty ?? 0)
     : 0;
-  // A row still being counted can be handed to another employee; the current assignee is not an option.
-  const canReassign = audit?.status === 'IN_PROGRESS' && item.itemStatus === 'IN_PROGRESS';
+  // A row still being counted can be handed to another employee; the current assignee is not an
+  // option. A draft row counts too: the backend accepts DRAFT or IN_PROGRESS.
+  const canReassign =
+    (audit?.status === 'DRAFT' || audit?.status === 'IN_PROGRESS') &&
+    item.itemStatus === 'IN_PROGRESS';
   const reassignOptions = members.filter((member) => member.user.id !== item.assignedTo?.id);
   // The second counter must be someone other than the primary assignee.
   const secondCounterOptions = members.filter(
@@ -404,34 +426,47 @@ export function AuditItemDetailPage() {
             {counterRows(item).length > 0 ? (
               <div className="mt-3 space-y-3">
                 {isOwner && (
-                <div className="overflow-hidden border-0 border-t border-gray-200">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-                      <tr>
-                        <th className="px-3 py-2">Người kiểm kê</th>
-                        <th className="px-3 py-2">Số dùng được</th>
-                        <th className="px-3 py-2">Hàng hỏng</th>
-                        <th className="px-3 py-2">Tổng</th>
-                        <th className="px-3 py-2">Đã nộp</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {counterRows(item).map((row) => (
-                        <tr key={row.id} className="border-t border-gray-100">
-                          <td className="px-3 py-2 text-gray-900">{row.name}</td>
-                          <td className="px-3 py-2">{row.countedQty ?? '—'}</td>
-                          <td className="px-3 py-2">{row.countedDamagedQty ?? '—'}</td>
-                          <td className="px-3 py-2 font-semibold">
-                            {row.countedQty === undefined ? '—' : row.countedQty + (row.countedDamagedQty ?? 0)}
-                          </td>
-                          <td className="px-3 py-2 text-xs text-gray-600">
-                            {row.submittedAt ? formatDateTime(row.submittedAt) : 'Chưa nộp'}
-                          </td>
+                  <div className="overflow-hidden border-0 border-t border-gray-200">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                          <th className="px-3 py-2">Người kiểm kê</th>
+                          <th className="px-3 py-2">Số dùng được</th>
+                          <th className="px-3 py-2">Hàng hỏng</th>
+                          <th className="px-3 py-2">Tổng</th>
+                          <th className="px-3 py-2">Ngày sửa (HSD / NSX)</th>
+                          <th className="px-3 py-2">Đã nộp</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {counterRows(item).map((row) => (
+                          <tr key={row.id} className="border-t border-gray-100">
+                            <td className="px-3 py-2 text-gray-900">{row.name}</td>
+                            <td className="px-3 py-2">{row.countedQty ?? '—'}</td>
+                            <td className="px-3 py-2">{row.countedDamagedQty ?? '—'}</td>
+                            <td className="px-3 py-2 font-semibold">
+                              {row.countedQty === undefined ? '—' : row.countedQty + (row.countedDamagedQty ?? 0)}
+                            </td>
+                            <td className="px-3 py-2 text-xs">
+                              {/* Both dates are always shown. The backend only stores a date when it
+                                  differs from the lot, so null means the lot's value was kept: it is
+                                  shown in the normal ink, while a corrected date stands out. */}
+                              <span className={row.newLotExpirationDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                                HSD {formatDate(row.newLotExpirationDate ?? item.lotExpirationDate)}
+                              </span>
+                              {' / '}
+                              <span className={row.newLotManufacturingDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                                NSX {formatDate(row.newLotManufacturingDate ?? item.lotManufacturingDate)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-xs text-gray-600">
+                              {row.submittedAt ? formatDateTime(row.submittedAt) : 'Chưa nộp'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 {/* The reasons are written freely, so they get their own full-width block instead
@@ -667,63 +702,109 @@ export function AuditItemDetailPage() {
 
       <PermissionGate permission="inventory.audit.approve_item" fallback={null}>
         {canReview && (
-          <Card className="p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">Duyệt dòng kiểm kê</h3>
+          <>
+            {item.countAgreement === 'CONFLICT' && (
+              <Card className="space-y-4 border-green-300 bg-green-50 p-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Chọn số đếm chính thức</h3>
+                  <p className="mt-1 text-sm text-gray-700">
+                    Hai người kiểm kê có số khác nhau. Chọn số của người bạn tin là đúng; số đó sẽ được
+                    ghi vào dòng kiểm kê và dùng khi duyệt.
+                  </p>
+                </div>
+                <div className="space-y-3">
+                  {[
+                    { value: 'FIRST_COUNTER' as const, name: item.assignedTo?.name ?? 'Người kiểm kê', count: item.counts?.[0] },
+                    { value: 'SECOND_COUNTER' as const, name: item.secondCounter?.name ?? 'Người kiểm kê thứ hai', count: item.counts?.[1] },
+                  ].map((option) => (
+                    <label
+                      key={option.value}
+                      className="flex cursor-pointer items-center gap-3 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+                    >
+                      <input
+                        type="radio"
+                        name="countSource"
+                        value={option.value}
+                        checked={countSource === option.value}
+                        onChange={() => setCountSource(option.value)}
+                        disabled={acting}
+                      />
+                      <span className="font-semibold text-gray-900">{option.name}</span>
+                      <span className="text-gray-700">
+                        dùng được {option.count?.countedQty ?? '—'}, hàng hỏng {option.count?.countedDamagedQty ?? '—'}
+                      </span>
+                      <span className="text-xs">
+                        <span className={option.count?.newLotExpirationDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                          HSD {formatDate(option.count?.newLotExpirationDate ?? item.lotExpirationDate)}
+                        </span>
+                        {' • '}
+                        <span className={option.count?.newLotManufacturingDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
+                          NSX {formatDate(option.count?.newLotManufacturingDate ?? item.lotManufacturingDate)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </Card>
+            )}
+            <Card className="p-6 space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900">Duyệt dòng kiểm kê</h3>
 
-            {rejecting ? (
-              <div className="space-y-3">
-                <Label htmlFor="rejectReason" className="font-semibold">
-                  Vì sao trả lại kết quả đếm này? <span className="text-red-600">*</span>
-                </Label>
-                <textarea
-                  id="rejectReason"
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value.slice(0, MAX_REJECT_REASON))}
-                  disabled={acting}
-                  rows={3}
-                  placeholder="Ví dụ: vui lòng đếm lại kệ B2, số lượng có vẻ quá thấp."
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100 resize-none"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-500">
-                    {rejectReason.length} / {MAX_REJECT_REASON}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={acting}
-                      onClick={() => {
-                        setRejecting(false);
-                        setActionError(null);
-                      }}
-                    >
-                      Hủy
-                    </Button>
-                    <Button
-                      onClick={handleReject}
-                      disabled={acting}
-                      className="bg-red-600 hover:bg-red-700 text-white"
-                    >
-                      {acting ? 'Đang trả lại...' : 'Trả lại để đếm lại'}
-                    </Button>
+              {rejecting ? (
+                <div className="space-y-3">
+                  <Label htmlFor="rejectReason" className="font-semibold">
+                    Vì sao trả lại kết quả đếm này? <span className="text-red-600">*</span>
+                  </Label>
+                  <textarea
+                    id="rejectReason"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value.slice(0, MAX_REJECT_REASON))}
+                    disabled={acting}
+                    rows={3}
+                    placeholder="Ví dụ: vui lòng đếm lại kệ B2, số lượng có vẻ quá thấp."
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100 resize-none"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">
+                      {rejectReason.length} / {MAX_REJECT_REASON}
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={acting}
+                        onClick={() => {
+                          setRejecting(false);
+                          setActionError(null);
+                        }}
+                      >
+                        Hủy
+                      </Button>
+                      <Button
+                        onClick={handleReject}
+                        disabled={acting}
+                        className="bg-red-600 hover:bg-red-700 text-white"
+                      >
+                        {acting ? 'Đang trả lại...' : 'Trả lại để đếm lại'}
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex gap-3">
-                <Button
-                  onClick={handleApprove}
-                  disabled={acting}
-                  className="bg-green-600 hover:bg-green-700 text-white"
-                >
-                  {acting ? 'Đang duyệt...' : 'Duyệt'}
-                </Button>
-                <Button variant="outline" disabled={acting} onClick={() => setRejecting(true)}>
-                  Từ chối
-                </Button>
-              </div>
-            )}
-          </Card>
+              ) : (
+                <div className="flex gap-3">
+                  <Button
+                    onClick={handleApprove}
+                    disabled={acting}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    {acting ? 'Đang duyệt...' : 'Duyệt'}
+                  </Button>
+                  <Button variant="outline" disabled={acting} onClick={() => setRejecting(true)}>
+                    Từ chối
+                  </Button>
+                </div>
+              )}
+            </Card>
+          </>
         )}
       </PermissionGate>
 
@@ -758,8 +839,13 @@ export function AuditItemDetailPage() {
                   id="reassign-user"
                   value={targetUserId}
                   disabled={reassigning || membersLoading}
-                  onChange={(e) => setTargetUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setTargetUserId(value);
+                    // The second counter must differ from the first, so an old pick may no longer apply.
+                    if (value === secondCounterUserId) setSecondCounterUserId('');
+                  }}
+                  className="mt-1 h-10 w-full rounded-md border border-gray-300 px-3 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
                 >
                   <option value="" disabled>
                     Chọn nhân viên
@@ -778,9 +864,9 @@ export function AuditItemDetailPage() {
                 <select
                   id="second-counter-user"
                   value={secondCounterUserId}
-                  disabled={reassigning || membersLoading}
+                  disabled={reassigning || membersLoading || !targetUserId}
                   onChange={(e) => setSecondCounterUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
+                  className="mt-1 h-10 w-full rounded-md border border-gray-300 px-3 text-sm focus:border-[var(--erp-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--erp-primary)] disabled:bg-gray-100"
                 >
                   <option value="">Chọn người kiểm kê thứ hai</option>
                   {secondCounterOptions.map((member) => (
@@ -793,11 +879,16 @@ export function AuditItemDetailPage() {
               <Button
                 onClick={handleReassign}
                 disabled={reassigning || !targetUserId || !secondCounterUserId}
-                className="bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white"
+                className="h-10 bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white"
               >
                 {reassigning ? 'Đang gán...' : 'Gán cho nhân viên này'}
               </Button>
             </div>
+            {/* The hint sits below the row instead of inside the second column, so it cannot
+                push that select up and break the alignment with the first one. */}
+            {!targetUserId && (
+              <p className="text-xs text-gray-500">Chọn nhân viên đầu tiên trước</p>
+            )}
 
             {!membersLoading && reassignOptions.length === 0 && (
               <p className="text-sm text-amber-700">
