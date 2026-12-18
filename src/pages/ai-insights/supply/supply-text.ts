@@ -4,10 +4,10 @@ import { formatDate, type FindingAction } from "../today/describe-finding";
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
 export const SUPPLY_STATE_LABELS: Record<SupplyState, string> = {
-  NEEDS_ORDER: "Chưa có đơn nhập",
-  ORDER_LATE: "Đơn nhập về trễ",
-  ORDER_PARTIAL: "Đã đặt, còn thiếu",
-  ORDER_TIGHT: "Đã đặt, về sát ngày hết",
+  NEEDS_ORDER: "Chưa đặt hàng",
+  ORDER_LATE: "Đơn hàng về trễ",
+  ORDER_PARTIAL: "Đơn hàng chưa đủ",
+  ORDER_TIGHT: "Hàng về sát ngày hết",
   COVERED: "Đã đủ hàng",
 };
 

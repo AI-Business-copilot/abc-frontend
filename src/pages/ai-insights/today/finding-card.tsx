@@ -7,11 +7,13 @@ import { money } from "@/pages/purchases/shared";
 import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { SupplyPanel } from "../supply/supply-panel";
-import { noSuggestionNote, supplyActions } from "../supply/supply-text";
+import { SUPPLY_STATE_LABELS, noSuggestionNote, supplyActions } from "../supply/supply-text";
 import { LotHandlingActions } from "@/pages/inventory/scrap/components/lot-handling";
 import { describeFinding, handlingOf, valueNote, type CompareBar, type ReturnInfo } from "./describe-finding";
 import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 import { PeriodBars } from "./period-bars";
+import { cardTodo, stockStory, unitOf } from "./stock-summary";
+import { Spoken } from "./summary-block";
 
 export function SeverityBadge({ severity }: { severity: InsightSeverity }) {
   return <span className={`ai-sev ai-sev-${severity.toLowerCase()}`}>{SEVERITY_LABELS[severity]}</span>;
@@ -74,6 +76,8 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, o
   const stock = group === "out_of_stock";
   const action = stock && supply ? supplyActions(supply, item.variantId)[0] ?? null : view.primary;
   const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
+  // A stock card tells its story in one sentence (with the money at risk) and one line on what to do.
+  const todo = stock ? cardTodo(supply, unitOf(item)) : null;
   const lotHandling = lotAtMark(item);
   const lot = { id: item.lotItemId ?? "", lotId: item.lotId, lotNumber: item.lotNumber ?? "", sku: item.sku };
   return (
@@ -90,14 +94,17 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, o
         </div>
       </header>
       <h3>{covered ? "Không còn nguy cơ hết hàng" : view.title}</h3>
-      {!covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
+      {stock
+        ? <Spoken className="td-summary" text={stockStory(item)} />
+        : !covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
       {!covered && view.returnInfo && <ReturnInfoBox info={view.returnInfo} />}
       {!covered && view.bar && <CompareBars bar={view.bar} />}
       {!covered && view.periods && <PeriodBars periods={view.periods} />}
       {!covered && !stock && view.notes.map((note) => <p className="td-no-suggestion" key={note}>{note}</p>)}
-      {supply && <SupplyPanel compact supply={supply} />}
-      {missingNote && <p className="td-no-suggestion">{missingNote}</p>}
-      {!covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
+      {stock && todo && <p className={`td-todo-line sp-${supply!.state.toLowerCase().replace("_", "-")}`}><span className="sp-chip">{SUPPLY_STATE_LABELS[supply!.state]}</span> <Spoken as="span" text={todo} /></p>}
+      {!stock && supply && <SupplyPanel compact supply={supply} />}
+      {!stock && missingNote && <p className="td-no-suggestion">{missingNote}</p>}
+      {!stock && !covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (
         <p className="td-value"><span>{view.valueLabel}</span> <strong>{money(item.valueAtRisk)}</strong><small>{valueNote(item.type)}</small></p>
       )}
       {reminder && !covered && <p className="td-hide-reminder" role="status">{reminder}</p>}

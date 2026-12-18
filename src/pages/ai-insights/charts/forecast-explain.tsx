@@ -8,7 +8,7 @@ type Forecast = ForecastDetail["forecast"];
 type Details = NonNullable<Forecast["details"]>;
 type ClosedRanges = NonNullable<ForecastDetail["closedRanges"]>;
 
-const EVENT_NAMES: Record<string, string> = {
+export const EVENT_NAMES: Record<string, string> = {
   back_to_school: "Khai giảng", black_friday: "Black Friday", childrens_day: "Quốc tế Thiếu nhi", christmas: "Đêm Giáng sinh",
   doan_ngo: "Tết Đoan Ngọ", double_10_10: "Sale 10/10", double_12_12: "Sale 12/12", double_9_9: "Sale 9/9", gio_to: "Giỗ Tổ Hùng Vương",
   labor_day: "Quốc tế Lao động 1/5", mothers_day: "Ngày của Mẹ", national_day: "Quốc khánh 2/9", new_year: "Tết Dương lịch", ong_tao: "Ông Công Ông Táo",

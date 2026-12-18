@@ -220,8 +220,15 @@ function describeBase(input: FindingInput): FindingView {
           { label: "Hàng về sau", value: dayText(restock) },
         ],
         bar: out !== null && restock !== null ? {
-          a: { label: stockoutDate && out > 0 ? `Tồn đủ bán đến ${shortDate(stockoutDate)}` : "Tồn đủ bán", days: out },
-          b: { label: restockDate ? `Hàng về ${shortDate(restockDate)}${m.restockSource === "LEAD_TIME" ? " (ước tính)" : ""}` : "Hàng về sau", days: restock },
+          // "Dự kiến" rather than "tồn đủ bán đến": the owner should not read the first date as a promise. The second
+          // mark tells a real order apart from the guess "if ordered today" (tab 1 spec §3.4).
+          a: { label: stockoutDate && out > 0 ? `Dự kiến hết hàng: ${shortDate(stockoutDate)}` : "Dự kiến hết hàng", days: out },
+          b: {
+            label: input.supply?.hasOverdueOrder && m.restockSource === "OPEN_PO" ? "Chưa rõ ngày hàng về"
+              : m.restockSource === "OPEN_PO" ? `Ngày giao hàng dự kiến${restockDate ? `: ${shortDate(restockDate)}` : ""}`
+                : `Hàng về nếu đặt hôm nay${restockDate ? `: ${shortDate(restockDate)}` : ""}`,
+            days: restock,
+          },
           short: out < restock,
           verdict: out < restock ? `Có thể thiếu hàng khoảng ${qty(gap ?? restock - out)} ngày` : "Hàng kịp về trước khi hết",
         } : null,

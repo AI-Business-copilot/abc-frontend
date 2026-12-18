@@ -61,12 +61,14 @@ function ChartTooltip({ active, payload, markers }: { active?: boolean; payload?
   );
 }
 
-export function DemandChart({ history, forecast, asOf, markers = [], perDay = true, reference = null }: {
+export function DemandChart({ history, forecast, asOf, markers = [], perDay = true, reference = null, compact = false }: {
   history: DemandPoint[]; forecast: DemandForecast | null; asOf: string | null; markers?: ChartMarker[];
   /** The usual sales of each of the 28 days ahead (weekday mean of plain days), drawn as a dashed line next to the forecast. */
   reference?: number[] | null;
   /** Draw the forecast day by day; when false the days ahead are left empty and only the totals over 7, 14 and 28 days are given. */
   perDay?: boolean;
+  /** A short chart for a summary: lower, without the totals by period, with a one-line legend. */
+  compact?: boolean;
 }) {
   const rows = useMemo(() => buildRows(history, forecast, asOf, perDay, reference), [history, forecast, asOf, perDay, reference]);
   if (!rows.length) return null;
@@ -81,8 +83,8 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
   return (
     <figure className="td-chart">
       <div aria-label={label} className="td-chart-frame" role="img">
-        <ResponsiveContainer height={280} initialDimension={{ width: 760, height: 280 }} width="100%">
-          <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 34, right: 12, bottom: 0, left: 0 }}>
+        <ResponsiveContainer height={compact ? 170 : 280} initialDimension={{ width: 760, height: compact ? 170 : 280 }} width="100%">
+          <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: compact ? 12 : 34, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
             {forecastRows.length > 0 && <>
               <ReferenceArea fill="#ffedd5" fillOpacity={0.55} ifOverflow="visible" x1={forecastRows[0].day} x2={forecastRows[forecastRows.length - 1].day} />
@@ -110,7 +112,7 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {forecast && forecastRows.length > 0 && perDay && (
+      {!compact && forecast && forecastRows.length > 0 && perDay && (
         <ul aria-label="Dự kiến bán theo khoảng ngày" className="td-chart-segments">
           {SEGMENTS.map((segment, index) => {
             const row = forecastRows[segment.from];
@@ -119,20 +121,27 @@ export function DemandChart({ history, forecast, asOf, markers = [], perDay = tr
           <li className="total"><span>28 ngày tới</span><strong>~{fmt(forecast.d28)}</strong><small>tổng dự kiến</small></li>
         </ul>
       )}
-      {forecast && forecastRows.length > 0 && !perDay && (
+      {!compact && forecast && forecastRows.length > 0 && !perDay && (
         <ul aria-label="Dự kiến bán trong các ngày tới" className="td-chart-segments">
           {[["7 ngày tới", forecast.d7], ["14 ngày tới", forecast.d14], ["28 ngày tới", forecast.d28]].map(([title, total]) => (
             <li className="even" key={title}><span>{title}</span><strong>~{fmt(Number(total))}</strong><small>sản phẩm dự kiến bán</small></li>
           ))}
         </ul>
       )}
-      <figcaption className="td-chart-legend">
+      {compact ? (
+        <figcaption className="td-chart-legend">
+          <span><i className="td-swatch actual" /> Đã bán</span>
+          {hasAverage && <span><i className="td-swatch line" /> Trung bình 7 ngày</span>}
+          {forecastRows.length > 0 && <span><i className="td-swatch forecast" /> Dự báo</span>}
+          {hasUsual && <span><i className="td-swatch usual" /> Bình thường</span>}
+        </figcaption>
+      ) : <figcaption className="td-chart-legend">
         <span><i className="td-swatch actual" /> Đã bán (số liệu POS, chưa trừ hàng trả)</span>
         {hasAverage && <span><i className="td-swatch line" /> Trung bình 7 ngày</span>}
         {hasUsual && <span><i className="td-swatch usual" /> Mức bán thường lệ theo thứ (không khuyến mãi)</span>}
         {forecastRows.length > 0 && perDay && <span><i className="td-swatch forecast" /> {forecast?.daily?.length === 28 ? "Dự báo từng ngày, đã tính khuyến mãi, ngày lễ và ngày nghỉ" : "Dự báo: trung bình mỗi ngày của từng khoảng (1–7, 8–14, 15–28), không phải dự báo từng ngày"}</span>}
         {forecastRows.length > 0 && !perDay && <span><i className="td-swatch forecast" /> Vùng 28 ngày tới: chỉ ghi tổng dự kiến, không chia từng ngày</span>}
-      </figcaption>
+      </figcaption>}
     </figure>
   );
 }

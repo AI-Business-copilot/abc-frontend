@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 
 import { aiInsightsApi, type ForecastCorrection, type ForecastFactorsResult, type ForecastHistory, type MethodComparison } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
@@ -62,14 +62,20 @@ export function ForecastCheck({ history, loading, correction, variantId, withSho
  * Besides the product's level, the factors the shop's past forecasts are measured on: each one is only taken up once there is
  * enough evidence for it and it made the newest weeks closer. They are measured for now, not yet applied to the forecast.
  */
-export function ForecastFactorsPanel({ correction, variantId }: { correction?: ForecastCorrection; variantId?: string }) {
-  const loaded = useLoad<ForecastFactorsResult | null>(() => aiInsightsApi.forecastFactors().catch(() => null), []);
+export function ForecastFactorsPanel({ correction, variantId, data, bare = false }: {
+  correction?: ForecastCorrection; variantId?: string;
+  /** The shop's factors when the caller already read them. */
+  data?: ForecastFactorsResult | null;
+  /** Shown as it is, without its own fold (inside a block that already folds). */
+  bare?: boolean;
+}) {
+  const loaded = useLoad<ForecastFactorsResult | null>(() => (data !== undefined ? Promise.resolve(data) : aiInsightsApi.forecastFactors().catch(() => null)), [data]);
   if (loaded.loading || !loaded.data?.factors) return null;
   const rows = factorRows(loaded.data.factors, correction, variantId);
   const reactions = behaviourLines(variantId ? loaded.data.factors.behaviour?.[variantId] : undefined);
+  const Wrap = bare ? Bare : Fold;
   return (
-    <details className="ai-details fc-factors">
-      <summary>Các yếu tố tự điều chỉnh</summary>
+    <Wrap className="fc-factors" title="Các yếu tố tự điều chỉnh">
       <p className="bd-modal-note">
         Ngoài mức bán chung, hệ thống đo riêng từng yếu tố làm nhu cầu thay đổi, trên các sản phẩm có lịch sử bán phản ứng giống
         nhau. Một yếu tố chỉ được dùng để chỉnh dự báo khi đủ dữ liệu và chỉnh thử trên những lần gần nhất nó xảy ra (đợt khuyến mãi,
@@ -95,22 +101,30 @@ export function ForecastFactorsPanel({ correction, variantId }: { correction?: F
           ))}</tbody>
         </table>
       </div>
-    </details>
+    </Wrap>
   );
+}
+
+function Fold({ className, title, children }: { className: string; title: string; children: ReactNode }) {
+  return <details className={`ai-details ${className}`}><summary>{title}</summary>{children}</details>;
+}
+
+function Bare({ className, title, children }: { className: string; title: string; children: ReactNode }) {
+  return <div className={className}><h5>{title}</h5>{children}</div>;
 }
 
 /**
  * For the technical reader: every method scored on the same past weeks of the same products of the newest analysis, so the
  * model is measured against simple methods, not only against itself.
  */
-export function ForecastMethodsPanel() {
+export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) {
   const loaded = useLoad<MethodComparison | null>(() => aiInsightsApi.forecastMethods().catch(() => null), []);
   const comparison = loaded.data;
   if (loaded.loading || !comparison || comparison.products === 0) return null;
   const summary = methodSummary(comparison);
+  const Wrap = bare ? Bare : Fold;
   return (
-    <details className="ai-details fc-methods">
-      <summary>So sánh với các phương pháp dự báo khác</summary>
+    <Wrap className="fc-methods" title="So sánh với các phương pháp dự báo khác">
       {summary
         ? <p>{summary}</p>
         : <p className="bd-modal-note">Mới có {comparison.products} sản phẩm đủ số tuần để so sánh (cần ít nhất {MIN_PRODUCTS}); số liệu bên dưới chỉ để tham khảo.</p>}
@@ -135,6 +149,6 @@ export function ForecastMethodsPanel() {
           ? "Dự báo đang dùng được chấm với các yếu tố riêng và mức điều chỉnh của đúng thời điểm mỗi tuần, chỉ học từ những tuần trước đó, nên không tuần nào được chấm bằng điều đã học từ chính nó."
           : "Mô hình AI được tính trước các điều chỉnh riêng của cửa hàng."}
       </p>
-    </details>
+    </Wrap>
   );
 }

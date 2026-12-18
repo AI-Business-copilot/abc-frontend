@@ -91,7 +91,7 @@ it("shows a partly ordered product with its orders on the way, and starts the or
   api.replenishment.mockResolvedValue(list([partlyOrdered]));
   render(<ReplenishmentPage />);
   const card = within((await screen.findByText("Áo thử")).closest("article")!);
-  expect(card.getByText("Đã đặt, còn thiếu")).toBeInTheDocument();
+  expect(card.getByText("Đơn hàng chưa đủ")).toBeInTheDocument();
   expect(card.getByText(/Đã đặt 10 sản phẩm nhưng chưa đủ; nên nhập thêm 14\./)).toBeInTheDocument();
   expect(card.getByText("PO-1: 10 sản phẩm, dự kiến về 05/12/2026")).toBeInTheDocument();
   expect(card.getByText(/Tồn kho và đơn đang về cập nhật lúc \d{2}:\d{2} · Dự báo dựa trên số bán đến hết 02\/12\/2026/)).toBeInTheDocument();
@@ -123,7 +123,7 @@ it("shows an order that arrives too late with nothing more to order, so it canno
   api.replenishment.mockResolvedValue(list([late]));
   render(<ReplenishmentPage />);
   const card = within((await screen.findByText("Áo thử")).closest("article")!);
-  expect(card.getByText("Đơn nhập về trễ")).toBeInTheDocument();
+  expect(card.getByText("Đơn hàng về trễ")).toBeInTheDocument();
   expect(card.getByText(/có thể thiếu hàng khoảng 4 ngày/)).toBeInTheDocument();
   expect(card.getByText("PO-3: 40 sản phẩm, dự kiến về 12/12/2026 (đã quá ngày giao)")).toBeInTheDocument();
   expect(card.getByText("Chưa cần nhập thêm")).toBeInTheDocument();

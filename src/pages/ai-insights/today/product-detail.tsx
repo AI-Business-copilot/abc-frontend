@@ -8,6 +8,7 @@ import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide
 import { ForecastSummary, useForecast } from "./detail-parts";
 import { SeverityBadge } from "./finding-card";
 import { ForecastTab } from "./forecast-tab";
+import { unitOf } from "./stock-summary";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
 import { StockDetail } from "./stock-detail";
 import { DeclineDetail } from "./decline-detail";
@@ -19,7 +20,7 @@ type Forecast = ReturnType<typeof useForecast>;
 
 export const DETAIL_TABS = [
   { id: "alert", label: "Cảnh báo & xử lý" },
-  { id: "forecast", label: "Dự báo & mô hình AI" },
+  { id: "forecast", label: "Dự báo & AI" },
 ] as const;
 type TabId = (typeof DETAIL_TABS)[number]["id"];
 
@@ -89,7 +90,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={showForecast} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} variantId={finding.variantId} />}
+        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
       </div>
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}

@@ -41,7 +41,7 @@ export function useForecast(variantId: string) {
 }
 
 /** What was sold lately and what is expected: the sales of the last days, the expected sales over the next 7, 14 and 28 days with their range, and the days the shop is closed. The chart can be folded away when another chart leads. */
-export function DemandPart({ detail, foldChart = false, perDay = true }: { detail: ForecastDetail | null; foldChart?: boolean; perDay?: boolean }) {
+export function DemandPart({ detail, foldChart = false, perDay = true, showChart = true }: { detail: ForecastDetail | null; foldChart?: boolean; perDay?: boolean; showChart?: boolean }) {
   if (!detail) return <p className="bd-modal-note">Chưa có dữ liệu dự báo cho mặt hàng này. Hệ thống cần đủ lịch sử bán để dự báo.</p>;
   const ready = detail.status === "OK";
   const forecast = ready ? { d7: detail.forecast.totals.d7, d14: detail.forecast.totals.d14, d28: detail.forecast.totals.d28, daily: detail.forecast.dailyRates } : null;
@@ -94,7 +94,7 @@ export function DemandPart({ detail, foldChart = false, perDay = true }: { detai
           {plan.openPerDay !== null && <> Những ngày mở bán dự kiến bán khoảng <strong>{fmt(plan.openPerDay)}</strong> sản phẩm/ngày.</>}
         </p>
       )}
-      {foldChart ? <details className="ai-details"><summary>Xem biểu đồ bán 28 ngày qua và dự báo</summary>{chart}</details> : chart}
+      {showChart && (foldChart ? <details className="ai-details"><summary>Xem biểu đồ bán 28 ngày qua và dự báo</summary>{chart}</details> : chart)}
       {!ready && <p className="bd-modal-note">Chưa đủ dữ liệu bán để dự báo mặt hàng này; biểu đồ chỉ hiển thị số đã bán.</p>}
     </>
   );

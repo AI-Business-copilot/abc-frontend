@@ -33,8 +33,8 @@ describe("describeFinding", () => {
       metrics: { stockAvailable: 10, dailyRate: 3, stockoutInDays: 3, restockInDays: 8, gapDays: 5, restockSource: "LEAD_TIME" },
     }));
     expect(view.conclusion).toBe("Còn 10 sản phẩm có thể bán, bán khoảng 3/ngày → dự kiến hết hàng ngày 06/12 (sau 3 ngày).");
-    expect(view.bar?.a.label).toBe("Tồn đủ bán đến 06/12");
-    expect(view.bar?.b.label).toBe("Hàng về 11/12 (ước tính)");
+    expect(view.bar?.a.label).toBe("Dự kiến hết hàng: 06/12");
+    expect(view.bar?.b.label).toBe("Hàng về nếu đặt hôm nay: 11/12");
     expect(view.bar?.verdict).toBe("Có thể thiếu hàng khoảng 5 ngày");
   });
 
@@ -43,7 +43,7 @@ describe("describeFinding", () => {
     expect(describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 2, dailyRate: 3, stockoutInDays: 0 } })).conclusion).toBe("Còn 2 sản phẩm có thể bán, bán khoảng 3/ngày → có thể hết hàng ngay hôm nay.");
     const plain = describeFinding(input({ type: "STOCKOUT_RISK", metrics: { stockAvailable: 10, stockoutInDays: 4, restockInDays: 6 } }));
     expect(plain.conclusion).toBe("Còn 10 sản phẩm có thể bán → dự kiến hết hàng (sau 4 ngày).");
-    expect(plain.bar?.b.label).toBe("Hàng về sau");
+    expect(plain.bar?.b.label).toBe("Hàng về nếu đặt hôm nay");
   });
 
   it("describes falling sales with the two periods and keeps the figures in one short statement", () => {

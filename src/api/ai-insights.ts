@@ -13,7 +13,13 @@ export const MAX_HIDE_DAYS = 28;
  * ORDER_TIGHT (arrives with little margin), COVERED (no risk left).
  */
 export type SupplyState = "NEEDS_ORDER" | "ORDER_LATE" | "ORDER_PARTIAL" | "ORDER_TIGHT" | "COVERED";
-export type IncomingOrder = { poId: string; poCode: string; qty: number; arrivalDate: string; overdue: boolean };
+export type IncomingOrder = {
+  poId: string; poCode: string; qty: number; arrivalDate: string; overdue: boolean;
+  /** The PO has no expected date, so the arrival is the order date plus the usual lead time. Absent from older servers. */
+  estimatedArrival?: boolean;
+  /** Part of the line was already received; `qty` is what is still to come. Absent from older servers. */
+  partlyReceived?: boolean;
+};
 export type SupplyView = {
   state: SupplyState;
   coveredBy: "ORDER" | "STOCK" | null;
@@ -34,9 +40,12 @@ export type SupplyView = {
   restockInDays: number | null;
   restockSource: string | null;
   gapDays: number | null;
+  /** The days ahead "enough" is judged over (lead time plus the days until the next order). Absent from older servers. */
+  coverDays?: number | null;
   /** What is still to order, already net of what is on the way; null when nothing more is needed. */
   suggestion: {
-    qty: number; amount: number; unitCost: number; urgency: InsightSeverity; confidence: string | null;
+    /** Null for someone who may not see purchase prices. */
+    qty: number; amount: number | null; unitCost: number | null; urgency: InsightSeverity; confidence: string | null;
     orderByDate: string | null; stockoutDate: string | null; supplierId: string | null; supplierName: string | null;
     leadTimeDays: number | null; minOrderQty: number | null; orderMultiple: number | null;
     /** The numbers the quantity was worked out from, as they are now. */
@@ -65,6 +74,8 @@ export type Insight = {
   variantId: string;
   sku: string;
   productName: string;
+  /** The product's base unit ("chai", "tuýp"); null when it has none. Absent from older servers. */
+  unitName?: string | null;
   category: string | null;
   lotItemId: string | null;
   lotNumber: string | null;

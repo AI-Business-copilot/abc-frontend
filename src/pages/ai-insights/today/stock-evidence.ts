@@ -65,7 +65,7 @@ export function confidenceSentence(forecast: ForecastDetail | null): string | nu
  * is "limited" when the forecast is old, the model could not be used, the confidence is low or unknown, the history is
  * short, or the product ran out lately (so sales understate the demand).
  */
-export function rateCard(finding: Insight, forecast: ForecastDetail | null, loading = false): EvidenceCard {
+export function rateCard(finding: Insight, forecast: ForecastDetail | null, loading = false, withRange = true): EvidenceCard {
   const m = finding.metrics;
   const rate = num(m, "dailyRate") ?? num(m, "avgDaily30") ?? finding.supply?.dailyRate ?? null;
   const ready = forecast?.status === "OK";
@@ -74,7 +74,7 @@ export function rateCard(finding: Insight, forecast: ForecastDetail | null, load
 
   const history = forecast ? demandSummary(forecast.history, null) : null;
   if (history && history.days > 0) lines.push(`${history.days} ngày gần nhất bán ${fmt(history.total)} sản phẩm.`);
-  const band = ready ? forecast.forecast.details?.quantiles?.d7 : null;
+  const band = ready && withRange ? forecast.forecast.details?.quantiles?.d7 : null;
   if (band) lines.push(`Khả năng cao (khoảng 80%) bán ${Math.round(band.p10).toLocaleString("vi-VN")}–${Math.round(band.p90).toLocaleString("vi-VN")} sản phẩm trong 7 ngày tới.`);
 
   const reasons: string[] = [];

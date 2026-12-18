@@ -25,7 +25,7 @@ export function SupplyPanel({ supply, showSuggestion = true, showIncoming = true
         <p className="sp-suggestion">
           <strong>Nên nhập thêm {fmt(suggestion.qty)} sản phẩm</strong>
           {supply.onOrder > 0 ? " (đã trừ hàng đang về)" : ""}
-          {suggestion.supplierName ? ` · ${suggestion.supplierName}` : ""} · tạm tính {money(suggestion.amount)}
+          {suggestion.supplierName ? ` · ${suggestion.supplierName}` : ""}{suggestion.amount !== null ? ` · tạm tính ${money(suggestion.amount)}` : ""}
           {orderBy ? ` · ${orderBy}` : ""}
         </p>
       )}
