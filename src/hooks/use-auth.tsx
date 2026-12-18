@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -34,11 +35,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const profileRevision = useRef(0);
 
   const refreshProfile = useCallback(async () => {
+    const revision = ++profileRevision.current;
     const nextProfile = await getApplicationProfile();
-    setProfile(nextProfile);
-    setProfileError(null);
+    if (revision === profileRevision.current) {
+      setProfile(nextProfile);
+      setProfileError(null);
+      setLoading(false);
+    }
     return nextProfile;
   }, []);
 
@@ -46,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     const hadStoredSession = hasStoredAuthSession();
     const loadProfile = async (nextSession: Session | null, silent = false) => {
+      const revision = profileRevision.current;
       setSession(nextSession);
       if (!nextSession) {
         setProfile(null);
@@ -59,9 +66,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         const nextProfile = await getApplicationProfile();
-        if (active) setProfile(nextProfile);
+        if (active && revision === profileRevision.current) {
+          setProfile(nextProfile);
+          setProfileError(null);
+        }
       } catch (error) {
-        if (active && !silent) {
+        if (active && !silent && revision === profileRevision.current) {
           setProfileError(
             error instanceof Error ? error.message : "Không tải được hồ sơ.",
           );
@@ -102,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session?.user?.id]);
 
   const logout = useCallback(async () => {
+    ++profileRevision.current;
     await signOut();
     setSession(null);
     setProfile(null);

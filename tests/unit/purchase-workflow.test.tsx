@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -85,10 +85,32 @@ it("a draft has an edit link and no receiving action; confirmed orders cannot be
   expect(screen.queryByRole("link", { name: "Sửa đơn" })).not.toBeInTheDocument();
 });
 
+it("shows the combined receipt debt below the deliveries using backend totals and excluding cancelled receipts", async () => {
+  const receipt = (id: string, totalAmount: string, paidAmount: string, debtAmount: string, status = "RECEIVED") => ({
+    id, receiptCode: id, poId: "po", supplier: { id: "ncc", name: "NCC A" }, status,
+    receivedAt: "2026-12-16T15:05:00Z", totalAmount, paidAmount, debtAmount,
+  });
+  mocks.order.mockResolvedValue({ ...order, status: "PARTIALLY_RECEIVED",
+    purchaseReceipts: [receipt("PR-1", "5600000", "5000000", "600000"), receipt("PR-2", "2500000", "2200000", "300000"), receipt("PR-CANCELLED", "9000000", "0", "9000000", "CANCELLED")],
+    totals: { ...order.totals, receivedAmount: "8100000", paidAmount: "7200000", debtAmount: "900000" },
+  });
+  render(<MemoryRouter initialEntries={["/purchases/po"]}><Routes><Route path="/purchases/:id" element={<OrderDetail />} /></Routes></MemoryRouter>);
+  const total = await screen.findByRole("row", { name: /Tổng công nợ đơn mua/ });
+  expect(total.closest("tfoot")).not.toBeNull();
+  expect(total).toHaveTextContent("2 phiếu đã nhận");
+  expect(total).toHaveTextContent("Không tính phiếu đã hủy");
+  const cells = within(total).getAllByRole("cell");
+  expect(cells[0]).toHaveTextContent("8.100.000");
+  expect(cells[1]).toHaveTextContent("7.200.000");
+  expect(cells[2]).toHaveTextContent("900.000");
+});
+
 it("retains the same payment request on network retry and limits payment after return credits", async () => {
   const saved = vi.fn(); mocks.pay.mockRejectedValueOnce(new Error("Mất kết nối"));
   render(<PaymentDialog receiptId="pr" onClose={vi.fn()} onSaved={saved} />);
   const amount = await screen.findByLabelText("Số tiền trả lần này (đ)");
+  expect(screen.queryByLabelText(/Người nhận tiền/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Tham chiếu khoản trả"), { target: { value: "BR-001" } });
   fireEvent.change(amount, { target: { value: "71" } });
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
   expect(screen.queryByRole("button", { name: /Xác nhận đã trả/ })).not.toBeInTheDocument();
@@ -99,6 +121,7 @@ it("retains the same payment request on network retry and limits payment after r
   fireEvent.click(confirm);
   await screen.findByText("Mất kết nối");
   const first = mocks.pay.mock.calls[0][1];
+  expect(first).not.toHaveProperty("recipient");
   expect(first).toMatchObject({ paidAmount: "10.01", expectedPaidAmount: "10.00", paymentMethod: "CASH" });
   expect(first.paymentRequestId).toMatch(/^[a-f\d-]{36}$/);
   fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
@@ -109,7 +132,7 @@ it("retains the same payment request on network retry and limits payment after r
 it("settled receipts show no installment form, including fully credited receipts", async () => {
   mocks.receipt.mockResolvedValue({ id: "pr", status: "RECEIVED", supplier: { name: "NCC A" }, totalAmount: "100", paidAmount: "100", debtAmount: "0", payableAmount: "0" });
   render(<PaymentDialog receiptId="pr" onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(await screen.findByText("Đã thanh toán đủ")).toBeInTheDocument();
+  expect(await screen.findByText("Không còn khoản phải trả")).toBeInTheDocument();
   expect(screen.queryByLabelText("Số tiền trả lần này (đ)")).not.toBeInTheDocument();
 });
 
@@ -117,6 +140,7 @@ it("the last permitted installment shows the counter and fixes the amount to net
   mocks.receipt.mockResolvedValue({ id: "pr", receiptCode: "PR-LAST", status: "RECEIVED", supplier: { name: "NCC A" }, totalAmount: "100.00", paidAmount: "30.00", payableAmount: "60.00", debtAmount: "70.00", paymentCount: 2, po: { poCode: "PO-01", paymentPolicy: "INSTALLMENTS", maxPayments: 3 } });
   render(<PaymentDialog receiptId="pr" onClose={vi.fn()} onSaved={vi.fn()} />);
   const amount = await screen.findByLabelText("Số tiền trả lần này (đ)");
+  fireEvent.change(screen.getByLabelText("Tham chiếu khoản trả"), { target: { value: "BR-001" } });
   expect(amount).toHaveAttribute("readonly"); expect(amount).toHaveValue("60,00");
   expect(screen.getByText(/Đã trả 2 \/ 3 lần/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
@@ -134,10 +158,10 @@ it("exhausted payment slots block entry and do not send a new cash payment", asy
   expect(mocks.pay).not.toHaveBeenCalled();
 });
 
-it("staff cannot receive a pay-in-full delivery without the owner's simultaneous payment", async () => {
+it("staff can receive under the revised policy while only the owner records payments", async () => {
   mocks.isOwner = false;
   render(<ReceiveForm order={{ ...order, paymentPolicy: "FULL_ON_RECEIPT", maxPayments: null }} onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(screen.getByText(/Nhân viên không thể nhận đợt này/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Ngày giờ nhận hàng (giờ Việt Nam) *")).toBeInTheDocument();
   expect(screen.queryByLabelText("Trả ngay NCC (đ)")).not.toBeInTheDocument();
 });
 
@@ -156,4 +180,48 @@ it("payment entry shows the migration notice instead of treating missing policy 
   expect(await screen.findByRole("alert")).toHaveTextContent("đang chờ cập nhật");
   expect(screen.queryByLabelText("Số tiền trả lần này (đ)")).not.toBeInTheDocument();
   expect(mocks.pay).not.toHaveBeenCalled();
+});
+
+it("records a bank payment with source, reference and evidence without a recipient without requesting a cash shift", async () => {
+  const saved = vi.fn();
+  render(<PaymentDialog receiptId="pr" onClose={vi.fn()} onSaved={saved} />);
+  const amount = await screen.findByLabelText("Số tiền trả lần này (đ)");
+  fireEvent.change(screen.getByLabelText("Phương thức"), { target: { value: "BANK_TRANSFER" } });
+  fireEvent.change(screen.getByLabelText("Tài khoản nguồn *"), { target: { value: "Bank · 1234" } });
+  fireEvent.change(screen.getByLabelText("Tham chiếu khoản trả"), { target: { value: "TX-01" } });
+  fireEvent.change(amount, { target: { value: "70" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("ảnh chứng từ");
+  const proof = new File(["proof"], "transfer.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("Minh chứng khoản trả (tối đa 5 ảnh)"), { target: { files: [proof] } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(mocks.shift).not.toHaveBeenCalled();
+  expect(mocks.pay.mock.calls[0][1]).toMatchObject({ paymentMethod: "BANK_TRANSFER", bankSource: "Bank · 1234", paymentReference: "TX-01", paidAmount: "80.00" });
+  expect(mocks.pay.mock.calls[0][2]).toEqual([proof]);
+});
+
+it("allows a partial additional payment under the revised policy and enforces the carton minimum", async () => {
+  mocks.receipt.mockResolvedValue({ id: "pr", receiptCode: "PR-PACK", status: "RECEIVED", supplier: { name: "NCC A" }, totalAmount: "5600000", paidAmount: "0", payableAmount: "5600000", debtAmount: "5600000", paymentCount: 0,
+    po: { poCode: "PO-PACK", paymentPolicy: "FULL_ON_RECEIPT", maxPayments: null },
+    purchaseReceiptItems: [{ id: "line", purchaseQty: 2, unitsPerPurchase: 20, actualCost: "140000", receivedQty: 40, variant: { sku: "SKU-PACK" } }],
+  });
+  render(<PaymentDialog receiptId="pr" onClose={vi.fn()} onSaved={vi.fn()} />);
+  const amount = await screen.findByLabelText("Số tiền trả lần này (đ)");
+  fireEvent.change(screen.getByLabelText("Phương thức"), { target: { value: "CASH_EXTERNAL" } });
+  expect(amount).not.toHaveAttribute("readonly");
+  fireEvent.change(screen.getByLabelText("Tham chiếu khoản trả"), { target: { value: "TEST-CASH" } });
+  fireEvent.change(amount, { target: { value: "20000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/500.000/);
+  expect(mocks.pay).not.toHaveBeenCalled();
+  fireEvent.change(amount, { target: { value: "5000000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
+  await waitFor(() => expect(mocks.pay).toHaveBeenCalledOnce());
+  expect(mocks.pay.mock.calls[0][1]).toMatchObject({ paidAmount: "5000000.00", expectedPaidAmount: "0", paymentMethod: "CASH", cashSource: "OUTSIDE_SHIFT" });
+  expect(mocks.shift).not.toHaveBeenCalled();
 });

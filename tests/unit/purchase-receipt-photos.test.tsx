@@ -1,10 +1,10 @@
 import { webcrypto } from "node:crypto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Order } from "@/api/purchases";
 import { ReceiveForm } from "@/pages/purchases/receive-form";
-import { ReceiptPhotoGallery, ReceiptPhotoPicker } from "@/pages/purchases/receipt-photos";
+import { ReceiptPhotoGallery, ReceiptPhotoPicker, receiptPhotoManifest } from "@/pages/purchases/receipt-photos";
 
 const mocks = vi.hoisted(() => ({ preview: vi.fn(), confirm: vi.fn(), shift: vi.fn(), receiptPhotos: vi.fn() }));
 vi.mock("@/api/purchases", () => ({ purchasesApi: mocks }));
@@ -15,8 +15,8 @@ const order = {
   purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, remainingQty: 10, receivedQty: 0, unitPrice: "100", variant: { sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }],
 } as Order;
 const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-function photo() {
-  const file = new File([bytes], "phieu-giao.png", { type: "image/png" });
+function photo(name = "phieu-giao.png") {
+  const file = new File([bytes], name, { type: "image/png" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.buffer });
   return file;
 }
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.stubGlobal("URL", class extends NativeURL { static createObjectURL = vi.fn(() => "blob:photo-preview"); static revokeObjectURL = vi.fn(); });
   vi.stubGlobal("crypto", webcrypto);
   mocks.shift.mockResolvedValue({ id: "shift" });
-  mocks.preview.mockImplementation(async (_id, payload) => ({ receipt: payload, totalAmount: "200", debtAmount: "0", draftToken: "photo-token", expiresAt: "2099-12-31T00:00:00Z" }));
+  mocks.preview.mockImplementation(async (_id, payload) => ({ receipt: payload, totalAmount: String(payload.items.reduce((sum: number, line: { receivedQty: number; actualCost: string }) => sum + line.receivedQty * Number(line.actualCost), 0)), debtAmount: String(payload.items.reduce((sum: number, line: { receivedQty: number; actualCost: string }) => sum + line.receivedQty * Number(line.actualCost), 0) - Number(payload.paidAmount)), draftToken: "photo-token", expiresAt: "2099-12-31T00:00:00Z" }));
   mocks.confirm.mockResolvedValue({ id: "received" });
   mocks.receiptPhotos.mockResolvedValue({ items: [] });
 });
@@ -39,48 +39,100 @@ it("offers rear-camera capture separately from selecting several existing images
   expect(screen.getByLabelText("Chọn ảnh giao nhận")).not.toHaveAttribute("capture");
 });
 
-it("rejects unsupported, oversized and excessive photos before changing the selection", () => {
+it("rejects unsupported, oversized and excessive photos before changing the selection", async () => {
   const change = vi.fn();
   const view = render(<ReceiptPhotoPicker files={[]} onChange={change} />);
   fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [new File(["text"], "fake.svg", { type: "image/svg+xml" })] } });
   expect(screen.getByRole("alert")).toHaveTextContent("JPG, PNG hoặc WebP");
   fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [new File([new Uint8Array(5242881)], "large.png", { type: "image/png" })] } });
   expect(change).not.toHaveBeenCalled();
-  view.rerender(<ReceiptPhotoPicker files={Array.from({ length: 10 }, photo)} onChange={change} />);
+  await expect(receiptPhotoManifest(Array.from({ length: 11 }, () => photo()))).rejects.toThrow(/tối đa 10 ảnh/);
+  view.rerender(<ReceiptPhotoPicker files={Array.from({ length: 10 }, () => photo())} onChange={change} />);
   expect(screen.getByRole("button", { name: "Chụp ảnh" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Chọn ảnh" })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent(/Xóa ít nhất 1 ảnh cũ/);
   fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [photo()] } });
   expect(screen.getByRole("alert")).toHaveTextContent("tối đa 10 ảnh");
   expect(change).not.toHaveBeenCalled();
 });
 
-it("previews a photo-only receipt, keeps automatic values hidden and sends the reviewed files on confirmation", async () => {
+it("limits the cumulative selection to ten without replacing old photos, then allows deleting and adding a replacement", () => {
+  function Picker() {
+    const [files, setFiles] = useState<File[]>([]);
+    return <ReceiptPhotoPicker files={files} onChange={setFiles} />;
+  }
+  render(<Picker />);
+  const input = screen.getByLabelText("Chọn ảnh giao nhận");
+  const existing = Array.from({ length: 9 }, (_, index) => photo(`old-${index}.png`));
+  fireEvent.change(input, { target: { files: existing } });
+  fireEvent.change(input, { target: { files: [photo("extra-1.png"), photo("extra-2.png")] } });
+  expect(screen.getByRole("alert")).toHaveTextContent(/Đã chọn 9 ảnh, chỉ còn 1 chỗ/);
+  expect(screen.getAllByRole("img")).toHaveLength(9);
+  expect(screen.queryByAltText(/extra-/)).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { files: [photo("tenth.png")] } });
+  expect(screen.getAllByRole("img")).toHaveLength(10);
+  expect(screen.getByRole("button", { name: "Chụp ảnh" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ ảnh 1" }));
+  expect(screen.getByRole("button", { name: "Chọn ảnh" })).toBeEnabled();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { files: [photo("replacement.png")] } });
+  expect(screen.getAllByRole("img")).toHaveLength(10);
+  expect(screen.queryByAltText(/old-0\.png/)).not.toBeInTheDocument();
+  expect(screen.getByAltText(/old-1\.png/)).toBeVisible();
+  expect(screen.getByAltText(/replacement\.png/)).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(/Đã đủ 10 ảnh/);
+});
+
+it("accepts five million against 5.6 million received in cartons and blocks small payments before preview", async () => {
   const saved = vi.fn();
-  render(<ReceiveForm order={order} onClose={vi.fn()} onSaved={saved} />);
-  expect(screen.queryByLabelText("Mã phiếu nhận *")).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Trả ngay NCC (đ)")).not.toBeInTheDocument();
+  const packaged = { ...order, purchaseOrderItems: [{ ...order.purchaseOrderItems[0], orderedQty: 200, remainingQty: 200, purchaseUnit: "Thùng", purchaseQty: 10, unitsPerPurchase: 20, purchasePrice: "2800000" }] } as Order;
+  const { container } = render(<ReceiveForm order={packaged} onClose={vi.fn()} onSaved={saved} />);
+  fireEvent.change(screen.getByLabelText("Phương thức trả ngay"), { target: { value: "CASH_EXTERNAL" } });
+  expect(container.querySelectorAll('input[type="datetime-local"]')).toHaveLength(1);
+  expect(screen.queryByLabelText("Biên nhận / Căn cứ khoản trả *")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Mã phiếu giao hàng / Người giao")).not.toBeInTheDocument();
+  const paid = screen.getByLabelText("Trả ngay NCC (đ)");
+  expect(paid).not.toHaveAttribute("readonly");
   fireEvent.change(screen.getByLabelText("Thực nhận SKU-A"), { target: { value: "2" } });
   const file = photo();
   fireEvent.change(screen.getByLabelText("Chụp ảnh giao nhận"), { target: { files: [file] } });
-  expect(await screen.findByAltText(/Ảnh giao nhận 1/)).toBeVisible();
-  expect(mocks.confirm).not.toHaveBeenCalled();
+  for (const amount of ["1000", "10000", "20000", "499999"]) {
+    fireEvent.change(paid, { target: { value: amount } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/500.000/);
+    expect(mocks.preview).not.toHaveBeenCalled();
+  }
+  fireEvent.change(paid, { target: { value: "5000000" } });
+  fireEvent.change(screen.getByLabelText("Ngày giờ nhận hàng / trả ngay (giờ Việt Nam) *"), { target: { value: "2026-12-16T20:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Chọn ít nhất 1 ảnh làm minh chứng khoản trả/);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Minh chứng trả tiền: phieu-giao.png/ }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   const confirm = await screen.findByRole("button", { name: "Xác nhận nhập kho & thanh toán" });
   const payload = mocks.preview.mock.calls[0][1];
-  expect(payload).toMatchObject({ deliveryReference: null, paidAmount: "200.00", photoManifest: [{ name: "phieu-giao.png", size: 8, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }] });
-  const images = screen.getAllByAltText(/Ảnh giao nhận 1/);
-  expect(images.some(image => !image.closest("form[hidden]"))).toBe(true);
+  expect(payload.paidAmount).toBe("5000000");
+  expect(payload.initialPayment).toMatchObject({ paymentMethod: "CASH", cashSource: "OUTSIDE_SHIFT" });
+  expect(mocks.shift).not.toHaveBeenCalled();
+  expect(payload.items[0]).toMatchObject({ receivedQty: 40, purchaseQty: 2, purchasePrice: "2800000" });
+  expect(payload.initialPayment).not.toHaveProperty("recipient");
+  expect(payload.initialPayment).not.toHaveProperty("paymentReference");
+  expect(payload.initialPayment.paidAt).toBe("2026-12-16T13:00:00.000Z");
+  expect(payload.receivedAt).toBe(payload.initialPayment.paidAt);
+  expect(payload.initialPayment.evidencePhotoHashes).toEqual([payload.photoManifest[0].sha256]);
+  expect(screen.getByText(/^Còn nợ:/)).toHaveTextContent(/600.000/);
   fireEvent.click(confirm);
   await waitFor(() => expect(saved).toHaveBeenCalledWith("received"));
   expect(mocks.confirm).toHaveBeenCalledWith("po", "photo-token", [file]);
 });
 
-it("removing the only photo requires either another photo or a supplier delivery reference", async () => {
+it("removing the only photo blocks receiving until another photo is attached", async () => {
   render(<ReceiveForm order={order} onClose={vi.fn()} onSaved={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("Thực nhận SKU-A"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Trả ngay NCC (đ)"), { target: { value: "100" } });
   fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [photo()] } });
   fireEvent.click(await screen.findByRole("button", { name: "Bỏ ảnh 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Đính kèm ảnh giao nhận hoặc nhập mã phiếu");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Đính kèm ít nhất 1 ảnh giao nhận");
   expect(mocks.preview).not.toHaveBeenCalled();
 });
 
@@ -92,4 +144,20 @@ it("loads saved photos with uploader details and lets the user refresh expired l
   expect(screen.getByRole("link")).toHaveAttribute("href", "https://private.test/temporary");
   fireEvent.click(screen.getByRole("button", { name: "Tải lại ảnh" }));
   await waitFor(() => expect(mocks.receiptPhotos).toHaveBeenCalledTimes(2));
+});
+
+it("receives a full-payment order by bank transfer with explicitly selected proof and no cash shift", async () => {
+  render(<ReceiveForm order={order} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Phương thức trả ngay"), { target: { value: "BANK_TRANSFER" } });
+  fireEvent.change(screen.getByLabelText("Thực nhận SKU-A"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Trả ngay NCC (đ)"), { target: { value: "200" } });
+  fireEvent.change(screen.getByLabelText("Mã giao dịch chuyển khoản *"), { target: { value: "TX-INITIAL" } });
+  fireEvent.change(screen.getByLabelText("Tài khoản nguồn trả ngay *"), { target: { value: "Bank · 1234" } });
+  fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [photo()] } });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Minh chứng trả tiền: phieu-giao.png/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
+  await waitFor(() => expect(mocks.preview).toHaveBeenCalledOnce());
+  expect(mocks.preview.mock.calls[0][1].initialPayment.paidAt).toBe(mocks.preview.mock.calls[0][1].receivedAt);
+  expect(mocks.preview.mock.calls[0][1].initialPayment).toMatchObject({ paymentMethod: "BANK_TRANSFER", paymentReference: "TX-INITIAL", bankSource: "Bank · 1234", evidencePhotoHashes: [expect.stringMatching(/^[a-f0-9]{64}$/)] });
+  expect(mocks.shift).not.toHaveBeenCalled();
 });

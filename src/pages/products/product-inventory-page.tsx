@@ -185,7 +185,7 @@ export function ProductInventoryPage() {
           attributeText: r.attributeText,
           unit: r.unitName,
           quantity: r.quantity,
-          // Giá vốn trong danh mục là theo đơn vị cơ sở; quy đổi để thành tiền khớp.
+          // Đơn giá tồn đầu nhập theo đơn vị cơ sở; quy đổi để in đúng đơn vị mua.
           cost: r.cost * (r.unitFactor || 1),
           lotNumber: r.lotNumber,
           expirationDate: r.expirationDate,
@@ -326,7 +326,7 @@ export function ProductInventoryPage() {
           {[
             ["✓", "BƯỚC 1 • ĐÃ DUYỆT", `Mẫu cha - ${template?.name || ""}`],
             ["✓", "BƯỚC 2 • HOÀN THÀNH", "Thuộc tính & tổ hợp"],
-            ["✓", "BƯỚC 3 • ĐÃ TẠO MÃ", `${rows.length} SKU, Barcode & Giá vốn`],
+            ["✓", "BƯỚC 3 • ĐÃ TẠO MÃ", `${rows.length} SKU & Barcode`],
             ["4", "BƯỚC 4 • CHỐT SỔ 100%", "Số dư tồn đầu kỳ (Kho hàng)"],
           ].map(([number, label, title], index) => (
             <div key={label} className={["rounded-xl px-4 py-3", index === 3 ? "bg-[#0f4c3a] text-white" : "bg-white"].join(" ")}>
@@ -366,7 +366,7 @@ export function ProductInventoryPage() {
             <div className="rounded-lg bg-[#ecfdf5] px-5 py-2">
               <p className="text-[12px] text-[#667085]">GIÁ TRỊ TÀI SẢN KHO</p>
               <b>{vnd(totals.value)}</b>
-              <small className="block text-[#667085]">Theo đơn giá vốn net</small>
+              <small className="block text-[#667085]">Theo đơn giá tồn đầu trên chứng từ</small>
             </div>
           </div>
         </section>
@@ -429,7 +429,10 @@ export function ProductInventoryPage() {
                         {template?.name} <span className="rounded bg-[#ecfdf5] px-1.5 py-1 text-[12px]">{row.attributeText}</span>
                       </b>
                       <code className="font-semibold text-[#0a3528]">{row.sku}</code>　
-                      <span className="font-mono text-[#667085]">{finance ? `• Vốn: ${vnd(row.cost)}　` : ""}• An toàn: {row.safety}</span>
+                      <span className="font-mono text-[#667085]">• An toàn: {row.safety}</span>
+                      {finance && <label className="mt-2 block text-xs">Đơn giá tồn đầu / {unit}
+                        <input aria-label={`Đơn giá tồn đầu ${row.sku}`} type="number" min="0" step="0.01" value={row.cost} onChange={event => updateRow(row.id, { cost: Math.max(0, Number(event.target.value) || 0) })} className="ml-2 w-32 rounded border px-2 py-1" />
+                      </label>}
                       {template?.hasLotTracking && (
                         <small className="block text-[#667085]">
                           ♢ Lô: {row.lotNumber || "Chưa gán"}　{row.expirationDate ? `• HSD: ${row.expirationDate}` : ""}
