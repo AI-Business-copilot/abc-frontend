@@ -138,6 +138,9 @@ export interface VendorReturnRecord {
     id: string;
     returnQty: number;
     returnUnitPrice?: number;
+    unitCost?: number | null;
+    stockCostValue?: number | null;
+    costDifference?: number | null;
     variant: {
       id: string;
       sku: string;
@@ -251,6 +254,7 @@ export const returnsApi = {
     apiRequest<VendorReturnLotSource>(`/vendor-returns/lot-source?${new URLSearchParams({ lotItemId })}`),
 
   createVendorReturn: (body: {
+    requestId: string;
     supplierId: string;
     receiptId?: string | null;
     items: {
