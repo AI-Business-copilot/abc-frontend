@@ -117,7 +117,7 @@ it("retains the same payment request on network retry and limits payment after r
   fireEvent.change(amount, { target: { value: "0,01" } });
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
   const confirm = await screen.findByRole("button", { name: /Xác nhận đã trả/ });
-  fireEvent.click(screen.getByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Đã đối chiếu đơn mua, hàng nhận và chứng từ." }));
   fireEvent.click(confirm);
   await screen.findByText("Mất kết nối");
   const first = mocks.pay.mock.calls[0][1];
@@ -144,7 +144,7 @@ it("the last permitted installment shows the counter and fixes the amount to net
   expect(amount).toHaveAttribute("readonly"); expect(amount).toHaveValue("60,00");
   expect(screen.getByText(/Đã trả 2 \/ 3 lần/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Đã đối chiếu đơn mua, hàng nhận và chứng từ." }));
   fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
   await waitFor(() => expect(mocks.pay).toHaveBeenCalledOnce());
   expect(mocks.pay.mock.calls[0][1]).toMatchObject({ paidAmount: "90.00", expectedPaidAmount: "30.00" });
@@ -195,7 +195,7 @@ it("records a bank payment with source, reference and evidence without a recipie
   const proof = new File(["proof"], "transfer.png", { type: "image/png" });
   fireEvent.change(screen.getByLabelText("Minh chứng khoản trả (tối đa 5 ảnh)"), { target: { files: [proof] } });
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Đã đối chiếu đơn mua, hàng nhận và chứng từ." }));
   fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
   await waitFor(() => expect(saved).toHaveBeenCalledOnce());
   expect(mocks.shift).not.toHaveBeenCalled();
@@ -219,7 +219,7 @@ it("allows a partial additional payment under the revised policy and enforces th
   expect(mocks.pay).not.toHaveBeenCalled();
   fireEvent.change(amount, { target: { value: "5000000" } });
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /Tôi đã đối chiếu đơn mua/ }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Đã đối chiếu đơn mua, hàng nhận và chứng từ." }));
   fireEvent.click(screen.getByRole("button", { name: /Xác nhận đã trả/ }));
   await waitFor(() => expect(mocks.pay).toHaveBeenCalledOnce());
   expect(mocks.pay.mock.calls[0][1]).toMatchObject({ paidAmount: "5000000.00", expectedPaidAmount: "0", paymentMethod: "CASH", cashSource: "OUTSIDE_SHIFT" });

@@ -278,7 +278,7 @@ it("receiving previews converted counts and confirms the signed draft", async ()
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
-  expect(mocks.confirm).toHaveBeenCalledWith("order", "token", [expect.objectContaining({ name: "giao-nhan.png" })]);
+  expect(mocks.confirm).toHaveBeenCalledWith("order", "token", [expect.objectContaining({ name: "giao-nhan.png" })], []);
   expect(screen.getByRole("button", { name: "Đang ghi nhận…" })).toBeDisabled();
   finishConfirm({ id: "received" });
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("received"));
@@ -514,7 +514,7 @@ it("prevents overpayment and previews only the entered payment", async () => {
   fireEvent.change(screen.getByLabelText("Thực nhận SHIRT"), { target: { value: "1" } });
   fireEvent.change(screen.getByLabelText("Trả ngay NCC (đ)"), { target: { value: "101" } });
   attachReceiptPhoto();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Minh chứng trả tiền: giao-nhan.png/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ảnh 1 · Minh chứng trả tiền" }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/vượt/);
   expect(mocks.preview).not.toHaveBeenCalled();
