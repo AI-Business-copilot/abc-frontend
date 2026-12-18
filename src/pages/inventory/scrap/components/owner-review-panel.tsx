@@ -38,12 +38,16 @@ export function OwnerReviewPanel({
   const noSecondCounter = !order.secondCounterUserId;
   const isConflict = order.countAgreement === "CONFLICT";
   const secondCount = order.counts?.[0];
-  const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? order.scrapQty) : order.scrapQty;
-  const loss = Number(order.unitCost) * chosenQty;
+  const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? null) : order.scrapQty;
+  const loss = chosenQty === null ? null : Number(order.unitCost) * chosenQty;
   // A damage order reclassifies its units as broken stock and destroys them in the same step.
   const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";
 
   const approve = async () => {
+    if (chosenQty === null || loss === null) {
+      setError("Chưa có số lượng để duyệt. Vui lòng tải lại phiếu và kiểm tra số đếm.");
+      return;
+    }
     await confirm({
       title: "Duyệt hủy hàng",
       message:
@@ -111,7 +115,7 @@ export function OwnerReviewPanel({
     <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
       <h3 className="font-semibold text-slate-900">Duyệt phiếu hủy</h3>
       <p className="text-sm text-slate-600">
-        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{chosenQty}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
+        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{chosenQty ?? "—"}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
       </p>
       {order.scannedBarcode && (
         <p className="text-sm text-slate-600">
@@ -119,6 +123,9 @@ export function OwnerReviewPanel({
         </p>
       )}
       {error && <Alert variant="destructive">{error}</Alert>}
+      {chosenQty === null && (
+        <Alert>Chưa có số lượng để duyệt. Vui lòng tải lại phiếu và kiểm tra số đếm.</Alert>
+      )}
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>
       )}
@@ -141,7 +148,7 @@ export function OwnerReviewPanel({
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || noPhotos || noSecondCounter || (isConflict && !countSource)} onClick={() => void approve()} type="button">
+        <Button disabled={busy || noPhotos || noSecondCounter || chosenQty === null || (isConflict && !countSource)} onClick={() => void approve()} type="button">
           {busy && <Spinner className="h-4 w-4" />}Duyệt hủy hàng
         </Button>
         <Button
