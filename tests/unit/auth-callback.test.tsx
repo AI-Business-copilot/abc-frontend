@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: { auth: mocks.auth } }));
 vi.mock("@/services/auth.service", () => ({ getApplicationProfile: mocks.getApplicationProfile }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ refreshProfile: mocks.getApplicationProfile }) }));
 vi.mock("@/services/business.service", () => ({ acceptInvitation: mocks.acceptInvitation }));
 
 const session = { access_token: "verified-token", user: { id: "recovery-user" } };
@@ -26,7 +27,7 @@ beforeEach(() => {
   mocks.auth.verifyOtp.mockResolvedValue(success);
   mocks.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
   mocks.getApplicationProfile.mockResolvedValue({ onboardingRequired: false });
-  mocks.acceptInvitation.mockResolvedValue({});
+  mocks.acceptInvitation.mockResolvedValue({ membership: null });
 });
 
 describe("auth callback verification", () => {
@@ -138,7 +139,7 @@ describe("callback page navigation", () => {
   });
 
   it.each([false, true])("preserves the Google/email login destination (onboarding=%s)", async onboardingRequired => {
-    mocks.getApplicationProfile.mockResolvedValue({ onboardingRequired });
+    mocks.getApplicationProfile.mockResolvedValue({ onboardingRequired, user: { emailVerified: true } });
     const router = openCallback("/auth/callback?code=google-code");
     expect(await screen.findByRole("heading", { name: onboardingRequired ? "Onboarding" : "Workspace" })).toBeInTheDocument();
     expect(mocks.auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
@@ -149,7 +150,29 @@ describe("callback page navigation", () => {
     const router = openCallback("/auth/callback?invitation_token=invite-token&code=invite-code");
     expect(await screen.findByRole("heading", { name: "Workspace" })).toBeInTheDocument();
     expect(mocks.acceptInvitation).toHaveBeenCalledExactlyOnceWith("invite-token");
+    expect(mocks.getApplicationProfile).toHaveBeenCalledTimes(1);
     expect(router.state.location.search).toBe("?invitation=accepted");
+    router.dispose();
+  });
+
+  it("joins a verified employee when the redirect lost its invitation token", async () => {
+    mocks.getApplicationProfile
+      .mockResolvedValueOnce({ onboardingRequired: true, user: { emailVerified: true } })
+      .mockResolvedValue({ onboardingRequired: false });
+    mocks.acceptInvitation.mockResolvedValue({ membership: { id: "employee", role: "STAFF" } });
+    const router = openCallback("/auth/callback#access_token=employee-token&refresh_token=employee-refresh&type=invite");
+    expect(await screen.findByRole("heading", { name: "Workspace" })).toBeInTheDocument();
+    expect(mocks.acceptInvitation).toHaveBeenCalledExactlyOnceWith();
+    expect(mocks.getApplicationProfile).toHaveBeenCalledTimes(2);
+    expect(router.state.location.search).toBe("?invitation=accepted");
+    router.dispose();
+  });
+
+  it("shows an unavailable invitation instead of owner onboarding", async () => {
+    mocks.getApplicationProfile.mockResolvedValue({ onboardingRequired: true, user: { emailVerified: true } });
+    const router = openCallback("/auth/callback#access_token=employee-token&refresh_token=employee-refresh&type=invite");
+    expect(await screen.findByText(/Lời mời không còn hiệu lực/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/auth/callback");
     router.dispose();
   });
 });

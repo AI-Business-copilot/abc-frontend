@@ -18,6 +18,7 @@ import { BarcodeScannerModal, stopAllGlobalMediaStreams } from '@/pages/products
 import { BarcodePrintModal, type PrintableVariant } from '@/pages/products/barcode-print-modal';
 import { ProductEditModal } from '@/pages/products/product-edit-modal';
 import { ProductExcelModal } from '@/pages/products/product-excel-modal';
+import { SellingPriceDefaultsDialog } from '@/pages/products/selling-price-defaults-dialog';
 
 const vnd = (value: number) => new Intl.NumberFormat('vi-VN').format(Math.round(value || 0)) + ' đ';
 const compactVnd = (value: number) => {
@@ -852,6 +853,7 @@ export default function ProductsPage() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [showExcelModal, setShowExcelModal] = useState(false);
+  const [showPriceDefaults, setShowPriceDefaults] = useState(false);
   const [quickCategoryProduct, setQuickCategoryProduct] = useState<ProductItem | null>(null);
   const [barcodeVariants, setBarcodeVariants] = useState<PrintableVariant[] | null>(null);
   const [viewingLots, setViewingLots] = useState<{ sku: ProductSku; product: ProductItem } | null>(null);
@@ -1013,11 +1015,8 @@ export default function ProductsPage() {
               {business && <><span>•</span><span>{business.name}</span></>}
             </nav>
             <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Quản lý Sản phẩm &amp; Biến thể</h1>
-            <p className="mt-1 text-[12.5px] text-[#667085]">
-              Quản lý danh sách product_templates, chỉnh sửa thông tin, xóa an toàn và tra cứu tức thì dưới 15ms.
-            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/inventory"
               className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[#0f4c3a] text-[12.5px] font-semibold hover:bg-[#ecfdf5] shadow-sm transition-colors"
@@ -1050,6 +1049,12 @@ export default function ProductsPage() {
               Nhập/Xuất Excel
               <Icon name="expand_more" className="text-[17px] text-[#5f6b7a]" />
             </button>
+            {finance && manage && (
+              <button type="button" onClick={() => setShowPriceDefaults(true)} className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#a7f3d0] bg-white text-[#0f4c3a] text-[12.5px] font-semibold hover:bg-[#ecfdf5]">
+                <Icon name="sell" className="text-[18px]" />
+                Thiết lập giá chung
+              </button>
+            )}
             {manage && (
               <button onClick={() => navigate('/products/new')} className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c3a] text-white text-[12.5px] font-semibold shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:bg-[#0a3528]">
                 <Icon name="add_circle" className="text-[18px]" />
@@ -1401,6 +1406,10 @@ export default function ProductsPage() {
           }}
           onSelectProduct={(p) => setSelected(p)}
         />
+      )}
+
+      {showPriceDefaults && (
+        <SellingPriceDefaultsDialog onClose={() => setShowPriceDefaults(false)} onSaved={(message) => { setNotice(message); void fetchProducts(); }} />
       )}
 
       {showExcelModal && (

@@ -21,6 +21,7 @@ export interface ApplicationUser {
 }
 
 export interface AuthProfile {
+  canDeleteAccount?: boolean;
   user: ApplicationUser;
   business: BusinessSummary | null;
   platformRoles: { code: string; displayName: string }[];

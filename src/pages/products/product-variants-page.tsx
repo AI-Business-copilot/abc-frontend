@@ -1,3 +1,4 @@
+import { InventoryCostHistory } from "./inventory-cost-history";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -58,7 +59,7 @@ function loadTemplateWithVariants(templateId: string, selections: Selection[]): 
       await productWizardApi.generateVariants(
         templateId,
         selections.map((selection) => ({ attributeId: selection.attributeId, attributeValueIds: selection.valueIds })),
-        { costPrice: 75000, basePrice: 145000 },
+        { basePrice: 0 },
       );
       detail = await productWizardApi.getTemplate(templateId);
     } else if (detail.productVariants.length === 0) {
@@ -78,6 +79,7 @@ export function ProductVariantsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile } = useAuth();
+  const finance = profile?.permissions?.includes("finance.read") ?? false;
   const businessName = profile?.business?.name || "DOANH NGHIỆP ERP";
   const templateId = searchParams.get("templateId") || "";
 
@@ -85,7 +87,7 @@ export function ProductVariantsPage() {
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [baseCost, setBaseCost] = useState(75000);
+  const [baseCost, setBaseCost] = useState(0);
   const [margin, setMargin] = useState(48.5);
   const [skuPrefix, setSkuPrefix] = useState("");
   const [showPrefixHelper, setShowPrefixHelper] = useState(false);
@@ -258,7 +260,7 @@ export function ProductVariantsPage() {
       await productWizardApi.generateVariants(
         templateId,
         selections.map((selection) => ({ attributeId: selection.attributeId, attributeValueIds: selection.valueIds })),
-        { costPrice: baseCost || 75000, basePrice: 145000 },
+        { basePrice: 0 },
       );
       const detail = await productWizardApi.getTemplate(templateId);
       setTemplate(detail);
@@ -278,8 +280,8 @@ export function ProductVariantsPage() {
     const target = selectedIds.length ? selectedIds : rows.map((row) => row.id);
     const nextCost = Math.max(0, Number(baseCost) || 0);
     const nextPrice = roundThousand(nextCost / Math.max(0.01, 1 - Math.min(95, Math.max(0, Number(margin) || 0)) / 100));
-    setRows((current) => current.map((row) => (target.includes(row.id) ? { ...row, cost: nextCost, price: nextPrice } : row)));
-    setNotice(`Đã áp dụng giá vốn ${vnd(nextCost)} và margin ${margin}% cho ${target.length} biến thể.`);
+    setRows((current) => current.map((row) => (target.includes(row.id) ? { ...row, price: nextPrice } : row)));
+    setNotice(`Đã gợi ý giá bán từ giá tham khảo ${vnd(nextCost)} và margin ${margin}% cho ${target.length} biến thể. Giá vốn không thay đổi.`);
   };
 
   const applyCustomPrefix = () => {
@@ -328,7 +330,6 @@ export function ProductVariantsPage() {
       template.id,
       rows.map((row) => ({
         id: row.id,
-        costPrice: row.cost,
         basePrice: row.price,
         safetyStockQty: row.safety,
         sku: row.sku.trim().toUpperCase(),
@@ -343,7 +344,7 @@ export function ProductVariantsPage() {
     setError("");
     try {
       await persistPrices();
-      setNotice("Đã lưu giá vốn, giá bán và tồn tối thiểu cho toàn bộ biến thể.");
+      setNotice("Đã lưu giá bán và tồn tối thiểu cho toàn bộ biến thể.");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -352,9 +353,9 @@ export function ProductVariantsPage() {
   };
 
   const goNext = async () => {
-    const invalid = rows.find((row) => row.price < row.cost || row.price <= 0);
+    const invalid = rows.find((row) => row.price <= 0);
     if (invalid) {
-      setError(`Giá bán của SKU ${invalid.sku} phải lớn hơn hoặc bằng giá vốn và lớn hơn 0.`);
+      setError(`Giá bán của SKU ${invalid.sku} phải lớn hơn 0.`);
       return;
     }
     setBusy(true);
@@ -477,7 +478,7 @@ export function ProductVariantsPage() {
             Định giá cơ sở &amp; biên lợi nhuận (Margin)
             <div className="mt-1 flex items-center gap-2">
               <span className="flex-1 rounded-lg bg-[#ecfdf5] px-3 py-3 text-[12px] font-normal">
-                Vốn gốc:{" "}
+                Giá tham khảo để gợi ý bán:{" "}
                 <input value={baseCost} onChange={(event) => setBaseCost(Number(event.target.value))} type="number" className="w-24 bg-transparent text-right text-[15px] outline-none" /> đ
               </span>
               <span className="flex-1 rounded-lg bg-[#ecfdf5] px-3 py-3 text-[12px] font-normal">
@@ -581,7 +582,7 @@ export function ProductVariantsPage() {
                   <th className="px-2 py-3">Biến thể &amp; thuộc tính</th>
                   <th className="px-2 py-3">Mã SKU ERP</th>
                   <th className="px-2 py-3">Mã vạch barcode</th>
-                  <th className="px-2 py-3">Giá vốn (cost)</th>
+                  <th className="px-2 py-3">Giá vốn bình quân</th>
                   <th className="px-2 py-3">Giá bán lẻ (retail)</th>
                   <th className="px-2 py-3">Biên LN (%)</th>
                   <th className="px-2 py-3" title="Mức tồn tối thiểu bạn muốn giữ; để 0 thì hệ thống tự tính hàng dự phòng.">Tồn tối thiểu muốn giữ</th>
@@ -627,13 +628,8 @@ export function ProductVariantsPage() {
                         />
                       </td>
                       <td className="px-2">
-                        <input
-                          value={row.cost}
-                          min={0}
-                          type="number"
-                          onChange={(event) => updateRow(row.id, { cost: Math.max(0, Number(event.target.value)) })}
-                          className="w-28 rounded bg-[#ecfdf5] px-3 py-2 text-right outline-none focus:ring-2 focus:ring-[#a7f3d0]"
-                        />
+                        <span>{finance ? vnd(row.cost) : "—"}</span>
+                        <InventoryCostHistory variantId={row.id} />
                       </td>
                       <td className="px-2">
                         <input

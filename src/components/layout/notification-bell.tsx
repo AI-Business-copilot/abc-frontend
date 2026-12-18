@@ -126,6 +126,36 @@ function MemberNotificationBell() {
       if (alive.current) setSaving(false);
     }
   };
+
+  // The read endpoint takes at most 100 ids per call, so every unread id of every page is
+  // collected first and then sent in chunks.
+  const markAllRead = async () => {
+    if (mutation.current) return;
+    mutation.current = true;
+    controller.current?.abort();
+    setSaving(true);
+    try {
+      const ids: string[] = [];
+      let targetPage = 1;
+      let totalPages = 1;
+      do {
+        const result = await getNotifications(targetPage);
+        totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
+        ids.push(...result.items.filter(item => !item.readAt).map(item => item.id));
+        targetPage += 1;
+      } while (targetPage <= totalPages);
+      for (let start = 0; start < ids.length; start += 100) {
+        await readNotifications(ids.slice(start, start + 100));
+      }
+      if (!alive.current) return;
+      await refresh(1);
+    } catch (err) {
+      if (alive.current) setError(err instanceof Error ? err.message : "Không lưu được trạng thái đã đọc.");
+    } finally {
+      mutation.current = false;
+      if (alive.current) setSaving(false);
+    }
+  };
   const unread = !error ? data?.unreadCount : undefined;
   return <div className="notification-bell" ref={root}>
     <button ref={trigger} type="button" className="notification-trigger" aria-label={error ? "Thông báo: chưa tải được" : unread ? `Thông báo: ${unread} chưa đọc` : "Thông báo"}
@@ -144,7 +174,13 @@ function MemberNotificationBell() {
       {loading && !data && <p className="notification-empty" role="status">Đang tải thông báo…</p>}
       {!error && data && <>
         {data.items.length === 0 ? <p className="notification-empty">Không có thông báo cần xử lý.</p> : <>
-          <div className="notification-summary"><span>{data.unreadCount} chưa đọc</span><button type="button" disabled={loading || saving || !data.items.some(item => !item.readAt)} onClick={() => void markRead(data.items)}>Đọc trang này</button></div>
+          <div className="notification-summary">
+            <span>{data.unreadCount} chưa đọc</span>
+            <span className="notification-summary-actions">
+              <button type="button" disabled={loading || saving || !data.items.some(item => !item.readAt)} onClick={() => void markRead(data.items)}>Đọc trang này</button>
+              <button type="button" disabled={loading || saving || data.unreadCount === 0} onClick={() => void markAllRead()}>Đọc tất cả</button>
+            </span>
+          </div>
           <ul className="notification-list">{data.items.map(item => <li key={item.id} className={item.readAt ? "" : "notification-unread"}>
             <button type="button" className="notification-item" disabled={saving || loading} onClick={() => void markRead([item], item.href)}>
               <span className="notification-item-title">{!item.readAt && <span className="notification-dot" />} {item.title}</span>

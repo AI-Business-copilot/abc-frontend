@@ -259,6 +259,7 @@ export type ProductImportPreview = {
 };
 
 export type ProductImportResult = {
+  openingSheetId?: string | null;
   templatesCreated: number;
   variantsCreated: number;
   variantsUpdated: number;
@@ -318,7 +319,7 @@ export const productWizardApi = {
   generateVariants: (
     templateId: string,
     attributes: { attributeId: string; attributeValueIds: string[] }[],
-    defaults: { costPrice?: number; basePrice?: number },
+    defaults: { costPrice?: never; basePrice?: number },
   ) =>
     request<GeneratedVariantsResponse>(`/products/templates/${templateId}/variants/generate`, {
       method: "POST",
@@ -326,7 +327,7 @@ export const productWizardApi = {
     }),
   bulkUpdateVariants: (
     templateId: string,
-    variants: { id: string; costPrice: number; basePrice: number; safetyStockQty: number; sku?: string; barcode?: string; isActive?: boolean }[],
+    variants: { id: string; costPrice?: never; basePrice: number; expectedBasePrice?: number; safetyStockQty: number; sku?: string; barcode?: string; isActive?: boolean }[],
   ) =>
     request<{ updated: number }>(`/products/templates/${templateId}/variants/bulk`, {
       method: "PATCH",
