@@ -4,7 +4,7 @@ const NUMBER = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const WHOLE = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export const dong = (value: number) => `${WHOLE.format(Math.round(value))} ₫`;
+export const dong = (value: number) => `${WHOLE.format(Math.round(value))} đ`;
 
 /** How one table cell reads; missing values show a dash rather than a made-up zero. */
 export function formatCell(value: Cell, kind: ColumnKind = "text"): string {
@@ -16,7 +16,7 @@ export function formatCell(value: Cell, kind: ColumnKind = "text"): string {
   return String(value);
 }
 
-/** "+8%", "+1,2 triệu ₫", "Mới" read as up; "-4%", "−350.000 ₫" (either minus sign), "Giảm" as down. */
+/** "+8%", "+1,2 triệu đ", "Mới" read as up; "-4%", "−350.000 đ" (either minus sign), "Giảm" as down. */
 export const changeTone = (text: string) => (text.startsWith("+") || text === "Mới" || text === "Tăng" ? "up" : text.startsWith("-") || text.startsWith("−") || text === "Giảm" ? "down" : "flat");
 
 export const axisMoney = (value: number) => {

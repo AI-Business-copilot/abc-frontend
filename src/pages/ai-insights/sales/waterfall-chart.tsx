@@ -6,7 +6,7 @@ import { axisMoney } from "./format";
 const COLORS = { total: "#475569", up: "#16a34a", down: "#dc2626" } as const;
 const clip = (text: string) => (text.length > 24 ? `${text.slice(0, 23)}…` : text);
 const signed = (step: WaterfallStep) => (step.kind === "total" ? axisMoney(step.amount) : `${step.amount >= 0 ? "+" : ""}${axisMoney(step.amount)}`);
-const full = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫`;
+const full = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} đ`;
 
 function StepTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: WaterfallStep }> }) {
   const step = active ? payload?.[0]?.payload : undefined;

@@ -81,7 +81,7 @@ describe("lot simulation screen", () => {
     renderView();
     expect(await screen.findByText(/Kem dưỡng · Lô L1/)).toBeInTheDocument();
     expect(conclusion().getByRole("heading", { name: "Nên giảm 20% cho lô từ 05/12 đến 14/12" })).toBeInTheDocument();
-    expect(conclusion().getByText(/còn khoảng 10 sẽ trả nhà cung cấp, hoàn 50% giá vốn\. Kết quả của lô: lãi khoảng 100 ₫, hơn giữ giá khoảng 650 ₫\./)).toBeInTheDocument();
+    expect(conclusion().getByText(/còn khoảng 10 sẽ trả nhà cung cấp, hoàn 50% giá vốn\. Kết quả của lô: lãi khoảng 100 đ, hơn giữ giá khoảng 650 đ\./)).toBeInTheDocument();
     expect(conclusion().getByRole("link", { name: "Tạo khuyến mãi giảm 20% cho lô" })).toHaveAttribute("href", expect.stringContaining("scope=LOT&lot=lot-1&value=20&from=2026-12-05&to=2026-12-14"));
     expect(conclusion().getByText(/khi đó lập phiếu trả nhà cung cấp theo số tồn thật/)).toBeInTheDocument();
 
@@ -94,8 +94,8 @@ describe("lot simulation screen", () => {
     expect(table().getByRole("radio", { name: "Giảm 20%" })).toBeChecked();
     expect(table().getByText("Gợi ý")).toBeInTheDocument();
     expect(table().getByRole("columnheader", { name: "Vốn mất sau tiền hoàn" })).toBeInTheDocument();
-    expect(table().getByText("+ 650 ₫")).toBeInTheDocument();
-    expect(table().getByText("+ 400 ₫")).toBeInTheDocument();
+    expect(table().getByText("+ 650 đ")).toBeInTheDocument();
+    expect(table().getByText("+ 400 đ")).toBeInTheDocument();
     expect(screen.queryByText(/xả rẻ|không làm gì/i)).not.toBeInTheDocument();
   });
 
@@ -105,9 +105,9 @@ describe("lot simulation screen", () => {
     const details = within((await screen.findByText("Xem cách tính: giảm 20%")).closest("details") as HTMLElement);
     expect(details.getByText(/Khuyến mãi giảm 20% đến mốc xử lý/)).toBeInTheDocument();
     expect(details.getByText(/Trả nhà cung cấp tại mốc \(tiền hoàn 50%\)/)).toBeInTheDocument();
-    expect(details.getByText("1.900 ₫")).toBeInTheDocument();
-    expect(details.getByText("100 ₫")).toBeInTheDocument();
-    expect(details.getByText(/còn tại mốc khoảng 5–15 sản phẩm, kết quả của lô từ -150 ₫ đến 350 ₫/)).toBeInTheDocument();
+    expect(details.getByText("1.900 đ")).toBeInTheDocument();
+    expect(details.getByText("100 đ")).toBeInTheDocument();
+    expect(details.getByText(/còn tại mốc khoảng 5–15 sản phẩm, kết quả của lô từ -150 đ đến 350 đ/)).toBeInTheDocument();
   });
 
   it("lets the owner look at another discount and still make its promotion", async () => {
@@ -150,7 +150,7 @@ describe("lot simulation screen", () => {
     mocks.getLotSimulation.mockResolvedValue(sim({ recommendedId: null }));
     renderView();
     expect(await screen.findByRole("heading", { name: "Giữ giá là tốt nhất" })).toBeInTheDocument();
-    expect(conclusion().getByText(/Đến mốc xử lý 14\/12 còn khoảng 25 sản phẩm, sẽ trả nhà cung cấp, hoàn 50% giá vốn: lỗ khoảng 550 ₫/)).toBeInTheDocument();
+    expect(conclusion().getByText(/Đến mốc xử lý 14\/12 còn khoảng 25 sản phẩm, sẽ trả nhà cung cấp, hoàn 50% giá vốn: lỗ khoảng 550 đ/)).toBeInTheDocument();
   });
 
   it("says nothing needs doing when the lot sells out before the mark", async () => {
@@ -168,7 +168,7 @@ describe("lot simulation screen", () => {
     renderView();
     const view = within(await screen.findByRole("region", { name: "Đã đến mốc xử lý" }));
     expect(view.getByRole("heading", { name: "Đã đến mốc xử lý: trả nhà cung cấp" })).toBeInTheDocument();
-    expect(view.getAllByText("900 ₫", { selector: "dd" })).toHaveLength(2);
+    expect(view.getAllByText("900 đ", { selector: "dd" })).toHaveLength(2);
     expect(view.getByRole("link", { name: "Lập phiếu trả nhà cung cấp" })).toHaveAttribute("href", "/purchases/returns?lotItemId=lot-1");
     expect(screen.queryByRole("region", { name: "Các mức giảm" })).not.toBeInTheDocument();
   });

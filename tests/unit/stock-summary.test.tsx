@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
 import { forecastReasons, learnedLines, salesOutlook, trustVerdict } from "@/pages/ai-insights/today/forecast-summary";
-import { actionStory, cardTodo, forecastTrust, otherProblems, reasonLines, spokenMoney, stockStory } from "@/pages/ai-insights/today/stock-summary";
+import { groupValue } from "@/pages/ai-insights/today/group-cards";
+import { actionStory, cardTodo, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
+import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
+import { closeShortOrder, orderProgress, orderProgressLine, type PlanStep } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
@@ -35,25 +38,43 @@ const forecast = (details: Partial<Details> | null = null, inner: Partial<Foreca
 /** What a sentence reads once its bold markers are gone. */
 const plain = (text: string | null) => text?.replaceAll("**", "") ?? null;
 
-describe("spokenMoney", () => {
-  it("says money the way it is spoken", () => {
-    expect([spokenMoney(950), spokenMoney(850_000), spokenMoney(1_250_000), spokenMoney(2_500_000_000)]).toEqual(["950", "850 nghìn", "1,3 triệu", "2,5 tỷ"]);
+describe("groupValue (thẻ đếm cảnh báo)", () => {
+  const group = (count: number, valueAtRisk: number) => ({ count, valueAtRisk, bySeverity: {} });
+  it("says a real 0 for stock alerts that can still be ordered in time, and a dash only when it is not known", () => {
+    expect(groupValue("out_of_stock", group(3, 0), true)).toBe("0 đ (vẫn kịp đặt hàng)");
+    expect(groupValue("out_of_stock", group(2, 950_000), true)).toBe("950.000 đ");
+    expect(groupValue("out_of_stock", group(0, 0), true)).toBe("—");
+    expect(groupValue("out_of_stock", group(3, 0), false)).toBe("—");
+    expect(groupValue("expiry", group(1, 0), true)).toBe("—");
+    expect(groupValue("out_of_stock", undefined, true)).toBe("—");
+    expect(groupValue("declining", group(4, 0), true)).toBe("4 mặt hàng");
+  });
+});
+
+describe("dong", () => {
+  it("writes money in full, in đồng", () => {
+    expect([dong(950), dong(950_000), dong(1_250_000.4), dong(2_500_000_000)]).toEqual(["950 đ", "950.000 đ", "1.250.000 đ", "2.500.000.000 đ"]);
   });
 });
 
 describe("stockStory (K1, S-1 to S-3)", () => {
   it("S1-01 + S2-01: the day it runs out, when an order placed today lands, the shortage and the sales it may cost", () => {
-    expect(plain(stockStory(finding()))).toBe("Còn 10 cái, mỗi ngày dự kiến bán khoảng 3 cái nên dự kiến hết hàng vào 06/12. Nếu đặt hôm nay, hàng dự kiến về ngày 11/12. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1,3 triệu đồng doanh thu.");
-    expect(stockStory(finding())).toContain("**hết hàng vào 06/12**");
+    expect(plain(stockStory(finding()))).toBe("Hiện còn 10 cái trong kho, dự kiến bán hết trong 3 ngày, tức vào ngày 06/12. Nếu đặt hàng hôm nay, hàng dự kiến về ngày 11/12. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    expect(stockStory(finding())).toContain("dự kiến bán hết trong **3 ngày**, tức vào ngày **06/12**");
+    // K1 in the modal: the stock and the day it sells out, then whether goods come in time, as two paragraphs.
+    expect(stockStoryParts(finding()).map(plain)).toEqual([
+      "Hiện còn 10 cái trong kho, dự kiến bán hết trong 3 ngày, tức vào ngày 06/12.",
+      "Nếu đặt hàng hôm nay, hàng dự kiến về ngày 11/12. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.",
+    ]);
   });
 
-  it("says the product's own unit, and a pace from the recent average as such", () => {
-    expect(plain(stockStory(finding({ unitName: "Thỏi" })))).toMatch(/^Còn 10 thỏi, mỗi ngày dự kiến bán khoảng 3 thỏi/);
-    expect(plain(stockStory(finding({ metrics: { ...finding().metrics, model: "MEAN_28" } })))).toMatch(/^Còn 10 cái, gần đây bán trung bình khoảng 3 cái mỗi ngày nên/);
+  it("says the product's own unit, and leaves the pace of sales to K2", () => {
+    expect(plain(stockStory(finding({ unitName: "Thỏi" })))).toMatch(/^Hiện còn 10 thỏi trong kho, dự kiến bán hết trong 3 ngày/);
+    expect(plain(stockStory(finding({ metrics: { ...finding().metrics, model: "MEAN_28" } })))).not.toMatch(/mỗi ngày|trung bình/);
   });
 
   it("S2-02, S2-09, S2-10: in time, an unknown lead time, and a shortage whose cost is not known", () => {
-    expect(plain(stockStory(finding({ supply: supply({ gapDays: 0, restockInDays: 2 }) })))).toMatch(/Nếu đặt hôm nay, hàng dự kiến về ngày 05\/12, vẫn kịp trước khi hết hàng\.$/);
+    expect(plain(stockStory(finding({ supply: supply({ gapDays: 0, restockInDays: 2 }) })))).toMatch(/Nếu đặt hàng hôm nay, hàng dự kiến về ngày 05\/12, vẫn kịp trước khi hết hàng\.$/);
     const noLead = finding({ metrics: { stockAvailable: 10, dailyRate: 3, stockoutInDays: 3 }, supply: supply({ restockInDays: null }) });
     expect(plain(stockStory(noLead))).toMatch(/Chưa xác định được khi nào hàng có thể về nên chưa biết có kịp trước khi hết hàng hay không\.$/);
     expect(plain(stockStory(finding({ valueAtRisk: 0 })))).toMatch(/thiếu hàng khoảng 5 ngày\. Chưa đủ số liệu để ước tính doanh thu có thể bỏ lỡ\.$/);
@@ -63,13 +84,13 @@ describe("stockStory (K1, S-1 to S-3)", () => {
 
   it("S2-04 to S2-08: orders that fall short, come late, are overdue, have no date or come just in time", () => {
     const partial = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()] }) });
-    expect(plain(stockStory(partial))).toBe("Còn 10 cái, mỗi ngày dự kiến bán khoảng 3 cái nên lượng hàng hiện có dự kiến đủ bán đến 06/12. Hàng đang về chưa đủ đáp ứng số bán dự kiến. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1,3 triệu đồng doanh thu.");
+    expect(plain(stockStory(partial))).toBe("Hiện còn 10 cái trong kho, dự kiến đủ bán trong 3 ngày, tức đến ngày 06/12. Hàng đang về chưa đủ đáp ứng số bán dự kiến. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
     expect(plain(stockStory(finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, gapDays: 0, incoming: [order()] }) }))))
       .toMatch(/Hàng đang về vẫn đủ bán trong thời gian gần, nhưng chưa đủ cho nhu cầu dự kiến trong thời gian tiếp theo\.$/);
     const late = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 40, incoming: [order({ arrivalDate: "2026-12-09" })] }) });
     expect(plain(stockStory(late))).toMatch(/Hàng dự kiến về ngày 09\/12, sau thời điểm hết hàng\. Cửa hàng có thể thiếu hàng khoảng 5 ngày/);
     const overdue = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 40, hasOverdueOrder: true, incoming: [order({ overdue: true, partlyReceived: true })] }) });
-    expect(plain(stockStory(overdue))).toMatch(/Đơn PO-1 đã quá ngày giao và chưa nhận đủ hàng\. Thời gian thiếu hàng có thể kéo dài hơn dự kiến\.$/);
+    expect(plain(stockStory(overdue))).toMatch(/Đơn PO-1 đã quá ngày hẹn và chưa nhận đủ hàng, kiểm tra lại với nhà cung cấp\.$/);
     const guessed = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 40, incoming: [order({ estimatedArrival: true })] }) });
     expect(plain(stockStory(guessed))).toMatch(/Chưa xác định được khi nào hàng có thể về/);
     const tight = finding({ supply: supply({ state: "ORDER_TIGHT", onOrder: 40, gapDays: 0, incoming: [order()] }) });
@@ -77,12 +98,12 @@ describe("stockStory (K1, S-1 to S-3)", () => {
   });
 
   it("S1-02 to S1-06 and S2-03: out today, gone, unknown stock or pace", () => {
-    expect(plain(stockStory(finding({ supply: supply({ stockoutInDays: 0 }) })))).toMatch(/^Còn 10 cái, mỗi ngày dự kiến bán khoảng 3 cái nên có thể hết ngay hôm nay\./);
+    expect(plain(stockStory(finding({ supply: supply({ stockoutInDays: 0 }) })))).toMatch(/^Hiện còn 10 cái trong kho, dự kiến bán hết ngay hôm nay\./);
     expect(plain(stockStory(finding({ supply: supply({ stockAvailable: 0, stockoutInDays: 0 }) }))))
-      .toBe("Đã hết hàng, trong khi mỗi ngày thường bán khoảng 3 cái. Nếu đặt hôm nay, cửa hàng có thể phải chờ thêm 5 ngày mới có hàng bán, bỏ lỡ khoảng 1,3 triệu đồng doanh thu.");
+      .toBe("Đã hết hàng, trong khi mỗi ngày thường bán khoảng 3 cái. Nếu đặt hàng hôm nay, cửa hàng có thể phải chờ thêm 5 ngày mới có hàng bán, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
     expect(plain(stockStory(finding({ metrics: {}, supply: supply({ stockAvailable: 0, dailyRate: null }) })))).toMatch(/^Đã hết hàng, nhưng chưa đủ số liệu để đánh giá ảnh hưởng đến việc bán hàng\./);
     expect(stockStory(finding({ supply: null, metrics: {} }))).toBe("Chưa xác định được số hàng còn trong kho.");
-    expect(plain(stockStory(finding({ metrics: { stockAvailable: 10 }, supply: supply({ dailyRate: null, stockoutInDays: null }) })))).toMatch(/^Còn 10 cái, nhưng chưa đủ số liệu để biết khi nào sẽ hết hàng\./);
+    expect(plain(stockStory(finding({ metrics: { stockAvailable: 10 }, supply: supply({ dailyRate: null, stockoutInDays: null }) })))).toMatch(/^Hiện còn 10 cái trong kho, nhưng chưa đủ số liệu để biết khi nào bán hết\./);
   });
 
   it("S3-01 to S3-03: covered, over the days the rule looked ahead", () => {
@@ -108,30 +129,30 @@ describe("cardTodo and actionStory (K3)", () => {
   });
 
   it("A-NEEDS-01 to 04: what to order, from whom, for how much and by when; at once when it is late or gone", () => {
-    expect(plain(actionStory(supply({ suggestion: suggestion() })))).toBe("Nên đặt 22 cái từ Nhà cung cấp A (khoảng 440 nghìn đồng), chậm nhất ngày 05/12 để hạn chế nguy cơ hết hàng.");
+    expect(plain(actionStory(supply({ suggestion: suggestion() })))).toBe("Nên đặt 22 cái từ Nhà cung cấp A, chi phí dự kiến 440.000 đ. Đặt chậm nhất ngày 05/12 để hạn chế nguy cơ hết hàng.");
     expect(plain(actionStory(supply({ suggestion: suggestion({ orderByDate: "2026-12-03" }), gapDays: 4 }))))
-      .toBe("Nên đặt ngay 22 cái từ Nhà cung cấp A (khoảng 440 nghìn đồng). Hỏi nhà cung cấp xem có thể giao sớm hơn không.");
+      .toBe("Nên đặt ngay 22 cái từ Nhà cung cấp A, chi phí dự kiến 440.000 đ. Hỏi nhà cung cấp xem có thể giao sớm hơn không.");
     expect(plain(actionStory(supply({ stockAvailable: 0, suggestion: suggestion() })))).toBe("Nên đặt ngay 22 cái và ưu tiên nhà cung cấp có thể giao sớm nhất.");
     expect(actionStory(supply())).toBe("Nên nhập hàng, nhưng chưa đủ số liệu để gợi ý số lượng. Hãy kiểm tra số bán gần đây trước khi đặt.");
   });
 
   it("A-NOSUPPLIER, A-NOCOST, A-NOLEADTIME and A-LOWCONFIDENCE add to the action instead of replacing it", () => {
-    expect(plain(actionStory(supply({ suggestion: suggestion({ supplierName: null }) })))).toBe("Nên đặt 22 cái, chậm nhất ngày 05/12. Hãy chọn nhà cung cấp có thể giao trước ngày hết hàng.");
-    expect(plain(actionStory(supply({ suggestion: suggestion({ amount: 0 }) })))).toMatch(/từ Nhà cung cấp A, chậm nhất ngày 05\/12 để hạn chế nguy cơ hết hàng\. Chưa có giá nhập để tính chi phí\.$/);
+    expect(plain(actionStory(supply({ suggestion: suggestion({ supplierName: null }) })))).toBe("Nên đặt 22 cái. Đặt chậm nhất ngày 05/12. Hãy chọn nhà cung cấp có thể giao trước ngày hết hàng.");
+    expect(plain(actionStory(supply({ suggestion: suggestion({ amount: 0 }) })))).toMatch(/từ Nhà cung cấp A\. Đặt chậm nhất ngày 05\/12 để hạn chế nguy cơ hết hàng\. Chưa có giá nhập để tính chi phí\.$/);
     // A cost hidden from someone who may not see purchase prices is left out, not reported as missing.
-    expect(plain(actionStory(supply({ suggestion: suggestion({ amount: null }) })))).toBe("Nên đặt 22 cái từ Nhà cung cấp A, chậm nhất ngày 05/12 để hạn chế nguy cơ hết hàng.");
+    expect(plain(actionStory(supply({ suggestion: suggestion({ amount: null }) })))).toBe("Nên đặt 22 cái từ Nhà cung cấp A. Đặt chậm nhất ngày 05/12 để hạn chế nguy cơ hết hàng.");
     expect(plain(actionStory(supply({ suggestion: suggestion({ leadTimeDays: null }) })))).toMatch(/Hãy xác nhận thời gian giao với nhà cung cấp trước khi đặt\.$/);
     expect(plain(actionStory(supply({ suggestion: suggestion() }), "cái", { lowConfidence: true }))).toMatch(/Số lượng gợi ý dựa trên dự báo còn hạn chế\. Nên kiểm tra lại nhu cầu thực tế trước khi nhập\.$/);
   });
 
   it("A-PARTIAL, A-LATE, A-TIGHT, A-COVERED and A-NODATA", () => {
-    expect(plain(actionStory(supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], suggestion: suggestion() })))).toBe("Nên đặt thêm 22 cái từ Nhà cung cấp A (khoảng 440 nghìn đồng), chậm nhất ngày 05/12.");
+    expect(plain(actionStory(supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], suggestion: suggestion() })))).toBe("Nên đặt thêm 22 cái từ Nhà cung cấp A, chi phí dự kiến 440.000 đ. Đặt chậm nhất ngày 05/12.");
     expect(actionStory(supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()] }))).toBe("Nên nhập thêm hàng, nhưng chưa đủ số liệu để xác định cần bổ sung bao nhiêu.");
     expect(plain(actionStory(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order()] })))).toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn.");
     expect(plain(actionStory(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order({ overdue: true })] })))).toBe("Nên liên hệ nhà cung cấp để xác nhận lại ngày giao của đơn PO-1.");
     // Late and short at once: both actions.
     expect(plain(actionStory(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order()], suggestion: suggestion() }))))
-      .toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn. Ngoài ra, nên đặt thêm 22 cái từ Nhà cung cấp A (khoảng 440 nghìn đồng), chậm nhất ngày 05/12.");
+      .toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn. Ngoài ra, nên đặt thêm 22 cái từ Nhà cung cấp A, chi phí dự kiến 440.000 đ. Đặt chậm nhất ngày 05/12.");
     expect(plain(actionStory(supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order()] })))).toBe("Nên theo dõi tiến độ giao của đơn PO-1 để đảm bảo hàng về đúng hẹn.");
     expect(plain(actionStory(supply({ state: "COVERED", coverDays: 12 })))).toBe("Chưa cần nhập thêm hàng trong 12 ngày tới.");
     expect(actionStory(null)).toBe("Chưa đủ thông tin để gợi ý nhập hàng. Hãy kiểm tra tồn kho và các đơn nhập đang chờ nhận.");
@@ -158,15 +179,15 @@ describe("forecastTrust and reasonLines (K2)", () => {
   it("R1, R2, R3: the stock, the pace and the goods to come, each with its own status", () => {
     const lines = reasonLines(finding({ supply: supply({ onOrder: 10, incoming: [order()] }) }), forecast());
     expect(lines.map((line) => [line.icon, plain(line.text), line.trust.label])).toEqual([
-      ["📦", "Hiện còn 10 cái có thể bán.", "Đã cập nhật"],
-      ["📈", "Sắp tới dự kiến bán khoảng 3 cái mỗi ngày.", "Khá đáng tin"],
-      ["🚚", "Có 10 cái đang về, dự kiến nhận ngày 05/12.", "Đã đặt"],
+      ["stock", "Hiện còn 10 cái có thể bán.", "Đã cập nhật"],
+      ["rate", "Dự kiến bán trung bình 3 cái/ngày trong thời gian tới.", "Khá đáng tin"],
+      ["incoming", "Có 10 cái đang về, dự kiến nhận ngày 05/12.", "Đã đặt"],
     ]);
     const incoming = (s: Partial<SupplyView>) => { const line = reasonLines(finding({ supply: supply(s) }), forecast())[2]; return [plain(line.text), line.trust.label]; };
     expect(incoming({ onOrder: 50, incoming: [order({ qty: 40, arrivalDate: "2026-12-08" }), order({ poId: "po-2" })] })).toEqual(["Có tổng cộng 50 cái đang về. Đợt gần nhất dự kiến nhận ngày 05/12.", "Đã đặt"]);
     expect(incoming({ onOrder: 10, hasOverdueOrder: true, incoming: [order({ overdue: true })] })).toEqual(["Đơn PO-1 đã quá ngày giao, chưa nhận đủ hàng.", "Quá hẹn"]);
     expect(incoming({ onOrder: 10, incoming: [order({ estimatedArrival: true })] })).toEqual(["Đã đặt 10 cái còn chờ nhận, nhưng chưa có ngày giao hàng dự kiến.", "Chưa có lịch giao"]);
-    expect(incoming({})).toEqual(["Chưa có hàng đang về. Nếu đặt hôm nay, dự kiến nhận ngày 11/12.", "Ước tính"]);
+    expect(incoming({})).toEqual(["Chưa có hàng đang về. Nếu đặt hôm nay, dự kiến hàng về ngày 11/12.", "Ước tính"]);
     expect(reasonLines(finding({ supply: supply({ stockAvailable: 0 }) }), forecast())[0].text).toBe("Hiện **không còn hàng** để bán.");
 
     const stored = reasonLines(finding({ supply: null }), null);
@@ -181,9 +202,9 @@ describe("forecastTrust and reasonLines (K2)", () => {
 
 describe("otherProblems (K4)", () => {
   it("names one other alert, or counts several, with what each means for ordering", () => {
-    expect(otherProblems(["SLOW_MOVING"])).toEqual({ lead: "Mặt hàng này còn cảnh báo **bán chậm**.", hints: ["Mặt hàng có dấu hiệu bán chậm. Nên cân nhắc số lượng nhập để tránh tồn hàng lâu."] });
+    expect(otherProblems(["SLOW_MOVING"])).toEqual({ lead: "Mặt hàng này có thêm cảnh báo **bán chậm**.", hints: ["Mặt hàng có dấu hiệu bán chậm. Nên cân nhắc số lượng nhập để tránh tồn hàng lâu."] });
     const many = otherProblems(["EXPIRATION_RISK", "OVERSTOCK"]);
-    expect(many.lead).toBe("Mặt hàng này còn **2 cảnh báo khác**: nguy cơ hết hạn, tồn kho dư.");
+    expect(many.lead).toBe("Mặt hàng này có thêm **2 cảnh báo**: nguy cơ hết hạn, tồn kho dư.");
     expect(many.hints).toEqual(["Một phần hàng trong kho sắp hết hạn. Nên kiểm tra số hàng này trước khi nhập thêm."]);
   });
 });
@@ -255,5 +276,164 @@ describe("SummaryBlock", () => {
     expect(screen.queryByRole("button", { name: /Câu C/ })).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.queryByText("Chi tiết A")).not.toBeInTheDocument();
+  });
+});
+
+const run = (fromOffset: number, toOffset: number, units: number) => ({
+  fromOffset, toOffset, units, days: toOffset - fromOffset + 1,
+  from: `2026-12-${String(3 + fromOffset).padStart(2, "0")}`, to: `2026-12-${String(3 + toOffset).padStart(2, "0")}`,
+});
+const summary = (periods: ReturnType<typeof run>[], beyondHorizon = false) => ({ periods, days: periods.reduce((s, p) => s + p.days, 0), units: periods.reduce((s, p) => s + p.units, 0), beyondHorizon });
+
+describe("the day-by-day shortage (level C)", () => {
+  it("S-2 names the shortage dates from the walk when nothing is on the way", () => {
+    const item = finding({ supply: supply({ shortage: { now: summary([run(3, 27, 70)], true), ifOrdered: summary([run(3, 7, 14)]), orderArrivalOffset: 8 } }) });
+    expect(plain(stockStory(item))).toContain("Cửa hàng có thể thiếu hàng khoảng 5 ngày (06/12–10/12), bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+  });
+
+  it("a late order that is also too small: the gap first, then the later shortage it leaves", () => {
+    const item = finding({ supply: supply({
+      state: "ORDER_LATE", onOrder: 5, gapDays: 2, incoming: [order({ qty: 5, arrivalDate: "2026-12-08" })],
+      shortage: { now: summary([run(3, 4, 5), run(6, 27, 60)], true), ifOrdered: null, orderArrivalOffset: null },
+    }) });
+    const text = plain(stockStory(item))!;
+    expect(text).toContain("thiếu hàng khoảng 2 ngày (06/12–07/12)");
+    expect(text).toContain("Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ 09/12.");
+  });
+
+  it("a partial order that covers the near days says from when it falls short", () => {
+    const item = finding({ supply: supply({
+      state: "ORDER_PARTIAL", onOrder: 10, gapDays: 0, incoming: [order()],
+      shortage: { now: summary([run(9, 27, 50)], true), ifOrdered: null, orderArrivalOffset: null },
+    }) });
+    expect(plain(stockStory(item))).toContain("nhưng nếu không đặt thêm, có thể thiếu hàng từ 12/12.");
+  });
+
+  it("the compact timeline: stock, the red gap, the later run and a verdict with dates", () => {
+    const item = finding({ supply: supply({
+      state: "ORDER_LATE", onOrder: 5, gapDays: 2, incoming: [order({ qty: 5 })],
+      shortage: { now: summary([run(3, 4, 5), run(6, 27, 60)], true), ifOrdered: null, orderArrivalOffset: null },
+    }) });
+    const model = stockTimeline(item, { a: { label: "Dự kiến hết hàng: 06/12", days: 3 }, b: { label: "Ngày giao hàng dự kiến: 08/12", days: 5 }, short: true, verdict: "x" });
+    expect(model.segments.map((segment) => [segment.kind, segment.from, segment.to])).toEqual([["stock", 0, 3], ["short", 3, 5], ["later", 6, 9]]);
+    expect(model.verdict).toBe("Có thể thiếu hàng khoảng 2 ngày (06/12–07/12). Nếu không đặt thêm, có thể thiếu tiếp từ 09/12");
+    // Older servers: the gap between the stock-out and the arrival.
+    const old = stockTimeline(finding(), { a: { label: "a", days: 3 }, b: { label: "b", days: 8 }, short: true, verdict: "Có thể thiếu hàng khoảng 5 ngày" });
+    expect(old.segments.find((segment) => segment.kind === "short")).toEqual({ from: 3, to: 8, kind: "short" });
+    expect(old.verdict).toBe("Có thể thiếu hàng khoảng 5 ngày");
+  });
+
+  it("layer 2 lists the shortage in figures, and nothing when none is expected", () => {
+    const item = finding({ supply: supply({ shortage: { now: summary([run(3, 27, 70)], true), ifOrdered: summary([run(3, 7, 14)]), orderArrivalOffset: 8 } }) });
+    const result = { startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null, projection: { basis: "FORECAST" as const, stock: [7, 4, 1, 0], demand: [3, 3, 3, 3], withOrder: null, arrivals: [], stockoutOffset: 3, safetyStock: null, leadTimeDays: 8 } };
+    expect(shortageFacts(item, result, (value) => `${value} đ`)).toEqual([
+      { label: "Bắt đầu thiếu hàng", value: "06/12" },
+      { label: "Thời gian thiếu hàng", value: "5 ngày (06/12–10/12)" },
+      { label: "Số bán có thể bỏ lỡ", value: "khoảng 14 cái" },
+      { label: "Doanh thu có thể bỏ lỡ", value: "1250000 đ" },
+      { label: "Tồn kho dự kiến ngày 06/12", value: "0 cái (nếu không nhập thêm)" },
+    ]);
+    expect(shortageFacts(finding({ valueAtRisk: null, supply: supply({ shortage: { now: summary([]), ifOrdered: summary([]), orderArrivalOffset: 8 } }) }), result, String)).toEqual([]);
+  });
+
+  it("A-LATE-02: another supplier is offered only when the product has one", () => {
+    const late = (supplierCount: number | null) => plain(actionStory(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order()], supplierCount })));
+    expect(late(2)).toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn. Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng.");
+    expect(late(1)).toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn.");
+    expect(late(null)).toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn.");
+  });
+
+  it("the pace said is the next 14 days' average from the live view, the alert's own rate for older servers", () => {
+    expect(salesPace(finding({ supply: supply({ dailyRate14: 2.5 }) }))).toBe(2.5);
+    expect(salesPace(finding())).toBe(3);
+  });
+});
+
+describe("timeline labels sit under their own points", () => {
+  it("today, the arrival and the stock-out in the order they fall, each with its date and what it means", () => {
+    const model = stockTimeline(finding({ supply: null }), { a: { label: "Dự kiến hết hàng: 05/01", days: 18 }, b: { label: "Hàng về nếu đặt hôm nay: 23/12", days: 5 }, short: false, verdict: "Hàng kịp về trước khi hết" });
+    expect(model.marks.map((mark) => [mark.kind, mark.at, mark.title, mark.date, mark.note, mark.row])).toEqual([
+      ["now", 0, "Hôm nay", null, null, 0],
+      ["arrival", 5, "Hàng về", "23/12", "nếu đặt hôm nay", 0],
+      ["out", 18, "Hết hàng", "05/01", "dự kiến", 0],
+    ]);
+    expect(model.short).toBe(false);
+  });
+
+  it("points too close together go on separate rows", () => {
+    const model = stockTimeline(finding({ supply: null }), { a: { label: "Dự kiến hết hàng: 06/12", days: 1 }, b: { label: "Ngày giao hàng dự kiến: 20/12", days: 15 }, short: true, verdict: "x" });
+    expect(model.marks.map((mark) => [mark.kind, mark.row])).toEqual([["now", 0], ["out", 1], ["arrival", 0]]);
+    expect(model.rows).toBe(2);
+  });
+});
+
+describe("Tình hình nhập hàng", () => {
+  const partial = order({ poId: "po-1", poCode: "PO-1", qty: 30, orderedQty: 50, receivedQty: 20, partlyReceived: true, arrivalDate: "2026-12-08", supplierName: "NCC A",
+    receipts: [{ date: "2026-12-01", code: "PN-1", qty: 20 }] });
+  const done = { poId: "po-0", poCode: "PO-0", status: "COMPLETED", orderDate: "2026-11-20", expectedDate: null, orderedQty: 40, receivedQty: 40, supplierName: "NCC A", receipts: [{ date: "2026-11-25", code: "PN-0", qty: 40 }] };
+
+  it("says how much was ordered, received and is still to come, and what is still to order", () => {
+    const view = orderProgress(supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [partial], recentOrders: [done], suggestion: suggestion() }), "chai");
+    expect(plain(view.lead)).toBe("Đã đặt 50 chai, đã nhận 20 chai, còn 30 chai đang chờ về. 14 ngày qua đã nhận xong đơn PO-0 (40 chai). Nên đặt thêm 22 chai ngoài các đơn trên.");
+    expect(view.rows.map((row) => [row.poCode, row.status, row.received, row.ordered, plain(row.when)])).toEqual([
+      ["PO-1", "PARTIAL", 20, 50, "Còn 30 chai dự kiến về ngày 08/12."],
+      ["PO-0", "DONE", 40, 40, "Đã nhận đủ ngày 25/11."],
+    ]);
+    expect(orderProgressLine(supply({ incoming: [partial] }), "chai")).toBe("Nhập hàng: đã nhận 20/50 chai, còn 30 chai chờ về");
+  });
+
+  it("keeps the deliveries already ordered apart from the orders still to place, which are planned for today", () => {
+    const result = {
+      startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null,
+      projection: {
+        basis: "FORECAST" as const, stock: [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0], demand: Array(15).fill(3),
+        withOrder: { qty: 22, arrivalOffset: 2, stock: [7, 4, 23, 20, 17, 44, 41, 38, 35, 32, 29, 26, 23, 20, 17] },
+        arrivals: [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }], stockoutOffset: 3, safetyStock: null, leadTimeDays: 2,
+      },
+    };
+    const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 30, incoming: [partial], suggestion: suggestion({ orderByDate: "2026-12-03" }) }), "chai", result);
+    const rows = (steps: PlanStep[]) => steps.map((step) => [step.date, step.text, step.sub, plain(step.note ?? "")]);
+    expect(rows(view.receiving)).toEqual([
+      ["2026-12-08", "Dự kiến nhận 30 chai", "PO-1", "Sau khi nhận hàng, dự kiến hết hàng vào ngày 17/12 nếu không nhập thêm."],
+    ]);
+    expect(rows(view.ordering)).toEqual([
+      ["2026-12-03", "Đặt thêm 22 chai từ Nhà cung cấp A", "Nên đặt ngay hôm nay", "Nếu đặt hôm nay, dự kiến nhận hàng ngày 05/12, đủ bán đến đợt hàng tiếp theo."],
+    ]);
+    // An order that can still wait is planned for today all the same, with the latest day beside it.
+    const early = orderProgress(supply({ suggestion: suggestion({ orderByDate: "2026-12-06" }) }), "chai", result);
+    expect(early.ordering[0]).toMatchObject({ date: "2026-12-03", sub: "Nên đặt hôm nay, chậm nhất ngày 06/12." });
+  });
+
+  it("dates the next order after a partly received order, when nothing more is to be ordered now", () => {
+    const result = {
+      startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null,
+      projection: {
+        basis: "FORECAST" as const, stock: [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0], demand: Array(15).fill(3), withOrder: null,
+        arrivals: [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }], stockoutOffset: 3, safetyStock: 5, leadTimeDays: 2,
+      },
+    };
+    const view = orderProgress(supply({ state: "ORDER_TIGHT", onOrder: 30, incoming: [partial] }), "chai", result);
+    expect(view.receiving.map((step) => step.text)).toEqual(["Dự kiến nhận 30 chai"]);
+    // Under the reserve of 5 on day 13 (16/12): order one delivery time (2 days) earlier.
+    expect(view.ordering.map((step) => [step.date, step.text, step.sub, plain(step.note ?? "")])).toEqual([
+      ["2026-12-14", "Dự kiến đặt hàng đợt tiếp theo", "Dựa trên số lượng hàng dự kiến còn nhận từ đơn PO-1 và tồn kho hiện tại.", "Cần nhận hàng đợt sau chậm nhất ngày 16/12 để hạn chế nguy cơ tồn kho xuống dưới mức dự phòng. Lịch đặt hàng sẽ được tính lại khi nhận hàng."],
+    ]);
+  });
+
+  it("with nothing ordered says so, and an overdue order asks to check with the supplier", () => {
+    expect(plain(orderProgress(supply({ suggestion: suggestion() })).lead)).toBe("Hiện chưa có hàng đang về. Nên đặt 22 cái.");
+    const late = orderProgress(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order({ overdue: true })] }));
+    expect(late.rows[0].status).toBe("OVERDUE");
+    expect(late.receiving[0].note).toBe("Đơn nhập đã quá ngày giao dự kiến. Hệ thống tạm tính ngày nhận hàng sớm nhất là ngày mai. Nên liên hệ nhà cung cấp để xác nhận lại ngày giao.");
+    expect(plain(late.lead)).toContain("Số lượng đã đặt là đủ, chỉ cần hàng về đúng hẹn.");
+  });
+
+  it("offers closing the rest short only for an overdue order that is already partly received", () => {
+    const overduePartial = { ...partial, overdue: true };
+    const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 30, incoming: [overduePartial, order({ poId: "po-2", poCode: "PO-2", overdue: true })] }), "chai");
+    expect(view.rows.map((row) => [row.poCode, row.closeHint])).toEqual([["PO-1", true], ["PO-2", false]]);
+    expect(closeShortOrder(supply({ incoming: [overduePartial] }))?.poCode).toBe("PO-1");
+    expect(closeShortOrder(supply({ incoming: [partial] }))).toBeNull();
+    expect(closeShortOrder(supply({ incoming: [order({ overdue: true })] }))).toBeNull();
   });
 });

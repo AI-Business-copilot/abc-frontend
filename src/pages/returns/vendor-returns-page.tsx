@@ -568,7 +568,7 @@ export function VendorReturnsPage() {
                         <th className="p-2.5">Sản phẩm / Lô &amp; Tồn kho</th>
                         <th className="p-2.5 w-44">Nguồn xuất</th>
                         <th className="p-2.5 w-28">SL trả</th>
-                        <th className="p-2.5 w-36">Đơn giá trả (₫)</th>
+                        <th className="p-2.5 w-36">Đơn giá trả (đ)</th>
                         <th className="p-2.5 text-right w-32">Thành tiền</th>
                         <th className="p-2.5 w-10"></th>
                       </tr>

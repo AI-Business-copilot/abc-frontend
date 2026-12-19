@@ -144,22 +144,22 @@ describe("quick suggestions", () => {
 describe("reading the result", () => {
   it("lists what changed in the owner's own terms", () => {
     expect(describeChanges(canon(), canon({ discountPercent: "10", quantity: "54" })).join("; ")).toBe("giảm giá 10%; bán 54 thay vì 45");
-    expect(norm(describeChanges(canon(), canon({ price: "105000" })).join("; "))).toBe("tăng giá bán 5% (lên 105.000 ₫)");
+    expect(norm(describeChanges(canon(), canon({ price: "105000" })).join("; "))).toBe("tăng giá bán 5% (lên 105.000 đ)");
     expect(describeChanges(canon(), canon({ unitCost: "63000" }))).toEqual(["giá vốn tăng 5%"]);
     expect(describeChanges(canon({ discountPercent: "5" }), canon())).toEqual(["bỏ giảm giá"]);
     expect(describeChanges(canon(), canon())).toEqual([]);
   });
   it("states the profit change with the amount and percent", () => {
     const line = headline(result(), ["giảm giá 10%", "bán 54 thay vì 45"], 7);
-    expect(norm(line.title)).toBe("Với giảm giá 10%, bán 54 thay vì 45, lợi nhuận gộp giảm 180.000 ₫ (10%) trong 7 ngày tới.");
+    expect(norm(line.title)).toBe("Với giảm giá 10%, bán 54 thay vì 45, lợi nhuận gộp giảm 180.000 đ (10%) trong 7 ngày tới.");
     expect(line.tone).toBe("down");
     expect(line.detail).toBeNull();
   });
   it("says nothing changed and mentions a gross loss when there is one", () => {
     expect(headline(result(), [], 7)).toMatchObject({ title: "Chưa có gì thay đổi so với hiện tại", tone: "flat" });
     const loss = result({ scenario: amounts("54.00", "100000.00", "10.00", "-500000.00", "4860000.00"), changes: { ...result().changes, grossProfit: { difference: "-2300000.00", percent: null } } });
-    expect(norm(headline(loss, ["giảm giá 10%"], 7).detail ?? "")).toBe("Kịch bản này ước tính lỗ gộp 500.000 ₫ trong 7 ngày.");
-    expect(norm(headline(loss, ["giảm giá 10%"], 7).title)).toBe("Với giảm giá 10%, lợi nhuận gộp giảm 2,3 triệu ₫ trong 7 ngày tới.");
+    expect(norm(headline(loss, ["giảm giá 10%"], 7).detail ?? "")).toBe("Kịch bản này ước tính lỗ gộp 500.000 đ trong 7 ngày.");
+    expect(norm(headline(loss, ["giảm giá 10%"], 7).title)).toBe("Với giảm giá 10%, lợi nhuận gộp giảm 2,3 triệu đ trong 7 ngày tới.");
   });
   it("explains the break-even quantity and whether the planned quantity reaches it", () => {
     const short = breakEvenNote(result().analysis.breakeven, "54.00", "45.00");
@@ -196,7 +196,7 @@ describe("warnings", () => {
     const losing = result({ analysis: { ...result().analysis, scenario: { unitNetPrice: "50000.00", unitProfit: "-10000.00", marginPercent: null }, floorPrice: "66666.67" } });
     const warnings = buildWarnings(basis({ stock: { sellable: 100, incoming: 0 } }), losing, scenario);
     expect(warnings).toHaveLength(1);
-    expect(norm(warnings[0].text)).toBe("Mỗi cái bán ra lỗ 10.000 ₫: giá thực nhận 50.000 ₫ thấp hơn giá vốn 60.000 ₫. Với mức giảm này, giá bán tối thiểu để không lỗ là 66.667 ₫.");
+    expect(norm(warnings[0].text)).toBe("Mỗi cái bán ra lỗ 10.000 đ: giá thực nhận 50.000 đ thấp hơn giá vốn 60.000 đ. Với mức giảm này, giá bán tối thiểu để không lỗ là 66.667 đ.");
     expect(warnings[0].tone).toBe("danger");
   });
   it("flags a zero cost and an inactive item", () => {

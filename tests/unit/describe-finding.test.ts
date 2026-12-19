@@ -166,7 +166,7 @@ describe("describeFinding", () => {
     expect(over.facts[1].value).toBe("150,4 ngày");
     expect(over.todo).toBe("Cân nhắc tạm dừng nhập thêm");
     const declining = describeFinding(input({ type: "DECLINING_SALES", reasonCode: "DECLINE_POSSIBLY_STOCKOUT", suggestedAction: "INVESTIGATE", metrics: { periodDays: 14, recentUnits: 5, previousUnits: 20, dropPct: 75 } }));
-    expect(declining.summary).toContain("14 ngày gần đây bán 5 sản phẩm, so với 20 ở kỳ trước (giảm 75%)");
+    expect(declining.summary).toContain("Trong 14 ngày qua bán được 5 cái, giảm 75% so với 14 ngày trước đó (20 cái).");
     expect(declining.notes).toEqual(["Việc hết hàng có thể ảnh hưởng đến kết quả này."]);
     expect(describeFinding(input({ type: "DECLINING_SALES", metrics: {} })).facts.map((fact) => fact.value)).toEqual(["—", "—", "—"]);
   });

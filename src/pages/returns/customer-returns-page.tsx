@@ -1058,7 +1058,7 @@ export function CustomerReturnsPage() {
                         ) : (
                           <div className="flex items-center justify-between text-[#0f4c3a]">
                             <span className="font-semibold">Đổi ngang giá:</span>
-                            <strong className="text-[16px]">0 ₫</strong>
+                            <strong className="text-[16px]">0 đ</strong>
                           </div>
                         )}
                       </div>

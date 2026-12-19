@@ -29,10 +29,10 @@ const suggestion = { qty: 22, amount: 440, unitCost: 20, urgency: "HIGH" as cons
 describe("stockCard", () => {
   it("says the stock is live and, when some of it may not sell in time, which number the quantity to order uses", () => {
     const card = stockCard(finding({ supply: supply({ sellableStock: 8 }) }));
-    expect(card.headline).toBe("10 sản phẩm có thể bán");
-    expect(card.lines[0]).toBe("Khi tính số lượng cần nhập, hệ thống chỉ tính 8 vì khoảng 2 sản phẩm có thể không bán kịp trước hạn dùng.");
-    expect(card.lines.at(-1)).toMatch(/^Đọc từ kho lúc \d{2}:\d{2}\.$/);
-    expect(card.badge).toEqual({ label: "Số liệu trực tiếp", tone: "good" });
+    expect(card.headline).toBe("10 cái có thể bán");
+    expect(card.lines[0]).toBe("Khi tính số lượng cần nhập, hệ thống chỉ tính 8 vì khoảng 2 cái có thể không bán kịp trước hạn dùng.");
+    expect(card.lines.at(-1)).toMatch(/^Cập nhật lúc \d{2}:\d{2}\.$/);
+    expect(card.badge).toEqual({ label: "Số liệu từ kho", tone: "good" });
   });
 
   it("marks stock from the analysis as possibly out of date, and says when stock is gone", () => {
@@ -46,8 +46,8 @@ describe("stockCard", () => {
 describe("rateCard", () => {
   it("is good when a fresh forecast with enough history supports the pace", () => {
     const card = rateCard(finding(), forecast());
-    expect(card.headline).toBe("Khoảng 3 sản phẩm/ngày");
-    expect(card.lines).toEqual(["Lấy từ dự báo bán các ngày tới.", "28 ngày gần nhất bán 56 sản phẩm."]);
+    expect(card.headline).toBe("Khoảng 3 cái/ngày");
+    expect(card.lines).toEqual(["Dựa trên dự báo bán hàng các ngày tới.", "Trong 28 ngày qua đã bán được 56 cái."]);
     expect(card.badge).toEqual({ label: "Khá tốt", tone: "good" });
   });
 
@@ -70,15 +70,15 @@ describe("rateCard", () => {
   it("says there is no forecast when there is none, and uses the recent average for low-stock alerts", () => {
     const card = rateCard(finding({ type: "LOW_STOCK", metrics: { avgDaily30: 2 } }), null);
     expect(card.badge).toEqual({ label: "Chưa có dự báo", tone: "missing" });
-    expect(card.headline).toBe("Khoảng 2 sản phẩm/ngày");
-    expect(card.lines[0]).toBe("Lấy từ mức bán trung bình 30 ngày gần nhất.");
+    expect(card.headline).toBe("Khoảng 2 cái/ngày");
+    expect(card.lines[0]).toBe("Dựa trên mức bán trung bình 30 ngày gần nhất.");
     expect(rateCard(finding(), null, true).badge.label).toBe("Đang kiểm tra dự báo");
     expect(rateCard(finding({ metrics: {}, supply: null }), null).headline).toBe("Chưa có tốc độ bán");
   });
 
   it("gives the range the sales are likely to fall in", () => {
     const card = rateCard(finding(), forecast({}, { details: { quantiles: { d7: { p05: 8, p10: 12, p25: 16, p50: 21, p75: 25, p90: 30, p95: 33 }, d14: { p05: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, p95: 0 }, d28: { p05: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, p95: 0 } }, drivers: [], events: [], selectionReason: "MODEL", backtest: null, warnings: [] } }));
-    expect(card.lines).toContain("Khả năng cao (khoảng 80%) bán 12–30 sản phẩm trong 7 ngày tới.");
+    expect(card.lines).toContain("Khả năng cao (khoảng 80%) bán 12–30 cái trong 7 ngày tới.");
     expect(card.badge.tone).toBe("good");
   });
 });
@@ -98,8 +98,11 @@ describe("incomingCard", () => {
 
   it("lists each order with its date, and flags one past its date", () => {
     const card = incomingCard(finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 14, incoming: [{ ...order, poId: "p2", poCode: "PO-2", qty: 4, arrivalDate: "2026-12-01", overdue: true }, order], hasOverdueOrder: true }) }));
-    expect(card.headline).toBe("14 sản phẩm đang về");
-    expect(card.lines.slice(0, 2)).toEqual(["PO-2: 4 sản phẩm, dự kiến về 01/12/2026 (đã quá ngày giao)", "PO-1: 10 sản phẩm, dự kiến về 05/12/2026"]);
+    expect(card.headline).toBe("14 cái đang về");
+    expect(card.facts).toEqual([
+      [{ label: "Đơn nhập hàng", value: "PO-2" }, { label: "Số lượng chờ nhận", value: "4 cái" }, { label: "Ngày giao dự kiến", value: "01/12/2026 (đã quá hẹn)" }],
+      [{ label: "Đơn nhập hàng", value: "PO-1" }, { label: "Số lượng chờ nhận", value: "10 cái" }, { label: "Ngày giao dự kiến", value: "05/12/2026" }],
+    ]);
     expect(card.lines.at(-1)).toMatch(/ngày mai/);
     expect(card.badge.tone).toBe("limited");
     expect(incomingCard(finding({ supply: supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order] }) })).badge).toEqual({ label: "Đã đặt", tone: "good" });
@@ -108,7 +111,11 @@ describe("incomingCard", () => {
   it("says when goods could come if an order were placed today, and how sure that is", () => {
     const card = incomingCard(finding({ supply: supply({ suggestion }) }));
     expect(card.headline).toBe("Chưa có đơn nhập nào đang về");
-    expect(card.lines[0]).toBe("Nếu đặt hôm nay, hàng về khoảng 11/12 (thời gian nhập khoảng 5 ngày, theo nhà cung cấp).");
+    expect(card.lines).toEqual([
+      "Nếu đặt hàng hôm nay, dự kiến hàng về ngày 11/12.",
+      "Thời gian giao hàng dự kiến của nhà cung cấp: 5 ngày.",
+      "Ngày hàng về chỉ là ước tính nếu đặt hàng hôm nay.",
+    ]);
     expect(card.badge).toEqual({ label: "Ước tính", tone: "limited" });
     expect(incomingCard(finding({ metrics: {}, supply: supply({ restockInDays: null }) })).lines).toEqual(["Chưa rõ thời gian nhập hàng."]);
   });

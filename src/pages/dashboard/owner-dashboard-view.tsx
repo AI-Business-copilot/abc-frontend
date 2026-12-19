@@ -36,7 +36,7 @@ interface OwnerDashboardViewProps {
 }
 
 function formatVND(value: number): string {
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(value)} đ`;
 }
 
 export function OwnerDashboardView({

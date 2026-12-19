@@ -26,13 +26,13 @@ describe("buildStockChart", () => {
     expect(model.stockoutDate).toBe("2026-12-06");
     expect(model.shortage).toEqual({ from: "06/12", to: "07/12", days: 2 });
     expect(model.markers).toEqual([
-      { key: "06/12", label: "Hết hàng 06/12", tone: "bad" },
-      { key: "08/12", label: "Hàng về 08/12 (ước tính, nếu đặt hôm nay)", tone: "info" },
+      { key: "06/12", label: "Dự kiến hết hàng 06/12", tone: "bad" },
+      { key: "08/12", label: "Dự kiến hàng về 08/12 (nếu đặt hôm nay)", tone: "info" },
     ]);
     expect(model.withOrderQty).toBe(29);
     expect(model.withOrderFrom).toBe("2026-12-08");
     expect(model.keyDates).toEqual([
-      "Hiện tại còn 10 sản phẩm.",
+      "Hôm nay còn 10 cái.",
       "Dự kiến hết hàng ngày 06/12.",
       "Nếu đặt hôm nay, hàng về khoảng ngày 08/12 (ước tính).",
       "Có thể thiếu hàng khoảng 2 ngày.",
@@ -44,10 +44,10 @@ describe("buildStockChart", () => {
       arrivals: [{ offset: 1, poCode: "PO-1", qty: 4, overdue: true }, { offset: 6, poCode: "PO-2", qty: 20, overdue: false }],
       withOrder: null,
     }), 10)!;
-    expect(model.markers.map((marker) => marker.label)).toEqual(["Hết hàng 06/12", "PO-1 +4 (quá hạn)", "PO-2 +20"]);
+    expect(model.markers.map((marker) => marker.label)).toEqual(["Dự kiến hết hàng 06/12", "Dự kiến nhận 4 cái từ đơn đã đặt (quá hẹn)", "Dự kiến nhận 20 cái từ đơn đã đặt"]);
     expect(model.shortage).toEqual({ from: "06/12", to: "08/12", days: 3 });
-    expect(model.rows[2].arrivals).toEqual(["PO-1 +4"]);
-    expect(model.keyDates).toContain("PO-1: 4 sản phẩm về ngày 04/12 (đã quá ngày giao, tạm tính ngày mai).");
+    expect(model.rows[2].arrivals).toEqual(["Dự kiến nhận 4 cái · đơn PO-1"]);
+    expect(model.keyDates).toContain("PO-1: 4 cái về ngày 04/12 (đã quá ngày giao, tạm tính ngày mai).");
     expect(model.markers.some((marker) => marker.tone === "info")).toBe(false);
   });
 
@@ -56,7 +56,7 @@ describe("buildStockChart", () => {
     expect(model.shortage).toBeNull();
     expect(model.stockoutDate).toBeNull();
     expect(model.markers).toEqual([]);
-    expect(model.keyDates[1]).toBe("Tồn đủ bán ít nhất 28 ngày tới, còn khoảng 73 sản phẩm vào ngày 30/12.");
+    expect(model.keyDates[1]).toBe("Tồn đủ bán ít nhất 28 ngày tới, còn khoảng 73 cái vào ngày 30/12.");
   });
 
   it("is already out of stock today, and notes when goods only come after the days drawn", () => {
@@ -64,17 +64,17 @@ describe("buildStockChart", () => {
     expect(model.keyDates[1]).toBe("Có thể hết hàng ngay hôm nay.");
     expect(model.shortage).toMatchObject({ from: "03/12", to: "30/12" });
     expect(model.keyDates).toContain("Nếu đặt hôm nay, hàng về sau ngày thứ 28.");
-    expect(model.markers).toEqual([{ key: "03/12", label: "Hết hàng 03/12", tone: "bad" }]);
+    expect(model.markers).toEqual([{ key: "03/12", label: "Dự kiến hết hàng 03/12", tone: "bad" }]);
   });
 
   it("lists the dates that matter in order, with the stock now, the stockout and when goods come", () => {
     const model = buildStockChart(result(), 10)!;
     expect(model.milestones.map((item) => [item.key, item.day, item.title])).toEqual([
-      ["now", "2026-12-03", "Hôm nay"], ["stockout", "2026-12-06", "Hết hàng"], ["estimate", "2026-12-08", "Hàng về"],
+      ["now", "2026-12-03", "Hôm nay"], ["stockout", "2026-12-06", "Dự kiến hết hàng"], ["estimate", "2026-12-08", "Dự kiến hàng về"],
     ]);
-    expect(model.milestones[0]).toMatchObject({ value: "Tồn 10", note: "Nên đặt hàng ngay" });
+    expect(model.milestones[0]).toMatchObject({ value: "Còn 10 cái", note: "Nên đặt hàng ngay" });
     expect(model.milestones[1]).toMatchObject({ value: "Sau 3 ngày", note: "thiếu hàng khoảng 2 ngày" });
-    expect(model.milestones[2].note).toBe("ước tính, nếu đặt hôm nay");
+    expect(model.milestones[2].note).toBe("nếu đặt hôm nay");
   });
 
   it("says by when to order when there is still time, and shows each order on the way instead when one comes", () => {
@@ -83,7 +83,7 @@ describe("buildStockChart", () => {
     expect(late.milestones[0].note).toBeUndefined();
     const covered = buildStockChart(result({ arrivals: [{ offset: 4, poCode: "PO-9", qty: 30, overdue: false }], stockoutOffset: 3, withOrder: null }), 10)!;
     expect(covered.milestones.map((item) => item.key)).toEqual(["now", "stockout", "arrival-PO-9"]);
-    expect(covered.milestones.find((item) => item.key === "arrival-PO-9")).toMatchObject({ value: "+30", note: "PO-9" });
+    expect(covered.milestones.find((item) => item.key === "arrival-PO-9")).toMatchObject({ title: "Hàng đang về", value: "30 cái", note: "theo đơn đã đặt", hint: "Đơn PO-9" });
     expect(covered.milestones.some((item) => item.key === "order-by")).toBe(false);
   });
 
@@ -105,20 +105,20 @@ describe("buildStockChart", () => {
 describe("StockChart", () => {
   it("draws the line with an accessible description, the dates that matter and a legend that matches what is drawn", () => {
     render(<StockChart currentStock={10} result={result()} />);
-    expect(screen.getByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hiện tại còn 10 sản phẩm\. Dự kiến hết hàng ngày 06\/12\./ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hôm nay còn 10 cái\. Dự kiến hết hàng ngày 06\/12\./ })).toBeInTheDocument();
     const dates = within(screen.getByRole("list", { name: "Các mốc ngày" }));
-    expect(dates.getByText("Hết hàng")).toBeInTheDocument();
+    expect(dates.getByText("Dự kiến hết hàng")).toBeInTheDocument();
     expect(dates.getByText("thiếu hàng khoảng 2 ngày")).toBeInTheDocument();
-    expect(dates.getByText("ước tính, nếu đặt hôm nay")).toBeInTheDocument();
-    expect(screen.getByText("Tồn dự kiến cuối mỗi ngày")).toBeInTheDocument();
-    expect(screen.getByText("Tồn nếu nhập 29 sản phẩm hôm nay (giả định)")).toBeInTheDocument();
-    expect(screen.getByText("Ngày thiếu hàng")).toBeInTheDocument();
+    expect(dates.getByText("nếu đặt hôm nay")).toBeInTheDocument();
+    expect(screen.getByText("Tồn kho dự kiến cuối mỗi ngày")).toBeInTheDocument();
+    expect(screen.getByText("Tồn kho dự kiến nếu đặt thêm 29 cái hôm nay")).toBeInTheDocument();
+    expect(screen.getByText("Thời gian dự kiến thiếu hàng")).toBeInTheDocument();
     expect(screen.getByText("Tồn dự phòng")).toBeInTheDocument();
   });
 
   it("leaves out the legend entries it does not draw", () => {
     render(<StockChart currentStock={100} result={result({ stock: Array(28).fill(100), stockoutOffset: null, withOrder: null, safetyStock: null })} />);
-    expect(screen.queryByText("Ngày thiếu hàng")).not.toBeInTheDocument();
+    expect(screen.queryByText("Thời gian dự kiến thiếu hàng")).not.toBeInTheDocument();
     expect(screen.queryByText("Tồn dự phòng")).not.toBeInTheDocument();
     expect(screen.queryByText(/Nếu nhập/)).not.toBeInTheDocument();
   });

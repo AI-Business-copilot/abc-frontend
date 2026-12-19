@@ -120,7 +120,7 @@ export function ProductDetail({ finding, canManage, busy, error, onClose, onHide
   onLotChanged?: (message: string) => void;
 } & HideHandlers) {
   return (
-    <Modal onClose={onClose} open={finding !== null} size="wide" title="Căn cứ của cảnh báo">
+    <Modal onClose={onClose} open={finding !== null} size="insight" title="Căn cứ của cảnh báo">
       {finding && (
         <DetailFrame
           busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}

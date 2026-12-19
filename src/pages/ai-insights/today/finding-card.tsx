@@ -12,6 +12,9 @@ import { LotHandlingActions } from "@/pages/inventory/scrap/components/lot-handl
 import { describeFinding, handlingOf, valueNote, type CompareBar, type ReturnInfo } from "./describe-finding";
 import { GROUP_OF_TYPE, SEVERITY_LABELS } from "./labels";
 import { PeriodBars } from "./period-bars";
+import { closeShortOrder, orderProgressLine } from "./order-progress";
+import { CloseShortHint } from "./order-progress-view";
+import { StockTimeline } from "./stock-timeline";
 import { cardTodo, stockStory, unitOf } from "./stock-summary";
 import { Spoken } from "./summary-block";
 
@@ -59,8 +62,10 @@ export function lotAtMark(item: Insight) {
   return handling && handling.stage === "AT_MARK" ? handling : null;
 }
 
-export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, onLotChanged }: {
+export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, onLotChanged, focused = false }: {
   item: Insight; canManage: boolean; busy: boolean; onOpen: (item: Insight) => void;
+  /** The card the owner was just sent to from another alert: it stands out for a moment. */
+  focused?: boolean;
   /** After the lot was quarantined from the card: the message to show, and the alerts are read again. */
   onLotChanged?: (message: string) => void;
 } & HideHandlers) {
@@ -78,10 +83,12 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, o
   const missingNote = stock && supply && !action ? noSuggestionNote(supply) : null;
   // A stock card tells its story in one sentence (with the money at risk) and one line on what to do.
   const todo = stock ? cardTodo(supply, unitOf(item)) : null;
+  const orderLine = stock ? orderProgressLine(supply, unitOf(item)) : null;
+  const closeShort = stock ? closeShortOrder(supply) : null;
   const lotHandling = lotAtMark(item);
   const lot = { id: item.lotItemId ?? "", lotId: item.lotId, lotNumber: item.lotNumber ?? "", sku: item.sku };
   return (
-    <article className={`td-card sev-${(covered ? "low" : item.severity.toLowerCase())}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}`}>
+    <article className={`td-card sev-${(covered ? "low" : item.severity.toLowerCase())}${hidden ? " is-hidden" : ""}${covered ? " is-covered" : ""}${focused ? " is-focused" : ""}`} data-insight-id={item.id}>
       <header className="td-card-head">
         <div className="td-card-product">
           <strong>{item.productName}</strong>
@@ -98,10 +105,12 @@ export function FindingCard({ item, canManage, busy, onOpen, onHide, onUnhide, o
         ? <Spoken className="td-summary" text={stockStory(item)} />
         : !covered && <p className="td-summary">{view.conclusion ?? view.summary}</p>}
       {!covered && view.returnInfo && <ReturnInfoBox info={view.returnInfo} />}
-      {!covered && view.bar && <CompareBars bar={view.bar} />}
+      {!covered && view.bar && (stock ? <StockTimeline bar={view.bar} finding={item} /> : <CompareBars bar={view.bar} />)}
       {!covered && view.periods && <PeriodBars periods={view.periods} />}
       {!covered && !stock && view.notes.map((note) => <p className="td-no-suggestion" key={note}>{note}</p>)}
       {stock && todo && <p className={`td-todo-line sp-${supply!.state.toLowerCase().replace("_", "-")}`}><span className="sp-chip">{SUPPLY_STATE_LABELS[supply!.state]}</span> <Spoken as="span" text={todo} /></p>}
+      {stock && !covered && orderLine && <p className="td-order-line">{orderLine}</p>}
+      {stock && !covered && closeShort && <CloseShortHint className="td-close-hint" poCode={closeShort.poCode} poId={closeShort.poId} />}
       {!stock && supply && <SupplyPanel compact supply={supply} />}
       {!stock && missingNote && <p className="td-no-suggestion">{missingNote}</p>}
       {!stock && !covered && item.valueAtRisk !== null && item.valueAtRisk > 0 && view.valueLabel && (

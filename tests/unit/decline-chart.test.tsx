@@ -124,7 +124,7 @@ describe("declineEvidence: promotions", () => {
       promotion({ id: "c", name: "Riêng", scope: "PRODUCT", productCount: 1, endsOn: "2026-11-12" }),
       promotion({ id: "d", name: "Thêm", endsOn: "2026-11-08" }),
     ]), { stockAvailable: 8 }).cards[2].lines;
-    expect(lines[0]).toBe("“Áo mùa đông”: giảm 20.000 ₫, nhóm hàng Áo, Áo khoác, từ 07/11 đến 30/11 (đã hết lượt dùng).");
+    expect(lines[0]).toBe("“Áo mùa đông”: giảm 20.000 đ, nhóm hàng Áo, Áo khoác, từ 07/11 đến 30/11 (đã hết lượt dùng).");
     expect(lines[1]).toBe("“Hàng mới”: giảm 15%, sản phẩm này và 2 sản phẩm khác, từ 07/11 đến 20/11.");
     expect(lines[2]).toBe("“Riêng”: giảm 15%, riêng sản phẩm này, từ 07/11 đến 12/11.");
     expect(lines[3]).toBe("Và 1 đợt khác.");

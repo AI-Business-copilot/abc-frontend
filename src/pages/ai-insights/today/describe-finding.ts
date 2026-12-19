@@ -23,6 +23,8 @@ export function handlingOf(value: unknown): LotHandling | null {
 /** The fields of a finding that the plain-language description needs; both list rows and outlook signals fit. */
 export interface FindingInput {
   type: InsightType;
+  /** The product's base unit, when known; quantities are counted in it ("cái" otherwise). */
+  unitName?: string | null;
   reasonCode: string;
   suggestedAction: string;
   metrics: Record<string, unknown>;
@@ -297,6 +299,7 @@ function describeBase(input: FindingInput): FindingView {
       };
     }
     case "DECLINING_SALES": {
+      const unit = input.unitName?.trim().toLocaleLowerCase("vi-VN") || "cái";
       const period = num(m, "periodDays");
       const recent = num(m, "recentUnits");
       const previous = num(m, "previousUnits");
@@ -310,7 +313,7 @@ function describeBase(input: FindingInput): FindingView {
       return {
         title: "Số lượng bán giảm",
         summary: known
-          ? `${qty(period)} ngày gần đây bán ${qty(recent)} sản phẩm, so với ${qty(previous)} ở kỳ trước${drop === null ? "" : ` (giảm ${qty(drop)}%)`}. Số bán đã trừ hàng trả.`
+          ? `Trong ${qty(period)} ngày qua bán được ${qty(recent)} ${unit}, ${drop === null ? "" : `giảm ${qty(drop)}% `}so với ${qty(period)} ngày trước đó (${qty(previous)} ${unit}). Số lượng bán đã trừ số lượng hàng trả lại.`
           : "Lượng bán gần đây giảm so với kỳ trước.",
         conclusion: known
           ? `${qty(period)} ngày gần đây bán ${qty(recent)}, so với ${qty(previous)} ở kỳ trước${drop === null ? "" : ` (giảm ${qty(drop)}%${limit})`}.`

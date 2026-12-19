@@ -79,6 +79,7 @@ function ServiceLevelField({ screen, draft, onChange }: { screen: SettingsScreen
           {screen.serviceLevels.map((level) => <option key={level} value={level}>{SERVICE_LEVEL_OPTIONS[level]?.title ?? `${level}%`}</option>)}
         </select>
         <small className="st-note">{SERVICE_LEVEL_OPTIONS[draft.serviceLevelPct]?.note}</small>
+        <small className="st-note">Mặt hàng mang lại nhiều lợi nhuận được tự nâng lên một bậc, mặt hàng ít lời được hạ một bậc.</small>
       </div>
     </div>
   );
@@ -174,7 +175,7 @@ function SettingsForm({ screen, onClose, onSaved }: { screen: SettingsScreen; on
 
 export function SettingsDialog({ screen, onClose, onSaved }: { screen: SettingsScreen | null; onClose: () => void; onSaved: (result: SettingsSaved) => void }) {
   return (
-    <Modal open={screen !== null} onClose={onClose} size="wide" title="Điều chỉnh ngưỡng cảnh báo">
+    <Modal open={screen !== null} onClose={onClose} size="insight" title="Điều chỉnh ngưỡng cảnh báo">
       {screen && <SettingsForm key={screen.updatedAt ?? "new"} onClose={onClose} onSaved={onSaved} screen={screen} />}
     </Modal>
   );

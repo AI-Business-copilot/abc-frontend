@@ -65,15 +65,15 @@ beforeEach(() => {
 
 it("answers in one sentence, then shows three numbers, why profit moved and the trend of both periods", async () => {
   renderPage();
-  const headline = await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu ₫/ });
-  expect(norm(headline.textContent)).toMatch(/^Kỳ này lãi 2,2 triệu ₫, giảm 800\.000 ₫ so với 7 ngày liền trước\. Giảm chủ yếu vì /);
+  const headline = await screen.findByRole("heading", { name: /Kỳ này lãi 2,2 triệu đ/ });
+  expect(norm(headline.textContent)).toMatch(/^Kỳ này lãi 2,2 triệu đ, giảm 800\.000 đ so với 7 ngày liền trước\. Giảm chủ yếu vì /);
   expect(mocks.getSalesResults).toHaveBeenCalledWith({ from: "2026-11-23", to: "2026-11-29" });
   for (const label of ["Doanh thu", "Lãi còn lại", "Mất do hàng tồn"]) expect(screen.getByText(label, { selector: "article header span" })).toBeInTheDocument();
   expect(screen.queryByText("Hàng trả", { selector: "article header span" })).not.toBeInTheDocument();
   const bridge = screen.getByRole("region", { name: "Vì sao lãi thay đổi" });
   expect(within(bridge).getByText("Lãi kỳ trước")).toBeInTheDocument();
   expect(within(bridge).getByText("Lãi kỳ này")).toBeInTheDocument();
-  expect(await screen.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày: kỳ này tổng 2.800 ₫, kỳ trước tổng 2.520 ₫/ }, { timeout: 15000 })).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: /Biểu đồ doanh thu thuần theo ngày: kỳ này tổng 2.800 đ, kỳ trước tổng 2.520 đ/ }, { timeout: 15000 })).toBeInTheDocument();
   expect(screen.getByText(/Kỳ này: 23\/11\/2026 – 29\/11\/2026/)).toBeInTheDocument();
   expect(screen.getByRole("status", { name: "Tình trạng dữ liệu" })).toHaveTextContent("theo giờ Việt Nam");
 });
@@ -89,7 +89,7 @@ it("reloads for another period and keeps the old result visible while it loads",
   expect(mocks.getSalesResults).toHaveBeenLastCalledWith({ from: "2026-10-31", to: "2026-11-29" });
   expect(screen.getByTestId("where")).toHaveTextContent("from=2026-10-31&to=2026-11-29");
   release(results({ totals: compare(amounts({ gross: "100000.00", sold: 1 }), amounts()) }));
-  expect(await screen.findByRole("heading", { name: /Kỳ này lãi 100\.000\s₫/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Kỳ này lãi 100\.000\sđ/ })).toBeInTheDocument();
 });
 
 it("validates a custom period before asking the server", async () => {

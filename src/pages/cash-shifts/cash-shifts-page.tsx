@@ -36,8 +36,6 @@ const outgoingCategories = [
   { value: "OTHER_OUT", label: "Chi tiền khác" },
 ];
 const currency = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
   maximumFractionDigits: 2,
 });
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -46,7 +44,7 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
 });
 
 function money(value: string | number | null | undefined) {
-  return currency.format(Number(value ?? 0));
+  return `${currency.format(Number(value ?? 0))} đ`;
 }
 
 function formatCashInput(value: string) {

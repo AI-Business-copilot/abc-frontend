@@ -182,10 +182,10 @@ export function buildProfitBridge(data: Pick<SalesResults, "totals" | "items" | 
   };
 }
 
-/** "+1,2 triệu ₫" · "−350.000 ₫". */
+/** "+1,2 triệu đ" · "−350.000 đ". */
 export const signedMoney = (cents: bigint) => (cents > 0n ? `+${money(cents)}` : cents < 0n ? `−${money(-cents)}` : money(0n));
 
-/** The one-sentence answer: "Kỳ này lãi 8,2 triệu ₫, giảm 1,5 triệu ₫ so với 30 ngày trước. Giảm chủ yếu vì bán ít hơn (−1,1 triệu ₫) và …". */
+/** The one-sentence answer: "Kỳ này lãi 8,2 triệu đ, giảm 1,5 triệu đ so với 30 ngày trước. Giảm chủ yếu vì bán ít hơn (−1,1 triệu đ) và …". */
 export function bridgeHeadline(bridge: ProfitBridge, days: number): string {
   const after = centsOf(bridge.after);
   const change = centsOf(bridge.change);

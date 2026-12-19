@@ -11,16 +11,16 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-/** Formats numeric amounts as Vietnamese currency with the `₫` symbol. */
+/** Formats numeric amounts as Vietnamese currency with the `đ` symbol. */
 export function formatVnd(value: string | number | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "0 ₫";
+  if (value === null || value === undefined || value === "") return "0 đ";
   const amount = Math.round(Number(value) || 0);
-  return `${new Intl.NumberFormat("vi-VN").format(amount)} ₫`;
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} đ`;
 }
 
 /** Formats large Vietnamese currency amounts in compact form (e.g. `1,5 tr`, `2,10 tỷ`). */
 export function formatCompactVnd(value: number, includeMillions = true): string {
-  if (!value) return "0 ₫";
+  if (!value) return "0 đ";
   if (Math.abs(value) >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2).replace(".", ",")} tỷ`;
   }

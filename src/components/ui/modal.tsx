@@ -8,7 +8,8 @@ interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  size?: "default" | "wide";
+  /** "insight": the business assistant's modals, taller than wide so more fits in one view. */
+  size?: "default" | "wide" | "insight";
   className?: string;
   bodyClassName?: string;
   closeDisabled?: boolean;
@@ -28,7 +29,7 @@ export function Modal({ open, title, onClose, children, size = "default", classN
   return (
     <dialog
       aria-labelledby={titleId}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${size === "wide" ? "max-w-4xl" : "max-w-xl"} overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 open:flex open:flex-col ${className}`}
+      className={`m-auto ${size === "insight" ? "max-h-[calc(100dvh-1.5rem)]" : "max-h-[calc(100dvh-2rem)]"} w-[calc(100%-2rem)] ${size === "insight" ? "max-w-[52rem]" : size === "wide" ? "max-w-4xl" : "max-w-xl"} overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 open:flex open:flex-col ${className}`}
       onCancel={(event) => {
         event.preventDefault();
         if (!closeDisabled) onClose();
@@ -42,7 +43,7 @@ export function Modal({ open, title, onClose, children, size = "default", classN
           <X size={18} />
         </Button>
       </div>
-      <div className={`min-h-0 max-h-[70vh] overflow-y-auto p-5 ${bodyClassName}`}>{children}</div>
+      <div className={`min-h-0 ${size === "insight" ? "max-h-[calc(100dvh-6rem)]" : "max-h-[70vh]"} overflow-y-auto p-5 ${bodyClassName}`}>{children}</div>
     </dialog>
   );
 }

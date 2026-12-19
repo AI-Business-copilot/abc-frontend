@@ -80,6 +80,7 @@
 .rp-step h4 { margin: 0; color: #475569; font-size: 0.75rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.02em; }
 .rp-step strong { color: #0f172a; font-size: 0.92rem; line-height: 1.4; }
 .rp-step p { margin: 0; color: #475569; font-size: 0.78rem; line-height: 1.5; }
+.rp-step p.rp-step-head { color: #0f172a; font-size: 0.9rem; line-height: 1.45; }
 .rp-formula { margin: 0; border-radius: 0.6rem; background: #0f172a; padding: 0.6rem 0.9rem; color: #e2e8f0; font-size: 0.85rem; }
 .rp-formula code { color: #fde68a; font-size: 1rem; font-weight: 700; }
 .rp-formula small { color: #5f6b7a; }

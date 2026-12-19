@@ -1,6 +1,6 @@
-import { Suspense, lazy } from "react";
+import { Suspense, createContext, lazy, useContext } from "react";
 
-import { aiInsightsApi, type ForecastDetail, type InventoryOutlookItem } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastDetail, type InsightType, type InventoryOutlookItem } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/pages/purchases/shared";
 import { demandSummary } from "../charts/chart-utils";
@@ -28,7 +28,12 @@ export function EvidenceCards({ cards }: { cards: EvidenceCard[] }) {
         <article aria-label={card.title} className="td-evidence-card" key={card.key}>
           <header><h5>{card.title}</h5><span className={`td-badge ${card.badge.tone}`}>{card.badge.label}</span></header>
           <strong>{card.headline}</strong>
-          <ul>{card.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+          {card.facts?.map((group, index) => (
+            <dl className="td-evidence-facts" key={index}>
+              {group.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+            </dl>
+          ))}
+          {card.lines.length > 0 && <ul>{card.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
         </article>
       ))}
     </div>
@@ -138,15 +143,35 @@ export function ExplainPart({ detail, showRange = true }: { detail: ForecastDeta
   );
 }
 
+/** Closes the alert being read and takes the owner to another alert in the list, which is then highlighted. */
+export const GoToAlertContext = createContext<((alert: { id: string; type: InsightType; sku: string }) => void) | null>(null);
+
+/** "Đi đến cảnh báo": a link-style button to another alert of the list; nothing when the page cannot navigate. */
+export function GoToAlert({ alert, label = "Đi đến cảnh báo →" }: { alert: { id: string; type: InsightType; sku: string }; label?: string }) {
+  const goTo = useContext(GoToAlertContext);
+  if (!goTo) return null;
+  return <Button className="td-related-link" onClick={() => goTo(alert)} size="sm" type="button" variant="link">{label}</Button>;
+}
+
+/** What to do about another alert of the product, said with the order in mind; kinds not listed keep their own action. */
+const RELATED_TODO: Partial<Record<InsightType, string>> = {
+  DECLINING_SALES: "Kiểm tra nguyên nhân giảm số lượng bán trước khi quyết định nhập thêm hàng",
+};
+
 /** The other alerts the same product has. */
-export function OtherSignals({ item, skipId }: { item: InventoryOutlookItem; skipId: string }) {
+export function OtherSignals({ item, skipId, heading = "Các vấn đề khác của mặt hàng này", unit, compact = false }: {
+  item: InventoryOutlookItem; skipId: string; heading?: string; unit?: string;
+  /** Only the name, level and one line of each alert, with the way to it; the full story is on the alert itself. */
+  compact?: boolean;
+}) {
   const others = item.signals.filter((signal) => signal.id !== skipId);
   if (!others.length) return null;
   return (
     <section className="td-detail-section">
-      <h4>Các vấn đề khác của mặt hàng này</h4>
+      <h4>{heading}</h4>
       {others.map((signal) => {
-        const view = describeFinding({ ...signal, variantId: item.variantId, sku: item.sku });
+        const view = describeFinding({ ...signal, variantId: item.variantId, sku: item.sku, unitName: unit });
+        const todo = RELATED_TODO[signal.type] ?? view.todo;
         return (
           <article className="td-mini" key={signal.id}>
             <header>
@@ -154,8 +179,9 @@ export function OtherSignals({ item, skipId }: { item: InventoryOutlookItem; ski
               <span>{signal.current ? <SeverityBadge severity={signal.severity} /> : <span className="td-chip stale">Thông tin cũ</span>}</span>
             </header>
             <p>{view.summary}</p>
-            {view.bar && <CompareBars bar={view.bar} />}
-            <p className="td-todo"><strong>Nên cân nhắc:</strong> {view.todo}.</p>
+            {!compact && view.bar && <CompareBars bar={view.bar} />}
+            {!compact && <p className="td-todo"><strong>Khuyến nghị:</strong> {todo}.</p>}
+            {signal.current && <GoToAlert alert={{ id: signal.id, type: signal.type, sku: item.sku }} />}
           </article>
         );
       })}

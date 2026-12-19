@@ -13,9 +13,9 @@ export const FIELD_KEYS: FieldKey[] = ["price", "discountPercent", "quantity", "
 type FieldSpec = { label: string; unit: string; limit: bigint };
 export const FIELDS: Record<FieldKey, FieldSpec> = {
   quantity: { label: "Số lượng dự kiến bán", unit: "cái", limit: 1_000_000n },
-  price: { label: "Giá bán", unit: "₫", limit: 10_000_000_000n },
+  price: { label: "Giá bán", unit: "đ", limit: 10_000_000_000n },
   discountPercent: { label: "Giảm giá", unit: "%", limit: 100n },
-  unitCost: { label: "Giá vốn", unit: "₫", limit: 10_000_000_000n },
+  unitCost: { label: "Giá vốn", unit: "đ", limit: 10_000_000_000n },
 };
 export const EXTRA_COST_LIMIT = 1_000_000_000_000n;
 
@@ -262,7 +262,7 @@ export function buildWarnings(basis: SimulationBasis, result: SimulationResult, 
       text: `Mỗi cái bán ra lỗ ${posMoney(fromCents(-centsOf(unitProfit)))}: giá thực nhận ${posMoney(result.analysis.scenario.unitNetPrice)} thấp hơn giá vốn ${posMoney(scenario.unitCost)}.${floor ? ` Với mức giảm này, giá bán tối thiểu để không lỗ là ${posMoney(floor)}.` : ""}`,
     });
   }
-  if (centsOf(scenario.unitCost) === 0n) warnings.push({ id: "cost", tone: "warn", text: "Giá vốn đang là 0 ₫ nên lợi nhuận có thể bị tính cao hơn thực tế. Hãy kiểm tra lại giá vốn." });
+  if (centsOf(scenario.unitCost) === 0n) warnings.push({ id: "cost", tone: "warn", text: "Giá vốn đang là 0 đ nên lợi nhuận có thể bị tính cao hơn thực tế. Hãy kiểm tra lại giá vốn." });
   if (basis.variant.isActive !== true) warnings.push({ id: "inactive", tone: "warn", text: "Mã hàng này hiện không được đánh dấu đang bán. Hãy kiểm tra trước khi dựa vào kết quả." });
   return warnings;
 }

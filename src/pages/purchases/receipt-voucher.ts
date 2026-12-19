@@ -1,6 +1,6 @@
 import type { ReceiptDetail } from "@/api/purchases";
 
-const money = (value: string) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 2 }).format(Number(value));
+const money = (value: string) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(Number(value))} đ`;
 const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value)) : "—";
 
 // A separate document keeps application controls and unrelated print CSS off the voucher.

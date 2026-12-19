@@ -2,8 +2,10 @@ import type { ForecastDetail, Insight, StockProjectionResult, SupplyView } from 
 import { addDays, demandSummary, HISTORY_DAYS } from "../charts/chart-utils";
 import { shortDay as shortDate } from "../charts/stock-chart-data";
 import { LEAD_SOURCES, explainReplenishment, type ReplenishmentExplanation } from "../replenishment/explain-replenishment";
-import { evaluatedTime, incomingLine } from "../supply/supply-text";
+import { evaluatedTime } from "../supply/supply-text";
 import { formatDate, stockDates } from "./describe-finding";
+import { stockWithOrder } from "./next-order";
+import { salesPace, unitOf } from "./stock-summary";
 
 export type EvidenceTone = "good" | "limited" | "missing";
 
@@ -14,6 +16,8 @@ export interface EvidenceCard {
   headline: string;
   lines: string[];
   badge: { label: string; tone: EvidenceTone };
+  /** Label–value pairs shown as a small table, one group per order. */
+  facts?: Array<Array<{ label: string; value: string }>>;
 }
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -28,19 +32,20 @@ const num = (record: Record<string, unknown>, key: string) => {
  */
 export function stockCard(finding: Insight): EvidenceCard {
   const { supply } = finding;
+  const unit = unitOf(finding);
   const total = num(finding.metrics, "stockAvailable") ?? supply?.stockAvailable ?? null;
   const lines: string[] = [];
   if (supply && total !== null && supply.sellableStock < total) {
-    lines.push(`Khi tính số lượng cần nhập, hệ thống chỉ tính ${fmt(supply.sellableStock)} vì khoảng ${fmt(total - supply.sellableStock)} sản phẩm có thể không bán kịp trước hạn dùng.`);
+    lines.push(`Khi tính số lượng cần nhập, hệ thống chỉ tính ${fmt(supply.sellableStock)} vì khoảng ${fmt(total - supply.sellableStock)} ${unit} có thể không bán kịp trước hạn dùng.`);
   }
   const time = supply ? evaluatedTime(supply) : null;
-  lines.push(supply ? (time ? `Đọc từ kho lúc ${time}.` : "Đọc trực tiếp từ kho.") : `Số liệu tại lần phân tích ngày ${formatDate(finding.lastDetectedAt)}.`);
+  lines.push(supply ? (time ? `Cập nhật lúc ${time}.` : "Đọc trực tiếp từ kho.") : `Số liệu tại lần phân tích ngày ${formatDate(finding.lastDetectedAt)}.`);
   return {
     key: "stock",
     title: "Tồn kho",
-    headline: total === null ? "Chưa rõ tồn kho" : total === 0 ? "Đã hết hàng" : `${fmt(total)} sản phẩm có thể bán`,
+    headline: total === null ? "Chưa rõ tồn kho" : total === 0 ? "Đã hết hàng" : `${fmt(total)} ${unit} có thể bán`,
     lines,
-    badge: supply ? { label: "Số liệu trực tiếp", tone: "good" } : { label: "Có thể đã cũ", tone: "limited" },
+    badge: supply ? { label: "Số liệu từ kho", tone: "good" } : { label: "Có thể đã cũ", tone: "limited" },
   };
 }
 
@@ -67,15 +72,18 @@ export function confidenceSentence(forecast: ForecastDetail | null): string | nu
  */
 export function rateCard(finding: Insight, forecast: ForecastDetail | null, loading = false, withRange = true): EvidenceCard {
   const m = finding.metrics;
-  const rate = num(m, "dailyRate") ?? num(m, "avgDaily30") ?? finding.supply?.dailyRate ?? null;
+  const unit = unitOf(finding);
+  const rate = salesPace(finding);
   const ready = forecast?.status === "OK";
   const fromForecast = typeof m.rateSource === "string" ? m.rateSource === "FORECAST" : finding.type === "STOCKOUT_RISK";
-  const lines: string[] = [fromForecast ? "Lấy từ dự báo bán các ngày tới." : "Lấy từ mức bán trung bình 30 ngày gần nhất."];
+  // The pace said on the alert is the next 14 days' average when the live view sends it (see salesPace).
+  const horizon = finding.supply?.dailyRate14 != null ? "trong 14 ngày tới" : "các ngày tới";
+  const lines: string[] = [fromForecast ? `Dựa trên dự báo bán hàng ${horizon}.` : "Dựa trên mức bán trung bình 30 ngày gần nhất."];
 
   const history = forecast ? demandSummary(forecast.history, null) : null;
-  if (history && history.days > 0) lines.push(`${history.days} ngày gần nhất bán ${fmt(history.total)} sản phẩm.`);
+  if (history && history.days > 0) lines.push(`Trong ${history.days} ngày qua đã bán được ${fmt(history.total)} ${unit}.`);
   const band = ready && withRange ? forecast.forecast.details?.quantiles?.d7 : null;
-  if (band) lines.push(`Khả năng cao (khoảng 80%) bán ${Math.round(band.p10).toLocaleString("vi-VN")}–${Math.round(band.p90).toLocaleString("vi-VN")} sản phẩm trong 7 ngày tới.`);
+  if (band) lines.push(`Khả năng cao (khoảng 80%) bán ${Math.round(band.p10).toLocaleString("vi-VN")}–${Math.round(band.p90).toLocaleString("vi-VN")} ${unit} trong 7 ngày tới.`);
 
   const reasons: string[] = [];
   if (ready) {
@@ -97,7 +105,7 @@ export function rateCard(finding: Insight, forecast: ForecastDetail | null, load
   return {
     key: "rate",
     title: "Tốc độ bán",
-    headline: rate !== null && rate > 0 ? `Khoảng ${fmt(rate)} sản phẩm/ngày` : "Chưa có tốc độ bán",
+    headline: rate !== null && rate > 0 ? `Khoảng ${fmt(rate)} ${unit}/ngày` : "Chưa có tốc độ bán",
     lines,
     badge,
   };
@@ -107,11 +115,17 @@ export function rateCard(finding: Insight, forecast: ForecastDetail | null, load
 export function incomingCard(finding: Insight): EvidenceCard {
   const { supply } = finding;
   const m = finding.metrics;
+  const unit = unitOf(finding);
   if (supply && supply.incoming.length > 0) {
-    const lines = [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate)).map(incomingLine);
-    if (supply.hasOverdueOrder) lines.push("Đơn đã quá ngày giao: khi tính, hệ thống tạm giả định hàng về sớm nhất vào ngày mai.");
+    const orders = [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
+    const facts = orders.map((order) => [
+      { label: "Đơn nhập hàng", value: order.poCode },
+      { label: "Số lượng chờ nhận", value: `${fmt(order.qty)} ${unit}` },
+      { label: order.estimatedArrival ? "Ngày giao ước tính" : "Ngày giao dự kiến", value: `${formatDate(order.arrivalDate)}${order.overdue ? " (đã quá hẹn)" : ""}` },
+    ]);
+    const lines = supply.hasOverdueOrder ? ["Đơn đã quá ngày hẹn: khi tính, hệ thống tạm giả định hàng về sớm nhất vào ngày mai."] : [];
     return {
-      key: "incoming", title: "Hàng đang về", headline: `${fmt(supply.onOrder)} sản phẩm đang về`, lines,
+      key: "incoming", title: "Hàng đang về", headline: `${fmt(supply.onOrder)} ${unit} đang về`, lines, facts,
       badge: supply.hasOverdueOrder ? { label: "Đã quá ngày giao", tone: "limited" } : { label: "Đã đặt", tone: "good" },
     };
   }
@@ -121,10 +135,16 @@ export function incomingCard(finding: Insight): EvidenceCard {
     const calculation = supply.suggestion?.calculation ?? {};
     const lead = num(calculation, "leadTimeDays") ?? supply.suggestion?.leadTimeDays ?? restockDays;
     const source = typeof calculation.leadTimeSource === "string" ? LEAD_SOURCES[calculation.leadTimeSource] : undefined;
+    const leadLine = lead === null ? null
+      : calculation.leadTimeSource === "SUPPLIER" ? `Thời gian giao hàng dự kiến của nhà cung cấp: ${fmt(lead)} ngày.`
+        : `Thời gian giao hàng dự kiến: ${fmt(lead)} ngày${source ? ` (${source})` : ""}.`;
     const lines = restockDays === null
       ? ["Chưa rõ thời gian nhập hàng."]
-      : [`Nếu đặt hôm nay, hàng về khoảng ${restockDate ? shortDate(restockDate) : `${fmt(restockDays)} ngày nữa`}${lead !== null ? ` (thời gian nhập khoảng ${fmt(lead)} ngày${source ? `, ${source}` : ""})` : ""}.`,
-        "Thời gian nhập chỉ là ước tính, chưa có nghĩa là đã đặt hàng."];
+      : [
+        `Nếu đặt hàng hôm nay, dự kiến hàng về ${restockDate ? `ngày ${shortDate(restockDate)}` : `sau khoảng ${fmt(restockDays)} ngày`}.`,
+        ...(leadLine ? [leadLine] : []),
+        "Ngày hàng về chỉ là ước tính nếu đặt hàng hôm nay.",
+      ];
     return { key: "incoming", title: "Hàng đang về", headline: "Chưa có đơn nhập nào đang về", lines, badge: { label: "Ước tính", tone: "limited" } };
   }
   const lines = restock === null ? ["Chưa rõ thời gian nhập hàng."]
@@ -137,27 +157,29 @@ export function incomingCard(finding: Insight): EvidenceCard {
  * What the stock does after the suggested order lands, up to the day the next order would land: the highest and the lowest it gets,
  * against the reserve. This is the check that the quantity neither leaves a gap nor piles up; null when there is nothing to check.
  */
-export function afterOrderCheck(projection: StockProjectionResult | null | undefined, supply: SupplyView | null): string | null {
+export function afterOrderCheck(projection: StockProjectionResult | null | undefined, supply: SupplyView | null, unit = "cái", qty = supply?.suggestion?.qty ?? 0): string | null {
   const suggestion = supply?.suggestion;
-  const withOrder = projection?.projection?.withOrder;
   const calculation = suggestion?.calculation;
-  if (!projection?.startDate || !suggestion || !withOrder || !calculation) return null;
+  const line = stockWithOrder(projection, supply, qty);
+  if (!projection?.startDate || !suggestion || !line || !calculation) return null;
   const lands = num(calculation, "landsInDays");
   const review = num(calculation, "reviewPeriodDays");
   const safety = num(calculation, "safetyStock");
   if (lands === null || review === null || safety === null || review < 1) return null;
-  const window = withOrder.stock.slice(lands, lands + review);
+  const window = line.series.slice(lands, lands + review);
   if (window.length < review) return null;
   const high = Math.max(...window);
   const low = Math.min(...window);
   const landsOn = shortDate(addDays(projection.startDate, lands));
-  const nextOn = shortDate(addDays(projection.startDate, lands + review));
-  const reserve = low + 0.5 >= safety ? `không thấp hơn tồn dự phòng ${fmt(safety)}` : `thấp hơn tồn dự phòng ${fmt(safety)}`;
-  return `Nếu nhập ${fmt(suggestion.qty)} sản phẩm hôm nay, hàng về ${landsOn}; từ đó đến ${nextOn} (lần đặt kế tiếp) tồn cuối ngày cao nhất khoảng ${fmt(high)} và thấp nhất khoảng ${fmt(low)}, ${reserve}.`;
+  // The window holds `review` days, the landing day included: its last day is the one before lands + review.
+  const lastOn = shortDate(addDays(projection.startDate, lands + review - 1));
+  const level = `mức tồn kho dự phòng (${fmt(safety)} ${unit})`;
+  const reserve = low > safety ? `luôn cao hơn ${level}` : low + 0.5 >= safety ? `không thấp hơn ${level}` : `có lúc thấp hơn ${level}`;
+  return `Nếu đặt ${fmt(qty)} ${unit} hôm nay, dự kiến nhận hàng ngày ${landsOn}. Trong kỳ đánh giá ${fmt(review)} ngày kể từ khi nhận hàng (${landsOn}–${lastOn}), tồn kho cuối ngày dự kiến dao động từ ${fmt(low)} đến ${fmt(high)} ${unit}, ${reserve}.`;
 }
 
 /** The three steps behind the suggested quantity, from the live numbers; null without a quantity or the numbers to explain it. */
-export function quantityExplanation(supply: SupplyView | null): ReplenishmentExplanation | null {
+export function quantityExplanation(supply: SupplyView | null, unit = "cái"): ReplenishmentExplanation | null {
   const suggestion = supply?.suggestion;
   if (!supply || !suggestion || suggestion.qty <= 0 || !suggestion.calculation) return null;
   const details = {
@@ -167,6 +189,6 @@ export function quantityExplanation(supply: SupplyView | null): ReplenishmentExp
     onOrder: supply.onOrder,
     position: supply.sellableStock + supply.onOrder,
   };
-  const explanation = explainReplenishment({ details, suggestedQty: suggestion.qty, stockoutDate: suggestion.stockoutDate, supply });
+  const explanation = explainReplenishment({ details, suggestedQty: suggestion.qty, stockoutDate: suggestion.stockoutDate, supply }, unit);
   return explanation.complete ? explanation : null;
 }

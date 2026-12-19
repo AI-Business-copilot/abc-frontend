@@ -8,6 +8,8 @@ export interface Milestone {
   title: string;
   value?: string;
   note?: string;
+  /** Shown on hover, for detail too long for the card (an order code). */
+  hint?: string;
   tone: "now" | "plan" | "discount" | "clearance" | "bad" | "good" | "info";
 }
 
@@ -17,7 +19,7 @@ export function MilestoneStrip({ items }: { items: Milestone[] }) {
   return (
     <ol aria-label="Các mốc ngày" className="td-milestones">
       {items.map((item) => (
-        <li className={item.tone} key={item.key}>
+        <li className={item.tone} key={item.key} title={item.hint}>
           <time dateTime={item.day}>{shortDay(item.day)}</time>
           <strong>{item.title}</strong>
           {item.value && <span>{item.value}</span>}

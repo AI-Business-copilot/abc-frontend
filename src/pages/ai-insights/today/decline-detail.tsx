@@ -71,7 +71,7 @@ export function DeclineDetail({ finding }: { finding: Insight }) {
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các thông tin liên quan…</p>}
       <ErrorBox error={outlook.error} />
       {item && <OtherSignals item={item} skipId={finding.id} />}
-      <p className="bd-modal-note">Phát hiện lần đầu: {formatDate(finding.firstDetectedAt)}.</p>
+      <p className="bd-modal-note">Cảnh báo lần đầu: {formatDate(finding.firstDetectedAt)}.</p>
     </>
   );
 }

@@ -82,8 +82,8 @@ describe("why profit moved between two periods", () => {
     const volume = bridge.factors.find((f) => f.key === "volume")!;
     expect(volume.products.map((p) => p.id)).toEqual(["p1"]);
     expect(volume.text).toBe("Sữa rửa mặt bán 10 thay vì 30 (lô L2 ngừng bán từ 11/11)");
-    expect(norm(bridge.factors[0].text)).toMatch(/^Sữa rửa mặt: trả NCC 40, hoàn 1 triệu ₫ \/ giá vốn 2 triệu ₫$/);
-    expect(norm(bridgeHeadline(bridge, 7))).toMatch(/^Kỳ này lãi 280\.000 ₫, giảm .+ so với 7 ngày liền trước\. Giảm chủ yếu vì mất vốn khi trả NCC \(−1 triệu ₫\) và giá nhập tăng \(−200\.000 ₫\)\.$/);
+    expect(norm(bridge.factors[0].text)).toMatch(/^Sữa rửa mặt: trả NCC 40, hoàn 1 triệu đ \/ giá vốn 2 triệu đ$/);
+    expect(norm(bridgeHeadline(bridge, 7))).toMatch(/^Kỳ này lãi 280\.000 đ, giảm .+ so với 7 ngày liền trước\. Giảm chủ yếu vì mất vốn khi trả NCC \(−1 triệu đ\) và giá nhập tăng \(−200\.000 đ\)\.$/);
   });
 
   it("works without lot figures from an older server, and says when nothing changed", () => {
@@ -92,9 +92,9 @@ describe("why profit moved between two periods", () => {
     expect(bridge.factors.map((f) => f.key)).toEqual(["cost", "volume"]);
     const same = buildProfitBridge({ totals: comparison(items[1].previous, items[1].previous), items: [product("p", "X", items[1].previous, items[1].previous)] });
     expect(same.factors).toEqual([]);
-    expect(norm(bridgeHeadline(same, 7))).toBe("Kỳ này lãi 500.000 ₫, không đổi so với 7 ngày liền trước.");
-    expect(norm(signedMoney(12000000n))).toBe("+120.000 ₫");
-    expect(norm(signedMoney(-12000000n))).toBe("−120.000 ₫");
+    expect(norm(bridgeHeadline(same, 7))).toBe("Kỳ này lãi 500.000 đ, không đổi so với 7 ngày liền trước.");
+    expect(norm(signedMoney(12000000n))).toBe("+120.000 đ");
+    expect(norm(signedMoney(-12000000n))).toBe("−120.000 đ");
   });
 
   it("names each product's main reason, with the lot when it stopped selling", () => {
@@ -113,9 +113,9 @@ describe("what to do next", () => {
     expect(steps.map((s) => s.id)).toEqual(["return-li-1", "cost", "scrap"]);
     expect(steps[0].text).toBe("Sữa rửa mặt (lô L2) còn 30 sản phẩm trả NCC được đến hết 10/12.");
     expect(steps[0].link).toEqual({ label: "Lập phiếu trả", to: vendorReturnLink("li-1") });
-    expect(norm(steps[1].text)).toBe("Kem: giá vốn 50.000 ₫ → 60.000 ₫ mỗi sản phẩm, làm lãi giảm 200.000 ₫. Cân nhắc giá bán hoặc nhà cung cấp.");
+    expect(norm(steps[1].text)).toBe("Kem: giá vốn 50.000 đ → 60.000 đ mỗi sản phẩm, làm lãi giảm 200.000 đ. Cân nhắc giá bán hoặc nhà cung cấp.");
     expect(steps[1].link.to).toBe("/app/scenarios?q=Kem");
-    expect(norm(steps[2].text)).toBe("Kỳ này hủy 6 sản phẩm (1 phiếu), mất 120.000 ₫.");
+    expect(norm(steps[2].text)).toBe("Kỳ này hủy 6 sản phẩm (1 phiếu), mất 120.000 đ.");
   });
 
   it("suggests checking a product that sold less for no lot reason", () => {

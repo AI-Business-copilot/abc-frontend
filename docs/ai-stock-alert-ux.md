@@ -233,9 +233,25 @@ Nguồn: `abc-backend/tmp/ux ui/ABC_Stockout_Alert_Tab1_Spec.md`. Phạm vi đã
   - `estimatedArrival` / `partlyReceived` trên từng đơn đang về.
 - Chi phí gợi ý nhập (`amount`, `unitCost`) chỉ trả cho người có quyền xem tài chính. Trước đây trường này lộ ra cho mọi người xem cảnh báo.
 - Doanh thu bỏ lỡ không có (hoặc bị ẩn theo quyền) thì bỏ hẳn mệnh đề tiền. Chỉ khi bằng 0 mới nói "chưa đủ số liệu để ước tính".
-- Chưa làm (mức C):
-  - Mô phỏng thiếu hàng theo ngày, gồm số lượng/doanh thu bỏ lỡ và nhiều khoảng thiếu.
-  - Thanh mốc thời gian có khoảng đỏ, bảng chỉ số tầng 2 của K1.
-  - Gợi ý nguồn hàng thay thế (A-LATE-02).
-  - Sửa số lượng trong modal.
+- Mức C: xem mục 9. Bỏ hẳn việc sửa số lượng trong modal (giỏ ở trang Nhập hàng đã làm việc này).
 - Chưa có căn cứ nên chưa dùng: S1-07 (không hết hàng trong kỳ) và trạng thái "đang tải" của R1-05.
+
+## 9. Mức C (18/12/2026)
+
+- Mô phỏng thiếu hàng theo ngày (backend, `projectStockLevels` trả thêm `unmet` từng ngày):
+  - `supply.shortage.now`: các đợt thiếu nếu không đặt thêm (chỉ đơn đang về).
+  - `supply.shortage.ifOrdered`: nếu đặt số gợi ý hôm nay, chỉ phần thiếu trước khi hàng về.
+  - Mỗi đợt có ngày đầu/cuối, số ngày thiếu và số bán bị bỏ lỡ. Ngày nghỉ (nhu cầu 0) khi kệ trống không cắt đợt.
+- Doanh thu bỏ lỡ (luật hết hàng) giờ cộng số bán hụt từng ngày từ lúc hết đến lúc hàng về: ngày hết hàng chỉ tính phần thiếu, dùng dự báo của từng ngày. Trước đây là `tốc độ TB × số ngày`. Mức độ nghiêm trọng và `gapDays` không đổi.
+- Câu S-2 nêu ngày thiếu: "thiếu hàng khoảng 2 ngày (06/12–07/12)". Đơn đang về không đủ thì thêm "Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ …". Server cũ thì về câu cũ.
+- Thẻ và K1 tầng 1: thanh mốc thời gian (`stock-timeline.tsx`) thay hai thanh so sánh. Xanh là còn hàng, đỏ là thiếu, sọc đỏ là thiếu tiếp nếu không đặt thêm, có mốc hết hàng và mốc hàng về.
+- K1 tầng 2: biểu đồ tồn có thêm dải "Thiếu tiếp nếu không đặt thêm". Bảng "Số liệu thiếu hàng" gồm ngày bắt đầu, thời gian, số bán và doanh thu bỏ lỡ, đợt thiếu tiếp và tồn cuối kỳ.
+- A-LATE-02 bản rẻ: "Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." Chỉ hiện khi mặt hàng có từ 2 nhà cung cấp đang hoạt động (`supply.supplierCount`).
+- Tốc độ bán: tab 1 nói theo `supply.dailyRate14` (trung bình 14 ngày tới của cùng dự báo). Tab 2 ghi thêm "(khoảng X mỗi ngày)" sau tổng 14 ngày, để hai tab cùng một con số.
+- Thanh mốc (bản 2): nhãn nằm ngay dưới vị trí mốc (Hôm nay ở đầu thanh, Hết hàng, Hàng về kèm ghi chú "nếu đặt hôm nay"/"theo đơn đã đặt"). Hai mốc quá gần nhau thì nhãn xuống hàng dưới. Có chú giải màu riêng.
+- Khối mới "Hàng nhập đến đâu rồi?" (giữa K2 và K3, `order-progress.ts`):
+  - Tầng 1: câu tổng (đã đặt / đã nhận / còn chờ, cần đặt thêm), mỗi đơn một dòng có thanh tiến độ và trạng thái, và "Kế hoạch nhập hàng" theo ngày (mỗi đợt hàng về đủ bán đến khi nào).
+  - Tầng 2: lịch sử phiếu nhập của từng đơn và liên kết tới đơn.
+- Thẻ cảnh báo có thêm một dòng "Nhập hàng: đã nhận 20/50 chai, còn 30 chai chờ về".
+- Backend: mỗi đơn đang về có thêm `orderedQty`, `receivedQty`, `orderDate`, `supplierName`, `receipts`. Thêm `recentOrders` (đơn nhận đủ hoặc đóng thiếu trong 14 ngày, không dùng để tính). `unitName` lấy `unitOfMeasure` của mẫu khi không có dòng đơn vị.
+- Kịch bản demo MIMI cho các trạng thái nhập hàng: RESEED-PLAN Bước 3b (chưa seed).

@@ -12,7 +12,7 @@ const num = (record: Record<string, unknown>, key: string) => {
 const range = (from: string, to: string) => `${shortDay(from)}–${shortDay(to)}`;
 
 const discountLabel = (note: PromotionNote) =>
-  note.discountType === "PERCENTAGE" ? `giảm ${fmt(note.discountValue)}%` : `giảm ${fmt(note.discountValue)} ₫`;
+  note.discountType === "PERCENTAGE" ? `giảm ${fmt(note.discountValue)}%` : `giảm ${fmt(note.discountValue)} đ`;
 const scopeLabel = (note: PromotionNote) =>
   note.scope === "STORE" ? "toàn cửa hàng"
     : note.scope === "LOT" ? "riêng một lô của sản phẩm này"

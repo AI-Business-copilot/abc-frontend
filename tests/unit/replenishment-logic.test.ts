@@ -147,3 +147,18 @@ describe("forecast check", () => {
     expect(deviationText(5, null)).toBe("—");
   });
 });
+
+describe("the service level behind the reserve", () => {
+  const explain = (extra: Record<string, unknown>) => explainReplenishment({
+    details: { landsInDays: 5, stockWhenLands: 7, demandAfterLanding: 7, reviewPeriodDays: 7, leadTimeDays: 5, safetyStock: 6, safetyAuto: 6, safetyWindowDays: 12, rawNeed: 6, serviceLevelPct: 90, baseServiceLevelPct: 90, importance: "B", ...extra },
+    suggestedQty: 10, stockoutDate: null, supply: null,
+  }, "đôi");
+
+  it("is said under the cards, with why a product's level differs from the shop's", () => {
+    expect(explain({}).steps.flatMap((step) => step.lines).some((line) => line.includes("Mức độ đáp ứng"))).toBe(false);
+    expect(explain({}).levelNote).toBe("Tồn kho dự phòng được tính với mức độ đáp ứng nhu cầu mục tiêu 90% (mức chung của cửa hàng).");
+    expect(explain({ serviceLevelPct: 95, importance: "A" }).levelNote).toBe("Tồn kho dự phòng được tính với mức độ đáp ứng nhu cầu mục tiêu 95%, cao hơn mức chung 90% của cửa hàng vì đây là mặt hàng mang lại nhiều lợi nhuận.");
+    expect(explain({ serviceLevelPct: 85, importance: "C" }).levelNote).toBe("Tồn kho dự phòng được tính với mức độ đáp ứng nhu cầu mục tiêu 85%, thấp hơn mức chung 90% của cửa hàng vì đây là mặt hàng mang lại ít lợi nhuận.");
+    expect(explain({ safetyUsedManual: true }).levelNote).toBeNull();
+  });
+});

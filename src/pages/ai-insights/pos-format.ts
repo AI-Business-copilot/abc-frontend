@@ -9,5 +9,5 @@ export function posMoney(value: string) {
   if (!match) throw new Error("Giá trị tiền không hợp lệ trong phân tích POS.");
   const fraction = match[3].replace(/0+$/, "");
   const whole = new Intl.NumberFormat("vi-VN").format(BigInt(match[2]));
-  return `${match[1]}${whole}${fraction ? `,${fraction}` : ""} ₫`;
+  return `${match[1]}${whole}${fraction ? `,${fraction}` : ""} đ`;
 }

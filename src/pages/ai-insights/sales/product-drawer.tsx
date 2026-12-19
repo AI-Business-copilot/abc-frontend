@@ -108,7 +108,7 @@ function Body({ item, data, askHref }: { item: PerformanceProduct; data: SalesRe
 
 export function ProductDrawer({ item, data, askHref, onClose }: { item: PerformanceProduct | null; data: SalesResults; askHref: string; onClose: () => void }) {
   return (
-    <Modal onClose={onClose} open={item !== null} size="wide" title="Chi tiết kết quả bán hàng">
+    <Modal onClose={onClose} open={item !== null} size="insight" title="Chi tiết kết quả bán hàng">
       {item && <Body askHref={askHref} data={data} item={item} key={item.id} />}
     </Modal>
   );

@@ -14,13 +14,13 @@ export function fromCents(value: bigint): string {
 
 const decimal = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
-/** Short amount for sentences and cards: "12,4 triệu ₫"; below one million the exact amount is shown. */
+/** Short amount for sentences and cards: "12,4 triệu đ"; below one million the exact amount is shown. */
 export function compactMoney(value: string): string {
   const cents = centsOf(value);
   const sign = cents < 0n ? "-" : "";
   const dong = (cents < 0n ? -cents : cents) / 100n;
-  if (dong >= 1_000_000_000n) return `${sign}${decimal(Number(dong) / 1e9)} tỷ ₫`;
-  if (dong >= 1_000_000n) return `${sign}${decimal(Number(dong) / 1e6)} triệu ₫`;
+  if (dong >= 1_000_000_000n) return `${sign}${decimal(Number(dong) / 1e9)} tỷ đ`;
+  if (dong >= 1_000_000n) return `${sign}${decimal(Number(dong) / 1e6)} triệu đ`;
   return posMoney(value);
 }
 

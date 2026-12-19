@@ -1,7 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const COLORS = ["#1d4ed8", "#ea580c", "#15803d"];
-const fmt = (value: number) => `${Math.round(value).toLocaleString("vi-VN")} ₫`;
+const fmt = (value: number) => `${Math.round(value).toLocaleString("vi-VN")} đ`;
 
 export interface LotChartSeries { key: string; label: string; points: Array<{ discount: number; profit: number }> }
 export interface LotChartMark { seriesKey: string; discount: number; profit: number }

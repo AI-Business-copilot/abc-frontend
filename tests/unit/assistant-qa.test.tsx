@@ -26,8 +26,8 @@ const catalog: Catalog = {
 };
 
 const answer = (overrides: Partial<AnswerV2> = {}): AnswerV2 => ({
-  version: 2, intent: "sales.revenue", title: "Doanh thu", headline: "Doanh thu thuần 7 ngày qua là 12,4 triệu ₫, tăng 24% so với kỳ liền trước.", tone: "good",
-  kpis: [{ label: "Doanh thu thuần", value: "12,4 triệu ₫", sub: "Kỳ trước: 10 triệu ₫ · +24%" }],
+  version: 2, intent: "sales.revenue", title: "Doanh thu", headline: "Doanh thu thuần 7 ngày qua là 12,4 triệu đ, tăng 24% so với kỳ liền trước.", tone: "good",
+  kpis: [{ label: "Doanh thu thuần", value: "12,4 triệu đ", sub: "Kỳ trước: 10 triệu đ · +24%" }],
   table: { columns: [{ key: "name", label: "Sản phẩm" }, { key: "revenue", label: "Doanh thu", kind: "money" }, { key: "change", label: "So với kỳ trước", kind: "change" }], rows: [{ name: "Áo thun", revenue: 5000000, change: "+10%" }, { name: "Quần jeans", revenue: 2000000, change: "-5%" }], total: 7, link: { label: "Xem tất cả sản phẩm", to: "/app/sales-results?tab=products" } },
   basis: { sources: ["Đơn hàng đã hoàn tất tại quầy"], period: "7 ngày qua (23/11/2026 – 29/11/2026)", asOf: "2026-11-30T05:00:00Z", notes: ["Số bán chưa trừ hàng trả."] },
   actions: [{ label: "Xem phân tích bán hàng", to: "/app/sales-results" }],
@@ -67,11 +67,11 @@ it("asks a ready-made question with the chosen values and shows the answer with 
   fireEvent.change(screen.getByLabelText("Số dòng"), { target: { value: "10" } });
   expect(screen.getByText("Top 10 sản phẩm bán chạy 30 ngày qua")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Xem câu trả lời" }));
-  expect(await screen.findByRole("heading", { name: /Doanh thu thuần 7 ngày qua là 12,4 triệu ₫/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Doanh thu thuần 7 ngày qua là 12,4 triệu đ/ })).toBeInTheDocument();
   expect(mocks.createConversation).toHaveBeenCalledTimes(1);
   expect(mocks.askQuestion).toHaveBeenCalledWith("c1", { intent: "sales.top_products", slots: { period: "last_30_days", topN: "10" }, question: "Top 10 sản phẩm bán chạy 30 ngày qua" });
   const card = within(screen.getByRole("article", { name: /Câu hỏi: / }));
-  expect(card.getByText("5.000.000 ₫")).toBeInTheDocument();
+  expect(card.getByText("5.000.000 đ")).toBeInTheDocument();
   expect(card.getByText("+10%")).toHaveClass("up");
   expect(card.getByText("-5%")).toHaveClass("down");
   expect(card.getByText("Hiển thị 2 trên 7 dòng.", { exact: false })).toBeInTheDocument();

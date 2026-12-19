@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, Settings2, X } from "lucide-react";
 import { useSearchParams, Navigate } from "react-router-dom";
 
@@ -14,6 +14,7 @@ import { isHidden, readShowHidden, shopToday, writeShowHidden } from "../hide-ut
 import { isCovered } from "../supply/supply-text";
 import { useRefreshable } from "../use-refreshable";
 import { ExpiredLotsPanel } from "./expired-lots-panel";
+import { GoToAlertContext } from "./detail-parts";
 import { FindingCard } from "./finding-card";
 import { GroupCards, summarySentence } from "./group-cards";
 import { filterInsights, withHide, withoutHide } from "./insight-filter";
@@ -53,6 +54,9 @@ function TodayWorkspace() {
   const [settings, setSettings] = useState<SettingsScreen | null>(null);
   const [notice, setNotice] = useState("");
   const [showHidden, setShowHidden] = useState(readShowHidden);
+  // The alert the owner was sent to from another one ("Đi đến cảnh báo"), highlighted for a few seconds.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const scrolledTo = useRef<string | null>(null);
 
   const summary = useRefreshable(() => aiInsightsApi.summary(), []);
   // Every alert is read once and filtered here, so changing a filter or a page never waits for the server. Only when
@@ -119,6 +123,49 @@ function TodayWorkspace() {
     refresh();
   });
 
+  // "Đi đến cảnh báo": close the alert being read, show the list the other one is in, on its page, and point at it.
+  const goToAlert = ({ id, type, sku }: { id: string; type: Insight["type"]; sku: string }) => {
+    setDetail(null);
+    setSeverity("");
+    setGroup(GROUP_OF_TYPE[type]);
+    scrolledTo.current = null;
+    if (serverMode) {
+      // Without every alert at hand, the product's code narrows the list enough to find it.
+      setSearchInput(sku);
+      setSearch(sku);
+      setPage(1);
+      setFocusId(id);
+      return;
+    }
+    const target = loaded.find((entry) => entry.id === id);
+    if (!target) {
+      setNotice("Cảnh báo này không còn trong danh sách hiện tại, có thể đã hết sau lần phân tích gần nhất.");
+      return;
+    }
+    const showAll = showHidden || isHidden(target.hiddenUntil, today);
+    const list = filterInsights(loaded, { group: GROUP_OF_TYPE[type], severity: "", search: "", showHidden: showAll }, today);
+    const index = list.findIndex((entry) => entry.id === id);
+    setSearchInput("");
+    setSearch("");
+    if (showAll !== showHidden) setShowHidden(true);
+    setPage(index < 0 ? 1 : Math.floor(index / pageSize) + 1);
+    setFocusId(id);
+  };
+  useEffect(() => {
+    if (!focusId) return;
+    const timer = setTimeout(() => setFocusId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [focusId]);
+  // Once the card is on screen (the list may still be loading), bring it into view once; inside the closed covered list it opens that first.
+  useEffect(() => {
+    if (!focusId || scrolledTo.current === focusId) return;
+    const element = document.querySelector(`[data-insight-id="${focusId}"]`);
+    if (!element) return;
+    element.closest("details")?.setAttribute("open", "");
+    element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    scrolledTo.current = focusId;
+  });
+
   // A lot was quarantined from an alert: say so, and read the alerts again so they show the new counts.
   const lotChanged = (message: string) => { setNotice(message); refresh(); };
 
@@ -139,7 +186,7 @@ function TodayWorkspace() {
   const priorityItems = showPriority ? visibleItems.slice(0, PRIORITY_COUNT) : [];
   const restItems = showPriority ? openItems.filter((item) => !priorityItems.includes(item)) : openItems;
   const capital = summary.data?.capital;
-  const card = (item: Insight) => <FindingCard busy={action.busy} canManage={canManage} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onLotChanged={lotChanged} onOpen={setDetail} onUnhide={(entry) => void unhide(entry)} />;
+  const card = (item: Insight) => <FindingCard busy={action.busy} focused={item.id === focusId} canManage={canManage} item={item} key={item.id} onHide={(entry, days) => void hide(entry, days)} onLotChanged={lotChanged} onOpen={setDetail} onUnhide={(entry) => void unhide(entry)} />;
 
   return (
     <main className="bd-page today-page">
@@ -239,7 +286,9 @@ function TodayWorkspace() {
         )}
       </section>
 
-      <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onLotChanged={lotChanged} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
+      <GoToAlertContext.Provider value={goToAlert}>
+        <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onLotChanged={lotChanged} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
+      </GoToAlertContext.Provider>
       <SettingsDialog onClose={() => setSettings(null)} onSaved={settingsSaved} screen={settings} />
     </main>
   );

@@ -75,7 +75,7 @@ export function ScenarioForm(props: Props) {
       </div>
       <details className="sim-more">
         <summary>Thêm chi phí phát sinh (quảng cáo, vận chuyển…)</summary>
-        <NumberField error={props.extraError || undefined} hint="Chỉ trừ vào kịch bản thử, không trừ vào mốc hiện tại. Để trống nếu không có." id={`${uid}-extra`} label="Chi phí phát sinh thêm trong kỳ" onChange={props.onExtraCost} unit="₫" value={props.extraCost} />
+        <NumberField error={props.extraError || undefined} hint="Chỉ trừ vào kịch bản thử, không trừ vào mốc hiện tại. Để trống nếu không có." id={`${uid}-extra`} label="Chi phí phát sinh thêm trong kỳ" onChange={props.onExtraCost} unit="đ" value={props.extraCost} />
       </details>
       <details className="sim-more">
         <summary>Sửa mốc hiện tại{props.baselineEdited ? " (đã chỉnh)" : ""}</summary>

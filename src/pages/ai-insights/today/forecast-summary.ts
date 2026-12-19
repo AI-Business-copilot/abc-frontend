@@ -37,7 +37,9 @@ export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): stri
   const closed = plan && plan.closed.length
     ? ` Cửa hàng nghỉ ${plan.closed.map((period) => periodText(period.from, period.to)).join(", ")} nên những ngày đó không bán.`
     : "";
-  return `${past} 14 ngày tới dự kiến bán khoảng **${whole(row.expected, unit)}**${versus}${range}.${closed}`;
+  // The per-day figure is the one the alert tab says, so both tabs name the same pace.
+  const perDay = row.expected > 0 ? ` (khoảng ${units(row.expected / 14, unit)} mỗi ngày)` : "";
+  return `${past} 14 ngày tới dự kiến bán khoảng **${whole(row.expected, unit)}**${perDay}${versus}${range}.${closed}`;
 }
 
 const FALLBACK_REASONS: Record<string, string> = {

@@ -30,9 +30,9 @@ const product = (id: string, name: string, current: PerformanceAmounts, previous
 
 describe("format", () => {
   it("shortens amounts for sentences but keeps small ones exact", () => {
-    expect(compactMoney("12400000.00")).toBe("12,4 triệu ₫");
-    expect(compactMoney("-1250000000.00")).toBe("-1,3 tỷ ₫");
-    expect(compactMoney("850000.50").replace(/\u00a0/g, " ")).toBe("850.000,5 ₫");
+    expect(compactMoney("12400000.00")).toBe("12,4 triệu đ");
+    expect(compactMoney("-1250000000.00")).toBe("-1,3 tỷ đ");
+    expect(compactMoney("850000.50").replace(/\u00a0/g, " ")).toBe("850.000,5 đ");
     expect(axisMoney(2_500_000)).toBe("2,5 tr");
     expect(axisMoney(-48_000)).toBe("-48 k");
   });
@@ -92,7 +92,7 @@ describe("describeResults", () => {
 
   it("writes one plain sentence with exact comparisons", () => {
     const result = describeResults({ totals, items }, 7);
-    expect(result.headline?.replace(/\u00a0/g, " ")).toBe("Doanh thu thuần 7,2 triệu ₫, tăng 2,86% so với 7 ngày liền trước. Lợi nhuận gộp 2,2 triệu ₫, giảm 26,67%.");
+    expect(result.headline?.replace(/\u00a0/g, " ")).toBe("Doanh thu thuần 7,2 triệu đ, tăng 2,86% so với 7 ngày liền trước. Lợi nhuận gộp 2,2 triệu đ, giảm 26,67%.");
   });
 
   it("highlights contributors, margin and discounts, at most four, most important first", () => {
@@ -115,7 +115,7 @@ describe("describeResults", () => {
 
   it("says loss plainly and reports an empty result instead of zeros", () => {
     const loss = describeResults({ totals: comparison(amounts({ gross: "100.00", cogs: "300.00" }), amounts({ gross: "100.00", cogs: "50.00" })), items }, 3);
-    expect(loss.headline?.replace(/\u00a0/g, " ")).toContain("Lỗ gộp 200 ₫");
+    expect(loss.headline?.replace(/\u00a0/g, " ")).toContain("Lỗ gộp 200 đ");
     expect(loss.headline).not.toContain("Lợi nhuận gộp");
     expect(describeResults({ totals, items: [] }, 7)).toEqual({ empty: true, headline: null, highlights: [] });
   });

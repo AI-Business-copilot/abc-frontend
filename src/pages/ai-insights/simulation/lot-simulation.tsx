@@ -17,7 +17,7 @@ const units = (value: number) => Math.round(value).toLocaleString("vi-VN");
 const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const fullDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 const addDays = (day: string, offset: number) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
-/** "lãi khoảng 1.200.000 ₫" or "lỗ khoảng 300.000 ₫" */
+/** "lãi khoảng 1.200.000 đ" or "lỗ khoảng 300.000 đ" */
 const profitText = (value: number) => (value >= 0 ? `lãi khoảng ${money(value)}` : `lỗ khoảng ${money(-value)}`);
 const signed = (value: number) => `${value >= 0 ? "+" : "−"} ${money(Math.abs(value))}`;
 const label = (scenario: LotScenario) => (scenario.discountPercent > 0 ? `Giảm ${scenario.discountPercent}%` : "Giữ giá");

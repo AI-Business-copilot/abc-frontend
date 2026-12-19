@@ -15,6 +15,7 @@ import { ForecastCheck } from "./forecast-check-section";
 import { SupplyPanel } from "../supply/supply-panel";
 import { isOrderable, lateOrderNote, needsAction, orderByPhrase } from "../supply/supply-text";
 import { explainReplenishment } from "./explain-replenishment";
+import { Spoken } from "../today/summary-block";
 
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("vi-VN", { maximumFractionDigits: digits });
@@ -89,11 +90,12 @@ function DetailBody({ item, canManage, forecastReady, busy, error, onHide, onUnh
           {explanation.steps.map((step) => (
             <article className="rp-step" key={step.key}>
               <h4>{step.title}</h4>
-              <strong>{step.headline}</strong>
-              {step.lines.map((line) => <p key={line}>{line}</p>)}
+              <Spoken as="p" className="rp-step-head" text={step.headline} />
+              {step.lines.map((line) => <Spoken key={line} text={line} />)}
             </article>
           ))}
         </section>
+        {explanation.levelNote && <p className="bd-modal-note">{explanation.levelNote}</p>}
         {explanation.formula && (
           <p className="rp-formula"><span>Phép tính:</span> <code>{explanation.formula}</code> <small>{explanation.formulaNote}</small></p>
         )}
@@ -165,7 +167,7 @@ export function ItemDetail({ item, canManage, forecastReady, busy, error, onClos
   onHide: (item: ReplenishmentItem, days: number) => void; onUnhide: (item: ReplenishmentItem) => void;
 }) {
   return (
-    <Modal onClose={onClose} open={item !== null} size="wide" title="Vì sao nên nhập?">
+    <Modal onClose={onClose} open={item !== null} size="insight" title="Vì sao nên nhập?">
       {item && <DetailBody busy={busy} canManage={canManage} error={error} forecastReady={forecastReady} item={item} key={item.id} onHide={onHide} onUnhide={onUnhide} />}
     </Modal>
   );

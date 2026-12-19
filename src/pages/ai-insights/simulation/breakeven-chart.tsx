@@ -6,7 +6,7 @@ import { niceTicks } from "../sales/chart-data";
 import { curveMarkers, curveRows, type CurveMarker, type CurveRow } from "./charts";
 
 const TONES: Record<CurveMarker["tone"], string> = { base: "#5f6b7a", scenario: "#2563eb", even: "#16a34a", stock: "#d97706" };
-const money = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫`;
+const money = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} đ`;
 
 function CurveTooltip({ active, payload, target }: { active?: boolean; payload?: Array<{ payload: CurveRow }>; target: number }) {
   const row = active ? payload?.[0]?.payload : undefined;

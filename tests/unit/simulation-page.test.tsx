@@ -56,7 +56,7 @@ beforeEach(() => {
 it("explains where the starting point comes from and calculates it right away", async () => {
   renderPage();
   expect(await screen.findByText("Áo thun · AT-1")).toBeInTheDocument();
-  expect(norm(screen.getByText("100.000 ₫").textContent)).toBe("100.000 ₫");
+  expect(norm(screen.getByText("100.000 đ").textContent)).toBe("100.000 đ");
   expect(screen.getByText("45 cái")).toBeInTheDocument();
   expect(screen.getByText(/Dự kiến bán trong 7 ngày tới, tính từ dữ liệu bán đến hết 29\/11\/26/)).toBeInTheDocument();
   expect(screen.getByText("56 cái")).toBeInTheDocument();
@@ -79,7 +79,7 @@ it("turns a quick suggestion into a scenario, explains the result and can switch
   fireEvent.click(preset);
   expect(preset).toHaveAttribute("aria-pressed", "true");
   const headline = await screen.findByRole("heading", { name: /giảm giá 10%/ }, { timeout: 3000 });
-  expect(norm(headline.textContent).trim()).toBe("Với giảm giá 10%, lợi nhuận gộp giảm 180.000 ₫ (10%) trong 7 ngày tới.");
+  expect(norm(headline.textContent).trim()).toBe("Với giảm giá 10%, lợi nhuận gộp giảm 180.000 đ (10%) trong 7 ngày tới.");
   expect(lastCall().scenario).toMatchObject({ discountPercent: "10.00", quantity: "45.00" });
   expect(lastCall().baseline.discountPercent).toBe("0.00");
   expect(screen.getByText(/cần bán ít nhất 60 cái \(nhiều hơn 33,3% so với mốc 45\)/)).toBeInTheDocument();
@@ -94,7 +94,7 @@ it("reads Vietnamese number formats and shows what was understood", async () => 
   renderPage();
   const price = await screen.findByLabelText("Giá bán");
   fireEvent.change(price, { target: { value: "103.500" } });
-  expect(screen.getByText(/Đang nhập: 103\.500 ₫/)).toBeInTheDocument();
+  expect(screen.getByText(/Đang nhập: 103\.500 đ/)).toBeInTheDocument();
   await waitFor(() => expect(lastCall().scenario.price).toBe("103500.00"), { timeout: 3000 });
   expect(lastCall().baseline.price).toBe("100000.00");
   fireEvent.change(screen.getByLabelText("Giảm giá"), { target: { value: "7,5" } });

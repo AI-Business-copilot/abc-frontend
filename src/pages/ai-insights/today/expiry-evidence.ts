@@ -24,7 +24,7 @@ export interface ExpiryEvidence {
   lotPromotion: PromotionNote | null;
 }
 
-const discountOf = (note: PromotionNote) => (note.discountType === "PERCENTAGE" ? `${fmt(note.discountValue)}%` : `${fmt(note.discountValue)} ₫`);
+const discountOf = (note: PromotionNote) => (note.discountType === "PERCENTAGE" ? `${fmt(note.discountValue)}%` : `${fmt(note.discountValue)} đ`);
 const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /**

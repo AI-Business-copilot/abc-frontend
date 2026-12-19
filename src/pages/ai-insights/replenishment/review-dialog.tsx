@@ -57,7 +57,7 @@ export function ReviewDialog({ open, lines, busy, error, onClose, onConfirm }: {
   open: boolean; lines: CartLine[]; busy: boolean; error: string; onClose: () => void; onConfirm: (confirmed: boolean) => void;
 }) {
   return (
-    <Modal onClose={onClose} open={open} size="wide" title="Xem lại đơn nhập hàng">
+    <Modal onClose={onClose} open={open} size="insight" title="Xem lại đơn nhập hàng">
       {open && <Preview busy={busy} error={error} lines={lines} onBack={onClose} onConfirm={onConfirm} />}
     </Modal>
   );

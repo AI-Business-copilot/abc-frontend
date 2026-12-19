@@ -19,7 +19,26 @@ export type IncomingOrder = {
   estimatedArrival?: boolean;
   /** Part of the line was already received; `qty` is what is still to come. Absent from older servers. */
   partlyReceived?: boolean;
+  /** Order line progress in base units; absent from older servers. */
+  orderedQty?: number | null;
+  receivedQty?: number | null;
+  orderDate?: string | null;
+  supplierName?: string | null;
+  /** Each receipt against the line so far, oldest first. */
+  receipts?: OrderReceipt[];
 };
+export type OrderReceipt = { date: string; code: string; qty: number };
+/** An order line for the product received in full (COMPLETED) or closed short lately; used in no calculation. */
+export type RecentOrder = {
+  poId: string; poCode: string; status: string; orderDate: string; expectedDate: string | null;
+  orderedQty: number; receivedQty: number; supplierName: string | null; receipts: OrderReceipt[];
+};
+/** A run of days without enough stock (dates are the first and last such day, both included). */
+export type ShortagePeriod = { fromOffset: number; toOffset: number; from: string; to: string; days: number; units: number };
+export type ShortageSummary = { periods: ShortagePeriod[]; days: number; units: number; beyondHorizon: boolean };
+/** `now`: if nothing more is ordered; `ifOrdered`: if the suggested quantity were ordered today (only the shortage before it lands). */
+export type ShortageView = { now: ShortageSummary; ifOrdered: ShortageSummary | null; orderArrivalOffset: number | null };
+
 export type SupplyView = {
   state: SupplyState;
   coveredBy: "ORDER" | "STOCK" | null;
@@ -33,7 +52,11 @@ export type SupplyView = {
   onOrder: number;
   hasOverdueOrder: boolean;
   incoming: IncomingOrder[];
+  /** Orders received in full in the last two weeks. Absent from older servers. */
+  recentOrders?: RecentOrder[];
   dailyRate: number | null;
+  /** Expected sales per day over the next 14 days, the pace the screens say. Absent from older servers. */
+  dailyRate14?: number | null;
   daysOfCover: number | null;
   stockoutDate: string | null;
   stockoutInDays: number | null;
@@ -42,6 +65,10 @@ export type SupplyView = {
   gapDays: number | null;
   /** The days ahead "enough" is judged over (lead time plus the days until the next order). Absent from older servers. */
   coverDays?: number | null;
+  /** Day by day, when the shelf would be short. Absent from older servers; null without a sales pace. */
+  shortage?: ShortageView | null;
+  /** How many active suppliers carry the product. Absent from older servers. */
+  supplierCount?: number | null;
   /** What is still to order, already net of what is on the way; null when nothing more is needed. */
   suggestion: {
     /** Null for someone who may not see purchase prices. */
@@ -120,7 +147,9 @@ export type StockProjection = {
   stock: number[];
   demand: number[];
   /** The same days if the suggested quantity were ordered today. */
-  withOrder: { qty: number; arrivalOffset: number; stock: number[] } | null;
+  withOrder: { qty: number; arrivalOffset: number; stock: number[]; shortage?: ShortageSummary } | null;
+  /** The days without enough stock if nothing more is ordered. Absent from older servers. */
+  shortage?: ShortageSummary;
   arrivals: Array<{ offset: number; poCode: string; qty: number; overdue: boolean }>;
   stockoutOffset: number | null;
   safetyStock: number | null;

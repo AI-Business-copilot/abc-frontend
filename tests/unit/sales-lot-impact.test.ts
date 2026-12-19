@@ -28,7 +28,7 @@ describe("near-expiry lots in the sales analysis", () => {
   it("says what happened to each lot in a few words", () => {
     expect(lotNoteText(note())).toBe("Lô L2 (SRM-1): đến mốc xử lý cận date từ 11/11/2026 nên ngừng bán · trả NCC 50 (1 phiếu) · cách ly 5 (5 hàng lỗi)");
     expect(lotNoteText(note({ stoppedOn: "2026-12-21", returned: { quantity: 0, slips: 0 }, quarantined: { quantity: 0, defective: 0 }, scrapped: { quantity: 6, value: "120000.00" } })).replace(/\u00a0/g, " "))
-      .toBe("Lô L2 (SRM-1): hết hạn từ 21/12/2026 nên ngừng bán · hủy 6 (thiệt hại 120.000 ₫)");
+      .toBe("Lô L2 (SRM-1): hết hạn từ 21/12/2026 nên ngừng bán · hủy 6 (thiệt hại 120.000 đ)");
     expect(productImpactLine({ productId: "p1", productName: "Sữa rửa mặt", loss: { current: { units: 0, value: "0.00", orders: 0 }, previous: { units: 0, value: "0.00", orders: 0 } }, lots: [note()] }))
       .toBe("1 lô ngừng bán vì đến mốc cận date, đã trả NCC 50");
     expect(profitAfterLoss("1000000.00", "120000.00")).toBe("880000.00");
@@ -48,7 +48,7 @@ describe("near-expiry lots in the sales analysis", () => {
     const text = (id: string) => result.highlights.find((item) => item.id === id)?.text.replace(/\u00a0/g, " ");
     expect(text("faller")).toContain("sản phẩm này có lô ngừng bán hoặc đã trả NCC vì cận date");
     expect(text("lots")).toBe("1 sản phẩm giảm doanh thu có lô ngừng bán vì đến mốc cận date hoặc đã trả NCC (Sữa rửa mặt); xem tab \"Vì sao\".");
-    expect(text("scrap-loss")).toBe("Hàng tồn bị mất 120.000 ₫ trong kỳ (hủy 6 sản phẩm mất 120.000 ₫); lãi còn lại 1,3 triệu ₫.");
+    expect(text("scrap-loss")).toBe("Hàng tồn bị mất 120.000 đ trong kỳ (hủy 6 sản phẩm mất 120.000 đ); lãi còn lại 1,3 triệu đ.");
     expect(productTags(items[0], totals, lotImpact).map((tag) => tag.id)).toEqual(["lots", "scrap-loss"]);
     expect(productTags(items[1], totals, lotImpact).map((tag) => tag.id)).toEqual([]);
     // Without lot data (an older server) nothing changes.

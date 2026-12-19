@@ -2,7 +2,7 @@ import type { SaleDetail } from "@/api/sales";
 
 export type ReceiptWidth = "80" | "58";
 
-const money = (value: string) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 2 }).format(Number(value));
+const money = (value: string) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(Number(value))} đ`;
 const dateTime = (value: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 
 // Populate a separate document so navigation, payment controls and other print styles cannot leak into the bill.

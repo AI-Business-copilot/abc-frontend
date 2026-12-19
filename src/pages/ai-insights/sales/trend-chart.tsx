@@ -5,7 +5,7 @@ import { METRIC_LABELS, niceTicks, trendRows, type TrendMetric, type TrendRow } 
 import { axisMoney } from "./format";
 
 const formatValue = (metric: TrendMetric, value: number) =>
-  metric === "unitsSold" ? value.toLocaleString("vi-VN") : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫`;
+  metric === "unitsSold" ? value.toLocaleString("vi-VN") : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} đ`;
 const day = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const span = (from: string, to: string) => (from === to ? day(from) : `${day(from)}–${day(to)}`);
 

@@ -8,7 +8,7 @@ import { centsOf, fromCents } from "./format";
 
 const n = (value: number) => value.toLocaleString("vi-VN");
 const day = (value: string) => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
-const money = (value: string) => `${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫`;
+const money = (value: string) => `${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} đ`;
 
 const NO_RETURN = { units: 0, cost: "0.00", refund: "0.00", loss: "0.00", slips: 0, estimatedLines: 0 };
 export const EMPTY_IMPACT: LotImpact = {
@@ -28,7 +28,7 @@ export const hasLotNotes = (product: ProductLotImpact | null) => Boolean(product
 
 /**
  * "Lô L2 (SRM-1): đến mốc xử lý cận date từ 11/11/2026 nên ngừng bán · trả NCC 50 (1 phiếu) · cách ly 5 (5 hàng lỗi) ·
- * hủy 6 (thiệt hại 120.000 ₫)".
+ * hủy 6 (thiệt hại 120.000 đ)".
  */
 export function lotNoteText(note: LotImpactNote): string {
   const parts = [
