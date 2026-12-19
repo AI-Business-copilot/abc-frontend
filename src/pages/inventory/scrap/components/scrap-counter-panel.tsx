@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
@@ -39,7 +39,9 @@ export function ScrapCounterPanel({
   const { members, loading: membersLoading } = useStaffMembers();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [countedQty, setCountedQty] = useState("");
+  // The count starts at 1 and the counter types their own number: the second count is blind, so
+  // nothing from the creator or the audit is suggested here. The ceiling is what the lot holds.
+  const [countedQty, setCountedQty] = useState("1");
   const [countFiles, setCountFiles] = useState<File[]>([]);
   const countFileInput = useRef<HTMLInputElement>(null);
   const countPreviews = useFilePreviews(countFiles);
@@ -64,14 +66,6 @@ export function ScrapCounterPanel({
   const agreement = order.countAgreement ?? null;
   // The same ceiling the creator is checked against: what the lot holds. Undefined when unknown.
   const maxCountable = order.maxCountable ?? undefined;
-  // The broken units an F07 count found are offered as the starting number, like the creator
-  // gets. Clamped to the ceiling so the prefilled number is always one the server accepts.
-  const auditBroken = Math.min(order.countHint?.damagedFromAudit ?? 0, maxCountable ?? Number.MAX_SAFE_INTEGER);
-  // Prefill only while the box is empty: the counter may have typed their own number already.
-  useEffect(() => {
-    if (auditBroken <= 0) return;
-    setCountedQty((prev) => (prev === "" ? String(auditBroken) : prev));
-  }, [auditBroken]);
   // Both counters have sent their numbers, so there is nothing left to hand out.
   const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
   const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED" && !myCount?.submittedAt;
@@ -131,7 +125,7 @@ export function ScrapCounterPanel({
 
   const submitCount = () => {
     const qty = Number(countedQty);
-    if (!Number.isInteger(qty) || qty < 0) { setError("Số lượng đếm phải là số nguyên ≥ 0."); return; }
+    if (!Number.isInteger(qty) || qty < 1) { setError("Số lượng đếm phải là số nguyên từ 1 trở lên."); return; }
     if (maxCountable !== undefined && qty > maxCountable) { setError(`Số đếm không được vượt quá số lượng hàng hiện có của lô (tối đa ${maxCountable}).`); return; }
     if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
     if (!scannedCode) { setError("Vui lòng quét tem của lô trước khi gửi số đếm."); return; }
@@ -245,7 +239,7 @@ export function ScrapCounterPanel({
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
-              <input className={inputClass} id="count-qty" max={maxCountable} min={0} onChange={(e) => {
+              <input className={inputClass} id="count-qty" max={maxCountable} min={1} onChange={(e) => {
                 const raw = e.target.value;
                 // Never let the number go past what the lot holds: held + on shelf.
                 if (maxCountable !== undefined && raw !== "" && Number(raw) > maxCountable) { setCountedQty(String(maxCountable)); return; }
@@ -253,11 +247,10 @@ export function ScrapCounterPanel({
               }} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
               {maxCountable !== undefined && (
                 <p className="mt-1 text-xs text-slate-500">
-                  Tối đa {order.countHint?.maxSellable ?? maxCountable} đơn vị đang bán được.
+                  Tối đa {maxCountable} đơn vị được đếm cho phiếu này.
                   {order.countHint && order.countHint.damagedPending > 0 && (
-                    <> Lô còn {order.countHint.damagedPending} đơn vị hàng lỗi chưa xử lý; phần dùng được vẫn nằm trên kệ.</>
+                    <> Lô đang có {order.countHint.damagedPending} đơn vị hàng lỗi; phần dùng được vẫn nằm trên kệ.</>
                   )}
-                  {auditBroken > 0 && <> Đã điền sẵn {auditBroken} đơn vị hàng lỗi từ kiểm kê F07, bạn có thể sửa lại.</>}
                 </p>
               )}
             </div>
