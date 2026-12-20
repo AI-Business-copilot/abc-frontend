@@ -90,7 +90,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={showForecast} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
+        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} />}
       </div>
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}

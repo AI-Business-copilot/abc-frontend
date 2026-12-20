@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { forecastReasons, learnedLines, salesOutlook, trustVerdict } from "@/pages/ai-insights/today/forecast-summary";
+import { checkMetrics, forecastFactors, metricCards, replayLine, replayMetrics, salesDetail, salesOutlook, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { actionStory, cardTodo, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
@@ -35,6 +35,7 @@ const forecast = (details: Partial<Details> | null = null, inner: Partial<Foreca
   },
   history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 2 })), ...overrides,
 });
+const q = (p10: number, p90: number) => ({ p05: p10, p10, p25: p10, p50: (p10 + p90) / 2, p75: p90, p90, p95: p90 });
 /** What a sentence reads once its bold markers are gone. */
 const plain = (text: string | null) => text?.replaceAll("**", "") ?? null;
 
@@ -210,49 +211,171 @@ describe("otherProblems (K4)", () => {
 });
 
 describe("the forecast tab in plain words", () => {
-  it("says what sold lately and what is expected against the usual sales", () => {
-    expect(plain(salesOutlook(forecast()))).toMatch(/^28 ngày qua bán 56 cái \(khoảng 2 cái mỗi ngày\)\. 14 ngày tới dự kiến bán khoảng 42 cái/);
-    expect(salesOutlook(null)).toBe("Chưa có số liệu dự báo cho mặt hàng này. Hệ thống cần thêm thời gian bán để dự báo.");
-    expect(plain(salesOutlook(forecast(null, {}, { status: "INSUFFICIENT_HISTORY" as ForecastDetail["status"] })))).toMatch(/Chưa đủ số liệu bán để dự báo các ngày tới\.$/);
+  it("F1: 28 days sold and 28 days ahead, against a base as long, with the range and the closed days", () => {
+    const outlook = salesOutlook(forecast());
+    expect(outlook.past).toMatchObject({ days: 28, total: 56, perDay: 2 });
+    expect(outlook.next).toMatchObject({ days: 28, total: 84, perDay: 3, from: "2026-12-03", to: "2026-12-30" });
+    expect(plain(outlook.change!.text)).toBe("Tăng 50% so với số lượng bán trong 28 ngày qua.");
+    expect(outlook.range).toBeNull();
+    // The forecast's own reference wins over the last 28 days; within 10% it is "about the same".
+    const usual = salesOutlook(forecast({ reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 20, d14: 40, d28: 80 } } }));
+    expect(usual.change!.text).toBe("Gần bằng mức bán ngày thường trong 28 ngày.");
+    const band = salesOutlook(forecast({ quantiles: { d7: q(15, 27), d14: q(30, 54), d28: q(60.4, 110.6) } }), "đôi");
+    expect(plain(band.range!.text)).toBe("Số lượng bán có thể dao động trong khoảng 60–111 đôi, nếu có đủ hàng để bán.");
+    const closed = salesOutlook(forecast({}, {}, { closedRanges: [{ from: "2026-12-24", to: "2026-12-26", note: null }] }));
+    expect(closed.closed!.text).toBe("Dự báo đã tính đến lịch nghỉ của cửa hàng: 24–26/12.");
+    // A base of 0 gives no share, so no comparison is said.
+    expect(salesOutlook(forecast({}, {}, { history: Array.from({ length: 28 }, (_, i) => ({ day: `2026-11-${String(i + 2).padStart(2, "0")}`, units: 0 })) })).change).toBeNull();
+    expect(salesOutlook(null).message).toBe("Chưa có dự báo bán hàng cho mặt hàng này.");
+    const none = salesOutlook(forecast(null, {}, { status: "INSUFFICIENT_DATA" }));
+    expect(none).toMatchObject({ state: "NOT_ENOUGH", message: "Chưa đủ số liệu bán hàng để dự báo cho mặt hàng này.", next: null });
+    expect(none.past?.total).toBe(56);
+    expect(salesOutlook(forecast({}, {}, { history: [] })).message).toBe("Chưa đủ số liệu bán hàng thực tế để so sánh.");
   });
 
-  it("gives up to three reasons, the biggest first, and says when nothing special is ahead", () => {
+  it("F1 detail: the two periods side by side, and the hard figures each with what it is, what for and how", () => {
+    const base = forecast();
+    const plainDetail = salesDetail(base, salesOutlook(base));
+    expect(plainDetail.compare!.columns.map((column) => [column.title, column.period])).toEqual([
+      ["Đã bán 28 ngày qua", "02/11–29/11/2026"], ["Dự kiến bán 28 ngày tới", "03/12–30/12/2026"],
+    ]);
+    expect(plainDetail.compare!.rows).toEqual([
+      { label: "Tổng số lượng", values: ["56 cái (trung bình 2 cái/ngày)", "84 cái (trung bình 3 cái/ngày)"] },
+    ]);
+    // Without the forecast's reference, the last 28 days are the base.
+    expect(plainDetail.facts.map((fact) => [fact.label, fact.value])).toEqual([
+      ["So với 28 ngày qua", "Dự kiến cao hơn 28 cái (50%)"],
+      ["Khoảng có thể bán", "Chưa có"],
+      ["Ngày nghỉ trong kỳ dự báo", "Không có"],
+    ]);
+    const full = forecast(
+      { reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 20, d14: 40, d28: 80 } }, quantiles: { d7: q(15, 27), d14: q(30, 54), d28: q(60.4, 110.6) } },
+      {}, { closedRanges: [{ from: "2026-12-24", to: "2026-12-26", note: null }] },
+    );
+    const rich = salesDetail(full, salesOutlook(full));
+    expect(rich.facts.map((fact) => [fact.label, fact.value])).toEqual([
+      ["Mức bán ngày thường", "80 cái, nếu 28 ngày tới đều không khuyến mãi và luôn có hàng"],
+      ["So với mức ngày thường", "Gần bằng: dự kiến cao hơn 4 cái (5%)"],
+      ["Khoảng có thể bán", "60–111 cái"],
+      ["Ngày nghỉ trong kỳ dự báo", "24–26/12, không tính số lượng bán những ngày này"],
+    ]);
+    // The range says its 8-in-10 is about the width, not the chance of selling the forecast itself.
+    expect(rich.facts[2].explain!.how).toContain("không phải khả năng bán được đúng 84 cái");
+    expect(salesDetail(null, salesOutlook(null))).toEqual({ compare: null, facts: [] });
+  });
+
+  it("F2: the factors applied, the biggest first, a fallback method first, and a plain line when there is none", () => {
     const detail = forecast({
       drivers: [{ key: "closure", effect: -0.05 }, { key: "promotion", effect: 0.4, maxDiscount: 0.2, daysIn14: 5 }, { key: "events", effect: 0.12 }, { key: "weekday", effect: 0.01 }],
       events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 22 }],
       correction: { scale: 1.2, reason: "APPLIED", windows: 2, medianRatio: 1.3 },
-    } as Partial<Details>);
-    expect(forecastReasons(detail, "2026-12-03")).toEqual([
-      "Có khuyến mãi giảm tới 20% trong 5 ngày tới nên sẽ bán nhiều hơn khoảng 40%.",
-      "Mấy tuần gần đây bán nhiều hơn dự báo nên hệ thống đã chỉnh tăng khoảng 20%.",
-      "Sắp tới Đêm Giáng sinh (24/12) nên sẽ bán nhiều hơn khoảng 12%.",
+    } as Partial<Details>, {}, { closedRanges: [{ from: "2026-12-28", to: "2026-12-29", note: null }] });
+    const view = forecastFactors(detail);
+    expect(view.cards.map((card) => [card.title, card.effect])).toEqual([
+      ["Khuyến mãi", 0.4], ["Điều chỉnh theo sai lệch trước đây", 0.19999999999999996], ["Đêm Giáng sinh (24/12)", 0.12], ["Lịch nghỉ của cửa hàng", -0.05],
     ]);
-    expect(forecastReasons(forecast({}))).toEqual(["Không có khuyến mãi hay dịp lễ nào đáng kể, nên dự báo theo mức bán bình thường."]);
-    expect(forecastReasons(forecast({ selectionReason: "LOW_VOLUME" }))[0]).toBe("Mặt hàng bán ít nên hệ thống dự báo theo mức bán trung bình gần đây.");
-    expect(forecastReasons(null)).toEqual([]);
+    expect(view.cards[0]).toMatchObject({ points: ["Giảm giá đến **20%** trong 5 ngày tới."], scope: "Số lượng bán dự kiến 14 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện" });
+    expect(view.cards[1].points).toEqual(["Số lượng bán thực tế cao hơn dự báo trước đây trong 2 tuần gần đây."]);
+    expect(view.cards[3].points).toEqual(["Cửa hàng nghỉ 28–29/12, không tính số bán những ngày này."]);
+    const fallback = forecastFactors(forecast({ selectionReason: "LOW_VOLUME" }));
+    expect(fallback.cards[0]).toMatchObject({ title: "Phương pháp dự báo", effect: null, points: ["Mặt hàng bán không thường xuyên. Dự báo hiện dựa trên mức bán trung bình gần đây."] });
+    expect(forecastFactors(forecast({})).note).toBe("Chưa ghi nhận khuyến mãi, dịp lễ hay lịch nghỉ ảnh hưởng đáng kể. Dự báo dựa trên diễn biến bán hàng gần đây của mặt hàng.");
+    expect(forecastFactors(forecast({ reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 21, d14: 42, d28: 84 } } })).note)
+      .toBe("Chưa ghi nhận yếu tố ảnh hưởng đáng kể. Số lượng bán dự kiến gần bằng mức bán ngày thường.");
+    expect(forecastFactors(forecast()).note).toBe("Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.");
+    expect(forecastFactors(null).note).toBe("Chưa có dự báo để giải thích.");
+    // The shop's factors: the share of the 28 days they account for, from the days with and without them.
+    const shop = forecastFactors(forecast({ adjustments: { weekday: [1, 1, 1, 1, 1, 1.5, 1.5] }, factorMultipliers: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 1.5 : 1)) } as Partial<Details>,
+      { dailyRates: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 3 : 2)) }));
+    expect(shop.cards[0].title).toBe("Đặc điểm bán hàng của cửa hàng");
+    expect(shop.cards[0].effect).toBeCloseTo(64 / 56 - 1);
   });
 
-  it("gives one verdict on trust, from the weeks compared with sales or from the model's own check", () => {
-    const check = { count: 3, errorPct: 12, rawErrorPct: 15, biasPct: -8, corrected: false };
-    expect(trustVerdict(forecast(), check)).toEqual({ tone: "good", text: "**Khá đáng tin**. 3 tuần gần đây dự báo lệch so với thực bán khoảng **12%**, thường dự báo hơi thấp." });
-    const backtest = forecast({ backtest: { count: 4, model: { wape: 0.2, bias: 0.01 } } } as Partial<Details>, { confidence: "LOW" });
-    expect(trustVerdict(backtest, null)).toEqual({ tone: "limited", text: "**Còn hạn chế**. 4 tuần gần đây dự báo lệch so với thực bán khoảng **20%**. Lưu ý: Số bán gần đây tăng giảm thất thường." });
-    expect(trustVerdict(forecast(), null).text).toBe("**Khá đáng tin**. Chưa có đủ tuần đã qua để so với số thực bán.");
-    expect(trustVerdict(null, null)).toEqual({ tone: "missing", text: "Chưa có dự báo cho mặt hàng này nên chưa đánh giá được." });
+  it("F3: the label of the alert tab, the check in weeks, the lean, and at most two notes", () => {
+    const history = { items: [0, 7, 14].map((back, index) => ({
+      id: `r${index}`, asOf: `2026-11-${String(25 - back).padStart(2, "0")}`, issuedAt: "", finishedAt: null, model: null, modelVersion: null,
+      evaluations: [{ days: 7 as const, start: "", end: "", predicted: 9, actual: 10, absoluteError: 1, status: "COMPARABLE" as const, partialStart: false, stockoutDays: 0, unknownDays: 0 }],
+    })) };
+    const metrics = checkMetrics(forecast(), history)!;
+    expect(metrics).toMatchObject({ kind: "PUBLISHED", weeks: 3, mae: 1, wape: 0.1, bias: -1 });
+    const view = trustView(forecast(), metrics);
+    expect(view.label).toBe("Khá đáng tin");
+    expect(view.lines.map(plain)).toEqual(["Kết quả kiểm chứng trong 3 tuần gần đây: sai số dự báo khoảng 10% so với số lượng bán thực tế.", "Hệ thống thường dự báo thấp hơn số bán thực tế."]);
+    expect(metricCards(metrics).map((card) => card.value)).toEqual(["1 cái/tuần", "10%", "−10%"]);
+    // Each card says what its figure means for ordering: MAE beside the weekly sales, WAPE per 100 sold, the lean in %.
+    expect(metricCards(metrics).map((card) => card.note)).toEqual([
+      "Mỗi tuần bán trung bình 10 cái, dự báo thường lệch khoảng 1 cái.",
+      "Cứ bán 100 cái, dự báo lệch tổng cộng khoảng 10 cái.",
+      "Dự báo thường thấp hơn thực tế khoảng 10%, nhập theo dự báo dễ bị thiếu hàng.",
+    ]);
+    // Re-run on past weeks when no forecast that was given can be compared yet; WAPE above 100% is kept.
+    const backtest = forecast({ backtest: { count: 2, model: { wape: 0.5 }, mean28: null, weeks: [
+      { asOf: "2026-11-25", actual: 4, model: 10, mean28: 0, weekday: 0, ses: 0, croston: 0 },
+      { asOf: "2026-11-18", actual: 4, model: 6, mean28: 0, weekday: 0, ses: 0, croston: 0 },
+    ] } } as Partial<Details>, { confidence: "LOW" });
+    const re = checkMetrics(backtest, null)!;
+    expect(re).toMatchObject({ kind: "BACKTEST", from: "2026-11-19", to: "2026-12-02", wape: 1 });
+    const limited = trustView(backtest, re);
+    expect(limited.label).toBe("Còn hạn chế");
+    expect(plain(limited.lines[0])).toBe("Kiểm chứng trên dữ liệu từ 19/11 đến 02/12: sai số dự báo khoảng 100% so với số lượng bán thực tế. Nên cân nhắc khi nhập hàng dựa trên dự báo này.");
+    expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường."]);
+    expect(trustView(forecast(), null).lines).toEqual(["Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo."]);
+    expect(trustView(forecast(null, {}, { stale: true }), null).stale).toBe("Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng.");
+    expect(trustView(null, null)).toMatchObject({ label: "Chưa có dự báo", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."] });
+    expect(metricCards(null).map((card) => card.value)).toEqual(["Chưa xác định", "Chưa xác định", "Chưa xác định"]);
   });
 
-  it("tells what the system learned about the product and how many of the shop's factors it uses", () => {
-    const factors = { measuredAt: "", days: 0, products: 0, factors: [], behaviour: { v1: {
+  it("F3 cards: the same weeks and forecast as the method table, said apart from the published weeks of the first layer", () => {
+    const weeks = [
+      { asOf: "2026-11-25", actual: 10, model: 12, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 11 },
+      { asOf: "2026-11-18", actual: 10, model: 8, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 9 },
+    ];
+    const scored = forecast({ backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.1 }, served: { wape: 0.1, bias: 0 }, weeks } } as Partial<Details>);
+    // Served on every week: the cards read the served forecast, as the table's row in use.
+    expect(replayMetrics(scored)).toMatchObject({ kind: "BACKTEST", weeks: 2, wape: 0.1, mae: 1, from: "2026-11-19", to: "2026-12-02" });
+    // Served missing on a week: the model on every week, never a mix.
+    const mixed = forecast({ backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.1 }, served: { wape: 0.1, bias: 0 }, weeks: [weeks[0], { ...weeks[1], served: undefined }] } } as Partial<Details>);
+    expect(replayMetrics(mixed)).toMatchObject({ wape: 0.2, mae: 2 });
+    const published = { kind: "PUBLISHED" as const, weeks: 5, from: null, to: null, mae: 1, wape: 0.1, bias: 0, biasShare: 0, soldPerWeek: 10 };
+    expect(replayLine(replayMetrics(scored), published)).toBe("Ba chỉ số dưới đây và bảng so sánh phương pháp cùng tính trên 2 tuần, từ 19/11/2026 đến 02/12/2026: với mỗi tuần, hệ thống dự báo lại chỉ bằng số liệu có trước tuần đó rồi so với số lượng bán thực tế. Câu tóm tắt ở trên dùng 5 tuần dự báo đã thực sự đưa ra.");
+    expect(replayLine(published, published)).toBeNull();
+    expect(replayMetrics(forecast())).toBeNull();
+  });
+
+  it("F4: the product's own reactions and its category's, with their source; nothing invented without them", () => {
+    const factors = { measuredAt: "2026-12-02", days: 0, products: 0, factors: [], behaviour: { v1: {
       PROMOTION: { segment: "s", source: "OWN_HISTORY", reaction: "STRONG_UP", lift: 1.6, occasions: 5 },
       gift: { segment: "s", source: "CATEGORY", reaction: "UP", lift: 1.1, occasions: 2 },
+      tet: { segment: "s", source: "OWN_HISTORY", reaction: "FLAT", lift: 1.02, occasions: 2 },
       shopping_day: { segment: null, source: "NONE", reaction: null, lift: null, occasions: 0 },
     } } } as unknown as ForecastFactors;
-    expect(learnedLines(factors, "v1", 2).map(plain)).toEqual([
-      "Khi có khuyến mãi, mặt hàng này bán tăng mạnh (khoảng +60%).",
-      "Những dịp tặng quà, các mặt hàng cùng loại bán tăng nhẹ; hệ thống tạm tính mặt hàng này giống vậy.",
-      "Hệ thống đang dùng 2 điều học được từ số bán của cửa hàng bạn để chỉnh dự báo.",
+    const view = shopTraits(factors, "v1", forecast({ adjustments: { promotion: 1.2 } } as Partial<Details>));
+    expect(plain(view.intro)).toBe("Đã ghi nhận 3 đặc điểm bán hàng từ dữ liệu của cửa hàng.");
+    expect(view.cards.map((card) => [card.title, card.change === null ? null : Math.round(card.change * 100), card.source, card.applied])).toEqual([
+      ["Khuyến mãi", 60, "Dữ liệu của mặt hàng này", true],
+      ["Dịp tặng quà", 10, "Dữ liệu các mặt hàng cùng loại tại cửa hàng", false],
+      ["Dịp Tết", null, "Dữ liệu của mặt hàng này", false],
     ]);
-    expect(learnedLines(null, "v1", 0)).toEqual(["Hệ thống vẫn đang theo dõi số bán của cửa hàng bạn, chưa có điều gì đủ chắc để chỉnh dự báo."]);
+    expect(view.cards.map((card) => plain(card.text))).toEqual([
+      "Khi có khuyến mãi, mặt hàng này thường bán nhiều hơn khoảng 60%.",
+      "Vào các dịp tặng quà, các mặt hàng cùng loại tại cửa hàng thường bán nhiều hơn khoảng 10%.",
+      "Vào dịp Tết, số bán của mặt hàng này thường không thay đổi nhiều.",
+    ]);
+    expect(shopTraits({ ...factors, behaviour: {} }, "v1", null).intro).toBe("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng của cửa hàng.");
+    expect(shopTraits(null, "v1", null).intro).toBe("Chưa có thông tin về đặc điểm bán hàng được ghi nhận từ cửa hàng.");
+  });
+
+  it("F5: when the forecast in use was made and from which sales, and the facts of that same forecast", () => {
+    const detail = forecast({}, { modelVersion: "v2.1", datasetKind: "synthetic-v3" }, { run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } });
+    const view = technicalView(detail);
+    expect(plain(view.line)).toBe("Cập nhật dự báo lúc 06:05 ngày 03/12/2026. Sử dụng số liệu bán hàng đến hết ngày 02/12/2026.");
+    expect(Object.fromEntries(view.facts.map((fact) => [fact.label, fact.value]))).toMatchObject({
+      "Phương pháp": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Ngày chốt dữ liệu": "02/12/2026",
+      "Kỳ dự báo": "03/12/2026–30/12/2026 (28 ngày)", "Thời điểm tạo": "03/12/2026, 06:05", "Phương pháp thay thế": "Không", "Mã lần dự báo": "run-1",
+    });
+    expect(plain(technicalView({ ...detail, stale: true }).line)).toBe("Cập nhật dự báo ngày 03/12/2026. Dự báo chưa sử dụng số liệu bán hàng mới nhất.");
+    expect(plain(technicalView(forecast()).line)).toBe("Sử dụng số liệu bán hàng đến hết ngày 02/12/2026.");
+    expect(technicalView(null).line).toBe("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.");
   });
 });
 

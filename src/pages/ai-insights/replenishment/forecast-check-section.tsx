@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useId, useState, type ReactNode } from "react";
 
 import { aiInsightsApi, type ForecastCorrection, type ForecastFactorsResult, type ForecastHistory, type MethodComparison } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
@@ -6,6 +6,7 @@ import { formatDate } from "../today/describe-finding";
 import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "./forecast-check";
 import { behaviourLines, factorRows, STATE_LABELS } from "./forecast-factors";
 import { MIN_PRODUCTS, methodRows, methodSummary } from "./forecast-methods";
+import { ExplainButton, ExplainRow } from "../today/summary-block";
 
 const ForecastCheckChart = lazy(() => import("../charts/forecast-check-chart").then((module) => ({ default: module.ForecastCheckChart })));
 
@@ -119,6 +120,8 @@ function Bare({ className, title, children }: { className: string; title: string
  */
 export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) {
   const loaded = useLoad<MethodComparison | null>(() => aiInsightsApi.forecastMethods().catch(() => null), []);
+  const [open, setOpen] = useState<string | null>(null);
+  const base = useId();
   const comparison = loaded.data;
   if (loaded.loading || !comparison || comparison.products === 0) return null;
   const summary = methodSummary(comparison);
@@ -131,13 +134,20 @@ export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) 
       <div className="bd-table-wrap">
         <table className="bd-table fc-method-table">
           <caption className="sr-only">Sai lệch của từng phương pháp dự báo trên cùng các tuần gần đây</caption>
-          <thead><tr><th>Phương pháp</th><th>Sai lệch tổng 7 ngày</th><th>Thiên hướng</th></tr></thead>
+          <thead><tr><th>Phương pháp</th><th>Tỷ lệ sai số (WAPE)</th><th>Xu hướng sai lệch (Bias)</th></tr></thead>
           <tbody>{methodRows(comparison).map((row) => (
-            <tr className={row.best ? "best" : undefined} key={row.method}>
-              <th scope="row">{row.label}</th>
-              <td>{row.error}</td>
-              <td>{row.lean}</td>
-            </tr>
+            <Fragment key={row.method}>
+              <tr>
+                <th scope="row">
+                  {row.label}
+                  <ExplainButton controls={`${base}-${row.method}`} onToggle={() => setOpen((value) => value === row.method ? null : row.method)} open={open === row.method} title={row.label} />
+                  {row.best && <small className="fc-best">sai số thấp nhất</small>}
+                </th>
+                <td>{row.error}</td>
+                <td>{row.lean}</td>
+              </tr>
+              {open === row.method && <ExplainRow columns={3} explain={row.explain} id={`${base}-${row.method}`} onClose={() => setOpen(null)} title={row.label} />}
+            </Fragment>
           ))}</tbody>
         </table>
       </div>

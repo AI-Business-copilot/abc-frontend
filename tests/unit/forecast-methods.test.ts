@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, MethodComparison } from "@/api/ai-insights";
-import { methodRows, methodSummary } from "@/pages/ai-insights/replenishment/forecast-methods";
+import { methodExplanation, methodRows, methodSummary } from "@/pages/ai-insights/replenishment/forecast-methods";
 import { buildDemandPlan, referenceNote, versusReference, versusText } from "@/pages/ai-insights/today/demand-table";
 
 describe("the forecast next to the usual sales", () => {
@@ -69,12 +69,12 @@ describe("the shop's comparison of forecasting methods", () => {
 
   it("leads with the model against the best simple method, then product by product", () => {
     expect(methodSummary(comparison())).toBe(
-      "Mô hình AI sai lệch ít hơn phương pháp đơn giản tốt nhất (mức bán thường lệ theo thứ) khoảng 7%. So với mức bán thường lệ, từng sản phẩm: AI sát hơn ở 12, tương đương ở 14, kém hơn ở 4 sản phẩm.",
+      "Mô hình AI sai lệch ít hơn phương pháp đơn giản tốt nhất (mức bán ngày thường) khoảng 7%. So với mức bán ngày thường, từng sản phẩm: AI sát hơn ở 12, tương đương ở 14, kém hơn ở 4 sản phẩm.",
     );
     const rows = methodRows(comparison());
-    expect(rows[0]).toMatchObject({ label: "Mô hình AI", error: "41%", lean: "sát", best: true });
+    expect(rows[0]).toMatchObject({ label: "Mô hình AI", error: "41%", lean: "Không lệch hẳn", best: true });
     expect(methodSummary(comparison({ fallbackProducts: 6 }))).toMatch(/ 6 sản phẩm bán quá ít hoặc thiếu dữ liệu đang dùng trung bình 28 ngày thay cho AI\.$/);
-    expect(rows[1].lean).toBe("thấp hơn 8%");
+    expect(rows[1].lean).toBe("−8% (thấp hơn)");
   });
 
   it("says so honestly when a simple method wins, and holds back with too few products", () => {
@@ -89,14 +89,25 @@ describe("the shop's comparison of forecasting methods", () => {
       { method: "MEAN_28", wape: 0.331, bias: 0.02 }, { method: "MODEL", wape: 0.335, bias: 0.04 },
     ];
     expect(methodSummary(comparison({ methods }))).toBe(
-      "Dự báo đang dùng sai lệch ít hơn phương pháp đơn giản tốt nhất (mức bán thường lệ theo thứ) khoảng 9%. Các yếu tố riêng của cửa hàng giảm sai lệch từ 34% (AI gốc) xuống 30%. So với mức bán thường lệ, từng sản phẩm: dự báo đang dùng sát hơn ở 12, tương đương ở 14, kém hơn ở 4 sản phẩm.",
+      "Dự báo đang dùng sai lệch ít hơn phương pháp đơn giản tốt nhất (mức bán ngày thường) khoảng 9%. Các yếu tố riêng của cửa hàng giảm sai lệch từ 34% (AI gốc) xuống 30%. So với mức bán ngày thường, từng sản phẩm: dự báo đang dùng sát hơn ở 12, tương đương ở 14, kém hơn ở 4 sản phẩm.",
     );
     const rows = methodRows(comparison({ methods }));
     expect(rows.map((row) => row.label)).toEqual([
-      "Dự báo đang dùng (AI + yếu tố riêng của cửa hàng)", "Mức bán thường lệ theo thứ", "Trung bình 28 ngày", "Mô hình AI gốc (chưa áp yếu tố riêng)",
+      "Dự báo đang dùng (AI + yếu tố riêng của cửa hàng)", "Mức bán ngày thường", "Trung bình 28 ngày", "Mô hình AI gốc (chưa áp yếu tố riêng)",
     ]);
     // Corrections that made it worse are said plainly too.
     const hurt = comparison({ methods: [{ method: "MODEL", wape: 0.3, bias: 0 }, { method: "WEEKDAY_MEAN", wape: 0.33, bias: 0 }, { method: "SERVED", wape: 0.36, bias: 0.1 }] });
     expect(methodSummary(hurt)).toContain("Các yếu tố riêng của cửa hàng đang làm sai lệch tăng từ 30% (AI gốc) lên 36%.");
+  });
+});
+
+describe("methodExplanation", () => {
+  it("says what each method is, what it is compared for and how it forecasts; the model alone is told apart", () => {
+    for (const method of ["SERVED", "MODEL", "WEEKDAY_MEAN", "MEAN_28", "SES", "CROSTON_SBA"] as const) {
+      const explain = methodExplanation(method);
+      expect(explain.what && explain.use && explain.how).toBeTruthy();
+    }
+    expect(methodExplanation("MODEL", true).what).toBe("Kết quả của mô hình AI trước khi điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng.");
+    expect(methodExplanation("SES").how).toContain("20% số bán của ngày đó");
   });
 });

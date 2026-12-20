@@ -513,6 +513,8 @@ export type ForecastDetail = {
   history: Array<{ day: string; units: number }>;
   /** Days the shop declared closed within the 28 forecast days; the forecast counts no sales on them. */
   closedRanges?: Array<{ from: string; to: string; note: string | null }>;
+  /** The analysis run that wrote this forecast and when; absent from older servers. */
+  run?: { id: string | null; madeAt: string };
 };
 
 type ForecastEvaluation = {

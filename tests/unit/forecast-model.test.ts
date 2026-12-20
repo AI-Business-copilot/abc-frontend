@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  cumulativeRows, driverBars, factorDays, forecastHeadline, modelFacts, productMethodRows, productMethodSummary, technicalFacts, weekRows,
+  driverBars, factorDays, forecastHeadline, modelFacts, productMethodRows, productMethodSummary, technicalFacts,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -44,7 +44,7 @@ describe("the methods scored on the product's own past weeks", () => {
     expect(rows[1].label).toBe("Mô hình AI gốc (chưa áp yếu tố riêng)");
     expect(rows[3].bias).toBe(0); // the 28-day mean carries no bias
     expect(productMethodSummary(rows, 4)).toBe(
-      "Trên 4 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 28% tổng số bán, sát hơn mức bán thường lệ theo thứ (32%).",
+      "Trên 4 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 28% tổng số bán, sát hơn phương pháp mức bán ngày thường (32%).",
     );
   });
 
@@ -53,13 +53,13 @@ describe("the methods scored on the product's own past weeks", () => {
     expect(rows.find((row) => row.inUse)?.method).toBe("MEAN_28");
     expect(rows.find((row) => row.method === "MODEL")?.label).toBe("Mô hình AI");
     expect(productMethodSummary(rows, 2)).toBe(
-      "Trên 2 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 35% tổng số bán, kém hơn mức bán thường lệ theo thứ (32%). Mới có 2 tuần nên chỉ để tham khảo.",
+      "Trên 2 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 35% tổng số bán, kém hơn phương pháp mức bán ngày thường (32%). Mới có 2 tuần nên chỉ để tham khảo.",
     );
   });
 
   it("calls a gap of two points or less even", () => {
     const rows = productMethodRows(backtest({ model: { wape: 0.31, bias: 0 } }), "MODEL")!;
-    expect(productMethodSummary(rows, 4)).toContain("tương đương mức bán thường lệ theo thứ (32%)");
+    expect(productMethodSummary(rows, 4)).toContain("tương đương phương pháp mức bán ngày thường (32%)");
   });
 
   it("compares nothing without scores or with a single method", () => {
@@ -67,40 +67,6 @@ describe("the methods scored on the product's own past weeks", () => {
     expect(productMethodRows(backtest({ count: 0 }), "MODEL")).toBeNull();
     expect(productMethodRows(backtest({ simple: undefined }), "MODEL")).toBeNull();
     expect(productMethodRows(backtest({ mean28: null, simple: {} }), "MODEL")).toBeNull();
-  });
-});
-
-describe("the scored weeks for the chart", () => {
-  it("runs oldest first, labels each week by its 7 days and uses the forecast as served when there is one", () => {
-    const weeks = [
-      { asOf: "2026-12-03", actual: 12, model: 10, mean28: 9, weekday: 11, ses: 8, croston: 7, served: 13 },
-      { asOf: "2026-11-26", actual: 8, model: 9, mean28: 10, weekday: 8, ses: 9, croston: 6 },
-    ];
-    expect(weekRows(weeks, "MODEL")).toEqual([
-      { key: "2026-11-26", label: "27/11–03/12", actual: 8, used: 9, weekday: 8, mean28: 10 },
-      { key: "2026-12-03", label: "04/12–10/12", actual: 12, used: 13, weekday: 11, mean28: 9 },
-    ]);
-    expect(weekRows([weeks[1]], "LOW_VOLUME")[0].used).toBe(10);
-    expect(weekRows(undefined, "MODEL")).toEqual([]);
-  });
-});
-
-describe("the forecast added up over the days ahead", () => {
-  const band = (p10: number, p90: number) => ({ p05: 0, p10, p25: 0, p50: 0, p75: 0, p90, p95: 0 });
-
-  it("adds each day to the last, beside the usual sales, with the range only at days 7, 14 and 28", () => {
-    const rows = cumulativeRows(detail({ ...usual, quantiles: { d7: band(5, 9), d14: band(10, 18), d28: band(20, 36) } }, { dailyRates: Array(28).fill(1) }));
-    expect(rows).toHaveLength(28);
-    expect(rows[0]).toEqual({ day: 1, date: "2026-12-11", forecast: 1, usual: 2, low: null, high: null });
-    expect(rows[6]).toMatchObject({ day: 7, forecast: 7, usual: 14, low: 5, high: 9 });
-    expect(rows[13]).toMatchObject({ low: 10, high: 18 });
-    expect(rows[27]).toMatchObject({ date: "2027-01-07", forecast: 28, usual: 56, low: 20, high: 36 });
-  });
-
-  it("draws nothing without the daily forecast, and no usual line from an older forecast", () => {
-    expect(cumulativeRows(detail())).toEqual([]);
-    expect(cumulativeRows(detail({}, { dailyRates: Array(10).fill(1) }))).toEqual([]);
-    expect(cumulativeRows(detail({}, { dailyRates: Array(28).fill(1) }))[27]).toMatchObject({ usual: null, low: null, high: null });
   });
 });
 

@@ -128,7 +128,7 @@ describe("forecast check", () => {
 
   it("says in words why the forecast was or was not moved", () => {
     const applied = correctionSentence({ scale: 1.4, reason: "APPLIED", windows: 3, medianRatio: 1.6 }, 3);
-    expect(applied).toBe("Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì 3 tuần gần đây liên tiếp bán cao hơn dự báo gốc vào ngày thường (thực bán trung bình bằng 1,6 lần dự báo gốc). Ngày khuyến mãi và dịp lễ không tính vào mức này vì đã có hệ số riêng.");
+    expect(applied).toBe("Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì 3 tuần gần đây liên tiếp bán cao hơn dự báo gốc vào những ngày không khuyến mãi, không dịp lễ (thực bán trung bình bằng 1,6 lần dự báo gốc). Ngày khuyến mãi và dịp lễ không tính vào mức này vì đã có hệ số riêng.");
     expect(correctionSentence({ scale: 0.7, reason: "APPLIED", windows: 2, medianRatio: 0.5 }, 2)).toContain("điều chỉnh giảm khoảng 30%");
     expect(correctionSentence({ scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1.1 }, 3)).toContain("không cùng một chiều");
     expect(correctionSentence({ scale: 1, reason: "WITHIN_NOISE", windows: 2, medianRatio: 1.3 }, 2)).toContain("dao động ngẫu nhiên");

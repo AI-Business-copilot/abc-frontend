@@ -1,5 +1,5 @@
-import type { BacktestWeek, ComparedMethod, ForecastDetail, ForecastDetails } from "@/api/ai-insights";
-import { METHOD_LABELS } from "../replenishment/forecast-methods";
+import type { ComparedMethod, ForecastDetail, ForecastDetails } from "@/api/ai-insights";
+import { METHOD_LABELS, methodExplanation } from "../replenishment/forecast-methods";
 import { addDays } from "../charts/chart-utils";
 import { buildDemandPlan, versusText } from "./demand-table";
 
@@ -9,7 +9,6 @@ type Backtest = NonNullable<ForecastDetails["backtest"]>;
 
 const percent = (value: number) => `${Math.round(Math.abs(value) * 100)}%`;
 const count = (value: number) => Math.round(value).toLocaleString("vi-VN");
-const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 export const CONFIDENCE_LABELS = { HIGH: "tương đối chắc", MEDIUM: "vừa phải", LOW: "còn thấp" } as const;
 
@@ -23,7 +22,7 @@ export function forecastHeadline(detail: ForecastDetail | null): string | null {
   return `Dự kiến bán ${count(row.expected)} sản phẩm trong 14 ngày tới${usual}. Độ chắc chắn: ${level ? CONFIDENCE_LABELS[level] : "chưa đánh giá được"}.`;
 }
 
-export interface MethodRow { method: ComparedMethod; label: string; wape: number; bias: number; inUse: boolean; best: boolean }
+export interface MethodRow { method: ComparedMethod; label: string; wape: number; bias: number; inUse: boolean; best: boolean; explain: Explanation }
 
 /**
  * Every method scored on the same past weeks of this product, best first. The row in use is the forecast as served when it
@@ -42,6 +41,7 @@ export function productMethodRows(backtest: Backtest | null | undefined, selecti
     .map(([method, score]) => ({
       method, wape: score.wape, bias: typeof score.bias === "number" ? score.bias : 0, inUse: method === inUse, best: false,
       label: method === "MODEL" && served ? "Mô hình AI gốc (chưa áp yếu tố riêng)" : METHOD_LABELS[method],
+      explain: methodExplanation(method, !!served),
     }))
     .sort((a, b) => a.wape - b.wape);
   if (rows.length < 2) return null;
@@ -57,48 +57,11 @@ export function productMethodSummary(rows: MethodRow[], weeks: number): string {
   if (!used || !rival) return `Đối chiếu trên ${weeks} tuần gần nhất của sản phẩm này.${few}`;
   const gap = rival.wape - used.wape;
   const verdict = Math.abs(gap) <= 0.02
-    ? `tương đương ${rival.label.toLowerCase()} (${percent(rival.wape)})`
+    ? `tương đương phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`
     : gap > 0
-      ? `sát hơn ${rival.label.toLowerCase()} (${percent(rival.wape)})`
-      : `kém hơn ${rival.label.toLowerCase()} (${percent(rival.wape)})`;
+      ? `sát hơn phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`
+      : `kém hơn phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`;
   return `Trên ${weeks} tuần gần nhất của sản phẩm này, dự báo đang dùng lệch ${percent(used.wape)} tổng số bán, ${verdict}.${few}`;
-}
-
-export interface WeekRow { key: string; label: string; actual: number; used: number; weekday: number; mean28: number }
-
-/** The scored weeks oldest first, for the chart: what sold against the forecast in use and two simple methods. */
-export function weekRows(weeks: BacktestWeek[] | undefined, selectionReason: ForecastDetails["selectionReason"]): WeekRow[] {
-  if (!weeks?.length) return [];
-  return [...weeks].reverse().map((week) => ({
-    key: week.asOf,
-    label: `${shortDate(addDays(week.asOf, 1))}–${shortDate(addDays(week.asOf, 7))}`,
-    actual: week.actual,
-    used: week.served ?? (selectionReason === "MODEL" ? week.model : week.mean28),
-    weekday: week.weekday,
-    mean28: week.mean28,
-  }));
-}
-
-export interface CumulativeRow { day: number; date: string; forecast: number; usual: number | null; low: number | null; high: number | null }
-
-/** Sales added up day by day over the 28 days ahead, with the calibrated 80% range where it is known: at day 7, 14 and 28. */
-export function cumulativeRows(detail: ForecastDetail | null): CumulativeRow[] {
-  if (!detail || detail.status !== "OK" || !detail.asOf) return [];
-  const daily = detail.forecast.dailyRates;
-  if (!daily || daily.length < 28) return [];
-  const usual = detail.forecast.details?.reference?.daily ?? null;
-  const band = detail.forecast.details?.quantiles ?? null;
-  let total = 0, usualTotal = 0;
-  return daily.slice(0, 28).map((value, index) => {
-    total += value;
-    if (usual) usualTotal += usual[index] ?? 0;
-    const day = index + 1;
-    const key = day === 7 ? "d7" : day === 14 ? "d14" : day === 28 ? "d28" : null;
-    return {
-      day, date: addDays(detail.asOf!, day), forecast: total, usual: usual ? usualTotal : null,
-      low: key && band ? band[key].p10 : null, high: key && band ? band[key].p90 : null,
-    };
-  });
 }
 
 const DRIVER_NAMES: Record<string, string> = { promotion: "Khuyến mãi sắp tới (14 ngày)", events: "Ngày lễ, sự kiện (28 ngày)", closure: "Ngày cửa hàng nghỉ (28 ngày)" };
@@ -128,7 +91,10 @@ const WARNING_LABELS: Record<string, string> = {
   FALLBACK_INTERVALS_APPROXIMATE: "Khoảng dự báo của cách tính trung bình chỉ là ước lượng gần đúng.",
 };
 
-export interface Fact { label: string; value: string }
+/** A third layer under a hard figure, folded until asked for: what it is, what it is for and how it is worked out. */
+export interface Explanation { what: string; use?: string; how?: string }
+
+export interface Fact { label: string; value: string; explain?: Explanation }
 
 /** Which model forecasts this product and why, and how sure it is: plain facts for the owner. */
 export function modelFacts(detail: ForecastDetail): Fact[] {

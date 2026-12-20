@@ -121,7 +121,7 @@ function levelRow(correction: ForecastCorrection | undefined): FactorRow {
   const base = { key: "LEVEL", label: "Mức bán chung", scope: "Riêng sản phẩm này" };
   if (!correction) return { ...base, state: "WAITING", text: "Chưa có đối chiếu cho sản phẩm này." };
   switch (correction.reason) {
-    case "APPLIED": return { ...base, state: "IN_USE", text: `Đang dùng: dự báo được nhân ×${fmt(correction.scale)} theo ${correction.windows} tuần đối chiếu, chỉ tính ngày thường (không khuyến mãi, không dịp lễ).` };
+    case "APPLIED": return { ...base, state: "IN_USE", text: `Đang dùng: dự báo được nhân ×${fmt(correction.scale)} theo ${correction.windows} tuần đối chiếu, chỉ tính những ngày không khuyến mãi, không dịp lễ.` };
     case "SMALL_DEVIATION": return { ...base, state: "NO_CHANGE", text: "Dự báo đã sát với thực tế nên không cần chỉnh." };
     case "INCONSISTENT": return { ...base, state: "NOT_HELPFUL", text: "Các tuần gần đây lệch không cùng chiều nên chưa chỉnh." };
     case "WITHIN_NOISE": return { ...base, state: "NO_CHANGE", text: "Độ lệch vẫn nằm trong mức dao động ngẫu nhiên của lượng bán này nên chưa chỉnh." };

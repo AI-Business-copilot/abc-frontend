@@ -84,7 +84,7 @@ export function correctionSentence(correction: ForecastCorrection | undefined, w
   if (correction.reason === "APPLIED") {
     const up = correction.scale > 1;
     const ratio = correction.medianRatio === null ? "" : ` (thực bán trung bình bằng ${correction.medianRatio.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} lần dự báo gốc)`;
-    return `Dự báo hiện tại đã được điều chỉnh ${up ? "tăng" : "giảm"} khoảng ${percent(correction.scale - 1)} vì ${correction.windows} tuần gần đây liên tiếp ${up ? "bán cao hơn" : "bán thấp hơn"} dự báo gốc vào ngày thường${ratio}. Ngày khuyến mãi và dịp lễ không tính vào mức này vì đã có hệ số riêng.`;
+    return `Dự báo hiện tại đã được điều chỉnh ${up ? "tăng" : "giảm"} khoảng ${percent(correction.scale - 1)} vì ${correction.windows} tuần gần đây liên tiếp ${up ? "bán cao hơn" : "bán thấp hơn"} dự báo gốc vào những ngày không khuyến mãi, không dịp lễ${ratio}. Ngày khuyến mãi và dịp lễ không tính vào mức này vì đã có hệ số riêng.`;
   }
   if (correction.reason === "INCONSISTENT") return "Chưa điều chỉnh dự báo: các tuần gần đây lệch không cùng một chiều nên chưa đủ chắc để thay đổi mức dự báo.";
   if (correction.reason === "WITHIN_NOISE") return "Chưa điều chỉnh dự báo: với lượng bán của sản phẩm này, độ lệch các tuần gần đây vẫn nằm trong mức dao động ngẫu nhiên.";
