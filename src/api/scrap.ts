@@ -183,17 +183,6 @@ export const scrapApi = {
     return apiRequest<ScrapStatistics>(`${base}/scrap-statistics`);
   },
 
-  /** Owner only. Records the day the goods were physically destroyed. */
-  confirmScrapDisposal(id: string, disposalDate?: string) {
-    return apiRequest<{ scrapOrder: ScrapOrder; disposalDate: string }>(
-      `${base}/scrap-orders/${id}/confirm-disposal`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(disposalDate ? { disposalDate } : {}),
-      },
-    );
-  },
-
   /** The dossier as JSON. The frontend turns it into the printable PDF. */
   getScrapDossierReport(id: string) {
     return apiRequest<DisposalDossierReport>(`${base}/scrap-orders/${id}/dossier-report`);

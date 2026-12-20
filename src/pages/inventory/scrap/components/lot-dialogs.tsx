@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
@@ -32,10 +32,11 @@ export function lotScrapMax(lot: ExpiringLot) {
 
 /**
  * The broken units of the lot: the ones that may be scrapped while the rest of the lot stays
- * sellable. The server reads them the same way.
+ * sellable. Only the broken stock the server already holds counts: the units an order took off
+ * the shelf while it waits for the decision are shown as the pending scrap, not as broken yet.
  */
 export function brokenStock(lot: ExpiringLot) {
-  return lot.brokenQty ?? Math.max(lot.damaged, lot.quarantineDefectiveQty ?? 0);
+  return lot.damaged;
 }
 
 /**
@@ -98,12 +99,12 @@ export function CreateScrapDialog({
   const previews = useFilePreviews(files);
 
   // The pool the order may take from: the sellable units for the goods that are too old, the
-  // broken ones plus the units still on the shelf for the causes that mean damage. The staff
-  // found the goods faulty while they were on the shelf, so they do not have to be marked as
-  // defective first. The server reads the two buckets the same way.
-  // The broken units an approved order already covers are not offered again: they are still in
-  // the lot but spoken for until F08 destroys them.
-  const damagedPool = lot.damagedAvailable ?? lot.damaged;
+  // broken units an F07 count recorded plus the units still on the shelf for the causes that
+  // mean damage. The broken units F08 itself created are not offered again: the broken bucket
+  // only grows, so it would keep offering units that were already scrapped.
+  // The broken units an approved order already covers are not offered again either: they are
+  // still in the lot but spoken for until F08 destroys them.
+  const damagedPool = lot.damagedFromAuditAvailable ?? 0;
   const pool = causeCode === "OLD_STOCK" ? lot.onHand : damagedPool + lot.onHand;
 
   // The broken units an F07 count found are offered by default; the ones F08 broke or the staff
@@ -112,20 +113,10 @@ export function CreateScrapDialog({
   /**
    * How many broken units the order covers, in the broken mode. It starts at the units an F07
    * count found: those are the ones the audit already took off the shelf, so scrapping them is
-   * the expected next step. Everything else starts at 0 and the staff types it.
+   * the expected next step. The number the staff type is kept when the cause changes: only the
+   * ceiling follows the cause, and the send checks it again.
    */
   const [quantity, setQuantity] = useState(String(auditBroken));
-  // The quantity follows the cause: the pools are not the same, so the number the staff typed
-  // for the old goods does not fit the damaged ones. Old stock starts at 1: the staff is there
-  // to scrap at least one unit of the goods that sat too long.
-  useEffect(() => {
-    if (!causeCode) return;
-    if (causeCode === "OLD_STOCK") {
-      setQuantity("1");
-    } else {
-      setQuantity(auditBroken > 0 ? String(auditBroken) : "0");
-    }
-  }, [causeCode, auditBroken]);
 
   // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
   // stays quarantined and any staff member can file a fresh order.
@@ -218,7 +209,7 @@ export function CreateScrapDialog({
         setError(
           disposal.causeCode === "OLD_STOCK"
             ? `Lô này chỉ còn ${lot.onHand} đơn vị đang bán được, nên không thể hủy ${quantity} đơn vị.`
-            : `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi và ${lot.onHand} đơn vị đang bán được, ` +
+            : `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi từ kiểm kê và ${lot.onHand} đơn vị đang bán được, ` +
             `nên không thể hủy ${quantity} đơn vị.`,
         );
         return;
@@ -320,8 +311,8 @@ export function CreateScrapDialog({
           />
           <span className="mt-1 block text-xs font-normal text-slate-500">
             {causeCode === "OLD_STOCK"
-              ? `Tối đa ${lot.onHand} đơn vị đang bán được. Lô còn ${damagedPool} đơn vị hàng lỗi chưa xử lý; phần dùng được vẫn nằm trên kệ.`
-              : `Tối đa ${pool} đơn vị (${damagedPool} đơn vị hàng lỗi chưa xử lý + ${lot.onHand} đơn vị đang bán được). ` +
+              ? `Tối đa ${lot.onHand} đơn vị đang bán được. Lô còn ${damagedPool} đơn vị hàng lỗi từ kiểm kê; phần dùng được vẫn nằm trên kệ.`
+              : `Tối đa ${pool} đơn vị (${damagedPool} đơn vị hàng lỗi từ kiểm kê + ${lot.onHand} đơn vị đang bán được). ` +
               `Phần lấy từ hàng đang bán được sẽ rút khỏi kệ ngay khi tạo phiếu, và trả lại kệ nếu phiếu bị từ chối.`}
           </span>
         </div>

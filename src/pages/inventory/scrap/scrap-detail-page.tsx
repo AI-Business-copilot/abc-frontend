@@ -159,6 +159,8 @@ export function ScrapDetailPage() {
                 <CardHeader><CardTitle>Ảnh bằng chứng ({order.images.length})</CardTitle></CardHeader>
                 <CardContent>
                   <ScrapGallery
+                    counts={order.counts}
+                    createdByUser={order.createdByUser}
                     images={order.images}
                     onImageError={() => void refreshQuietly()}
                   />

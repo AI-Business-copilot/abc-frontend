@@ -45,6 +45,8 @@ interface PaginatedResponse<T> {
     total: number;
     totalPages: number;
   };
+  /** Audits per status, for the counts on the status tabs. */
+  statusCounts?: Record<string, number>;
 }
 
 interface ErrorResponse {

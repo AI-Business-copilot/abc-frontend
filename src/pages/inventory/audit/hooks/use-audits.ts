@@ -7,6 +7,8 @@ import type { StockAudit, AuditFilter } from '../../../../types/audit';
 export interface UseAuditsState {
   audits: StockAudit[];
   total: number;
+  /** Audits per status, so the tabs can show `Nháp (4)`. Keyed by status, with `ALL`. */
+  statusCounts: Record<string, number>;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -18,6 +20,7 @@ export function useAudits(initialFilter?: AuditFilter) {
   const [state, setState] = useState<UseAuditsState>({
     audits: [],
     total: 0,
+    statusCounts: {},
     page: initialFilter?.page ?? 1,
     pageSize: initialFilter?.pageSize ?? 10,
     totalPages: 0,
@@ -43,6 +46,7 @@ export function useAudits(initialFilter?: AuditFilter) {
         ...prev,
         audits: result.items,
         total: result.pagination.total,
+        statusCounts: result.statusCounts ?? {},
         page: result.pagination.page,
         pageSize: result.pagination.pageSize,
         totalPages: result.pagination.totalPages,
