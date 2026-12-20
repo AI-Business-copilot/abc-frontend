@@ -27,7 +27,7 @@ export function AuditListPage() {
     MANUAL: 'Tự chọn dòng kiểm kê',
   };
 
-  const { audits, total, page, totalPages, loading, error, goToPage, updateFilter, refetch } = useAudits({
+  const { audits, total, statusCounts, page, totalPages, loading, error, goToPage, updateFilter, refetch } = useAudits({
     status: statusFilter,
   });
 
@@ -103,37 +103,37 @@ export function AuditListPage() {
           variant={statusFilter === undefined ? 'default' : 'outline'}
           onClick={() => handleStatusChange(undefined)}
         >
-          Tất cả ({total})
+          Tất cả ({statusCounts.ALL ?? total})
         </Button>
         <Button
           variant={statusFilter === 'DRAFT' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('DRAFT')}
         >
-          Nháp
+          Nháp ({statusCounts.DRAFT ?? 0})
         </Button>
         <Button
           variant={statusFilter === 'IN_PROGRESS' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('IN_PROGRESS')}
         >
-          Đang thực hiện
+          Đang thực hiện ({statusCounts.IN_PROGRESS ?? 0})
         </Button>
         <Button
           variant={statusFilter === 'PENDING_APPROVAL' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('PENDING_APPROVAL')}
         >
-          Chờ duyệt
+          Chờ duyệt ({statusCounts.PENDING_APPROVAL ?? 0})
         </Button>
         <Button
           variant={statusFilter === 'DONE' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('DONE')}
         >
-          Hoàn thành
+          Hoàn thành ({statusCounts.DONE ?? 0})
         </Button>
         <Button
           variant={statusFilter === 'CANCELLED' ? 'default' : 'outline'}
           onClick={() => handleStatusChange('CANCELLED')}
         >
-          Đã hủy
+          Đã hủy ({statusCounts.CANCELLED ?? 0})
         </Button>
       </div>
 
