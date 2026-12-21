@@ -1222,6 +1222,52 @@ it("shows how past forecasts compared with sales, and the correction they led to
   expect(mocks.api.forecastHistory).toHaveBeenCalled();
 });
 
+it("lists, under the reliability cards, the past weeks they were scored on instead of the forecasts given, when the method was re-run", async () => {
+  mocks.api.forecastHistory.mockResolvedValue({ items: [
+    { id: "h1", asOf: "2026-11-15", issuedAt: "", finishedAt: null, model: "LIGHTGBM_V2", modelVersion: "v", calibrationScale: 1,
+      evaluations: [{ days: 7, start: "2026-11-16", end: "2026-11-22", predicted: 10, rawPredicted: 10, actual: 6, absoluteError: 4, status: "COMPARABLE", partialStart: false, stockoutDays: 0, unknownDays: 0 }] },
+  ] });
+  mocks.api.forecast.mockResolvedValue({
+    asOf: "2026-11-29", stale: false, status: "OK",
+    forecast: { model: "LIGHTGBM_V2", dailyRate: 1, totals: { d7: 7, d14: 14, d28: 28 }, wape: null, confidence: "MEDIUM", seriesDays: 56,
+      details: { quantiles: null, drivers: [], events: [], selectionReason: "MODEL", warnings: [],
+        correction: { scale: 1, reason: "INCONSISTENT", windows: 2, medianRatio: 1, recent: 2, noise: { ratio: 1, low: 0.6, high: 1.6 },
+          weeks: [{ from: "2026-11-20", to: "2026-11-26", days: 5, actual: 6, predicted: 4 }, { from: "2026-11-06", to: "2026-11-12", days: 7, actual: 4, predicted: 6 }],
+          past: [{ asOf: "2026-11-28", scale: 1.2, reason: "APPLIED" }, { asOf: "2026-11-21", scale: 1, reason: "NOT_ENOUGH_WINDOWS" }] },
+        backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.3 }, served: { wape: 0.1, bias: 0 }, weeks: [
+          { asOf: "2026-11-28", days: 5, actual: 10, model: 12, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 11 },
+          { asOf: "2026-11-21", actual: 10, model: 8, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 9 },
+        ] } } },
+    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 1 })),
+  });
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("tab", { name: "Dự báo & AI" }));
+  await dialog.findByRole("region", { name: "Độ tin cậy của dự báo" });
+  const metrics = openBlock(dialog, "Độ tin cậy của dự báo");
+  const section = within(metrics.getByRole("region", { name: "Dự báo từng tuần so với thực tế" }));
+  const table = within(section.getByRole("table", { name: /trên các ngày được tính của từng tuần được kiểm chứng/ }));
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["29/11/2026 – 05/12/2026", "5/7", "11", "10", "cao hơn 10%", "Có, ×1,2"],
+    ["22/11/2026 – 28/11/2026", "7/7", "9", "10", "thấp hơn 10%", "Không: chưa đủ tuần"], // an older forecast: whole weeks
+  ]);
+  // Below, today's decision against its four conditions, the weeks it read and, behind the icon, how it works.
+  const level = within(metrics.getByRole("region", { name: "Tự điều chỉnh mức bán" }));
+  expect(level.getByText(/^Dự báo hiện tại chưa được tự điều chỉnh/)).toHaveTextContent("chưa đạt điều kiện 2 dưới đây.");
+  expect(within(level.getByRole("list", { name: "Điều kiện tự điều chỉnh" })).getAllByRole("listitem").map((item) => item.querySelector(".fc-check-state")?.textContent))
+    .toEqual(["Đạt", "Chưa đạt", "Chưa xét", "Chưa xét"]);
+  const used = within(level.getByRole("table", { name: /Các tuần dùng để quyết định/ }));
+  expect(used.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["20/11/2026 – 26/11/2026xét chiều lệch", "5/7", "4", "6", "150%"],
+    ["06/11/2026 – 12/11/2026xét chiều lệch", "7/7", "6", "4", "67%"],
+  ]);
+  fireEvent.click(level.getByRole("button", { name: "Giải thích: Tự điều chỉnh mức bán" }));
+  expect(level.getByRole("region", { name: "Giải thích: Tự điều chỉnh mức bán" })).toHaveTextContent(/2 tuần thì chỉnh 2\/3 khoảng lệch/);
+  expect(section.getByText(/Ngày hết hàng hoặc chưa rõ tồn kho không được tính, cả ở dự báo lẫn số bán; tuần còn dưới 4 ngày được tính thì bỏ qua/)).toBeInTheDocument();
+  expect(metrics.queryByRole("region", { name: "Đối chiếu dự báo với thực tế" })).not.toBeInTheDocument();
+});
+
 it("goes from a related alert to its card in the list and highlights it; several related alerts are listed briefly, each with its own way", async () => {
   const signal = (id: string, type: Insight["type"]) => ({ id, type, severity: "HIGH", status: "OPEN", reasonCode: "R", suggestedAction: "CLEARANCE", metrics: {}, lotNumber: null, expirationDate: null, lastDetectedAt: "2026-11-30T00:00:00Z", current: true, dataAsOf: "2026-11-29", finishedAt: null });
   const outlook = (signals: ReturnType<typeof signal>[]) => ({

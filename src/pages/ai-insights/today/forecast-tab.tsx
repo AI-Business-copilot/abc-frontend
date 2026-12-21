@@ -1,16 +1,20 @@
 import { Fragment, Suspense, lazy, useId, useState } from "react";
 
-import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult, type ForecastHistory } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastFactorsResult, type ForecastHistory } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
 import { ForecastExplain } from "../charts/forecast-explain";
 import { shopToday } from "../hide-utils";
-import { ForecastCheck, ForecastFactorsPanel, ForecastMethodsPanel } from "../replenishment/forecast-check-section";
+import { deviationText } from "../replenishment/forecast-check";
+import { ForecastCheck, ForecastFactorsPanel } from "../replenishment/forecast-check-section";
+import { formatDate } from "./describe-finding";
+import { LEVEL_EXPLANATION, decisionLabel, levelCorrectionView } from "./level-correction";
+import { addDays } from "../charts/chart-utils";
 import { leanText } from "../replenishment/forecast-methods";
 import { buildDemandPlan, periodText } from "./demand-table";
 import { factorDays, productMethodRows, productMethodSummary, type Fact } from "./forecast-model";
 import {
-  checkFacts, checkMetrics, effectText, forecastFactors, metricCards, replayLine, replayMetrics, salesDetail, salesOutlook, shopTraits, technicalView, trustView,
-  type FactorCard, type MetricCard, type SalesCompare, type SalesOutlook, type TraitCard,
+  checkFacts, checkMetrics, effectText, forecastFactors, metricCards, replayMetrics, replayWeeks, salesDetail, salesOutlook, shopTraits, technicalView, trustView,
+  type FactorCard, type MetricCard, type ReplayWeek, type SalesCompare, type SalesOutlook, type TraitCard,
 } from "./forecast-summary";
 import { ExplainButton, ExplainPanel, ExplainRow, Spoken, SummaryBlock } from "./summary-block";
 
@@ -38,6 +42,106 @@ function Facts({ facts, label }: { facts: Fact[]; label: string }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The weeks the cards above were scored on, each forecast re-made with only what was known before that week. */
+function ReplayWeeks({ weeks, unit, past }: { weeks: ReplayWeek[]; unit: string; past?: ForecastCorrection["past"] }) {
+  if (!weeks.length) return null;
+  const decisionOf = (from: string) => past?.find((entry) => addDays(entry.asOf, 1) === from);
+  return (
+    <section aria-label="Dự báo từng tuần so với thực tế" className="td-detail-section">
+      <h5>Dự báo từng tuần so với thực tế</h5>
+      <details className="ai-details">
+        <summary>Xem từng tuần</summary>
+        <div className="bd-table-wrap td-demand-wrap">
+          <table className="bd-table td-demand-table">
+            <caption className="sr-only">Dự báo và số thực bán trên các ngày được tính của từng tuần được kiểm chứng</caption>
+            <thead><tr>
+              <th>Tuần</th><th>Số ngày được tính</th><th>Dự báo ({unit})</th><th>Thực bán ({unit})</th><th>So với thực bán</th>
+              {past && <th>Tự điều chỉnh mức bán</th>}
+            </tr></thead>
+            <tbody>{[...weeks].reverse().map((week) => {
+              const decision = decisionOf(week.from);
+              return (
+                <tr key={week.from}>
+                  <th scope="row">{formatDate(week.from)} – {formatDate(week.to)}</th>
+                  <td>{week.days}/7</td>
+                  <td>{num(week.predicted)}</td>
+                  <td>{num(week.actual)}</td>
+                  <td>{deviationText(week.predicted, week.actual)}</td>
+                  {past && <td>{decision ? decisionLabel(decision.scale, decision.reason) : "—"}</td>}
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      </details>
+      <p className="bd-modal-note">
+        Mỗi tuần được dự báo lại chỉ với dữ liệu có trước tuần đó, rồi so với số bán thực tế. Ngày hết hàng hoặc chưa rõ tồn kho không được
+        tính, cả ở dự báo lẫn số bán; tuần còn dưới 4 ngày được tính thì bỏ qua. Các lần dự báo đã đưa ra trước đây xem trong chi tiết mặt
+        hàng ở trang Gợi ý nhập hàng.
+      </p>
+      {past && (
+        <p className="bd-modal-note">
+          Cột "Tự điều chỉnh mức bán" cho biết dự báo của tuần đó có được tự điều chỉnh hay không, theo dữ liệu có đến trước tuần đó.
+          Dự báo vẫn có thể khác dự báo gốc do yếu tố thứ trong tuần, khuyến mãi hoặc dịp lễ.
+        </p>
+      )}
+    </section>
+  );
+}
+
+const CHECK_MARKS = { PASS: "Đạt", FAIL: "Chưa đạt", SKIPPED: "Chưa xét" } as const;
+
+/** Whether today's forecast was moved by how this product's own past forecasts compared with sales, and why or why not. */
+function LevelCorrection({ correction, unit }: { correction?: ForecastCorrection; unit: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const view = levelCorrectionView(correction);
+  if (!view) return null;
+  const title = "Tự điều chỉnh mức bán";
+  return (
+    <section aria-label={title} className="td-detail-section">
+      <h5>{title} <ExplainButton controls={id} onToggle={() => setOpen((value) => !value)} open={open} title={title} /></h5>
+      {open && <ExplainPanel explain={LEVEL_EXPLANATION} id={id} onClose={() => setOpen(false)} title={title} />}
+      <p>{view.lead}</p>
+      <ol aria-label="Điều kiện tự điều chỉnh" className="fc-level-checks">
+        {view.checks.map((check) => (
+          <li key={check.key} className={check.state.toLowerCase()}>
+            <span className="fc-check-state">{CHECK_MARKS[check.state]}</span>
+            <span>{check.title}{check.detail && check.state !== "SKIPPED" && <small>{check.detail}</small>}</span>
+          </li>
+        ))}
+      </ol>
+      {view.weeks.length > 0 && (
+        <details className="ai-details">
+          <summary>Xem các tuần dùng để đối chiếu</summary>
+          <div className="bd-table-wrap td-demand-wrap">
+            <table className="bd-table td-demand-table">
+              <caption className="sr-only">Các tuần dùng để quyết định tự điều chỉnh mức bán</caption>
+              <thead><tr><th>Tuần</th><th>Số ngày được tính</th><th>Dự báo gốc ({unit})</th><th>Thực bán ({unit})</th><th>Số bán so với dự báo</th></tr></thead>
+              <tbody>{view.weeks.map((week) => (
+                <tr key={week.from}>
+                  <th scope="row">
+                    {formatDate(week.from)} – {formatDate(week.to)}
+                    {week.recent && <span className="fc-recent">xét chiều lệch</span>}
+                  </th>
+                  <td>{week.days}/7</td>
+                  <td>{num(week.predicted)}</td>
+                  <td>{num(week.actual)}</td>
+                  <td>{week.ratio === null ? "—" : `${Math.round(week.ratio * 100)}%`}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="bd-modal-note">
+            Chỉ tính những ngày không khuyến mãi, không dịp lễ và còn hàng; tuần có dưới 3 ngày như vậy không được dùng, nên các tuần
+            có thể không liền nhau. Dự báo gốc là dự báo đã đưa ra khi đó, trước khi tự điều chỉnh.
+          </p>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -196,9 +300,8 @@ function MethodScores({ detail }: { detail: ForecastDetail }) {
                   {row.label}
                   <ExplainButton controls={`${base}-${row.method}`} onToggle={() => setOpen((value) => value === row.method ? null : row.method)} open={open === row.method} title={row.label} />
                   {row.inUse && <small className="fc-in-use">đang dùng</small>}
-                  {row.best && <small className="fc-best">sai số thấp nhất</small>}
                 </th>
-                <td>{percent(row.wape)}</td>
+                <td>{percent(row.wape)}{row.best && <small className="fc-best">sai số thấp nhất</small>}</td>
                 <td>{leanText(row.bias)}</td>
               </tr>
               {open === row.method && <ExplainRow columns={3} explain={row.explain} id={`${base}-${row.method}`} onClose={() => setOpen(null)} title={row.label} />}
@@ -272,11 +375,11 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
   const outlook = salesOutlook(detail, unit);
   const sales = salesDetail(detail, outlook, unit);
   const factorView = forecastFactors(detail);
-  const metrics = checkMetrics(detail, history.data);
-  // The cards read the same weeks and forecast as the method table; the first layer keeps the forecasts that were given.
-  const cardMetrics = replayMetrics(detail) ?? metrics;
-  const cardLine = replayLine(cardMetrics, metrics);
-  const trust = trustView(detail, metrics, history.loading, unit);
+  // The summary, the cards and the method table read the same re-run weeks; the forecasts that were given are the fallback
+  // when there are none, and stay in their own section below.
+  const replay = replayMetrics(detail, 2);
+  const metrics = replay ?? checkMetrics(detail, history.data);
+  const trust = trustView(detail, metrics, !replay && history.loading, unit);
   const traits = shopTraits(factors.data?.factors, variantId, detail);
   const tech = technicalView(detail);
   const allNotes = [...trust.notes, ...trust.more];
@@ -334,16 +437,17 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
         badge={{ label: trust.label, tone: trust.tone }}
         detail={detail ? (
           <>
-            {cardLine && <p>{cardLine}</p>}
-            <MetricCards cards={metricCards(cardMetrics, unit)} />
-            <Facts facts={checkFacts(cardMetrics, product)} label="Kết quả kiểm chứng dự báo" />
+            <MetricCards cards={metricCards(metrics, unit)} />
+            <Facts facts={checkFacts(metrics, product)} label="Kết quả kiểm chứng dự báo" />
             {allNotes.length > 0 && <>
               <h5>Lưu ý về dự báo</h5>
               <ul className="fc-notes">{allNotes.map((note) => <li key={note}>{note}</li>)}</ul>
             </>}
             {ready && <MethodScores detail={detail} />}
-            <ForecastCheck correction={correction} history={history.data} loading={history.loading} variantId={variantId} withShop={false} />
-            <ForecastMethodsPanel bare />
+            {replay
+              ? <ReplayWeeks past={correction?.past} unit={unit} weeks={replayWeeks(detail)} />
+              : <ForecastCheck correction={correction} history={history.data} loading={history.loading} variantId={variantId} withShop={false} />}
+            {ready && <LevelCorrection correction={correction} unit={unit} />}
           </>
         ) : undefined}
         title="Độ tin cậy của dự báo"

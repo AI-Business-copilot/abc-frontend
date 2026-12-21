@@ -346,6 +346,32 @@ export function checkMetrics(detail: ForecastDetail | null, history: ForecastHis
   return replayMetrics(detail, 2);
 }
 
+/** One past week the method in use was re-run on: the 7 days after its last known day, its forecast and what sold. */
+/** One re-run week: the forecast and what sold, both over its `days` scored days (out of stock days left out). */
+export interface ReplayWeek { from: string; to: string; days: number; predicted: number; actual: number }
+
+function servedScore(detail: ForecastDetail | null) {
+  const served = detail?.status === "OK" ? detail.forecast.details?.backtest?.served : undefined;
+  return served && typeof served.wape === "number" && typeof served.bias === "number" ? served : null;
+}
+
+/**
+ * The weeks the reliability cards rest on, oldest first: the forecast as served when it was scored on every week, else the
+ * method in use (the AI model, or the 28-day mean). Empty for forecasts made before the weeks were kept.
+ */
+export function replayWeeks(detail: ForecastDetail | null): ReplayWeek[] {
+  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
+  const weeks = details?.backtest?.weeks;
+  if (!details || !weeks?.length) return [];
+  const byModel = details.selectionReason === "MODEL";
+  const sorted = [...weeks].sort((a, b) => a.asOf.localeCompare(b.asOf));
+  const asServed = !!servedScore(detail) && sorted.every((week) => typeof week.served === "number");
+  return sorted.map((week) => ({
+    from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? 7, actual: week.actual,
+    predicted: asServed ? week.served! : byModel ? week.model : week.mean28,
+  }));
+}
+
 /**
  * The method in use re-run on the product's past weeks, each with only what was known before it: the same weeks and the
  * same forecast as the "đang dùng" row of the method table, so the MAE, WAPE and bias cards read the same as that row.
@@ -356,24 +382,12 @@ export function replayMetrics(detail: ForecastDetail | null, minWeeks = 1): Chec
   const backtest = details?.backtest;
   if (!details || !backtest || backtest.count < minWeeks) return null;
   const byModel = details.selectionReason === "MODEL";
-  const served = backtest.served && typeof backtest.served.wape === "number" && typeof backtest.served.bias === "number" ? backtest.served : null;
-  if (backtest.weeks?.length) {
-    const sorted = [...backtest.weeks].sort((a, b) => a.asOf.localeCompare(b.asOf));
-    const asServed = !!served && sorted.every((week) => typeof week.served === "number");
-    const pairs = sorted.map((week) => ({ predicted: asServed ? week.served! : byModel ? week.model : week.mean28, actual: week.actual }));
-    return fromPairs("BACKTEST", pairs, addDays(sorted[0].asOf, 1), addDays(sorted[sorted.length - 1].asOf, 7));
-  }
+  const served = servedScore(detail);
+  const weeks = replayWeeks(detail);
+  if (weeks.length) return fromPairs("BACKTEST", weeks, weeks[0].from, weeks[weeks.length - 1].to);
   const score: { wape: number | null; bias?: number | null } | null = served ?? (byModel ? backtest.model : backtest.mean28);
   if (!score || typeof score.wape !== "number") return null;
   return { kind: "BACKTEST", weeks: backtest.count, from: null, to: null, mae: null, wape: score.wape, bias: null, soldPerWeek: null, biasShare: typeof score.bias === "number" ? score.bias : null };
-}
-
-/** The line over the cards: which weeks they rest on, and, when the first layer rests on the forecasts that were given, that it does. */
-export function replayLine(cards: CheckMetrics | null, lead: CheckMetrics | null): string | null {
-  if (!cards || cards.kind !== "BACKTEST") return null;
-  const when = cards.from && cards.to ? `${cards.weeks} tuần, từ ${dmy(cards.from)} đến ${dmy(cards.to)}` : `${cards.weeks} tuần gần nhất`;
-  const head = `Ba chỉ số dưới đây và bảng so sánh phương pháp cùng tính trên ${when}: với mỗi tuần, hệ thống dự báo lại chỉ bằng số liệu có trước tuần đó rồi so với số lượng bán thực tế.`;
-  return lead?.kind === "PUBLISHED" ? `${head} Câu tóm tắt ở trên dùng ${lead.weeks} tuần dự báo đã thực sự đưa ra.` : head;
 }
 
 export interface TrustView {

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { checkMetrics, forecastFactors, metricCards, replayLine, replayMetrics, salesDetail, salesOutlook, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
+import { checkMetrics, forecastFactors, metricCards, replayMetrics, replayWeeks, salesDetail, salesOutlook, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { actionStory, cardTodo, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
@@ -325,9 +325,9 @@ describe("the forecast tab in plain words", () => {
     expect(metricCards(null).map((card) => card.value)).toEqual(["Chưa xác định", "Chưa xác định", "Chưa xác định"]);
   });
 
-  it("F3 cards: the same weeks and forecast as the method table, said apart from the published weeks of the first layer", () => {
+  it("F3: the summary and the cards read the same weeks and forecast as the method table", () => {
     const weeks = [
-      { asOf: "2026-11-25", actual: 10, model: 12, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 11 },
+      { asOf: "2026-11-25", days: 6, actual: 10, model: 12, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 11 },
       { asOf: "2026-11-18", actual: 10, model: 8, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 9 },
     ];
     const scored = forecast({ backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.1 }, served: { wape: 0.1, bias: 0 }, weeks } } as Partial<Details>);
@@ -336,10 +336,15 @@ describe("the forecast tab in plain words", () => {
     // Served missing on a week: the model on every week, never a mix.
     const mixed = forecast({ backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.1 }, served: { wape: 0.1, bias: 0 }, weeks: [weeks[0], { ...weeks[1], served: undefined }] } } as Partial<Details>);
     expect(replayMetrics(mixed)).toMatchObject({ wape: 0.2, mae: 2 });
-    const published = { kind: "PUBLISHED" as const, weeks: 5, from: null, to: null, mae: 1, wape: 0.1, bias: 0, biasShare: 0, soldPerWeek: 10 };
-    expect(replayLine(replayMetrics(scored), published)).toBe("Ba chỉ số dưới đây và bảng so sánh phương pháp cùng tính trên 2 tuần, từ 19/11/2026 đến 02/12/2026: với mỗi tuần, hệ thống dự báo lại chỉ bằng số liệu có trước tuần đó rồi so với số lượng bán thực tế. Câu tóm tắt ở trên dùng 5 tuần dự báo đã thực sự đưa ra.");
-    expect(replayLine(published, published)).toBeNull();
     expect(replayMetrics(forecast())).toBeNull();
+    // The week table under the cards lists those same weeks, oldest first, each the 7 days after its last known day and the
+    // days of them scored (7 from an older forecast, which scored whole weeks only).
+    expect(replayWeeks(scored)).toEqual([
+      { from: "2026-11-19", to: "2026-11-25", days: 7, predicted: 9, actual: 10 },
+      { from: "2026-11-26", to: "2026-12-02", days: 6, predicted: 11, actual: 10 },
+    ]);
+    expect(replayWeeks(mixed).map((week) => week.predicted)).toEqual([8, 12]);
+    expect(replayWeeks(forecast())).toEqual([]);
   });
 
   it("F4: the product's own reactions and its category's, with their source; nothing invented without them", () => {

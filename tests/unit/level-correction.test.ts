@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import type { ForecastCorrection } from "@/api/ai-insights";
+import { decisionLabel, levelCorrectionView } from "@/pages/ai-insights/today/level-correction";
+
+const weeks = [
+  { from: "2026-12-04", to: "2026-12-10", days: 4, actual: 4, predicted: 8 },
+  { from: "2026-11-06", to: "2026-11-12", days: 3, actual: 1, predicted: 4 },
+  { from: "2026-10-30", to: "2026-11-05", days: 7, actual: 9, predicted: 6 },
+  { from: "2026-10-02", to: "2026-10-08", days: 7, actual: 7, predicted: 7 },
+];
+
+describe("level correction", () => {
+  it("names the first condition not met, keeps the ones before as met and does not judge the ones after", () => {
+    const correction: ForecastCorrection = { scale: 1, reason: "INCONSISTENT", windows: 4, medianRatio: 0.75, weeks, recent: 3, noise: { ratio: 0.84, low: 0.64, high: 1.56 } };
+    const view = levelCorrectionView(correction)!;
+    expect(view.lead).toBe("Dự báo hiện tại chưa được tự điều chỉnh mức bán vì chưa đạt điều kiện 2 dưới đây.");
+    expect(view.checks.map((check) => [check.title, check.state])).toEqual([
+      ["Có ít nhất 2 tuần đã kết thúc để đối chiếu", "PASS"],
+      ["Các tuần gần nhất đều bán lệch dự báo hơn 10% và cùng một chiều (cùng cao hơn hoặc cùng thấp hơn)", "FAIL"],
+      ["Tính gộp các tuần, mức lệch lớn hơn mức dao động ngẫu nhiên", "SKIPPED"],
+      ["Mức cần điều chỉnh từ 5% trở lên", "SKIPPED"],
+    ]);
+    expect(view.checks[1].detail).toBe("Xét 3 tuần gần nhất: số bán thấp hơn 50%; thấp hơn 75%; cao hơn 50%.");
+    expect(view.weeks.map((week) => week.recent)).toEqual([true, true, true, false]);
+  });
+
+  it("tells a correction made, with the size it needed", () => {
+    const view = levelCorrectionView({ scale: 1.4, reason: "APPLIED", windows: 2, medianRatio: 1.6, recent: 2, weeks: weeks.slice(0, 2), noise: { ratio: 1.6, low: 0.8, high: 1.25 } })!;
+    expect(view.lead).toBe("Dự báo hiện tại đã được tự điều chỉnh ×1,4 vì đạt đủ 4 điều kiện dưới đây.");
+    expect(view.checks.every((check) => check.state === "PASS")).toBe(true);
+    // With only two weeks both are judged, which is what "at least two weeks" allows.
+    expect(view.checks[1].detail).toBe("Mới có 2 tuần nên xét cả 2: số bán thấp hơn 50%; thấp hơn 75%.");
+    expect(view.checks[2].detail).toBe("Gộp 2 tuần: số bán bằng 160% dự báo; cần dưới 80% hoặc trên 125%.");
+    expect(view.checks[3].detail).toBe("Tính từ 2 tuần, cần điều chỉnh khoảng 40%.");
+  });
+
+  it("still reads an older analysis that kept only the decision", () => {
+    const view = levelCorrectionView({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: 1.1 })!;
+    expect(view.checks[0]).toMatchObject({ state: "FAIL", detail: "Hiện có 1 tuần." });
+    expect(view.weeks).toEqual([]);
+    expect(levelCorrectionView(undefined)).toBeNull();
+  });
+
+  it("labels each past week's decision briefly", () => {
+    expect(decisionLabel(1.2, "APPLIED")).toBe("Có, ×1,2");
+    expect(decisionLabel(1, "INCONSISTENT")).toBe("Không: lệch không cùng chiều");
+    expect(decisionLabel(1, "WITHIN_NOISE")).toBe("Không: lệch trong mức ngẫu nhiên");
+  });
+});

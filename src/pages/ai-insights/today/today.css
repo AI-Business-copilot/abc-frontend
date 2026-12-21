@@ -577,3 +577,13 @@
 .xp-row > td { padding: 0 0.5rem 0.6rem; background: transparent; }
 .fc-metric h5 { display: flex; align-items: center; }
 .fc-best { background: #dcfce7; color: #166534; }
+
+/* Level correction: the four conditions, each marked met, not met or not looked at. */
+.fc-level-checks { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.4rem; }
+.fc-level-checks li { display: flex; gap: 0.6rem; align-items: baseline; }
+.fc-level-checks li small { display: block; color: #64748b; }
+.fc-check-state { flex: none; min-width: 4.8rem; text-align: center; border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.72rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+.fc-level-checks li.pass .fc-check-state { background: #dcfce7; color: #166534; }
+.fc-level-checks li.fail .fc-check-state { background: #fee2e2; color: #991b1b; }
+.fc-level-checks li.skipped { color: #94a3b8; }
+.fc-recent { display: inline-block; margin-left: 0.4rem; border-radius: 999px; padding: 0.05rem 0.45rem; background: #e0f2fe; color: #075985; font-size: 0.7rem; font-weight: 700; }

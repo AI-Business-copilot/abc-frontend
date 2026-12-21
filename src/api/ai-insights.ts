@@ -357,7 +357,10 @@ export type ForecastDriver = {
 };
 /** One past week a forecast was scored on: its last known day, what sold over the next 7 days and each method's total. */
 export type BacktestWeek = {
-  asOf: string; actual: number; model: number; mean28: number; weekday: number; ses: number; croston: number;
+  asOf: string;
+  /** Days of the week scored, out of stock days left out of every figure; absent from older forecasts (whole weeks, 7). */
+  days?: number;
+  actual: number; model: number; mean28: number; weekday: number; ses: number; croston: number;
   /** Only when the forecast as served was scored. */
   served?: number;
 };
@@ -485,6 +488,14 @@ export type ForecastCorrection = {
   windows: number;
   /** Median of sold divided by forecast before correction. */
   medianRatio: number | null;
+  /** The weeks the decision read, newest first; absent from older analyses. */
+  weeks?: Array<{ from: string; to: string; days: number; actual: number; predicted: number }>;
+  /** The newest weeks that must all be off the same way. */
+  recent?: number;
+  /** Total sold over total forecast, and the band chance alone explains; null with nothing to weigh. */
+  noise?: { ratio: number; low: number; high: number } | null;
+  /** The decision each past scored week got (its last known day), newest first. */
+  past?: Array<{ asOf: string; scale: number; reason: ForecastCorrection["reason"] }>;
 };
 export type ForecastDetail = {
   asOf: string | null;

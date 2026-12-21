@@ -118,16 +118,15 @@ function Bare({ className, title, children }: { className: string; title: string
  * For the technical reader: every method scored on the same past weeks of the same products of the newest analysis, so the
  * model is measured against simple methods, not only against itself.
  */
-export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) {
+export function ForecastMethodsPanel() {
   const loaded = useLoad<MethodComparison | null>(() => aiInsightsApi.forecastMethods().catch(() => null), []);
   const [open, setOpen] = useState<string | null>(null);
   const base = useId();
   const comparison = loaded.data;
   if (loaded.loading || !comparison || comparison.products === 0) return null;
   const summary = methodSummary(comparison);
-  const Wrap = bare ? Bare : Fold;
   return (
-    <Wrap className="fc-methods" title="So sánh với các phương pháp dự báo khác">
+    <Fold className="fc-methods" title="So sánh với các phương pháp dự báo khác">
       {summary
         ? <p>{summary}</p>
         : <p className="bd-modal-note">Mới có {comparison.products} sản phẩm đủ số tuần để so sánh (cần ít nhất {MIN_PRODUCTS}); số liệu bên dưới chỉ để tham khảo.</p>}
@@ -141,9 +140,8 @@ export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) 
                 <th scope="row">
                   {row.label}
                   <ExplainButton controls={`${base}-${row.method}`} onToggle={() => setOpen((value) => value === row.method ? null : row.method)} open={open === row.method} title={row.label} />
-                  {row.best && <small className="fc-best">sai số thấp nhất</small>}
                 </th>
-                <td>{row.error}</td>
+                <td>{row.error}{row.best && <small className="fc-best">sai số thấp nhất</small>}</td>
                 <td>{row.lean}</td>
               </tr>
               {open === row.method && <ExplainRow columns={3} explain={row.explain} id={`${base}-${row.method}`} onClose={() => setOpen(null)} title={row.label} />}
@@ -159,6 +157,6 @@ export function ForecastMethodsPanel({ bare = false }: { bare?: boolean } = {}) 
           ? "Dự báo đang dùng được chấm với các yếu tố riêng và mức điều chỉnh của đúng thời điểm mỗi tuần, chỉ học từ những tuần trước đó, nên không tuần nào được chấm bằng điều đã học từ chính nó."
           : "Mô hình AI được tính trước các điều chỉnh riêng của cửa hàng."}
       </p>
-    </Wrap>
+    </Fold>
   );
 }
