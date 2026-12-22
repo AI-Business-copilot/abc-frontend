@@ -393,12 +393,11 @@ export function AuditDetailPage() {
                       ? navigate(`/inventory/audit/${auditId}/items/${item.id}`)
                       : navigate(`/inventory/audit/${auditId}/count?itemId=${item.id}`)
                   }
-                  canEditItem={canCountItem}
-                  actionLabel={(item) => (hasFinishedTask(item) ? 'Xem chi tiết' : 'Đếm')}
-                  onViewDetails={
-                    can('inventory.audit.approve_item')
-                      ? (item) => navigate(`/inventory/audit/${auditId}/items/${item.id}`)
-                      : undefined
+                  canEditItem={(item) => canCountItem(item) && !hasFinishedTask(item)}
+                  actionLabel="Đếm"
+                  onViewDetails={(item) => navigate(`/inventory/audit/${auditId}/items/${item.id}`)}
+                  canViewDetailsItem={(item) =>
+                    can('inventory.audit.approve_item') || hasFinishedTask(item)
                   }
                   onDeleteItem={
                     audit.status === 'DRAFT' && can('inventory.audit.create')
