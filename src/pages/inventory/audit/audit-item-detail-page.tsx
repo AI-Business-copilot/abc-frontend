@@ -13,6 +13,7 @@ import { formatAuditDiff, resolveAuditDiff } from './audit-diff';
 import { useAudit } from './hooks/use-audit';
 import { useStaffMembers } from './audit-rows';
 import { usePermissions } from '../../../hooks/use-permissions';
+import { useAuth } from '../../../hooks/use-auth';
 import { CatalogHeader } from '../../products/catalog-header';
 import { auditApi } from '../../../api/audit';
 import type { AuditItemHistory, StockAuditItem } from '../../../types/audit';
@@ -102,6 +103,7 @@ export function AuditItemDetailPage() {
 
   const { members, loading: membersLoading, error: membersError } = useStaffMembers();
   const { isOwner } = usePermissions();
+  const { profile } = useAuth();
   const [targetUserId, setTargetUserId] = useState('');
   const [secondCounterUserId, setSecondCounterUserId] = useState('');
   const [reassigning, setReassigning] = useState(false);
@@ -312,6 +314,18 @@ export function AuditItemDetailPage() {
   const secondCount = item.counts?.[1]
     ? item.counts[1].countedQty + (item.counts[1].countedDamagedQty ?? 0)
     : 0;
+  // The viewer's own count. A staff member only receives their own, so this is the only entry
+  // whose photos they may read again after the row was decided.
+  const ownCount =
+    item.counts?.find((count) => count.counterUserId === profile?.user.id) ?? null;
+  // The counts whose photos this viewer may read. The owner compares both counters; a staff
+  // member only ever sees their own, and keeps seeing it after the row was decided even when the
+  // photos were filed into the owner-only history and the live metadata is empty.
+  const photoCounts = isOwner
+    ? (item.counts ?? []).filter((count) => (count.images?.length ?? 0) > 0)
+    : ownCount
+      ? [ownCount]
+      : [];
   // A row still being counted can be handed to another employee; the current assignee is not an
   // option. A draft row counts too: the backend accepts DRAFT or IN_PROGRESS.
   const canReassign =
@@ -472,23 +486,21 @@ export function AuditItemDetailPage() {
                 {/* The reasons are written freely, so they get their own full-width block instead
                     of a table column that would squeeze the numbers. */}
                 {/* The photos each counter took of the broken goods, so the owner can judge the row. */}
-                {(item.counts ?? []).some((count) => (count.images?.length ?? 0) > 0) && (
+                {photoCounts.length > 0 && (
                   <div className="space-y-4 border-0 border-t border-gray-200 p-3 pt-3">
-                    {(item.counts ?? [])
-                      .filter((count) => (count.images?.length ?? 0) > 0)
-                      .map((count) => (
-                        <div key={count.id}>
-                          <p className="mb-2 text-xs font-semibold text-gray-700">
-                            Ảnh hàng hỏng của {count.counter?.name ?? 'người kiểm kê'}
-                          </p>
-                          <AuditCountGallery
-                            auditId={auditId ?? ''}
-                            countId={count.id}
-                            images={count.images ?? []}
-                            itemId={item.id}
-                          />
-                        </div>
-                      ))}
+                    {photoCounts.map((count) => (
+                      <div key={count.id}>
+                        <p className="mb-2 text-xs font-semibold text-gray-700">
+                          Ảnh hàng hỏng của {count.counter?.name ?? 'người kiểm kê'}
+                        </p>
+                        <AuditCountGallery
+                          auditId={auditId ?? ''}
+                          countId={count.id}
+                          images={count.images ?? []}
+                          itemId={item.id}
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
