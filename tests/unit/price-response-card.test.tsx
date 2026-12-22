@@ -52,3 +52,10 @@ it("explains when no estimate is available instead of showing numbers", () => {
   expect(screen.getByText(/chưa đủ dữ liệu/)).toBeTruthy();
   expect(screen.queryByRole("table")).toBeNull();
 });
+
+it("counts whole units for the profit of a discount level, as the scenario does", () => {
+  const rows = priceRows([{ discountPercent: 0, units: 8.5, low: 5, high: 13, upliftPercent: 0 }, { discountPercent: 10, units: 11.4, low: 6, high: 16, upliftPercent: 30 }], 265_000, 160_000, 10.6);
+  expect(rows.map((row) => row.sellable)).toEqual([9, 10]);
+  expect(rows[0].profit).toBe(9 * 105_000);
+  expect(rows[1]).toMatchObject({ capped: true, profit: 10 * (238_500 - 160_000) });
+});

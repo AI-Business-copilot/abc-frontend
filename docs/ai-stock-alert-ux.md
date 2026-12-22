@@ -255,3 +255,12 @@ Nguồn: `abc-backend/tmp/ux ui/ABC_Stockout_Alert_Tab1_Spec.md`. Phạm vi đã
 - Thẻ cảnh báo có thêm một dòng "Nhập hàng: đã nhận 20/50 chai, còn 30 chai chờ về".
 - Backend: mỗi đơn đang về có thêm `orderedQty`, `receivedQty`, `orderDate`, `supplierName`, `receipts`. Thêm `recentOrders` (đơn nhận đủ hoặc đóng thiếu trong 14 ngày, không dùng để tính). `unitName` lấy `unitOfMeasure` của mẫu khi không có dòng đơn vị.
 - Kịch bản demo MIMI cho các trạng thái nhập hàng: RESEED-PLAN Bước 3b (chưa seed).
+
+## 10. Hoàn thiện tab dự báo (22/12/2026)
+
+- Nhãn độ tin cậy (`forecastTrust` trong `stock-summary.ts`): nếu các tuần kiểm tra lại lệch từ 50% trở lên (`LARGE_ERROR`), nhãn là "Còn hạn chế" với lý do "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng X%)." Áp cho thẻ, tab 1 và tab 2. Tab 2 đã nêu mức lệch ở dòng kiểm tra nên không lặp lý do này trong ghi chú.
+- Câu so sánh (`salesOutlook` trong `forecast-summary.ts`): "Thấp hơn 27% so với mức bán những ngày còn hàng, không khuyến mãi (khoảng 175 cái cho 28 ngày). Số đã bán 94 cái thấp hơn mức này vì có N ngày hết hàng." Câu sau chỉ có khi có ngày hết hàng (`details.stockoutDays28`) và số đã bán thấp hơn.
+- Hệ số mức bán vừa đổi mô hình: dòng hệ số và câu điều chỉnh nói "Mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới" kèm ngày mô hình mới bắt đầu (`correction.modelSince`).
+- Tách phần chấm lại các tuần đã qua sang `today/check-metrics.ts` để thẻ và tab dự báo dùng chung.
+- Bảng yếu tố trong modal không còn tràn ngang (`minmax(0, 1fr)`, cột cố định, chữ xuống dòng).
+- Trang mô phỏng: bảng "Đổi giá bán thì bán được bao nhiêu?" (`list-price-card.tsx`, nhãn "Tăng giá X%" / "Hạ giá X%"); lợi nhuận trong cả hai bảng tính trên số nguyên cái nên khớp kịch bản.

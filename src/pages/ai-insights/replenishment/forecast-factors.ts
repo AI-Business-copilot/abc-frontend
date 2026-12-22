@@ -20,6 +20,8 @@ const REACTION_LABELS: Record<Reaction, string> = {
 };
 
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const MONTH_PHASES = ["Ngày 1–10", "ngày 11–20", "ngày 21–cuối tháng"];
+const dayMonth = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 export type FactorState = "IN_USE" | "NO_CHANGE" | "NOT_HELPFUL" | "WAITING";
 
@@ -72,6 +74,11 @@ const occasionName = (factor: ForecastFactorEstimate) =>
   factor.key === "PROMOTION" ? "đợt khuyến mãi" : factor.key === "PROMO_EVENT" ? "dịp có khuyến mãi" : "dịp";
 
 function waitingText(factor: ForecastFactorEstimate): string {
+  if (factor.key === "MONTH_CYCLE") {
+    return factor.waitingFor === "CHECK"
+      ? "Đủ dữ liệu, đang chờ kiểm chứng trên 2 tháng gần nhất."
+      : `Đang chờ thêm dữ liệu: ${factor.evidence.occasions}/${factor.required.occasions} tháng đủ ngày bán thường để so sánh.`;
+  }
   if (factor.waitingFor === "CHECK") {
     return factor.key === "WEEKDAY"
       ? "Đủ dữ liệu, đang chờ kiểm chứng trên 2 tuần gần nhất."
@@ -91,6 +98,9 @@ function effectText(factor: ForecastFactorEstimate): string {
   if (factor.key === "WEEKDAY" && factor.values) {
     return factor.values.map((value, index) => `${WEEKDAYS[index]} ×${fmt(value)}`).join(" · ");
   }
+  if (factor.key === "MONTH_CYCLE" && factor.values) {
+    return factor.values.map((value, index) => `${MONTH_PHASES[index]} ×${fmt(value)}`).join(" · ");
+  }
   if (factor.value === null) return "";
   if (factor.key === "PROMO_EVENT") {
     const all = factor.combined ? `; tính chung cả khuyến mãi và dịp: ×${fmt(factor.combined)} so với mô hình` : "";
@@ -105,14 +115,20 @@ export function factorState(factor: ForecastFactorEstimate): FactorState {
 
 export function factorText(factor: ForecastFactorEstimate): string {
   const effect = effectText(factor);
-  const where = factor.key === "WEEKDAY" ? "2 tuần gần nhất" : `các ${occasionName(factor)} gần nhất`;
+  const where = factor.key === "WEEKDAY" ? "2 tuần gần nhất" : factor.key === "MONTH_CYCLE" ? "2 tháng gần nhất" : `các ${occasionName(factor)} gần nhất`;
   const check = factor.check ? ` Thử trên ${where}: sai lệch ${Math.round(factor.check.before * 100)}% → ${Math.round(factor.check.after * 100)}%.` : "";
   switch (factor.status) {
     case "READY": return `Đủ dữ liệu và đã kiểm chứng (${effect}), nên dự báo những ngày này được chỉnh theo.${check}`;
     case "NO_CHANGE": return factor.key === "PROMO_EVENT"
       ? "Đủ dữ liệu, nhân hệ số khuyến mãi với hệ số dịp đã sát với thực tế nên không cần chỉnh thêm."
       : "Đủ dữ liệu, dự báo đã sát với thực tế nên không cần chỉnh.";
-    case "NOT_HELPFUL": return `Đủ dữ liệu (${effect}) nhưng chỉnh thử không làm dự báo sát hơn, nên chưa dùng.${check}`;
+    case "NOT_HELPFUL": {
+      if (factor.rejectedBy === "SYSTEM" && factor.systemCheck) {
+        const system = ` Thử trên ${where}, tính cả các hệ số đang dùng: sai lệch ${Math.round(factor.systemCheck.before * 100)}% → ${Math.round(factor.systemCheck.after * 100)}%.`;
+        return `Đủ dữ liệu (${effect}) nhưng khi tính chung với các hệ số đang dùng, dự báo không sát hơn, nên chưa dùng.${system}`;
+      }
+      return `Đủ dữ liệu (${effect}) nhưng chỉnh thử không làm dự báo sát hơn, nên chưa dùng.${check}`;
+    }
     default: return waitingText(factor);
   }
 }
@@ -125,7 +141,12 @@ function levelRow(correction: ForecastCorrection | undefined): FactorRow {
     case "SMALL_DEVIATION": return { ...base, state: "NO_CHANGE", text: "Dự báo đã sát với thực tế nên không cần chỉnh." };
     case "INCONSISTENT": return { ...base, state: "NOT_HELPFUL", text: "Các tuần gần đây lệch không cùng chiều nên chưa chỉnh." };
     case "WITHIN_NOISE": return { ...base, state: "NO_CHANGE", text: "Độ lệch vẫn nằm trong mức dao động ngẫu nhiên của lượng bán này nên chưa chỉnh." };
-    default: return { ...base, state: "WAITING", text: `Đang chờ thêm dữ liệu: ${correction.windows}/2 tuần so sánh được.` };
+    default: return {
+      ...base, state: "WAITING",
+      text: correction.modelSince
+        ? `Mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới (đã có ${correction.windows}/2 tuần, mô hình mới dự báo từ ngày ${dayMonth(correction.modelSince)}).`
+        : `Đang chờ thêm dữ liệu: ${correction.windows}/2 tuần so sánh được.`,
+    };
   }
 }
 
@@ -178,6 +199,9 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
     });
   };
   add("WEEKDAY", "Thói quen mua theo thứ", list.find((factor) => factor.key === "WEEKDAY"));
+  // Older analyses have no month cycle yet; the row appears once the shop's factors are measured again.
+  const month = list.find((factor) => factor.key === "MONTH_CYCLE");
+  if (month) add("MONTH_CYCLE", "Chu kỳ trong tháng", month);
   add("PROMOTION", "Khuyến mãi", pick(list, behaviour?.PROMOTION?.segment ?? null, (factor) => factor.key === "PROMOTION"));
   for (const group of ["tet", "gift", "shopping_day", "school"] as const) {
     for (const phase of ["BUILDUP", "AFTER"] as const) {
@@ -219,6 +243,7 @@ export function adjustmentSentence(adjustments: ForecastAdjustments | undefined,
   if (!adjustments || !multipliers?.some((value) => Math.abs(value - 1) > 0.005)) return null;
   const parts: string[] = [];
   if (adjustments.weekday) parts.push("thói quen mua theo thứ trong tuần");
+  if (adjustments.month_cycle) parts.push("chu kỳ đầu, giữa và cuối tháng");
   if (adjustments.promotion !== undefined) parts.push(`ngày khuyến mãi ${signed(adjustments.promotion)}`);
   for (const [group, phases] of Object.entries(adjustments.events ?? {}) as Array<[EventGroup, { buildup?: number; after?: number }]>) {
     if (phases.buildup !== undefined) parts.push(`trước và trong ${EVENT_NAMES[group]} ${signed(phases.buildup)}`);

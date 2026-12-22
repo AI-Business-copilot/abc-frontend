@@ -89,6 +89,7 @@ export function correctionSentence(correction: ForecastCorrection | undefined, w
   if (correction.reason === "INCONSISTENT") return "Chưa điều chỉnh dự báo: các tuần gần đây lệch không cùng một chiều nên chưa đủ chắc để thay đổi mức dự báo.";
   if (correction.reason === "WITHIN_NOISE") return "Chưa điều chỉnh dự báo: với lượng bán của sản phẩm này, độ lệch các tuần gần đây vẫn nằm trong mức dao động ngẫu nhiên.";
   if (correction.reason === "SMALL_DEVIATION") return "Chưa điều chỉnh dự báo vì độ lệch còn nhỏ.";
+  if (correction.modelSince) return "Chưa điều chỉnh dự báo: mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới.";
   return weeksCompared > 0 ? "Chưa điều chỉnh dự báo: cần ít nhất 2 tuần so sánh được." : null;
 }
 

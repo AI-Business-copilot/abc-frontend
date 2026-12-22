@@ -354,6 +354,8 @@ export type ForecastDriver = {
   key: string; effect: number; maxDiscount?: number; daysIn14?: number;
   /** Promotion days the events also moved: there the two share what they did together, so the split is an estimate. */
   overlapDays?: number;
+  /** "price" only: the newest list price change, past or planned: its first day and the price before and after. */
+  priceChange?: { date: string; from: number; to: number };
 };
 /** One past week a forecast was scored on: its last known day, what sold over the next 7 days and each method's total. */
 export type BacktestWeek = {
@@ -365,6 +367,8 @@ export type BacktestWeek = {
   served?: number;
 };
 export type ForecastDetails = {
+  /** Days of the last 28 that ended out of stock; absent from older forecasts. */
+  stockoutDays28?: number;
   quantiles: Record<"d7" | "d14" | "d28", QuantileBand> | null;
   drivers: ForecastDriver[];
   events: Array<{ id: string; date: string; daysFromOrigin: number }>;
@@ -410,6 +414,8 @@ export type StratumCalibration = {
 };
 export type ForecastAdjustments = {
   weekday?: number[];
+  /** Days 1–10, 11–20 and 21 to the end of the month. */
+  month_cycle?: number[];
   promotion?: number;
   events?: Partial<Record<EventGroup, { buildup?: number; after?: number }>>;
   /** Promotion days inside an event phase: on top of the promotion and event factors. */
@@ -426,7 +432,7 @@ export type EventGroup = "tet" | "gift" | "shopping_day" | "school";
 /** One factor beyond the level that the shop's past forecasts were measured on; measured only, not applied yet. */
 export type ForecastFactorEstimate = {
   /** PROMO_EVENT: promotion days inside an event phase, measured on top of the promotion and event factors. */
-  key: "WEEKDAY" | "PROMOTION" | "EVENT" | "PROMO_EVENT";
+  key: "WEEKDAY" | "MONTH_CYCLE" | "PROMOTION" | "EVENT" | "PROMO_EVENT";
   scope: "SHOP" | "SEGMENT";
   /** The products that reacted alike in their sales history (as `gift:STRONG_UP`) for a SEGMENT factor. */
   segment: string | null;
@@ -436,7 +442,7 @@ export type ForecastFactorEstimate = {
   waitingFor?: "DATA" | "CHECK";
   /** Sold over forecast on these days; null until there is enough evidence. */
   value: number | null;
-  /** Monday to Sunday, for the weekday factor. */
+  /** Monday to Sunday for the weekday factor; days 1–10, 11–20, 21 to the end for the month cycle. */
   values?: number[];
   /** PROMO_EVENT: what those days sell against the model all told (promotion x event x this factor, for the whole shop). */
   combined?: number | null;
@@ -444,6 +450,10 @@ export type ForecastFactorEstimate = {
   required: { days: number; occasions: number; weeks: number };
   /** Error on the newest two weeks before and after a factor learned from the weeks before them. */
   check: { before: number; after: number; days: number } | null;
+  /** The same kept-aside days read as the whole forecast was served, with the factors taken up before this one, without and with it. */
+  systemCheck?: { before: number; after: number; groups: number } | null;
+  /** SYSTEM: passed its own check but did not make the whole forecast closer, so it is not used. */
+  rejectedBy?: "SYSTEM";
 };
 export type BehaviourDimension = "PROMOTION" | EventGroup;
 export type Reaction = "STRONG_UP" | "UP" | "FLAT" | "DOWN";
@@ -484,6 +494,8 @@ export type ForecastCorrection = {
   /** The factor the forecast was moved by; 1 when it was not. */
   scale: number;
   reason: "APPLIED" | "NOT_ENOUGH_WINDOWS" | "INCONSISTENT" | "WITHIN_NOISE" | "SMALL_DEVIATION";
+  /** Set while it waits only because the forecast model changed: the first day of the new model's forecasts. */
+  modelSince?: string;
   /** Past weeks the decision rests on. */
   windows: number;
   /** Median of sold divided by forecast before correction. */

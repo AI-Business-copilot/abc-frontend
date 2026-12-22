@@ -162,3 +162,8 @@ describe("the service level behind the reserve", () => {
     expect(explain({ safetyUsedManual: true }).levelNote).toBeNull();
   });
 });
+
+it("says the forecast waits for the new model's own weeks after the model changed", () => {
+  expect(correctionSentence({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 0, medianRatio: null, modelSince: "2026-12-21" }, 3))
+    .toBe("Chưa điều chỉnh dự báo: mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới.");
+});

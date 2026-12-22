@@ -3,7 +3,7 @@ import { FlaskConical } from "lucide-react";
 import { useSearchParams, Navigate } from "react-router-dom";
 
 import {
-  calculateProfitSimulation, getPriceResponse, getSimulationBasis, type SimulationBasis, type SimulationResult,
+  calculateProfitSimulation, getListPriceResponse, getPriceResponse, getSimulationBasis, type SimulationBasis, type SimulationResult,
 } from "@/api/profit-simulation";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { ErrorBox, useLoad } from "@/pages/purchases/shared";
 import { dayOffset } from "../pos-format";
 import { BasisCard } from "./basis-card";
+import { ListPriceCard, listPriceRows } from "./list-price-card";
 import { LotSimulation } from "./lot-simulation";
 import { PriceResponseCard, priceRows, tableQuantities } from "./price-response-card";
 import { ResultView } from "./result-view";
@@ -38,6 +39,11 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
   // What the price table expects to sell at each discount within the stock; its no-discount row is the reference.
   const table = useMemo(() => (response.data?.status === "READY" ? tableQuantities(priceRows(response.data.levels, null, null, basis.stock.sellable)) : []), [response.data, basis.stock.sellable]);
   const zeroUnits = table.find((row) => row.discountPercent === 0)?.quantity ?? null;
+  const listResponse = useLoad(() => getListPriceResponse(basis.variant.id, days), [basis.variant.id, basis.asOf, days]);
+  // What the list price table expects to sell at each price, without a discount and within the stock.
+  const listTable = useMemo(() => (listResponse.data?.status === "READY"
+    ? listPriceRows(listResponse.data, null, basis.stock.sellable).map((row) => ({ price: row.price, quantity: Math.round(row.sellable) }))
+    : []), [listResponse.data, basis.stock.sellable]);
   const info = useMemo(() => systemBaseline(basis, days, zeroUnits), [basis, days, zeroUnits]);
   const [baselineEdits, setBaselineEdits] = useState<Partial<Draft>>({});
   const [overrides, setOverrides] = useState<Partial<Draft>>({});
@@ -96,6 +102,11 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
     if (baseline.quantity.trim() === "") setBaselineEdits((previous) => ({ ...previous, quantity: String(referenceQuantity) }));
     setOverrides((previous) => ({ ...previous, discountPercent: String(discountPercent), quantity: String(quantity) }));
   };
+  // A price from the list price table sets that price, no discount and the quantity expected at it.
+  const applyListPrice = (price: number, quantity: number, referenceQuantity: number) => {
+    if (baseline.quantity.trim() === "") setBaselineEdits((previous) => ({ ...previous, quantity: String(referenceQuantity) }));
+    setOverrides((previous) => ({ ...previous, price: String(price), discountPercent: "0", quantity: String(quantity) }));
+  };
   const applyPreset = (id: PresetId) => {
     if (!baselineParsed.ok) return;
     const changes = PRESETS.find((preset) => preset.id === id)!.apply(baselineParsed.values);
@@ -107,7 +118,16 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
     const row = changes.discountPercent === undefined ? undefined : table.find((item) => item.discountPercent === Number(changes.discountPercent));
     setOverrides((previous) => ({ ...previous, ...changes, ...(row ? { quantity: String(row.quantity) } : {}) }));
   };
-  const mismatch = tableMismatch(scenarioParsed, table);
+  // A scenario at another price than the starting one is checked against the list price table, at the same price against the discount table.
+  const priceMoved = scenarioParsed.ok && baselineParsed.ok && Number(scenarioParsed.values.price) !== Number(baselineParsed.values.price);
+  const listRow = priceMoved && scenarioParsed.ok && Number(scenarioParsed.values.discountPercent) === 0
+    ? listTable.find((row) => row.price === Number(scenarioParsed.values.price)) : undefined;
+  const listGap = listRow && scenarioParsed.ok ? Math.abs(Number(scenarioParsed.values.quantity) - listRow.quantity) : 0;
+  const discountMismatch = priceMoved ? null : tableMismatch(scenarioParsed, table);
+  const mismatch = discountMismatch
+    ? { label: discountMismatch.discountPercent === 0 ? "mức không giảm giá" : `mức giảm ${discountMismatch.discountPercent}%`, quantity: discountMismatch.quantity }
+    : listRow && listGap > 1 && listGap > listRow.quantity * 0.1
+      ? { label: `giá bán ${listRow.price.toLocaleString("vi-VN")} đ`, quantity: listRow.quantity } : null;
 
   const inputProblem = !baselineParsed.ok ? baselineParsed.message : !scenarioParsed.ok ? scenarioParsed.message : !extra.ok ? extra.message : "";
   const sourceText = baselineEdits.quantity !== undefined ? "Mốc do bạn nhập" : SOURCE_TEXT[info.source];
@@ -132,11 +152,17 @@ function Scenario({ basis, days, onDays, onReload }: { basis: SimulationBasis; d
           price={baselineParsed.ok ? Number(baselineParsed.values.price) : null}
           state={{ loading: response.loading, error: response.error ?? "", data: response.data ?? null }}
         />
+        <ListPriceCard
+          activePrice={scenarioParsed.ok && Number(scenarioParsed.values.discountPercent) === 0 ? Number(scenarioParsed.values.price) : null}
+          basis={basis} cost={baselineParsed.ok ? Number(baselineParsed.values.unitCost) : null} days={days}
+          onApply={applyListPrice} onRetry={listResponse.reload}
+          state={{ loading: listResponse.loading, error: listResponse.error ?? "", data: listResponse.data ?? null }}
+        />
       </ScenarioForm>
       {mismatch && (
         <div className="bd-notice warning sim-mismatch" role="status">
           <span>
-            Số lượng {typedQuantity} cái khác với bảng ước lượng cho mức {mismatch.discountPercent === 0 ? "không giảm giá" : `giảm ${mismatch.discountPercent}%`} (khoảng {mismatch.quantity.toLocaleString("vi-VN")} cái),
+            Số lượng {typedQuantity} cái khác với bảng ước lượng cho {mismatch.label} (khoảng {mismatch.quantity.toLocaleString("vi-VN")} cái),
             nên kết quả theo số bạn nhập chứ không theo ước lượng.
           </span>
           <Button onClick={() => setOverrides((previous) => ({ ...previous, quantity: String(mismatch.quantity) }))} size="sm" type="button" variant="outline">Lấy lại theo bảng</Button>

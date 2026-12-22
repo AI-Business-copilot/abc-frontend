@@ -5,6 +5,7 @@ import { shortDate, stockDates } from "./describe-finding";
 import { TYPE_LABELS } from "./labels";
 import type { EvidenceTone } from "./stock-evidence";
 import type { ReasonLine } from "./summary-block";
+import { replayMetrics } from "./check-metrics";
 
 /**
  * The first layer of a stock alert, said the way a stock keeper would report to the owner: how much is left, when it runs
@@ -287,7 +288,15 @@ export type RateTrust = { tone: EvidenceTone; label: string; reasons: string[]; 
  * How far the sales pace can be trusted (R2-01…R2-07) and, in plain words, why it is not better (R2-L01…L07), the most
  * important reason first. A plain method is not marked as weak by itself; it is said to follow the recent sales.
  */
-export function forecastTrust(detail: ForecastDetail | null, metrics: Record<string, unknown> = {}, loading = false): RateTrust {
+/** A forecast whose checked weeks were off by this share of what sold or more is not called reliable. */
+export const LARGE_ERROR = 0.5;
+export const LARGE_ERROR_REASON = "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế";
+
+/**
+ * `checkError`: the error the forecast tab's check found (its WAPE); left out, the method in use re-run on the product's past
+ * weeks gives it, so the alert tab and the forecast tab say the same.
+ */
+export function forecastTrust(detail: ForecastDetail | null, metrics: Record<string, unknown> = {}, loading = false, checkError?: number | null): RateTrust {
   if (loading) return { tone: "limited", label: "Đang kiểm tra", reasons: [], basis: "LOADING" };
   const reasons: string[] = [];
   const bias = metrics.possibleStockoutBias === true ? "Mặt hàng từng hết hàng nên nhu cầu thực tế có thể cao hơn số bán ghi nhận." : null;
@@ -308,6 +317,8 @@ export function forecastTrust(detail: ForecastDetail | null, metrics: Record<str
   if (history.days > 0 && history.days < HISTORY_DAYS) reasons.push(`Mặt hàng mới có số liệu bán của ${days(history.days)}.`);
   const level = detail.forecast.confidence;
   if (level === "LOW") reasons.push("Số bán gần đây tăng giảm thất thường.");
+  const error = checkError !== undefined ? checkError : replayMetrics(detail, 2)?.wape ?? null;
+  if (error !== null && error >= LARGE_ERROR) reasons.push(`${LARGE_ERROR_REASON} (khoảng ${Math.round(error * 100)}%).`);
   if (bias) reasons.push(bias);
   if (average) return { tone: "limited", label: "Theo số bán gần đây", reasons, basis: "AVERAGE" };
   if (level === null) return { tone: "limited", label: "Chưa đủ căn cứ", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo.", ...reasons], basis: "FORECAST" };

@@ -29,7 +29,19 @@ const count = (value: number) => Math.round(value).toLocaleString("vi-VN");
 const signed = (effect: number) => `${effect >= 0 ? "tăng" : "giảm"} khoảng ${percent(effect)}`;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-function describeDriver(driver: ForecastDriver, closed: ClosedRanges): string {
+/** "Giá bán tăng từ 200.000 đ lên 230.000 đ từ ngày 20/01"; "sẽ tăng" when that day is still ahead, "giảm … xuống" the other way. */
+export function priceChangeText(change: NonNullable<ForecastDriver["priceChange"]>, today: string): string {
+  const money = (value: number) => `${Math.round(value).toLocaleString("vi-VN")} đ`;
+  const up = change.to > change.from;
+  const ahead = change.date > today ? "sẽ " : "";
+  return `Giá bán ${ahead}${up ? "tăng" : "giảm"} từ ${money(change.from)} ${up ? "lên" : "xuống"} ${money(change.to)} từ ngày ${change.date.slice(8, 10)}/${change.date.slice(5, 7)}`;
+}
+
+function describeDriver(driver: ForecastDriver, closed: ClosedRanges, today: string): string {
+  if (driver.key === "price") {
+    const change = driver.priceChange ? `${priceChangeText(driver.priceChange, today)}: ` : "Lần đổi giá bán gần đây: ";
+    return `${change}lượng bán 14 ngày tới ${signed(driver.effect)}.`;
+  }
   if (driver.key === "promotion") {
     const depth = driver.maxDiscount ? ` giảm tối đa ${percent(driver.maxDiscount)}` : "";
     const days = driver.daysIn14 ? ` (${driver.daysIn14} ngày trong 14 ngày tới)` : "";
@@ -80,7 +92,7 @@ function calibratedNote(shown: Details["quantiles"], service: Details["serviceQu
 export function ForecastExplain({ forecast, closedRanges = [], showRange = true, today = shopToday() }: { forecast: Forecast; closedRanges?: ClosedRanges; showRange?: boolean; today?: string }) {
   const details = forecast.details;
   if (!details) return null;
-  const drivers = details.drivers.map((driver) => describeDriver(driver, closedRanges)).filter(Boolean);
+  const drivers = details.drivers.map((driver) => describeDriver(driver, closedRanges, today)).filter(Boolean);
   const band = details.quantiles;
   const backtest = details.backtest;
   const model = backtest?.model?.wape;

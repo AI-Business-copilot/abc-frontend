@@ -291,6 +291,11 @@
 .td-swatch.raw { background: #cbd5e1; }
 .fc-behaviour ul { margin: 0.2rem 0 0.4rem; padding-left: 1.2rem; font-size: 0.8rem; line-height: 1.5; }
 .fc-factor-table td, .fc-factor-table th { font-size: 0.8rem; vertical-align: top; }
+.fc-factor-table { table-layout: fixed; min-width: 44rem; }
+.fc-factor-table th, .fc-factor-table td { white-space: normal; line-height: 1.45; }
+.fc-factor-table th:nth-child(1) { width: 26%; }
+.fc-factor-table th:nth-child(2) { width: 18%; }
+.fc-factor-table th:nth-child(3) { width: 15%; }
 .fc-method-table td, .fc-method-table th { font-size: 0.8rem; }
 
 .fc-factor-state { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 600; }
@@ -416,6 +421,8 @@
 .sb.open .sb-toggle { background: #0f4c3a; border-color: #0f4c3a; color: #fff; }
 .sb.open .sb-toggle svg { transform: rotate(180deg); }
 .sb-body { display: grid; gap: 0.75rem; }
+/* One column that never grows past the block: a wide table scrolls inside its own frame instead of pushing out of the modal. */
+.sb, .sb-body, .sb-detail { grid-template-columns: minmax(0, 1fr); }
 .sb-body p { margin: 0; }
 .sb-lead { color: #1e293b; font-size: 0.95rem; line-height: 1.6; }
 .sb-lead strong, .sb-points strong, .sb-reasons strong, .sb-verdict strong { color: #0f172a; font-weight: 750; }

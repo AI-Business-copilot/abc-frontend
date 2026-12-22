@@ -13,10 +13,13 @@ export type PriceRow = {
   sellable: number; capped: boolean; profit: number | null;
 };
 
-/** Gross profit of each discount level, limited by the stock the shop can sell now; null when price or cost is unknown. */
+/**
+ * Gross profit of each discount level, limited by the stock the shop can sell now; null when price or cost is unknown. Units
+ * are whole, as the table shows them and as "Thử mức này" fills them in, so the scenario gives the same profit as the row.
+ */
 export function priceRows(levels: Ready["levels"], price: number | null, cost: number | null, stock: number): PriceRow[] {
   return levels.map((level) => {
-    const sellable = Math.min(level.units, stock);
+    const sellable = Math.min(Math.round(level.units), Math.max(0, Math.floor(stock)));
     const profit = price === null || cost === null ? null : sellable * (price * (1 - level.discountPercent / 100) - cost);
     return { ...level, sellable, capped: level.units > stock, profit };
   });

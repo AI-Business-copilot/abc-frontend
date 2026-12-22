@@ -96,3 +96,47 @@ describe("how a product reacted, in the forecast check", () => {
     ]);
   });
 });
+
+describe("the month cycle of the shop", () => {
+  const month = { key: "MONTH_CYCLE" as const, scope: "SHOP" as const, segment: null, status: "WAITING" as const, waitingFor: "DATA" as const, value: null,
+    evidence: { days: 1800, occasions: 3, weeks: 0 }, required: { days: 0, occasions: 8, weeks: 0 }, check: null };
+  it("shows a row after the weekday pattern that waits for whole months", () => {
+    const rows = factorRows({ measuredAt: "2026-12-21", days: 1800, products: 30, factors: [month] }, undefined, "v");
+    const keys = rows.map((row) => row.key);
+    expect(keys.indexOf("MONTH_CYCLE")).toBe(keys.indexOf("WEEKDAY") + 1);
+    const row = rows.find((item) => item.key === "MONTH_CYCLE");
+    expect([row?.label, row?.scope, row?.state]).toEqual(["Chu kỳ trong tháng", "Cả cửa hàng", "WAITING"]);
+    expect(row?.text).toBe("Đang chờ thêm dữ liệu: 3/8 tháng đủ ngày bán thường để so sánh.");
+    expect(factorText({ ...month, waitingFor: "CHECK" })).toBe("Đủ dữ liệu, đang chờ kiểm chứng trên 2 tháng gần nhất.");
+  });
+  it("gives the three phases once in use, checked on the newest two months", () => {
+    const ready = { ...month, status: "READY" as const, waitingFor: undefined, values: [1.1, 1, 0.9], evidence: { days: 5200, occasions: 9, weeks: 0 },
+      check: { before: 0.2, after: 0.17, days: 1200 } };
+    expect(factorText(ready)).toBe("Đủ dữ liệu và đã kiểm chứng (Ngày 1–10 ×1,1 · ngày 11–20 ×1 · ngày 21–cuối tháng ×0,9), nên dự báo những ngày này được chỉnh theo. Thử trên 2 tháng gần nhất: sai lệch 20% → 17%.");
+    expect(adjustmentSentence({ month_cycle: [1.1, 1, 0.9] }, [1.1, ...Array(27).fill(1)]))
+      .toBe("Dự báo đã được chỉnh theo cách cửa hàng thực sự bán trong các lần trước: chu kỳ đầu, giữa và cuối tháng.");
+  });
+  it("leaves the row out for an analysis made before the month cycle existed", () => {
+    expect(factorRows({ measuredAt: "2026-12-01", days: 10, products: 1, factors: [] }, undefined, "v").some((row) => row.key === "MONTH_CYCLE")).toBe(false);
+  });
+});
+
+describe("a factor that did not make the whole forecast closer", () => {
+  it("says so with the check of the whole forecast, not its own", () => {
+    const factor = { key: "PROMOTION" as const, scope: "SHOP" as const, segment: null, status: "NOT_HELPFUL" as const, rejectedBy: "SYSTEM" as const, value: 1.2,
+      evidence: { days: 120, occasions: 5, weeks: 10 }, required: { days: 30, occasions: 3, weeks: 0 },
+      check: { before: 0.3, after: 0.2, days: 48 }, systemCheck: { before: 0.12, after: 0.14, groups: 16 } };
+    expect(factorText(factor)).toBe("Đủ dữ liệu (bán thực cao hơn dự báo 20%) nhưng khi tính chung với các hệ số đang dùng, dự báo không sát hơn, nên chưa dùng. Thử trên các đợt khuyến mãi gần nhất, tính cả các hệ số đang dùng: sai lệch 12% → 14%.");
+  });
+});
+
+describe("the product's level after the forecast model changed", () => {
+  it("says the new model is gathering its own weeks instead of a bare wait", () => {
+    const rows = factorRows({ measuredAt: "2026-12-22", days: 10, products: 1, factors: [] },
+      { scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 0, medianRatio: null, modelSince: "2026-12-21" }, "v");
+    expect(rows.find((row) => row.key === "LEVEL")?.text)
+      .toBe("Mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới (đã có 0/2 tuần, mô hình mới dự báo từ ngày 21/12).");
+    const plain = factorRows({ measuredAt: "2026-12-22", days: 10, products: 1, factors: [] }, { scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: null }, "v");
+    expect(plain.find((row) => row.key === "LEVEL")?.text).toBe("Đang chờ thêm dữ liệu: 1/2 tuần so sánh được.");
+  });
+});

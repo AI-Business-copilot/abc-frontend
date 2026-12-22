@@ -6,8 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { SimulationBasis, SimulationResult } from "@/api/profit-simulation";
 import { SimulationPage } from "@/pages/ai-insights/simulation/simulation-page";
 
-const mocks = vi.hoisted(() => ({ search: vi.fn(), basis: vi.fn(), calculate: vi.fn(), response: vi.fn(), permissions: new Set<string>() }));
-vi.mock("@/api/profit-simulation", () => ({ searchSimulationVariants: mocks.search, getSimulationBasis: mocks.basis, calculateProfitSimulation: mocks.calculate, getPriceResponse: mocks.response }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), basis: vi.fn(), calculate: vi.fn(), response: vi.fn(), listResponse: vi.fn(), permissions: new Set<string>() }));
+vi.mock("@/api/profit-simulation", () => ({ searchSimulationVariants: mocks.search, getSimulationBasis: mocks.basis, calculateProfitSimulation: mocks.calculate, getPriceResponse: mocks.response, getListPriceResponse: mocks.listResponse }));
 vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code: string) => mocks.permissions.has(code) }) }));
 
@@ -51,6 +51,7 @@ beforeEach(() => {
   mocks.basis.mockReset().mockResolvedValue(basis());
   mocks.calculate.mockReset().mockResolvedValue(result);
   mocks.response.mockReset().mockResolvedValue({ status: "UNAVAILABLE", reason: "Chưa có ước lượng." });
+  mocks.listResponse.mockReset().mockResolvedValue({ status: "UNAVAILABLE", reason: "Chưa có ước lượng theo giá." });
 });
 
 it("explains where the starting point comes from and calculates it right away", async () => {
@@ -255,6 +256,26 @@ it("fills the discount and the expected quantity of a price-table row into the s
   // 74 are expected at 20% off, but only 50 can be sold now.
   expect(lastCall().scenario).toMatchObject({ discountPercent: "20.00", quantity: "50.00" });
   expect(lastCall().baseline).toMatchObject({ discountPercent: "0.00", quantity: "45.00" });
+});
+
+it("fills a new list price, no discount and the quantity expected at that price into the scenario", async () => {
+  mocks.listResponse.mockResolvedValue({
+    status: "READY", start: "2026-12-01", days: 7, model: "LIGHTGBM_V2", selectionReason: "MODEL", clipped: false, plannedPromotion: false,
+    currentPrice: 100000,
+    levels: [
+      { price: 100000, changePercent: 0, units: 45, upliftPercent: 0, low: 31, high: 63 },
+      { price: 110000, changePercent: 10, units: 40, upliftPercent: -11, low: 28, high: 55 },
+    ],
+  });
+  renderPage();
+  expect(await screen.findByText("Tăng giá 10%")).toBeInTheDocument();
+  expect(mocks.listResponse).toHaveBeenCalledWith("v1", 7);
+  const callsBefore = mocks.calculate.mock.calls.length;
+  fireEvent.click(screen.getAllByRole("button", { name: "Thử mức này" })[1]);
+  await waitCalls(callsBefore + 1);
+  expect(lastCall().scenario).toMatchObject({ price: "110000.00", discountPercent: "0.00", quantity: "40.00" });
+  expect(lastCall().baseline).toMatchObject({ price: "100000.00", quantity: "45.00" });
+  expect(screen.queryByText(/khác với bảng ước lượng/)).toBeNull();
 });
 
 const table = {

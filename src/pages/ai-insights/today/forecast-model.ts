@@ -64,7 +64,7 @@ export function productMethodSummary(rows: MethodRow[], weeks: number): string {
   return `Trên ${weeks} tuần gần nhất của sản phẩm này, dự báo đang dùng lệch ${percent(used.wape)} tổng số bán, ${verdict}.${few}`;
 }
 
-const DRIVER_NAMES: Record<string, string> = { promotion: "Khuyến mãi sắp tới (14 ngày)", events: "Ngày lễ, sự kiện (28 ngày)", closure: "Ngày cửa hàng nghỉ (28 ngày)" };
+const DRIVER_NAMES: Record<string, string> = { promotion: "Khuyến mãi sắp tới (14 ngày)", events: "Ngày lễ, sự kiện (28 ngày)", closure: "Ngày cửa hàng nghỉ (28 ngày)", price: "Đổi giá bán (14 ngày)" };
 
 /** How much each factor moved the forecast, for bars: positive pushes it up. */
 export function driverBars(details: ForecastDetails | undefined): Array<{ key: string; label: string; effect: number }> {

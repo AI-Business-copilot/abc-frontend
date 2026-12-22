@@ -1,11 +1,15 @@
 import type { BehaviourDimension, ForecastDetail, ForecastFactors, ForecastHistory, ProductSegment, Reaction } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays } from "../charts/chart-utils";
-import { EVENT_NAMES } from "../charts/forecast-explain";
+import { EVENT_NAMES, priceChangeText } from "../charts/forecast-explain";
+import { shopToday } from "../hide-utils";
 import { checkWeeks, comparable } from "../replenishment/forecast-check";
 import { LEAN_SHARE } from "../replenishment/forecast-methods";
 import { buildDemandPlan, periodText, versusReference } from "./demand-table";
 import type { Explanation, Fact } from "./forecast-model";
-import { forecastTrust } from "./stock-summary";
+import { forecastTrust, LARGE_ERROR_REASON } from "./stock-summary";
+import { fromPairs, replayMetrics, type CheckMetrics } from "./check-metrics";
+
+export { replayMetrics, replayWeeks, type CheckMetrics, type ReplayWeek } from "./check-metrics";
 import type { EvidenceTone } from "./stock-evidence";
 
 /**
@@ -74,8 +78,20 @@ export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): Sale
   let change: SalesOutlook["change"] = null;
   if (base) {
     const versus = versusReference(total, base.total);
+    const usual = typeof reference === "number";
     if (versus.kind === "EQUAL") change = { kind: "FLAT", share: null, text: `Gần bằng ${base.label}.` };
-    else if (versus.share !== null) {
+    else if (versus.share !== null && usual) {
+      // The usual days are named with their total, and when fewer were sold than that because the product ran out, so a
+      // forecast above what was sold is not read as a fall.
+      const up = versus.kind === "HIGHER";
+      const out = detail.forecast.details?.stockoutDays28 ?? 0;
+      const why = out > 0 && past && past.total < base.total
+        ? ` Số đã bán ${whole(past.total, unit)} thấp hơn mức này vì có **${out} ngày hết hàng**.` : "";
+      change = {
+        kind: up ? "UP" : "DOWN", share: up ? versus.share : -versus.share,
+        text: `${up ? "Cao" : "Thấp"} hơn **${pct(versus.share)}** so với mức bán những ngày còn hàng, không khuyến mãi (khoảng **${whole(base.total, unit)}** cho 28 ngày).${why}`,
+      };
+    } else if (versus.share !== null) {
       const up = versus.kind === "HIGHER";
       change = { kind: up ? "UP" : "DOWN", share: up ? versus.share : -versus.share, text: `${up ? "Tăng" : "Giảm"} **${pct(versus.share)}** so với ${base.label}.` };
     }
@@ -253,6 +269,12 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
         points: [`Nhu cầu mua dự kiến ${driver.effect > 0 ? "tăng" : "giảm"} trong thời gian diễn ra dịp lễ.`],
         scope: "Số lượng bán dự kiến 28 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện",
       });
+    } else if (driver.key === "price") {
+      cards.push({
+        key: "price", title: "Đổi giá bán", effect: driver.effect,
+        points: [driver.priceChange ? `${priceChangeText(driver.priceChange, shopToday())}.` : "Giá bán của mặt hàng vừa thay đổi."],
+        scope: "Số lượng bán dự kiến 14 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện",
+      });
     } else if (driver.key === "closure") {
       const periods = (detail.closedRanges ?? []).map((range) => periodText(range.from, range.to));
       cards.push({
@@ -306,34 +328,7 @@ export const effectText = (effect: number) => signedPct(effect);
 
 /* ------------------------------------------------------------------ F3 */
 
-/** How far the forecasts of this product were from what sold, week by week (7-day totals). */
-export interface CheckMetrics {
-  /** PUBLISHED: forecasts that were given, against what sold after; BACKTEST: the method re-run on past weeks. */
-  kind: "PUBLISHED" | "BACKTEST";
-  weeks: number;
-  from: string | null;
-  to: string | null;
-  /** Units a week; null when the weeks themselves are not known. */
-  mae: number | null;
-  /** Share of the units sold; may be above 1. */
-  wape: number | null;
-  /** Units a week, positive when the forecasts ran above what sold. */
-  bias: number | null;
-  biasShare: number | null;
-  /** Units sold a week on average over the weeks checked; null when the weeks themselves are not known. */
-  soldPerWeek: number | null;
-}
 
-function fromPairs(kind: CheckMetrics["kind"], pairs: Array<{ predicted: number; actual: number }>, from: string | null, to: string | null): CheckMetrics | null {
-  if (!pairs.length) return null;
-  const sold = pairs.reduce((sum, pair) => sum + pair.actual, 0);
-  const miss = pairs.reduce((sum, pair) => sum + Math.abs(pair.predicted - pair.actual), 0);
-  const lean = pairs.reduce((sum, pair) => sum + pair.predicted - pair.actual, 0);
-  return {
-    kind, weeks: pairs.length, from, to, mae: miss / pairs.length, bias: lean / pairs.length, soldPerWeek: sold / pairs.length,
-    wape: sold > 0 ? miss / sold : null, biasShare: sold > 0 ? lean / sold : null,
-  };
-}
 
 /**
  * The check F3 rests on: the forecasts that were given and can be compared (finished weeks the product did not run out in)
@@ -346,49 +341,6 @@ export function checkMetrics(detail: ForecastDetail | null, history: ForecastHis
   return replayMetrics(detail, 2);
 }
 
-/** One past week the method in use was re-run on: the 7 days after its last known day, its forecast and what sold. */
-/** One re-run week: the forecast and what sold, both over its `days` scored days (out of stock days left out). */
-export interface ReplayWeek { from: string; to: string; days: number; predicted: number; actual: number }
-
-function servedScore(detail: ForecastDetail | null) {
-  const served = detail?.status === "OK" ? detail.forecast.details?.backtest?.served : undefined;
-  return served && typeof served.wape === "number" && typeof served.bias === "number" ? served : null;
-}
-
-/**
- * The weeks the reliability cards rest on, oldest first: the forecast as served when it was scored on every week, else the
- * method in use (the AI model, or the 28-day mean). Empty for forecasts made before the weeks were kept.
- */
-export function replayWeeks(detail: ForecastDetail | null): ReplayWeek[] {
-  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
-  const weeks = details?.backtest?.weeks;
-  if (!details || !weeks?.length) return [];
-  const byModel = details.selectionReason === "MODEL";
-  const sorted = [...weeks].sort((a, b) => a.asOf.localeCompare(b.asOf));
-  const asServed = !!servedScore(detail) && sorted.every((week) => typeof week.served === "number");
-  return sorted.map((week) => ({
-    from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? 7, actual: week.actual,
-    predicted: asServed ? week.served! : byModel ? week.model : week.mean28,
-  }));
-}
-
-/**
- * The method in use re-run on the product's past weeks, each with only what was known before it: the same weeks and the
- * same forecast as the "đang dùng" row of the method table, so the MAE, WAPE and bias cards read the same as that row.
- * The forecast as served is used only when it was scored on every week, as the table does.
- */
-export function replayMetrics(detail: ForecastDetail | null, minWeeks = 1): CheckMetrics | null {
-  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
-  const backtest = details?.backtest;
-  if (!details || !backtest || backtest.count < minWeeks) return null;
-  const byModel = details.selectionReason === "MODEL";
-  const served = servedScore(detail);
-  const weeks = replayWeeks(detail);
-  if (weeks.length) return fromPairs("BACKTEST", weeks, weeks[0].from, weeks[weeks.length - 1].to);
-  const score: { wape: number | null; bias?: number | null } | null = served ?? (byModel ? backtest.model : backtest.mean28);
-  if (!score || typeof score.wape !== "number") return null;
-  return { kind: "BACKTEST", weeks: backtest.count, from: null, to: null, mae: null, wape: score.wape, bias: null, soldPerWeek: null, biasShare: typeof score.bias === "number" ? score.bias : null };
-}
 
 export interface TrustView {
   label: string;
@@ -407,7 +359,7 @@ const STALE_REASON = "Dự báo chưa được cập nhật gần đây.";
 
 /** F3: the trust label (the same rule and words as the alert tab), what the check found and what holds the forecast back. */
 export function trustView(detail: ForecastDetail | null, metrics: CheckMetrics | null, loading = false, unit = "cái"): TrustView {
-  const trust = forecastTrust(detail, {}, loading);
+  const trust = forecastTrust(detail, {}, loading, metrics?.wape ?? null);
   if (loading) return { label: trust.label, tone: trust.tone, lines: ["Đang kiểm tra dự báo…"], stale: null, notes: [], more: [] };
   if (trust.tone === "missing") return { label: trust.label, tone: "missing", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."], stale: null, notes: [], more: [] };
   const lines: string[] = [];
@@ -424,7 +376,8 @@ export function trustView(detail: ForecastDetail | null, metrics: CheckMetrics |
   }
   if (!lines.length) lines.push("Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo.");
   const stale = trust.basis === "STALE" ? "Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng." : null;
-  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && !(reason === NO_CHECK_REASON && !metrics));
+  // The large error is the check line above already: it is not said twice.
+  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && !(reason === NO_CHECK_REASON && !metrics) && !reason.startsWith(LARGE_ERROR_REASON));
   return { label: trust.label, tone: trust.tone, lines, stale, notes: reasons.slice(0, 2), more: reasons.slice(2) };
 }
 

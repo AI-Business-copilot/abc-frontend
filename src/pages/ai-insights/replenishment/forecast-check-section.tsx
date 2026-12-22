@@ -80,7 +80,8 @@ export function ForecastFactorsPanel({ correction, variantId, data, bare = false
       <p className="bd-modal-note">
         Ngoài mức bán chung, hệ thống đo riêng từng yếu tố làm nhu cầu thay đổi, trên các sản phẩm có lịch sử bán phản ứng giống
         nhau. Một yếu tố chỉ được dùng để chỉnh dự báo khi đủ dữ liệu và chỉnh thử trên những lần gần nhất nó xảy ra (đợt khuyến mãi,
-        dịp lễ, hay 2 tuần gần nhất với thứ trong tuần) làm dự báo sát hơn; các yếu tố khác vẫn được theo dõi cho đến khi đủ điều kiện.
+        dịp lễ, 2 tuần gần nhất với thứ trong tuần, hay 2 tháng gần nhất với chu kỳ trong tháng) làm dự báo sát hơn, kể cả khi tính chung
+        với các yếu tố đang dùng; các yếu tố khác vẫn được theo dõi cho đến khi đủ điều kiện.
       </p>
       {reactions.length > 0 && (
         <div className="fc-behaviour">

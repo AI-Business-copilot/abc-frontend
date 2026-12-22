@@ -565,3 +565,23 @@ describe("Tình hình nhập hàng", () => {
     expect(closeShortOrder(supply({ incoming: [order({ overdue: true })] }))).toBeNull();
   });
 });
+
+describe("the forecast compared with the usual days, and a large checked error", () => {
+  const reference = (d28: number) => ({ reference: { method: "WEEKDAY_MEAN" as const, daily: [], totals: { d7: d28 / 4, d14: d28 / 2, d28 } } });
+  it("names the usual days with their total, and why fewer were sold when the product ran out", () => {
+    const out = salesOutlook(forecast({ ...reference(175), stockoutDays28: 6 }, { totals: { d7: 32, d14: 64, d28: 127.6 } }));
+    expect(plain(out.change!.text)).toBe("Thấp hơn 27% so với mức bán những ngày còn hàng, không khuyến mãi (khoảng 175 cái cho 28 ngày). Số đã bán 56 cái thấp hơn mức này vì có 6 ngày hết hàng.");
+    const noOut = salesOutlook(forecast({ ...reference(60) }, { totals: { d7: 21, d14: 42, d28: 84 } }));
+    expect(plain(noOut.change!.text)).toBe("Cao hơn 40% so với mức bán những ngày còn hàng, không khuyến mãi (khoảng 60 cái cho 28 ngày).");
+  });
+  it("does not call a forecast reliable when its checked weeks were off by half of what sold or more", () => {
+    const weeks = [1, 2, 3].map((n) => ({ asOf: `2026-11-0${n}`, days: 7, actual: 10, model: 16.4, mean28: 12 }));
+    const off = forecast({ backtest: { count: 3, weeks, model: { wape: 0.64, bias: 0.64 }, mean28: { wape: 0.2, bias: 0.2 } } as never });
+    expect(forecastTrust(off)).toMatchObject({ tone: "limited", label: "Còn hạn chế", reasons: ["Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng 64%)."] });
+    expect(forecastTrust(forecast(), {}, false, 0.49).label).toBe("Khá đáng tin");
+    // The forecast tab says the error in its check line already, so it is not repeated among the notes.
+    const view = trustView(off, replayMetrics(off, 2));
+    expect([view.label, view.notes]).toEqual(["Còn hạn chế", []]);
+    expect(view.lines.some((line) => line.includes("Nên cân nhắc khi nhập hàng"))).toBe(true);
+  });
+});

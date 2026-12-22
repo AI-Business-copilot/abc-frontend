@@ -93,7 +93,7 @@ export function buildDemandPlan(detail: ForecastDetail | null): DemandPlan | nul
   return { rows, closed, closedDays, openPerDay };
 }
 
-const DRIVER_REASONS: Record<string, string> = { promotion: "khuyến mãi sắp tới", events: "ngày lễ, sự kiện sắp tới", closure: "những ngày cửa hàng nghỉ" };
+const DRIVER_REASONS: Record<string, string> = { promotion: "khuyến mãi sắp tới", events: "ngày lễ, sự kiện sắp tới", closure: "những ngày cửa hàng nghỉ", price: "lần đổi giá bán gần đây" };
 
 /**
  * One sentence on the 14 days a suggestion is built on: whether the forecast is about the usual sales, and if not, what of
