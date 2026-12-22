@@ -411,7 +411,7 @@ export interface ScrapOrder {
    * order already took off the shelf (all offered as the starting number, like the creator gets).
    * The broken units are not part of the count's ceiling.
    */
-  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number; defectiveQueued?: number } | null;
+  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number; fromAudit?: boolean; defectiveQueued?: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;
