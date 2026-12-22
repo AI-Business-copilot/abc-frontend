@@ -49,7 +49,9 @@ export function ScrapCounterPanel({
       ? countHint.damagedFromAudit
       : countHint.maxSellable
     : (order.maxCountable ?? undefined);
-  const suggestedCount = sourceMax === undefined ? 1 : Math.max(1, sourceMax);
+  // The audit pool is the only source that can suggest a real number. Otherwise the counter is
+  // hinted 1, even when the shelf holds more, because the number is their own count.
+  const suggestedCount = fromAudit && sourceMax !== undefined ? Math.max(1, sourceMax) : 1;
   const [countedQty, setCountedQty] = useState(String(suggestedCount));
   const [countFiles, setCountFiles] = useState<File[]>([]);
   const countFileInput = useRef<HTMLInputElement>(null);

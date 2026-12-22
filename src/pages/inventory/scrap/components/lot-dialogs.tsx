@@ -49,7 +49,7 @@ export function brokenStock(lot: ExpiringLot) {
 function disabledCauseCodes(lot: ExpiringLot, expired: boolean) {
   if (expired) {
     // An expired lot is scrapped whole, so only the expiry explains the loss.
-    return (["OLD_STOCK", "DAMAGED", "QUALITY_FAIL"] as const).map((code) => ({
+    return (["OLD_STOCK", "DAMAGED"] as const).map((code) => ({
       code,
       reason: "lô hàng đã hết hạn",
     }));

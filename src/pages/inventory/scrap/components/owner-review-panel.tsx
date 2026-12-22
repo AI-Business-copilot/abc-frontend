@@ -151,13 +151,14 @@ export function OwnerReviewPanel({
           {busy && <Spinner className="h-4 w-4" />}Duyệt hủy hàng
         </Button>
         <Button
-          disabled={busy}
+          disabled={busy || !secondCountDone}
           onClick={() => {
             setError(null);
             setRejecting(true);
           }}
           type="button"
           variant="destructive"
+          title={!secondCountDone ? "Chờ người kiểm kê thứ hai gửi số đếm trước khi từ chối." : undefined}
         >
           Từ chối
         </Button>
@@ -180,7 +181,7 @@ export function OwnerReviewPanel({
           footer={
             <>
               <Button disabled={busy} onClick={() => setRejecting(false)} type="button" variant="outline">Quay lại</Button>
-              <Button disabled={busy} onClick={() => void reject()} type="button" variant="destructive">
+              <Button disabled={busy || !secondCountDone} onClick={() => void reject()} type="button" variant="destructive">
                 {busy && <Spinner className="h-4 w-4" />}Xác nhận từ chối
               </Button>
             </>
