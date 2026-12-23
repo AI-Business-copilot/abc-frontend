@@ -38,7 +38,8 @@ export function useExpiringLots(focusLotItemId?: string) {
   const [focus, setFocus] = useState<LotFocus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // The focus is asked once. Until the answer arrives it stays set, so a repeated first load asks again.
+  // The focus is asked once per value. A new focus (a second assignment, or the same notice
+  // clicked again while the page is already open) must be asked again, so it is tracked by value.
   const pendingFocus = useRef(focusLotItemId);
   // The tab and page the focus answer already loaded, so setting them does not load the same page twice.
   const loadedKey = useRef<string | null>(null);
@@ -85,6 +86,18 @@ export function useExpiringLots(focusLotItemId?: string) {
     if (alreadyLoaded) return;
     void load();
   }, [load, status, page]);
+
+  // A new ?focus= in the URL restarts the focus: the page may already be mounted with an older
+  // value (a second assignment, or the notice clicked again), and without this the new lot would
+  // never be opened. The first value is handled by the initial load, so only a change runs here.
+  const lastFocus = useRef(focusLotItemId);
+  useEffect(() => {
+    if (lastFocus.current === focusLotItemId) return;
+    lastFocus.current = focusLotItemId;
+    pendingFocus.current = focusLotItemId;
+    setFocus(null);
+    if (focusLotItemId) void load();
+  }, [focusLotItemId, load]);
 
   // Lô hàng bị đổi trạng thái (cách ly, hủy, hết hạn) hoặc có phiếu hủy mới thì danh sách
   // tự cập nhật, không cần F5. Tải lại kiểu lặng nên không làm nhảy màn hình.

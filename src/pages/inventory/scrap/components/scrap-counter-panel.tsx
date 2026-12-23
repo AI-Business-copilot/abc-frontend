@@ -192,7 +192,7 @@ export function ScrapCounterPanel({
           </div>
         </div>
 
-        {(isOwner || isCreator) && pending && !bothCounted && (
+        {(isOwner || isCreator) && pending && !bothCounted && !order.secondCounterUserId && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-56 flex-1">
               <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">Gán người kiểm kê thứ hai</label>
