@@ -61,35 +61,48 @@ function MemberNotificationBell() {
     // Realtime handles operational updates; focus/visibility recover missed events.
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", update);
-    // Private bank settings have no browser Realtime access. Owners check for cashier requests.
-    const bankRequestTimer = isOwner ? window.setInterval(update, 30000) : undefined;
+    // A periodic check for everything realtime cannot deliver: the private bank settings
+    // (no browser Realtime access) and the notices computed from several tables at once.
+    const pollTimer = window.setInterval(update, 30000);
     return () => {
       alive.current = false;
       controller.current?.abort();
       window.removeEventListener("focus", update);
       document.removeEventListener("visibilitychange", update);
-      if (bankRequestTimer !== undefined) window.clearInterval(bankRequestTimer);
+      window.clearInterval(pollTimer);
     };
-  }, [refresh, isOwner]);
+  }, [refresh]);
 
   // Chuông báo đếm từ dữ liệu thật (lô hàng, phiếu hủy, dòng kiểm kê được giao), nên
   // khi có thay đổi thì tải lại danh sách. Việc đánh dấu đã đọc là riêng của từng người,
   // nên vẫn phải gọi API chứ không dựng lại từ payload của sự kiện.
   const businessId = profile?.business?.id;
   const userId = profile?.user?.id;
+  // The Owner decides every scrap order of the shop, so he listens to all of them. Everybody
+  // else only needs the orders they raised or count: a shop-wide subscription would rebuild
+  // their inbox on every scrap order of the shop.
+  const seesAllScrapOrders = isOwner || Boolean(profile?.permissions.includes("inventory.scrap.approve"));
   useRealtimeInvalidate(
     businessId && userId
       ? [
           { table: "product_lot_items", filter: `business_id=eq.${businessId}` },
-          { table: "scrap_orders", filter: `business_id=eq.${businessId}` },
+          ...(seesAllScrapOrders
+            ? [{ table: "scrap_orders", filter: `business_id=eq.${businessId}` }]
+            : [
+                { table: "scrap_orders", filter: `created_by=eq.${userId}` },
+                { table: "scrap_orders", filter: `second_counter_user_id=eq.${userId}` },
+              ]),
           { table: "stock_audits", filter: `business_id=eq.${businessId}` },
+          // A row may be assigned to me as the first counter or as the second one, and each
+          // filter only delivers the rows it matches.
           { table: "stock_audit_items", filter: `assigned_to_user_id=eq.${userId}` },
+          { table: "stock_audit_items", filter: `second_counter_user_id=eq.${userId}` },
         ]
       : [],
     () => {
       if (document.visibilityState === "visible" && !mutation.current) void refresh(1);
     },
-    [businessId, userId]
+    [businessId, userId, seesAllScrapOrders]
   );
 
   useEffect(() => {
@@ -117,7 +130,8 @@ function MemberNotificationBell() {
       const ids = items.filter(item => !item.readAt).map(item => item.id);
       if (ids.length) await readNotifications(ids);
       if (!alive.current) return;
-      await refresh(1);
+      // Stay on the page the member is reading: only a stale page falls back to page 1.
+      await refresh(page.current);
       if (href && alive.current) { setOpen(false); navigate(href); }
     } catch (err) {
       if (alive.current) setError(err instanceof Error ? err.message : "Không lưu được trạng thái đã đọc.");
@@ -148,7 +162,7 @@ function MemberNotificationBell() {
         await readNotifications(ids.slice(start, start + 100));
       }
       if (!alive.current) return;
-      await refresh(1);
+      await refresh(page.current);
     } catch (err) {
       if (alive.current) setError(err instanceof Error ? err.message : "Không lưu được trạng thái đã đọc.");
     } finally {

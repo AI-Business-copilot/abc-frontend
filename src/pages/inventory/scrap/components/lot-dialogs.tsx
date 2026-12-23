@@ -20,14 +20,15 @@ import {
 import { DisposalFields, validateDisposalFields } from "./disposal-fields";
 import { Modal } from "./scrap-ui";
 
-/** The stock of the lot the header shows: the units still on the shelf, sellable or broken. */
+/** The stock of the lot: the units still on the shelf, sellable or broken. Held units are a
+ * marker on the sellable units and are never added here: they are already in quantityOnHand. */
 export function lotStock(lot: ExpiringLot) {
   return lot.onHand + lot.damaged;
 }
 
-/** The most units a scrap order may cover: the stock of the lot plus the units already held. */
+/** The most units a scrap order may cover for an expired lot. */
 export function lotScrapMax(lot: ExpiringLot) {
-  return lotStock(lot) + (lot.held ?? 0);
+  return lotStock(lot);
 }
 
 /**
@@ -48,7 +49,7 @@ export function brokenStock(lot: ExpiringLot) {
 function disabledCauseCodes(lot: ExpiringLot, expired: boolean) {
   if (expired) {
     // An expired lot is scrapped whole, so only the expiry explains the loss.
-    return (["OLD_STOCK", "DAMAGED", "QUALITY_FAIL"] as const).map((code) => ({
+    return (["OLD_STOCK", "DAMAGED"] as const).map((code) => ({
       code,
       reason: "lô hàng đã hết hạn",
     }));
@@ -98,25 +99,17 @@ export function CreateScrapDialog({
   const fileInput = useRef<HTMLInputElement>(null);
   const previews = useFilePreviews(files);
 
-  // The pool the order may take from: the sellable units for the goods that are too old, the
-  // broken units an F07 count recorded plus the units still on the shelf for the causes that
-  // mean damage. The broken units F08 itself created are not offered again: the broken bucket
-  // only grows, so it would keep offering units that were already scrapped.
-  // The broken units an approved order already covers are not offered again either: they are
-  // still in the lot but spoken for until F08 destroys them.
+  // A partial order takes exactly one source: the broken units an F07 count recorded, or the
+  // units still on the shelf. The mode is decided by the cause; OLD_STOCK is always the shelf.
   const damagedPool = lot.damagedFromAuditAvailable ?? 0;
-  const pool = causeCode === "OLD_STOCK" ? lot.onHand : damagedPool + lot.onHand;
+  const fromAudit = causeCode !== "" && causeCode !== "OLD_STOCK" && damagedPool > 0;
+  const pool = fromAudit ? damagedPool : lot.onHand;
 
-  // The broken units an F07 count found are offered by default; the ones F08 broke or the staff
-  // quarantined are not, so the staff does not scrap them by accident.
-  const auditBroken = Math.min(lot.damagedFromAuditAvailable ?? 0, damagedPool);
   /**
-   * How many broken units the order covers, in the broken mode. It starts at the units an F07
-   * count found: those are the ones the audit already took off the shelf, so scrapping them is
-   * the expected next step. The number the staff type is kept when the cause changes: only the
-   * ceiling follows the cause, and the send checks it again.
+   * The typed number belongs to exactly one source: the F07 units when the cause means damage,
+   * otherwise the units on the shelf. The ceiling is checked again on submit.
    */
-  const [quantity, setQuantity] = useState(String(auditBroken));
+  const [quantity, setQuantity] = useState(fromAudit ? String(Math.max(1, damagedPool)) : "1");
 
   // Only a pending order blocks a new one. A rejected or cancelled order is settled, so the lot
   // stays quarantined and any staff member can file a fresh order.
@@ -207,10 +200,9 @@ export function CreateScrapDialog({
       }
       if (Number(quantity) > pool) {
         setError(
-          disposal.causeCode === "OLD_STOCK"
-            ? `Lô này chỉ còn ${lot.onHand} đơn vị đang bán được, nên không thể hủy ${quantity} đơn vị.`
-            : `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi từ kiểm kê và ${lot.onHand} đơn vị đang bán được, ` +
-            `nên không thể hủy ${quantity} đơn vị.`,
+          fromAudit
+            ? `Lô này chỉ có ${damagedPool} đơn vị hàng lỗi từ kiểm kê, nên không thể hủy ${quantity} đơn vị.`
+            : `Lô này chỉ còn ${lot.onHand} đơn vị đang bán được, nên không thể hủy ${quantity} đơn vị.`,
         );
         return;
       }
@@ -296,7 +288,7 @@ export function CreateScrapDialog({
       {partial ? (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <label className="block text-sm font-medium text-slate-700" htmlFor="scrap-quantity">
-            Số lượng hủy
+            {fromAudit ? "Số hàng lỗi từ kiểm kê cần hủy" : "Số hàng đang bán được cần hủy"}
           </label>
           <input
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
@@ -310,10 +302,9 @@ export function CreateScrapDialog({
             value={quantity}
           />
           <span className="mt-1 block text-xs font-normal text-slate-500">
-            {causeCode === "OLD_STOCK"
-              ? `Tối đa ${lot.onHand} đơn vị đang bán được. Lô còn ${damagedPool} đơn vị hàng lỗi từ kiểm kê; phần dùng được vẫn nằm trên kệ.`
-              : `Tối đa ${pool} đơn vị (${damagedPool} đơn vị hàng lỗi từ kiểm kê + ${lot.onHand} đơn vị đang bán được). ` +
-              `Phần lấy từ hàng đang bán được sẽ rút khỏi kệ ngay khi tạo phiếu, và trả lại kệ nếu phiếu bị từ chối.`}
+            {fromAudit
+              ? `Chỉ hủy hàng lỗi từ kiểm kê trong lô này (tối đa ${damagedPool}). Không trừ vào ${lot.onHand} hàng đang bán được.`
+              : `Chỉ hủy hàng đang bán được (tối đa ${lot.onHand}). ${damagedPool > 0 ? `Lô còn ${damagedPool} hàng lỗi từ kiểm kê; muốn hủy chúng thì lập phiếu riêng.` : ""}`}
           </span>
         </div>
       ) : (

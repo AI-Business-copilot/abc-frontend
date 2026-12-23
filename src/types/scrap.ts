@@ -411,9 +411,11 @@ export interface ScrapOrder {
    * order already took off the shelf (all offered as the starting number, like the creator gets).
    * The broken units are not part of the count's ceiling.
    */
-  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number; defectiveQueued?: number } | null;
+  countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number; fromAudit?: boolean; defectiveQueued?: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
+  /** The settled source of the approved quantity, by name; null when the two counts agreed. */
+  approvedByQtySource?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;
 }
 
@@ -466,14 +468,14 @@ export interface ScrapTask {
 }
 
 /** The cause of the loss as stated in the disposal dossier. */
-export const SCRAP_CAUSE_CODES = ["EXPIRED", "OLD_STOCK", "DAMAGED", "QUALITY_FAIL"] as const;
+export const SCRAP_CAUSE_CODES = ["EXPIRED", "OLD_STOCK", "DAMAGED"] as const;
 export type ScrapCauseCode = (typeof SCRAP_CAUSE_CODES)[number];
 
 /**
  * The causes an order may still carry although the shop may no longer pick them. An order raised
  * before a code was replaced keeps the code it was written with.
  */
-export const LEGACY_SCRAP_CAUSE_CODES = ["DAMAGED_TRANSIT"] as const;
+export const LEGACY_SCRAP_CAUSE_CODES = ["DAMAGED_TRANSIT", "QUALITY_FAIL"] as const;
 export type LegacyScrapCauseCode = (typeof LEGACY_SCRAP_CAUSE_CODES)[number];
 
 /** Every cause an order may carry, the pickable ones and the ones that were taken off the list. */

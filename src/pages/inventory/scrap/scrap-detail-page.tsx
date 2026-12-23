@@ -23,6 +23,14 @@ import {
 import { disposalMethodText, scrapCauseCodeLabel } from "@/types/scrap";
 import { useScrapOrder } from "./hooks/use-scrap-order";
 
+/** Whose count the Owner settled on when approving: the creator's, the second counter's, or both (they agreed). */
+export function approvedSourceLabel(order: { approvedByQtySource?: "CREATOR" | "SECOND_COUNTER" | null; countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null }): string {
+  const source = order.approvedByQtySource ?? order.countSourceChosen ?? null;
+  if (source === "SECOND_COUNTER") return "người đếm thứ hai";
+  if (source === "CREATOR") return "người lập phiếu";
+  return "hai số khớp nhau";
+}
+
 export function ScrapDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { profile } = useAuth();
@@ -72,7 +80,7 @@ export function ScrapDetailPage() {
 
               {order.status === "COMPLETED" && (
                 <Alert variant="success">
-                  Đã duyệt bởi {order.approvedByUser?.fullName ?? "—"} lúc {formatDateTime(order.approvedAt)}.
+                  Đã duyệt {order.approvedQty ?? "—"} sản phẩm theo số của {approvedSourceLabel(order)} bởi {order.approvedByUser?.fullName ?? "—"} lúc {formatDateTime(order.approvedAt)}.
                   Tổn thất ghi nhận: {formatMoney(order.totalLossValue)}.
                 </Alert>
               )}
@@ -120,6 +128,14 @@ export function ScrapDetailPage() {
                           : []),
                       // The detail only exists for the causes that mean physical damage.
                       ...(order.causeDetail ? [["Chi tiết hư hỏng", order.causeDetail]] : []),
+                      // After approval: the settled number and whose count it came from.
+                      ...(order.status === "COMPLETED"
+                        ? [
+                          ["Số lượng đã duyệt", String(order.approvedQty ?? "—")],
+                          ["Duyệt theo số của", approvedSourceLabel(order)],
+                          ["Người duyệt", order.approvedByUser?.fullName ?? "—"],
+                        ]
+                        : []),
 
                       // F10: gia von chi Owner (co `finance.read`) moi xem.
                       ...(can("finance.read") ? [["Giá vốn / sản phẩm", formatMoney(order.unitCost)]] : []),

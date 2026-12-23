@@ -39,9 +39,20 @@ export function ScrapCounterPanel({
   const { members, loading: membersLoading } = useStaffMembers();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The count starts at 1 and the counter types their own number: the second count is blind, so
-  // nothing from the creator or the audit is suggested here. The ceiling is what the lot holds.
-  const [countedQty, setCountedQty] = useState("1");
+  const countHint = order.countHint;
+  const fromAudit = Boolean(countHint?.fromAudit ?? (countHint && countHint.damagedFromAudit > 0));
+  // The second counter counts the same source as the order: the audit-broken units for an
+  // audit order, otherwise the sellable units on the shelf. These units are independent of
+  // the creator's number.
+  const sourceMax = countHint
+    ? fromAudit
+      ? countHint.damagedFromAudit
+      : countHint.maxSellable
+    : (order.maxCountable ?? undefined);
+  // The audit pool is the only source that can suggest a real number. Otherwise the counter is
+  // hinted 1, even when the shelf holds more, because the number is their own count.
+  const suggestedCount = fromAudit && sourceMax !== undefined ? Math.max(1, sourceMax) : 1;
+  const [countedQty, setCountedQty] = useState(String(suggestedCount));
   const [countFiles, setCountFiles] = useState<File[]>([]);
   const countFileInput = useRef<HTMLInputElement>(null);
   const countPreviews = useFilePreviews(countFiles);
@@ -64,8 +75,6 @@ export function ScrapCounterPanel({
   const myCount = order.counts?.find((c) => c.counterUserId === currentUserId);
   const secondCount = order.counts?.[0];
   const agreement = order.countAgreement ?? null;
-  // The same ceiling the creator is checked against: what the lot holds. Undefined when unknown.
-  const maxCountable = order.maxCountable ?? undefined;
   // Both counters have sent their numbers, so there is nothing left to hand out.
   const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
   const canCount = pending && isStaff && canCreate && isAssigned && order.secondCounterStatus === "ACCEPTED" && !myCount?.submittedAt;
@@ -126,11 +135,20 @@ export function ScrapCounterPanel({
   const submitCount = () => {
     const qty = Number(countedQty);
     if (!Number.isInteger(qty) || qty < 1) { setError("Số lượng đếm phải là số nguyên từ 1 trở lên."); return; }
-    if (maxCountable !== undefined && qty > maxCountable) { setError(`Số đếm không được vượt quá số lượng hàng hiện có của lô (tối đa ${maxCountable}).`); return; }
+    if (sourceMax !== undefined && qty > sourceMax) {
+      setError(`Số đếm không được vượt quá ${sourceMax} đơn vị ${fromAudit ? "hàng lỗi từ kiểm kê" : "hàng đang bán được"}.`);
+      return;
+    }
     if (countFiles.length === 0) { setError("Vui lòng thêm ít nhất một ảnh bằng chứng khi gửi số đếm."); return; }
     if (!scannedCode) { setError("Vui lòng quét tem của lô trước khi gửi số đếm."); return; }
     void run(async () => {
-      await scrapApi.recordScrapCount(order.id, { countedQty: qty, note: note.trim() || undefined, images: countFiles, scannedBarcode: scannedCode });
+      await scrapApi.recordScrapCount(order.id, {
+        countedQty: fromAudit ? 0 : qty,
+        countedDamagedQty: fromAudit ? qty : 0,
+        note: note.trim() || undefined,
+        images: countFiles,
+        scannedBarcode: scannedCode,
+      });
       setCountedQty("");
       setNote("");
       setCountFiles([]);
@@ -166,15 +184,15 @@ export function ScrapCounterPanel({
             {order.secondCounterNote && <p className="mt-1 text-slate-500">Lý do từ chối: {order.secondCounterNote}</p>}
             {isOwner && secondCount && (
               <p className="mt-1 text-slate-600">
-                Số đếm thứ hai: <b>{secondCount.countedQty}</b>
+                Số đếm thứ hai: <b>{secondCount.countedQty + secondCount.countedDamagedQty}</b>
                 {secondCount.submittedAt ? "" : " (chưa gửi)"}
               </p>
             )}
-            {!isOwner && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty}</b></p>}
+            {!isOwner && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
           </div>
         </div>
 
-        {(isOwner || isCreator) && pending && !bothCounted && (
+        {(isOwner || isCreator) && pending && !bothCounted && !order.secondCounterUserId && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-56 flex-1">
               <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">Gán người kiểm kê thứ hai</label>
@@ -238,19 +256,20 @@ export function ScrapCounterPanel({
               {scanError && <p className="mt-1 text-xs text-rose-600">{scanError}</p>}
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">Số lượng hàng hủy bạn đếm được</label>
-              <input className={inputClass} id="count-qty" max={maxCountable} min={1} onChange={(e) => {
+              <label className="mb-1 block font-medium text-slate-700" htmlFor="count-qty">
+                {fromAudit ? "Số hàng lỗi từ kiểm kê bạn đếm được" : "Số hàng đang bán được bạn đếm được"}
+              </label>
+              <input className={inputClass} id="count-qty" max={sourceMax} min={1} onChange={(e) => {
                 const raw = e.target.value;
-                // Never let the number go past what the lot holds: held + on shelf.
-                if (maxCountable !== undefined && raw !== "" && Number(raw) > maxCountable) { setCountedQty(String(maxCountable)); return; }
+                if (sourceMax !== undefined && raw !== "" && Number(raw) > sourceMax) { setCountedQty(String(sourceMax)); return; }
                 setCountedQty(raw);
-              }} placeholder={myCount ? String(myCount.countedQty) : ""} step={1} type="number" value={countedQty} />
-              {maxCountable !== undefined && (
+              }} placeholder={String(suggestedCount)} step={1} type="number" value={countedQty} />
+              {sourceMax !== undefined && (
                 <p className="mt-1 text-xs text-slate-500">
-                  Tối đa {maxCountable} đơn vị được đếm cho phiếu này.
-                  {order.countHint && order.countHint.damagedPending > 0 && (
-                    <> Lô đang có {order.countHint.damagedPending} đơn vị hàng lỗi; phần dùng được vẫn nằm trên kệ.</>
-                  )}
+                  {fromAudit
+                    ? `Chỉ đếm hàng lỗi từ kiểm kê trong lô này (tối đa ${sourceMax}). Không trừ vào ${countHint?.maxSellable ?? 0} hàng đang bán được.`
+                    : `Chỉ đếm hàng đang bán được (tối đa ${sourceMax}). ${countHint && countHint.damagedFromAudit > 0 ? `Lô còn ${countHint.damagedFromAudit} hàng lỗi từ kiểm kê; muốn hủy chúng thì phiếu đó phải lập riêng.` : ""}`}
+                  <span className="block text-slate-400">Số gợi ý từ tồn lô; bạn vẫn có thể đếm và sửa lại.</span>
                 </p>
               )}
             </div>

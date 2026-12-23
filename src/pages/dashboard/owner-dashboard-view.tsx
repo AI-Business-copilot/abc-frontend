@@ -338,7 +338,7 @@ export function OwnerDashboardView({
                 </span>
                 <div>
                   <strong className="text-xs font-semibold text-slate-800 block">
-                    Đợt kiểm kê kho (F07)
+                    Đợt kiểm kê kho
                   </strong>
                   <span className="text-[12px] text-slate-500">Đang kiểm đếm / chờ chốt</span>
                 </div>

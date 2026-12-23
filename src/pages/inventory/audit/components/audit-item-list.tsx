@@ -17,6 +17,8 @@ interface AuditItemListProps {
   actionLabel?: string | ((item: StockAuditItem) => string);
   /** When set, the whole card is clickable and a "View details" button is shown on every item. */
   onViewDetails?: (item: StockAuditItem) => void;
+  /** Decides per item whether the detail button and the card click are shown. Defaults to every item. */
+  canViewDetailsItem?: (item: StockAuditItem) => boolean;
   /** When set, a delete button is shown on every item. Used for the rows of a draft. */
   onDeleteItem?: (item: StockAuditItem) => void;
 }
@@ -97,6 +99,7 @@ export function AuditItemList({
   canEditItem,
   actionLabel = 'Sửa',
   onViewDetails,
+  canViewDetailsItem,
   onDeleteItem,
 }: AuditItemListProps) {
   if (loading) {
@@ -128,27 +131,33 @@ export function AuditItemList({
         // The broken goods are counted separately from the usable quantity; the total is derived.
         const brokenQty = item.countedDamagedQty ?? 0;
         const totalQty = item.countedQty + brokenQty;
-        // The row's own broken figure belongs to the first counter, so with two counters the label
-        // says which one it belongs to.
-        const hasTwoCounters = Boolean(item.secondCounterUserId);
+        // The row's own broken figure belongs to the first counter. Only the viewer who sees every
+        // counter (the owner) needs the label saying which one it belongs to.
+        const hasTwoCounters = (item.counterDetails?.length ?? 0) > 1;
+        // The detail page is a read of the row: the owner always may open it, a counter only when
+        // the caller says so (after they submitted their count).
+        const viewDetails =
+          onViewDetails && (canViewDetailsItem ? canViewDetailsItem(item) : true)
+            ? () => onViewDetails(item)
+            : undefined;
 
         return (
           <div
             key={item.id}
-            role={onViewDetails ? 'button' : undefined}
-            tabIndex={onViewDetails ? 0 : undefined}
-            onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+            role={viewDetails ? 'button' : undefined}
+            tabIndex={viewDetails ? 0 : undefined}
+            onClick={viewDetails}
             onKeyDown={
-              onViewDetails
+              viewDetails
                 ? (e) => {
                   if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
-                    onViewDetails(item);
+                    viewDetails();
                   }
                 }
                 : undefined
             }
-            className={`rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow ${onViewDetails ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0f4c3a]' : ''
+            className={`rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow ${viewDetails ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0f4c3a]' : ''
               }`}
           >
             <div className="flex flex-col gap-3">
@@ -289,11 +298,11 @@ export function AuditItemList({
                 </div>
 
                 <div className="space-y-2">
-                  {onViewDetails && (
+                  {viewDetails && (
                     <Button
                       onClick={(e) => {
                         e.stopPropagation();
-                        onViewDetails(item);
+                        viewDetails();
                       }}
                       variant="outline"
                       size="sm"

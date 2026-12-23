@@ -37,8 +37,14 @@ export function OwnerReviewPanel({
   const noPhotos = order.images.length === 0;
   const noSecondCounter = !order.secondCounterUserId;
   const isConflict = order.countAgreement === "CONFLICT";
-  const secondCount = order.counts?.[0];
-  const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? (secondCount?.countedQty ?? null) : order.scrapQty;
+  const secondCount = order.counts?.find((count) => count.counterUserId === order.secondCounterUserId);
+  const secondCountDone =
+    !noSecondCounter &&
+    order.secondCounterStatus === "ACCEPTED" &&
+    Boolean(secondCount?.submittedAt) &&
+    (order.countAgreement === "AGREED" || isConflict);
+  const secondCountTotal = secondCount ? secondCount.countedQty + secondCount.countedDamagedQty : null;
+  const chosenQty = isConflict && countSource === "SECOND_COUNTER" ? secondCountTotal : order.scrapQty;
   const loss = chosenQty === null ? null : Number(order.unitCost) * chosenQty;
   // A damage order reclassifies its units as broken stock and destroys them in the same step.
   const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";
@@ -55,7 +61,7 @@ export function OwnerReviewPanel({
           ? `Duyệt ${chosenQty} sản phẩm lỗi? Số này được chuyển sang hàng lỗi của lô và tiêu hủy ngay. Tổn thất ${formatMoney(loss)} được ghi nhận. `
           : `Duyệt hủy ${chosenQty} sản phẩm? Tồn kho sẽ giảm và tổn thất ${formatMoney(loss)} sẽ được ghi nhận. `) +
         (isConflict
-          ? `Hai người đếm lệch số (người lập phiếu: ${order.scrapQty}, người đếm thứ hai: ${secondCount?.countedQty ?? "—"}). Phiếu sẽ duyệt theo số của ${countSource === "SECOND_COUNTER" ? "người đếm thứ hai" : "người lập phiếu"}. `
+          ? `Hai người đếm lệch số (người lập phiếu: ${order.scrapQty}, người đếm thứ hai: ${secondCountTotal ?? "—"}). Phiếu sẽ duyệt theo số của ${countSource === "SECOND_COUNTER" ? "người đếm thứ hai" : "người lập phiếu"}. `
           : "") +
         `Thao tác này không thể hoàn tác.`,
       confirmLabel: "Duyệt hủy hàng",
@@ -129,8 +135,8 @@ export function OwnerReviewPanel({
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>
       )}
-      {noSecondCounter && (
-        <Alert>Phiếu chưa có người kiểm kê thứ hai. Hãy gán người đếm ở khung trên và chờ họ gửi số đếm.</Alert>
+      {!secondCountDone && (
+        <Alert>Người kiểm kê thứ hai chưa gửi số đếm. Hãy chờ họ hoàn tất hoặc gán người khác.</Alert>
       )}
       {isConflict && (
         <Alert variant="destructive">
@@ -142,23 +148,24 @@ export function OwnerReviewPanel({
             </label>
             <label className="flex items-start gap-2 font-medium">
               <input checked={countSource === "SECOND_COUNTER"} onChange={() => setCountSource("SECOND_COUNTER")} type="radio" name="count-source" />
-              <span>Số của người đếm thứ hai: {secondCount?.countedQty ?? "—"}</span>
+              <span>Số của người đếm thứ hai: {secondCountTotal ?? "—"}</span>
             </label>
           </div>
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || noPhotos || noSecondCounter || chosenQty === null || (isConflict && !countSource)} onClick={() => void approve()} type="button">
+        <Button disabled={busy || noPhotos || !secondCountDone || chosenQty === null || (isConflict && !countSource)} onClick={() => void approve()} type="button">
           {busy && <Spinner className="h-4 w-4" />}Duyệt hủy hàng
         </Button>
         <Button
-          disabled={busy}
+          disabled={busy || !secondCountDone}
           onClick={() => {
             setError(null);
             setRejecting(true);
           }}
           type="button"
           variant="destructive"
+          title={!secondCountDone ? "Chờ người kiểm kê thứ hai gửi số đếm trước khi từ chối." : undefined}
         >
           Từ chối
         </Button>
@@ -181,7 +188,7 @@ export function OwnerReviewPanel({
           footer={
             <>
               <Button disabled={busy} onClick={() => setRejecting(false)} type="button" variant="outline">Quay lại</Button>
-              <Button disabled={busy} onClick={() => void reject()} type="button" variant="destructive">
+              <Button disabled={busy || !secondCountDone} onClick={() => void reject()} type="button" variant="destructive">
                 {busy && <Spinner className="h-4 w-4" />}Xác nhận từ chối
               </Button>
             </>

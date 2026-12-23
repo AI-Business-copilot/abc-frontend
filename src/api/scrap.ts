@@ -149,9 +149,10 @@ export const scrapApi = {
       body: JSON.stringify({ reviewedImageIds, ...(countSource ? { countSource } : {}) }),
     });
   },
-  recordScrapCount(id: string, body: { countedQty: number; note?: string; images: File[]; scannedBarcode?: string }) {
+  recordScrapCount(id: string, body: { countedQty: number; countedDamagedQty?: number; note?: string; images: File[]; scannedBarcode?: string }) {
     const form = new FormData();
     form.append("countedQty", String(body.countedQty));
+    if (body.countedDamagedQty !== undefined) form.append("countedDamagedQty", String(body.countedDamagedQty));
     if (body.note) form.append("note", body.note);
     if (body.scannedBarcode) form.append("scannedBarcode", body.scannedBarcode);
     for (const image of body.images) form.append("files", image);
