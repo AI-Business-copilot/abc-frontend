@@ -414,6 +414,8 @@ export interface ScrapOrder {
   countHint?: { maxSellable: number; damagedPending: number; damagedFromAudit: number; fromAudit?: boolean; defectiveQueued?: number } | null;
   approvedQty?: number | null;
   countSourceChosen?: "CREATOR" | "SECOND_COUNTER" | null;
+  /** The settled source of the approved quantity, by name; null when the two counts agreed. */
+  approvedByQtySource?: "CREATOR" | "SECOND_COUNTER" | null;
   business?: { industryType: string } | null;
 }
 
