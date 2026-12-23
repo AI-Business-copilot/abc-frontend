@@ -50,6 +50,10 @@ export function OwnerReviewPanel({
   const reclassifies = order.scrapScope === "DEFECTIVE_UNITS";
 
   const approve = async () => {
+    if (chosenQty === null || loss === null) {
+      setError("Chưa có số lượng để duyệt. Vui lòng tải lại phiếu và kiểm tra số đếm.");
+      return;
+    }
     await confirm({
       title: "Duyệt hủy hàng",
       message:
@@ -117,7 +121,7 @@ export function OwnerReviewPanel({
     <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
       <h3 className="font-semibold text-slate-900">Duyệt phiếu hủy</h3>
       <p className="text-sm text-slate-600">
-        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{chosenQty}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
+        Xem kỹ các ảnh bằng chứng bên dưới trước khi quyết định. Số lượng hủy: <b>{chosenQty ?? "—"}</b> · Tổn thất dự kiến: <b>{formatMoney(loss)}</b>.
       </p>
       {order.scannedBarcode && (
         <p className="text-sm text-slate-600">
@@ -125,6 +129,9 @@ export function OwnerReviewPanel({
         </p>
       )}
       {error && <Alert variant="destructive">{error}</Alert>}
+      {chosenQty === null && (
+        <Alert>Chưa có số lượng để duyệt. Vui lòng tải lại phiếu và kiểm tra số đếm.</Alert>
+      )}
       {noPhotos && (
         <Alert>Phiếu chưa có ảnh.</Alert>
       )}

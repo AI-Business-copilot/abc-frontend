@@ -115,8 +115,8 @@ export async function updateBusinessMemberRole(membershipId: string, roleId: str
   );
 }
 
-export async function acceptInvitation(token: string) {
-  return apiRequest<{ membership: { id: string; role: string } }>(
+export async function acceptInvitation(token?: string) {
+  return apiRequest<{ membership: { id: string; role: string } | null }>(
     "/businesses/invitations/accept",
     { method: "POST", body: JSON.stringify({ token }) },
   );
