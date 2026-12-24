@@ -4,6 +4,8 @@ Chọn **Chuyển khoản → Tiếp tục chuyển khoản** để mở bước
 
 React, TypeScript, Vite and shadcn-style UI components for the initial authentication, onboarding and role-aware workspace.
 
+Xem [cấu trúc frontend và hướng dẫn mở rộng](docs/FRONTEND_ARCHITECTURE.md).
+
 ## Chạy unit test
 
 Chạy trong thư mục `abc-frontend`, sau khi đã cài dependencies:

@@ -1,10 +1,11 @@
-import { BriefcaseBusiness, ChevronDown, Grid2X2, LogOut, Search, Settings2, Sparkles } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Grid2X2, LogOut, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Modal } from "@/components/ui/modal";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { useAuth } from "@/hooks/use-auth";
-import { currentModule, useWorkspaceNavigation } from "./workspace-navigation";
+import { currentModule } from "@/app/navigation/model";
+import { useWorkspaceNavigation } from "@/hooks/use-workspace-navigation";
+import { WorkspaceLauncher } from "./workspace-launcher";
 
 export function WorkspaceHeader({ tools, navigation, moduleLabel }: { tools?: ReactNode; navigation?: ReactNode; moduleLabel?: string }) {
   const { profile, logout } = useAuth();
@@ -67,16 +68,6 @@ export function WorkspaceHeader({ tools, navigation, moduleLabel }: { tools?: Re
         {tools && <div className="erp-context-tools">{tools}</div>}
       </div>
     </header>
-    <Modal open={launcherOpen} title="Ứng dụng" onClose={() => setLauncherOpen(false)} size="wide" className="erp-launcher" bodyClassName="erp-launcher-body">
-      <div className="erp-launcher-search"><Search size={18} aria-hidden="true" /><input aria-label="Tìm ứng dụng hoặc chức năng" placeholder="Tìm ứng dụng hoặc chức năng…" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus /></div>
-      <nav aria-label="Điều hướng chính" className={normalized ? "erp-launcher-results" : "erp-app-grid"}>
-        {results.map((module) => <div key={module.id} className="erp-app-group">
-          <Link to={module.items[0].to} onClick={() => setLauncherOpen(false)} className="erp-app-tile"><span className={`erp-app-icon ${module.tone}`}><module.icon size={26} strokeWidth={1.6} /></span><strong>{module.label}</strong><small>{module.items.length} chức năng</small></Link>
-          {normalized && <div className="erp-app-matches">{module.items.filter((item) => item.label.toLocaleLowerCase("vi").includes(normalized) || module.label.toLocaleLowerCase("vi").includes(normalized)).map((item) => <Link key={item.to} to={item.to} onClick={() => setLauncherOpen(false)}>{item.label}</Link>)}</div>}
-        </div>)}
-      </nav>
-      {results.length === 0 && <p className="erp-launcher-empty" role="status">Không tìm thấy ứng dụng. Thử một tên hoặc chức năng khác.</p>}
-      <p className="erp-launcher-note"><Sparkles size={14} />Không gian làm việc của bạn · ABC Business Copilot</p>
-    </Modal>
+    <WorkspaceLauncher modules={modules} open={launcherOpen} query={query} onQueryChange={setQuery} onClose={() => setLauncherOpen(false)} />
   </>;
 }
