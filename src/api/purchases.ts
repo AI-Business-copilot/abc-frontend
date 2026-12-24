@@ -46,11 +46,18 @@ export type SupplierCatalog = { supplierSku: string | null; supplierProductName:
 export type SupplierPayload = Partial<Pick<Supplier, "name" | "phone" | "contactPerson" | "supplierCode" | "email" | "address" | "taxCode" | "note" | "isActive" | "paymentTerms" | "paymentDueDays" | "paymentPolicy" | "maxPayments">> & { returnPolicies?: ReturnPolicyInput[] };
 export type SupplierProduct = StockVariant & { catalog: SupplierCatalog | null; unitOfMeasure: string | null; isActive: boolean; supplyPrice: Money | null; lastPurchase: { id: string; receiptCode: string; receivedAt: string; actualCost: Money; receivedQty: number } | null };
 export type OrderStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "COMPLETED" | "CLOSED_SHORT" | "CANCELLED";
+export type ReceivingProgress = {
+  maxReceipts: number | null; receiptCount: number; remainingQty: number;
+  remainingReceipts: number | null; limitReached: boolean;
+};
+export type ReceivingLimitPayload = {
+  maxReceipts: number | null; expectedMaxReceipts: number | null; expectedReceiptCount: number; reason: string;
+};
 export type OrderItem = PurchaseUnits & { id: string; variantId: string; variant: Variant; orderedQty: number; receivedQty: number; remainingQty: number; unitPrice: Money; subtotal: Money };
 export type Receipt = PurchaseSchemaState & DebtFields & { paymentCount?: number | null; deliveryReference?: string | null; deliveryNote?: string | null; recordedAt?: string | null; createdByUser?: { fullName: string | null }; id: string; receiptCode: string; poId: string; status: "RECEIVED" | "CANCELLED"; receivedAt: string; totalAmount: Money; paidAmount: Money; debtAmount: Money; supplier: Pick<Supplier, "id" | "name">; po?: { id: string; poCode: string; paymentTerms?: string | null; paymentDueDate?: string | null; paymentPolicy?: PurchasePaymentPolicy | null; maxPayments?: number | null } };
-export type OrderEvent = { action: string; at: string; userId: string; userName: string; supplierReference?: string; reason?: string; fields?: string };
-export type Confirmation = { paymentPolicy: PurchasePaymentPolicy; maxPayments: number | null; expectedOrderFingerprint: string; supplierReference?: string; paymentTerms?: string; paymentDueDate?: string | null };
-export type Order = PurchaseSchemaState & { paymentPolicy?: PurchasePaymentPolicy | null; maxPayments?: number | null; approvalFingerprint?: string; paymentTerms?: string | null; paymentDueDate?: string | null; lifecycleHistory?: OrderEvent[]; id: string; poCode: string; supplierId: string; supplier: Pick<Supplier, "id" | "name" | "paymentTerms" | "paymentDueDays" | "paymentPolicy" | "maxPayments">; status: OrderStatus; orderDate: string; expectedDeliveryDate: string | null; purchaseOrderItems: OrderItem[]; purchaseReceipts: Receipt[]; totals: DebtFields & { orderedQty: number; receivedQty: number; orderedAmount: Money; receivedAmount: Money; paidAmount: Money; debtAmount: Money } };
+export type OrderEvent = { action: string; at: string; userId: string; userName: string; maxReceipts?: string | null; previousMaxReceipts?: string; sourceOrderId?: string; sourcePoCode?: string; supplierReference?: string; reason?: string; fields?: string };
+export type Confirmation = { maxReceipts?: number | null; paymentPolicy: PurchasePaymentPolicy; maxPayments: number | null; expectedOrderFingerprint: string; supplierReference?: string; paymentTerms?: string; paymentDueDate?: string | null };
+export type Order = PurchaseSchemaState & { maxReceipts?: number | null; receiving?: ReceivingProgress; paymentPolicy?: PurchasePaymentPolicy | null; maxPayments?: number | null; approvalFingerprint?: string; paymentTerms?: string | null; paymentDueDate?: string | null; lifecycleHistory?: OrderEvent[]; id: string; poCode: string; supplierId: string; supplier: Pick<Supplier, "id" | "name" | "paymentTerms" | "paymentDueDays" | "paymentPolicy" | "maxPayments">; status: OrderStatus; orderDate: string; expectedDeliveryDate: string | null; purchaseOrderItems: OrderItem[]; purchaseReceipts: Receipt[]; totals: DebtFields & { orderedQty: number; receivedQty: number; orderedAmount: Money; receivedAmount: Money; paidAmount: Money; debtAmount: Money } };
 export type ReceiptItem = PurchaseUnits & Partial<ReturnTerms> & { poItem?: { orderedQty: number; unitPrice: Money } | null; id: string; variant: Variant; receivedQty: number; actualCost: Money; subtotal: Money; lot: { id?: string; lotNumber: string; expirationDate: string; manufacturingDate: string | null } | null };
 export type OrderSummary = Omit<Order, "purchaseOrderItems" | "purchaseReceipts">;
 export type ReceiptDocumentSnapshot = {
@@ -91,11 +98,37 @@ export type ReceiptDetail = Receipt & {
 export type PaymentHistory = { supplierLedgerAvailable?: boolean; paidAmount: Money; recordedPaymentAmount: Money; untrackedPaidAmount: Money; historyComplete: boolean; items: { id: string; amount: Money; createdAt: string; paidAt?: string | null; paymentMethod?: string | null; cashSource?: "SHIFT" | "OUTSIDE_SHIFT" | null; paymentReference?: string | null; recipient?: string | null; bankSource?: string | null; evidenceCount?: number; legacy?: boolean; status?: string; reversedAt?: string | null; reversalReason?: string | null; reversedByUser?: { fullName: string | null }; createdByUser?: { fullName: string | null } }[] };
 export type Shift = { id: string; status: string; openedAt: string; openingCash: Money };
 export type Reconciliation = { supplierId: string; storedDebtAmount: Money; receiptDebtAmount: Money; vendorReturnCreditAmount: Money; calculatedDebtAmount: Money; difference: Money; applied: boolean };
-export type OrderPayload = { poCode: string; supplierId: string; orderDate: string; expectedDeliveryDate: string; items: (PurchaseUnits & { variantId: string; orderedQty: number; unitPrice: Money })[] };
+export type OrderPayload = { sourceOrderId?: string; reorderReview?: ReorderReview; poCode: string; supplierId: string; orderDate: string; expectedDeliveryDate: string; items: (PurchaseUnits & { variantId: string; orderedQty: number; unitPrice: Money })[] };
 export type PaymentPayload = { paidAmount: Money; expectedPaidAmount: Money; paymentRequestId: string; paidAt: string; paymentMethod: "CASH" | "BANK_TRANSFER"; cashSource?: "SHIFT" | "OUTSIDE_SHIFT"; paymentReference?: string; recipient?: string | null; bankSource?: string };
 export type SupplierStatement = Reconciliation & { supplierName: string; supplierLedgerAvailable: boolean; payableAmount: Money; creditAmount: Money; unallocatedCreditAmount: Money; items: (DebtFields & { id: string; receiptCode: string; receivedAt: string; totalAmount: Money; paidAmount: Money; debtAmount: Money; po: { id: string; poCode: string } | null })[]; unlinkedReturns: { id: string; returnCode: string; totalReturnValue: Money; createdAt: string }[]; transfers?: { id: string; sourceReceiptId: string; targetReceiptId: string; amount: Money; reason: string; createdAt: string; createdBy: string; createdByName?: string }[]; audits?: { id: string; action: string; detail: Record<string, string>; createdAt: string; createdBy: string; createdByName?: string }[] };
 export type ReceiptPayload = { initialPayment?: { paidAt: string; recipient?: string | null; paymentReference?: string; paymentMethod?: "CASH" | "BANK_TRANSFER"; cashSource?: "SHIFT" | "OUTSIDE_SHIFT"; bankSource?: string; evidencePhotoHashes?: string[] }; photoManifest?: PhotoManifest[]; receivedAt?: string; deliveryReference?: string | null; deliveryNote?: string | null; receiptCode: string; paidAmount: Money; items: (PurchaseUnits & Partial<ReturnTerms> & { poItemId: string; receivedQty: number; actualCost: Money; lotNumber?: string; expirationDate?: string; manufacturingDate?: string })[] };
 export type Draft = { draftToken: string; expiresAt: string; totalAmount: Money; debtAmount: Money; receipt: ReceiptPayload & { sellingPriceSnapshot?: SellingPriceProposal[] } };
+export type ReorderPeriod = "week" | "month" | "quarter" | "half_year" | "year";
+export type ReorderCandidate = {
+  id: string; poCode: string; orderDate: string; status: OrderStatus;
+  supplier: { id: string; name: string }; itemCount: number; orderedQty: number; remainingQty: number; orderedAmount: Money;
+};
+export type ReorderReview = {
+  reviewFingerprint: string; acknowledgeExcluded: boolean; acknowledgeOpenOrders: boolean;
+  allowAdditionalDraft: boolean; reviewedPrices: boolean; reviewedVariantIds: string[];
+};
+export type ReorderPreview = {
+  source: { id: string; poCode: string; orderDate: string; status: OrderStatus; itemCount: number; orderedQty: number; remainingQty: number };
+  supplier: Supplier; reviewFingerprint: string;
+  items: (PurchaseUnits & {
+    variantId: string; sku: string; name: string; baseUnit: string | null; orderedQty: number; unitPrice: Money | null;
+    sourceReceivedQty: number; onHand: number; incomingQty: number;
+    loosePrice: Money; previousPrice: Money; previousExtraPrice: Money | null; priceChanged: boolean;
+    packagingChanged: boolean; requiresPriceReview: boolean; priceUpdatedAt: string;
+    catalogQuote: { purchaseUnit: string | null; unitsPerPurchase: number | null; purchasePrice: Money | null; supplyPrice: Money };
+    minOrderQty: number; orderMultiple: number;
+    defaultPurchase: { purchaseUnit: string; unitsPerPurchase: number; price: Money } | null;
+  })[];
+  excluded: { variantId: string; sku: string; reason: string }[]; warnings: string[];
+  openOrderCount: number; openOrders: { id: string; poCode: string; orderDate: string; remainingQty: number }[];
+  existingDraftCount: number; existingDrafts: { id: string; poCode: string; orderDate: string }[];
+};
+
 export type Query = { page?: number; pageSize?: number; search?: string; status?: string; from?: string; to?: string; supplierId?: string; isActive?: "true" | "false" | "all"; ids?: string; /** Suppliers only: open the list on the page holding this supplier. */ focus?: string };
 
 function query(params: Query) {
@@ -122,8 +155,11 @@ export const purchasesApi = {
   orders: (params: Query) => read<Page<Order>>(`/orders?${query(params)}`),
   orderSummaries: (params: Query) => read<Page<OrderSummary>>(`/orders?${query(params)}&view=summary`),
   order: (id: string) => read<Order>(`/orders/${id}`),
+  reorderCandidates: (params: Query & { period: ReorderPeriod }) => read<Page<ReorderCandidate> & { period: ReorderPeriod; from: string; to: string }>(`/orders/reorder-candidates?${query(params)}`),
+  reorderPreview: (id: string) => read<ReorderPreview>(`/orders/${id}/reorder-preview`),
   saveOrder: (body: OrderPayload, id?: string) => write<{ id: string }>(id ? `/orders/${id}` : "/orders", body, id ? "PATCH" : "POST"),
   finishOrder: (id: string, action: "cancel" | "close", reason: string) => write(`/orders/${id}/${action}`, { reason }),
+  extendReceiving: (id: string, body: ReceivingLimitPayload) => write<{ id: string; maxReceipts: number | null; receiving: ReceivingProgress }>(`/orders/${id}/receiving-limit`, body),
   confirmDraft: (id: string, body: Confirmation) => write(`/orders/${id}/confirm`, body),
   receive: (id: string, body: ReceiptPayload) => write<{ id: string }>(`/orders/${id}/receipts`, body),
   preview: (id: string, body: ReceiptPayload) => write<Draft>(`/orders/${id}/receipt-drafts`, body),
