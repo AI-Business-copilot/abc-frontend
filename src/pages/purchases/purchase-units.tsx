@@ -5,9 +5,9 @@ import { Field, money } from "./shared";
 import { MoneyInput } from "./money-input";
 import type { PurchaseDefault } from "./supplier-purchase-defaults";
 
-export function PurchaseUnitFields({ value, onChange, baseUnit = "sản phẩm", label, defaultPurchase, loosePrice, looseQty = "1", defaultQty = "1", expanded = false, receiving = false }: {
+export function PurchaseUnitFields({ value, onChange, baseUnit = "sản phẩm", label, defaultPurchase, loosePrice, looseQty = "1", defaultQty = "1", expanded = false, receiving = false, manualPricing = false }: {
   value: PurchaseUnitInput & { qty: string; price?: string }; onChange: (patch: PurchaseUnitInput & { qty?: string; price?: string }) => void; baseUnit?: string; label: string;
-  defaultPurchase?: PurchaseDefault; loosePrice?: string; looseQty?: string; defaultQty?: string; expanded?: boolean; receiving?: boolean;
+  defaultPurchase?: PurchaseDefault; loosePrice?: string; looseQty?: string; defaultQty?: string; expanded?: boolean; receiving?: boolean; manualPricing?: boolean;
 }) {
   const packed = value.unitsPerPurchase !== undefined;
   const matchesDefault = !!defaultPurchase && value.purchaseUnit === defaultPurchase.purchaseUnit && Number(value.unitsPerPurchase) === defaultPurchase.unitsPerPurchase;
@@ -32,10 +32,11 @@ export function PurchaseUnitFields({ value, onChange, baseUnit = "sản phẩm",
       setCustom(true);
       customPricing.current = { price: value.price ?? "", factor: packed ? value.unitsPerPurchase || "1" : "1", lastPrice: value.price };
       onChange({ purchaseUnit: packed ? value.purchaseUnit : "", unitsPerPurchase: customPricing.current.factor,
-        qty: packed ? value.qty : defaultQty, price: value.price });
+        qty: packed ? value.qty : defaultQty, price: manualPricing ? "" : value.price });
     }
   };
   const changeFactor = (unitsPerPurchase: string) => {
+    if (manualPricing) { onChange({ unitsPerPurchase, price: "" }); return; }
     const source = customPricing.current;
     const price = value.price === source.lastPrice ? rescalePurchasePrice(source.price, source.factor, unitsPerPurchase) : undefined;
     if (price !== undefined) source.lastPrice = price;
@@ -48,9 +49,9 @@ export function PurchaseUnitFields({ value, onChange, baseUnit = "sản phẩm",
       {defaultPurchase && <option value="default">{defaultPurchase.purchaseUnit} ({defaultPurchase.unitsPerPurchase} {baseUnit})</option>}
       <option value="custom">{expanded ? defaultPurchase ? "Thùng / hộp / kiện khác…" : `${receiving ? "Nhận" : "Mua"} theo thùng / hộp / kiện…` : "Quy cách khác…"}</option>
     </select></Field>
-    {packed && (custom || !matchesDefault) && <div className="purchase-unit-custom"><Field label="Tên đơn vị mua"><input required maxLength={50} aria-label={`Đơn vị mua ${label}`} placeholder="Thùng, hộp, kiện…" value={value.purchaseUnit || ""} onChange={e => onChange({ purchaseUnit: e.target.value })} /></Field>
+    {packed && (custom || !matchesDefault) && <div className="purchase-unit-custom"><Field label="Tên đơn vị mua"><input required maxLength={50} aria-label={`Đơn vị mua ${label}`} placeholder="Thùng, hộp, kiện…" value={value.purchaseUnit || ""} onChange={e => onChange({ purchaseUnit: e.target.value, ...(manualPricing ? { price: "" } : {}) })} /></Field>
       <Field label={`Số ${baseUnit} trong mỗi đơn vị mua`}><input required aria-label={`Quy đổi ${label}`} type="number" min="1" max="2147483647" step="1" value={value.unitsPerPurchase} onChange={e => changeFactor(e.target.value)} /></Field></div>}
-    {packed && (custom || !matchesDefault) && <small className="purchase-unit-conversion">{value.price === customPricing.current.lastPrice ? "Đơn giá tự quy đổi theo số sản phẩm. Bạn có thể sửa giá thỏa thuận." : "Đang dùng đơn giá bạn nhập; đổi quy cách sẽ giữ giá này."}</small>}
+    {packed && (custom || !matchesDefault) && <small className="purchase-unit-conversion">{manualPricing ? "Quy cách khác cần nhập lại giá thỏa thuận cho lần mua này." : value.price === customPricing.current.lastPrice ? "Đơn giá tự quy đổi theo số sản phẩm. Bạn có thể sửa giá thỏa thuận." : "Đang dùng đơn giá bạn nhập; đổi quy cách sẽ giữ giá này."}</small>}
   </div>;
   return <div className={`purchase-unit-fields${packed ? " is-packed" : ""}${expanded ? " purchase-unit-fields-expanded" : ""}`}>
     {expanded ? <>{settings}{overview}{!packed && <small className="purchase-unit-loose-hint">Đang {receiving ? "nhận" : "mua"} lẻ theo {baseUnit}. Chọn thùng / hộp / kiện ở trên để nhập quy cách.</small>}</> : <>{overview}<details className="purchase-unit-settings"><summary>{packed ? "Thay đổi quy cách" : "Khai báo quy cách thùng/lô"}</summary>{settings}</details><PurchaseGroupFields label={label} value={value} onChange={onChange} /></>}

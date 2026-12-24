@@ -31,12 +31,12 @@ it("owner reviews a structured summary and approves without mandatory free text"
   const approve = screen.getByRole("button", { name: "Duyệt đơn mua" });
   expect(approve).toBeDisabled();
   expect(screen.queryByRole("textbox", { name: /Thỏa thuận thanh toán/ })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Quy tắc thanh toán"), { target: { value: "INSTALLMENTS" } });
-  fireEvent.change(screen.getByLabelText("Số lần trả tối đa / phiếu nhận"), { target: { value: "3" } });
+  fireEvent.change(screen.getByLabelText(/^Cách trả tiền cho nhà cung cấp/), { target: { value: "INSTALLMENTS" } });
+  fireEvent.change(screen.getByLabelText("Mỗi phiếu nhận hàng được trả tối đa mấy lần?"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /Tôi đã kiểm tra NCC/ }));
   fireEvent.click(approve);
   await waitFor(() => expect(saved).toHaveBeenCalledOnce());
-  expect(mocks.confirmDraft).toHaveBeenCalledWith("po", { expectedOrderFingerprint: "review-1", supplierReference: undefined, paymentPolicy: "INSTALLMENTS", maxPayments: 3, paymentDueDate: null });
+  expect(mocks.confirmDraft).toHaveBeenCalledWith("po", { maxReceipts: null, expectedOrderFingerprint: "review-1", supplierReference: undefined, paymentPolicy: "INSTALLMENTS", maxPayments: 3, paymentDueDate: null });
 });
 
 it("staff see a pending-approval summary and cannot access payment confirmation", async () => {
@@ -60,14 +60,14 @@ it("staff receiving cannot change approved prices or include an immediate suppli
 
 it("copies the supplier policy and requires an agreed limit for installments", async () => {
   render(<OrderConfirmation order={{ ...order, supplier: { ...order.supplier, paymentPolicy: "INSTALLMENTS", maxPayments: 3, paymentDueDays: 7 } }} writable onSaved={vi.fn()} />);
-  expect(screen.getByLabelText("Quy tắc thanh toán")).toHaveValue("INSTALLMENTS");
-  expect(screen.getByLabelText("Số lần trả tối đa / phiếu nhận")).toHaveValue(3);
+  expect(screen.getByLabelText(/^Cách trả tiền cho nhà cung cấp/)).toHaveValue("INSTALLMENTS");
+  expect(screen.getByLabelText("Mỗi phiếu nhận hàng được trả tối đa mấy lần?")).toHaveValue(3);
   expect(screen.getByLabelText("Hạn thanh toán (nếu đã chốt)")).not.toHaveValue("");
-  fireEvent.change(screen.getByLabelText("Số lần trả tối đa / phiếu nhận"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Mỗi phiếu nhận hàng được trả tối đa mấy lần?"), { target: { value: "" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /Tôi đã kiểm tra NCC/ }));
   fireEvent.click(screen.getByRole("button", { name: "Duyệt đơn mua" }));
   expect(mocks.confirmDraft).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Số lần trả tối đa / phiếu nhận"), { target: { value: "4" } });
+  fireEvent.change(screen.getByLabelText("Mỗi phiếu nhận hàng được trả tối đa mấy lần?"), { target: { value: "4" } });
   fireEvent.click(screen.getByRole("button", { name: "Duyệt đơn mua" }));
   await waitFor(() => expect(mocks.confirmDraft).toHaveBeenCalledOnce());
   expect(mocks.confirmDraft.mock.calls[0][1]).toMatchObject({ paymentPolicy: "INSTALLMENTS", maxPayments: 4 });

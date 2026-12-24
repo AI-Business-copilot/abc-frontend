@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Insight, InsightSummary } from "@/api/ai-insights";
 import type { LotAttentionItem, LotAttentionResponse } from "@/types/scrap";
@@ -52,6 +52,8 @@ const supplyView = (overrides: Record<string, unknown> = {}) => ({
 
 const dayFromToday = (days: number) => new Date(Date.parse(`${shopToday()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const hiddenFor = (item: Insight, days: number): Insight => ({ ...item, hiddenUntil: dayFromToday(days), hideId: `hide-${item.id}` });
+
+afterEach(() => vi.useRealTimers());
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -492,6 +494,9 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
 });
 
 it("explains a suggestion counted from the day the order lands: the reserve, why it is late and what the stock does afterwards", async () => {
+  // This forecast and its Christmas event are dated fixtures; only freeze Date so async UI waits still work.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-03T07:05:00Z"));
   const calculation = {
     dailyRate: 2.2, forecast14: 31.6, leadTimeDays: 7, leadTimeSource: "SUPPLIER", reviewPeriodDays: 7, protectionDays: 14, safetyStock: 10.6, safetyAuto: 10.6, safetyDemandPart: 10.6,
     safetyLeadTimePart: 0, safetyManualMin: 8, safetyUsedManual: false, safetyWindowDays: 14, safetyMethod: "RANGE", serviceLevelPct: 90, baseServiceLevelPct: 90, importance: "B",

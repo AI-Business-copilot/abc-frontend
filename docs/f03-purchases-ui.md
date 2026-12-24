@@ -87,3 +87,41 @@ Kiểm tra tự động: `node --test tests/purchases.test.mjs`; kiểm tra biê
 - Nút **Quay lại chọn sản phẩm** hoặc **Thêm / đổi sản phẩm** quay về bước 1, giữ nguyên dữ liệu và lịch sử quy đổi giá của các SKU còn trong đơn. Nếu tạo từ SKU đã chọn tại trang NCC hoặc sửa đơn có sẵn, mở thẳng bước 2.
 - Hai vùng ở bước 2 cuộn độc lập trên desktop; nút tiếp theo/lưu cố định dưới popup. Màn hình nhỏ xếp hai vùng theo chiều dọc.
 - Lưu kiểm tra mọi SKU, kể cả dòng đang ẩn; dòng không hợp lệ tự được chọn để sửa. Xóa SKU đang chọn tự chuyển sang dòng kế bên; đổi NCC xóa danh sách hàng của NCC trước.
+
+
+## Đặt lại từ đơn cũ (24/12/2026)
+
+- Tại danh sách đơn mua, chọn **Đặt lại từ đơn cũ** cạnh **Tạo đơn đặt mua**. Mặc định xem 1 tháng gần nhất; có 1 tuần, 1 quý, 6 tháng và 1 năm, tìm mã đơn/NCC/SKU, phân trang, mới nhất trước. Danh sách hiện số lượng đơn gốc còn chờ giao.
+- Đây là một lần mua thêm, điền toàn bộ số lượng đã đặt của các SKU còn cung cấp. Người dùng chủ động sửa số lượng theo nhu cầu; không hiểu là mua bù phần thiếu. Chỉ chọn đơn đã duyệt, chưa hủy, của NCC đang hợp tác.
+- Trước khi lưu: xem đơn chờ giao cùng NCC; nếu có phải xác nhận vẫn muốn mua thêm. Xem bản nháp đã tạo từ cùng đơn gốc và mở lại bản nháp đó, hoặc đánh dấu chủ động tạo thêm. Danh sách mở tối đa 20 chứng từ gần nhất và hiện tổng số.
+- Các SKU ngừng kinh doanh/ngừng cung cấp được liệt kê, bỏ khỏi form và phải xác nhận danh sách bị bỏ trước khi lưu. Không còn SKU hợp lệ thì không tạo đặt lại mới; vẫn có thể mở bản nháp hiện hữu.
+- Mỗi SKU hiển thị tồn hiện tại, tổng lượng đang chờ nhập trên đơn đã duyệt của mọi NCC, số lượng đặt ở đơn gốc, giá chào đang lưu và ngày cập nhật. Các con số hỗ trợ quyết định, không tự tăng/giảm số lượng và không tự kiểm chứng báo giá NCC.
+- Cùng quy cách: điền giá chào đang lưu đúng quy cách. Khác quy cách, đổi mua lẻ/thùng hoặc kiện trộn nhiều SKU: giữ số lượng/quy cách nguồn nhưng để trống giá, yêu cầu nhập/chọn lại và xác nhận theo từng SKU. Thay quy cách tự khai báo trong form đặt lại sẽ xóa giá để nhập lại; không suy ra báo giá từ tỷ lệ quy đổi. Có thể chọn quy cách NCC đang lưu để dùng trực tiếp giá chào của quy cách đó.
+- Có bảng giá cũ/giá chào đang lưu, ngày cập nhật và cảnh báo tối thiểu/bội số. Phải xác nhận đã đối chiếu giá với NCC cho lần mua này. Đổi giá/quy cách sẽ bỏ xác nhận giá trước đó.
+- Nút **Cập nhật thông tin đối chiếu** giữ lượng/quy cách/giá đang nhập, cập nhật danh mục/điều kiện/giá tham khảo, bỏ SKU không còn hợp lệ và xóa các xác nhận để xem lại. Nếu dữ liệu mua hàng thay đổi sau lúc mở form, backend từ chối lưu và hướng dẫn cập nhật. Biến động tồn do bán hàng không tự làm hết hiệu lực xác nhận.
+- Mã đơn mới, ngày đặt hôm nay và ngày giao mới; lưu DRAFT qua POST /purchases/orders với sourceOrderId + reorderReview, ghi nguồn và các xác nhận trong lịch sử. Chủ cửa hàng duyệt mới; phiếu nhận, khoản trả, công nợ và điều kiện đã duyệt của đơn gốc được giữ nguyên trên đơn gốc.
+- API GET /purchases/orders/reorder-candidates?period=month và GET /purchases/orders/:id/reorder-preview, cần inventory.read + finance.read + inventory.receive. Không cần migration mới.
+- Theo hướng dẫn người dùng, chưa chạy test, build, máy chủ hoặc kiểm tra giao diện.
+
+
+## Số lần trả tiền cho nhà cung cấp (24/12/2026)
+
+- Nhãn nhập: **Mỗi phiếu nhận hàng được trả tối đa mấy lần?**. Chọn **Giới hạn số lần trả** thì nhập số nguyên từ **1 đến 12**; lựa chọn **Không giới hạn số lần trả** không cần nhập số lần.
+- Giới hạn áp dụng riêng từng phiếu nhận hàng. Ví dụ một đơn giao 2 đợt, tạo 2 phiếu nhận; chọn 3 lần thì mỗi phiếu được trả tối đa 3 lần. Số lần giao hàng và số sản phẩm không quyết định số lần trả.
+- Nhập 1 nghĩa là trả hết trong một lần cho mỗi phiếu; có thể để chưa trả khi nhận rồi trả hết sau. Khi trả ngay lúc nhận hàng, khoản trả đó được tính là lần đầu. Lần trả cuối phải tất toán số tiền còn nợ.
+- Để trống: nhắc nhập số lần đã thống nhất. Nhập số lẻ, dưới 1 hoặc trên 12: báo lỗi tương ứng và không duyệt/lưu cấu hình. Trên 12 có hướng dẫn chọn Không giới hạn số lần trả nếu không chốt số lần. Tích xác nhận đã kiểm tra hàng không bỏ qua việc chọn cách trả tiền và nhập số lần hợp lệ.
+- Áp dụng ở hồ sơ nhà cung cấp và bước duyệt đơn trên cả hai FE. Mặc định NCC cũ trên 12 cần chọn lại khi lưu cấu hình hoặc duyệt đơn mới; không tự hạ về 12. Các đơn đã duyệt tiếp tục nhận hàng/thanh toán theo thỏa thuận đã lưu trên chứng từ.
+- Chưa chạy test/build hoặc mở giao diện theo hướng dẫn người dùng.
+
+
+## Giới hạn đợt nhận hàng của một đơn mua (24/12/2026)
+
+- **Kế hoạch nhận hàng** là mục riêng ở bước duyệt: Không giới hạn số đợt nhận hoặc Giới hạn số đợt nhận từ 1–12. Số đợt nhận áp dụng toàn đơn mua; số lần trả tiền vẫn áp dụng riêng từng phiếu nhận. Hai thiết lập độc lập.
+- Một phiếu nhận trạng thái RECEIVED được lưu thành công tính là một đợt, dù phiếu có nhiều SKU/lô. Xem trước kiểm đếm, tải ảnh hoặc thao tác lưu thất bại không tiêu thụ đợt; phiếu bị hủy không được tính.
+- Ví dụ đặt 100, giới hạn 2 đợt: nhận 40 rồi 30 thì đơn vẫn **Nhận một phần**, báo **Đã hết 2 đợt nhận, còn thiếu 30 sản phẩm** và chặn nhận đợt 3. Không tự coi là nhận đủ, tự hủy hoặc tự đóng đơn.
+- Chủ cửa hàng chọn **Cho nhận thêm đợt**, nhập tổng giới hạn mới (ví dụ tăng từ 2 lên 3), hoặc chuyển không giới hạn nếu chưa chốt số đợt tiếp theo. Bắt buộc lý do, lưu người duyệt/thời gian/giới hạn cũ mới trong lịch sử. Nhân viên không có quyền tự tăng số đợt.
+- Nếu NCC không giao nữa, chủ cửa hàng chọn **Đóng phần giao thiếu**, nhập lý do. Hàng đã nhận, chứng từ và khoản nợ vẫn giữ; không phát sinh tiền hàng cho số lượng chưa nhận.
+- Nhận đủ 100 ngay ở đợt 1 vẫn thành **Đã nhận đủ**, dù đã chọn tối đa 2 đợt. Không bắt buộc nhận đúng số đợt tối đa. Thanh toán các phiếu còn nợ vẫn tiếp tục được xử lý.
+- Chi tiết đơn hiện số đợt đã nhận/được phép, lượng còn thiếu và hướng xử lý. Danh sách đơn có nhãn hết đợt khi còn thiếu. Popup nhận hàng hiện số đợt và cảnh báo khi đang ở đợt cuối. Phiếu xem trước cũ cần xem trước lại nếu chủ cửa hàng đã đổi kế hoạch.
+- Các đơn cũ chưa lưu kế hoạch nhận hàng được hiểu là không giới hạn số đợt; không suy số đợt từ giới hạn trả tiền. Đơn đặt lại cần duyệt kế hoạch mới, không tự lấy giới hạn đợt nhận từ đơn nguồn.
+- API đọc đơn/summary bổ sung maxReceipts và receiving. Duyệt gửi maxReceipts; POST /purchases/orders/:id/receiving-limit cho phép chủ cửa hàng tăng hoặc bỏ giới hạn. Thiết lập lưu trong lịch sử duyệt hiện có nên không cần migration. Chưa chạy test/build hoặc mở giao diện theo hướng dẫn người dùng.

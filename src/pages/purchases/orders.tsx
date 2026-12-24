@@ -1,3 +1,5 @@
+import { ReceivingLimitPanel, orderReceiving } from "./receiving-policy";
+import { ReorderDialog, ReorderNotice, ReorderLineContext, emptyReorderAcknowledgements, type ReorderAcknowledgements } from "./reorder-dialog";
 import { OrderConfirmation, OrderEvidence } from "./order-confirmation";
 import { formatDateTimeVi } from "@/lib/format";
 import { ReceiptVoucherButton, ReceiptVoucherDialog } from "./receipt-voucher-dialog";
@@ -7,7 +9,7 @@ import { PurchaseForm } from "./purchase-form";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Eye, Package, Plus, Search, Trash2, X } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { purchasesApi, type Order, type OrderPayload, type Query, type SupplierProduct, type Supplier } from "@/api/purchases";
+import { purchasesApi, type Order, type OrderPayload, type Query, type SupplierProduct, type Supplier, type ReorderPreview } from "@/api/purchases";
 import { usePermissions } from "@/hooks/use-permissions";
 import { validateDeliveryDate, convertPurchaseLine, purchaseUnitInput, type PurchaseUnitInput } from "./purchase-input";
 import { AddExtraUnits, ExtraUnitFields, PurchaseGroupFields, PurchaseUnitFields, PurchaseUnitSummary } from "./purchase-units";
@@ -38,8 +40,10 @@ export function OrderList({ initialCreate = false }: { initialCreate?: boolean }
   const created = useLoad(() => (highlight.length ? purchasesApi.orderSummaries({ ids: highlightKey, pageSize: highlight.length }) : Promise.resolve(null)), [highlightKey]);
   const navigate = useNavigate();
   const [creating, setCreating] = useState(initialCreate);
+  const [reordering, setReordering] = useState(false);
+  const [reorder, setReorder] = useState<ReorderPreview>();
   const scrolled = useRef(false);
-  const closeCreate = () => { setCreating(false); if (initialCreate) navigate(`/purchases${params.size ? `?${params}` : ""}`, { replace: true }); };
+  const closeCreate = () => { setCreating(false); setReorder(undefined); if (initialCreate) navigate(`/purchases${params.size ? `?${params}` : ""}`, { replace: true }); };
   const marked = new Set(highlight);
   // A new order normally sits first; if the page or the filters would hide it, it is still shown on top.
   const onPage = new Set(result.data?.items.map((order) => order.id));
@@ -55,12 +59,13 @@ export function OrderList({ initialCreate = false }: { initialCreate?: boolean }
   }, [result.loading, created.loading, shownMarked]);
 
   const clearHighlight = () => setHighlight([]);
-  return <><Heading title="Đơn đặt mua hàng" description="Theo dõi mua hàng từ nhà cung cấp. Tồn kho và công nợ được ghi nhận khi nhận hàng.">{can("inventory.receive") && <button className="purchase-primary" onClick={() => setCreating(true)}>+ Tạo đơn đặt mua</button>}<button onClick={result.reload}>Tải lại</button></Heading>{creating && can("inventory.receive") && <Editor popup onClose={closeCreate} onSaved={(id) => { setCreating(false); navigate(`/purchases/${id}`); }} />}
+  return <><Heading title="Đơn đặt mua hàng" description="Theo dõi mua hàng từ nhà cung cấp. Tồn kho và công nợ được ghi nhận khi nhận hàng.">{can("inventory.receive") && <><button className="purchase-primary" onClick={() => { setReorder(undefined); setCreating(true); }}>+ Tạo đơn đặt mua</button><button type="button" onClick={() => setReordering(true)}>Đặt lại từ đơn cũ</button></>}<button onClick={result.reload}>Tải lại</button></Heading>{creating && can("inventory.receive") && <Editor popup initial={reorder ? reorderInitial(reorder) : undefined} onClose={closeCreate} onSaved={(id) => { setCreating(false); setReorder(undefined); navigate(`/purchases/${id}`); }} />}
+    {reordering && can("inventory.receive") && <ReorderDialog onClose={() => setReordering(false)} onSelect={preview => { setReordering(false); setReorder(preview); setCreating(true); }} />}
     {shownMarked.length > 0 && <div className="purchase-success purchase-created" role="status"><span>{createdOrdersNotice(shownMarked.length)}</span><button type="button" onClick={clearHighlight}>Đã hiểu</button></div>}
     <ListFilters kind="orders" initialSearch={initialSearch} onChange={(value) => { clearHighlight(); setQuery(value); setPage(1); }} /><ErrorBox error={result.error} />
     {result.loading ? <Empty>Đang tải đơn đặt mua…</Empty> : result.data && <><div className="purchase-table"><table><thead><tr><th>Mã đơn / Ngày đặt</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Đã nhận / Đặt</th><th>Giá trị đặt</th><th>Công nợ đã nhận</th><th>Thao tác</th></tr></thead><tbody>{orders.map((order) => {
       const isNew = marked.has(order.id);
-      return <tr aria-current={isNew ? "true" : undefined} className={isNew ? "is-new" : undefined} id={`po-row-${order.id}`} key={order.id}><td><strong>{order.poCode}</strong>{isNew && <span className="purchase-new-chip">Mới tạo</span>}<small>{date(order.orderDate)}</small></td><td>{order.supplier.name}</td><td><Status value={order.status} /></td><td>{order.totals.receivedQty} / {order.totals.orderedQty}</td><td>{money(order.totals.orderedAmount)}</td><td>{money(order.totals.debtAmount)}</td><td><Link className="purchase-detail-link" to={`/purchases/${order.id}`} aria-label={`Xem chi tiết đơn ${order.poCode}`}><Eye size={16} aria-hidden="true" />Chi tiết</Link></td></tr>;
+      return <tr aria-current={isNew ? "true" : undefined} className={isNew ? "is-new" : undefined} id={`po-row-${order.id}`} key={order.id}><td><strong>{order.poCode}</strong>{isNew && <span className="purchase-new-chip">Mới tạo</span>}<small>{date(order.orderDate)}</small></td><td>{order.supplier.name}</td><td><Status value={order.status} />{order.receiving?.limitReached && <small className="purchase-line-warning">Đã hết số đợt nhận · Còn thiếu {order.receiving.remainingQty}</small>}</td><td>{order.totals.receivedQty} / {order.totals.orderedQty}</td><td>{money(order.totals.orderedAmount)}</td><td>{money(order.totals.debtAmount)}</td><td><Link className="purchase-detail-link" to={`/purchases/${order.id}`} aria-label={`Xem chi tiết đơn ${order.poCode}`}><Eye size={16} aria-hidden="true" />Chi tiết</Link></td></tr>;
     })}</tbody></table>{!orders.length && <Empty>Chưa có đơn đặt mua. Tạo đơn mới để bắt đầu.</Empty>}</div><Pager data={result.data} page={page} setPage={(next) => { clearHighlight(); setPage(next); }} /></>}
   </>;
 }
@@ -78,7 +83,19 @@ export function OrderEditor() {
 }
 
 export type EditorLine = PurchaseUnitInput & { variantId: string; sku: string; name: string; qty: string; price: string; baseUnit?: string; minOrderQty?: number; orderMultiple?: number; defaultPurchase?: PurchaseDefault; loosePrice?: string };
-export function Editor({ order, initial, popup = false, onClose, onSaved }: { order?: Order; initial?: { supplier: Supplier; lines: EditorLine[] }; popup?: boolean; onClose?: () => void; onSaved?: (id: string) => void }) {
+type EditorInitial = { supplier: Supplier; lines: EditorLine[]; reorder?: ReorderPreview };
+function reorderInitial(preview: ReorderPreview): EditorInitial {
+  return {
+    supplier: preview.supplier, reorder: preview,
+    lines: preview.items.map(item => ({
+      variantId: item.variantId, sku: item.sku, name: item.name,
+      qty: String(item.purchaseQty ?? item.orderedQty), price: item.requiresPriceReview ? "" : item.purchasePrice ?? item.unitPrice ?? "",
+      baseUnit: item.baseUnit || undefined, minOrderQty: item.minOrderQty, orderMultiple: item.orderMultiple,
+      defaultPurchase: item.defaultPurchase ?? undefined, loosePrice: item.loosePrice, ...purchaseUnitInput(item),
+    })),
+  };
+}
+export function Editor({ order, initial, popup = false, onClose, onSaved }: { order?: Order; initial?: EditorInitial; popup?: boolean; onClose?: () => void; onSaved?: (id: string) => void }) {
   const navigate = useNavigate(); const action = useAction();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -93,6 +110,9 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
   }, [popup]);
   const [poCode] = useState(() => order?.poCode || code("PO")); const [supplierId, setSupplierId] = useState(order?.supplierId || initial?.supplier.id || "");
   const [selectedSupplier, setSelectedSupplier] = useState(order?.supplier || initial?.supplier);
+  const [reorderPreview, setReorderPreview] = useState(initial?.reorder);
+  const [reorderReview, setReorderReview] = useState<ReorderAcknowledgements>(emptyReorderAcknowledgements);
+  const reorderSource = !order && reorderPreview?.supplier.id === supplierId ? reorderPreview : undefined;
   const [orderDate] = useState(() => order?.orderDate.slice(0, 10) || today()); const [deliveryDate, setDeliveryDate] = useState(order?.expectedDeliveryDate?.slice(0, 10) || "");
   const [lines, setLines] = useState<EditorLine[]>(order?.purchaseOrderItems.map((item) => ({ variantId: item.variantId, sku: item.variant.sku, name: item.variant.template.name, qty: String(item.purchaseQty ?? item.orderedQty), price: item.purchasePrice ?? item.unitPrice, baseUnit: item.variant.template.unitOfMeasure || undefined, defaultPurchase: purchaseDefault(item), loosePrice: item.unitPrice, ...purchaseUnitInput(item) })) || initial?.lines || []);
   const [activeVariantId, setActiveVariantId] = useState(lines[0]?.variantId || "");
@@ -112,16 +132,38 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
   const [skuSearch, setSkuSearch] = useState(""); const [skuTerm, setSkuTerm] = useState("");
   const returnPolicies = useLoad(() => supplierId ? purchasesApi.returnPolicies(supplierId) : Promise.resolve(null), [supplierId]);
   const variants = useLoad(() => supplierId ? purchasesApi.supplierProducts(supplierId, { search: skuTerm, pageSize: 100 }) : Promise.resolve(null), [supplierId, skuTerm]);
-  const change = (index: number, patch: Partial<EditorLine>) => setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+  const change = (index: number, patch: Partial<EditorLine>) => {
+    setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+    if (["price", "purchaseUnit", "unitsPerPurchase", "purchaseGroup", "extraPrice"].some(key => Object.prototype.hasOwnProperty.call(patch, key))) {
+      setReorderReview(current => ({ ...current, reviewedPrices: false, reviewedVariantIds: current.reviewedVariantIds.filter(id => id !== lines[index].variantId) }));
+    }
+  };
   const add = (variant: SupplierProduct) => {
+    setReorderReview(current => ({ ...current, reviewedPrices: false }));
     setLines((current) => current.some((item) => item.variantId === variant.id) ? current : [...current, supplierOrderLine(variant)]);
     setActiveVariantId(variant.id);
   };
   const remove = (index: number) => {
+    setReorderReview(current => ({ ...current, reviewedPrices: false, reviewedVariantIds: current.reviewedVariantIds.filter(id => id !== lines[index].variantId) }));
     if (lines[index].variantId === activeVariantId) setActiveVariantId(lines[index + 1]?.variantId || lines[index - 1]?.variantId || "");
     setLines(current => current.filter((_, i) => i !== index));
     if (lines.length === 1) setStep(1);
   };
+  const refreshReorder = () => void action.run(async () => {
+    if (!reorderSource) return;
+    const fresh = await purchasesApi.reorderPreview(reorderSource.source.id);
+    const excluded = new Set(fresh.excluded.map(item => item.variantId));
+    const nextLines = lines.filter(line => !excluded.has(line.variantId)).map(line => {
+      const item = fresh.items.find(item => item.variantId === line.variantId);
+      return item ? { ...line, minOrderQty: item.minOrderQty, orderMultiple: item.orderMultiple,
+        defaultPurchase: item.defaultPurchase ?? undefined, loosePrice: item.loosePrice } : line;
+    });
+    setReorderPreview(fresh);
+    setReorderReview(emptyReorderAcknowledgements());
+    setLines(nextLines);
+    if (!nextLines.some(line => line.variantId === activeVariantId)) setActiveVariantId(nextLines[0]?.variantId || "");
+    if (!nextLines.length) setStep(1);
+  });
   const backToSelection = () => { action.setError(""); setStep(1); };
   const continueToDetails = (event: FormEvent) => {
     event.preventDefault();
@@ -138,8 +180,17 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
     if (!order && orderDate < today()) throw new Error("Ngày đặt không được trước hôm nay.");
     validateDeliveryDate(deliveryDate, orderDate);
     if (!lines.length || lines.length > 500) throw new Error("Đơn đặt mua cần từ 1 đến 500 SKU.");
+    if (reorderSource) {
+      if (!reorderSource.items.length) throw new Error("Không còn SKU hợp lệ để đặt lại. Mở bản nháp đã có hoặc tạo đơn mua mới.");
+      if (reorderSource.excluded.length && !reorderReview.acknowledgeExcluded) throw new Error("Vui lòng xác nhận danh sách SKU bị bỏ khỏi đơn mới.");
+      if (reorderSource.openOrderCount && !reorderReview.acknowledgeOpenOrders) throw new Error("NCC còn đơn chờ giao. Vui lòng xác nhận bạn vẫn muốn mua thêm.");
+      if (reorderSource.existingDraftCount && !reorderReview.allowAdditionalDraft) throw new Error("Đã có bản nháp từ đơn này. Mở bản nháp hoặc xác nhận chủ động tạo thêm.");
+      if (!reorderReview.reviewedPrices) throw new Error("Vui lòng xác nhận đã đối chiếu giá với NCC cho lần mua này.");
+    }
     for (const line of lines) {
       try {
+        const reviewItem = reorderSource?.items.find(item => item.variantId === line.variantId);
+        if (reviewItem?.requiresPriceReview && !reorderReview.reviewedVariantIds.includes(line.variantId)) throw new Error("Vui lòng chọn/nhập lại giá và xác nhận quy cách cho lần mua này.");
         const qty = convertPurchaseLine(line).baseQty;
         if (qty < (line.minOrderQty ?? 1) || qty % (line.orderMultiple ?? 1)) throw new Error("Số lượng quy đổi chưa đúng tối thiểu hoặc bội số đặt.");
       } catch (error) {
@@ -147,7 +198,7 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
         throw new Error(`${line.sku}: ${error instanceof Error ? error.message : "Vui lòng kiểm tra thông tin sản phẩm."}`);
       }
     }
-    const payload: OrderPayload = { poCode: poCode.trim(), supplierId, orderDate, expectedDeliveryDate: deliveryDate, items: lines.map((line) => { const { baseQty, basePrice, ...units } = convertPurchaseLine(line); return { variantId: line.variantId, orderedQty: baseQty, unitPrice: basePrice, ...units }; }) };
+    const payload: OrderPayload = { ...(reorderSource ? { sourceOrderId: reorderSource.source.id, reorderReview: { ...reorderReview, reviewFingerprint: reorderSource.reviewFingerprint } } : {}), poCode: poCode.trim(), supplierId, orderDate, expectedDeliveryDate: deliveryDate, items: lines.map((line) => { const { baseQty, basePrice, ...units } = convertPurchaseLine(line); return { variantId: line.variantId, orderedQty: baseQty, unitPrice: basePrice, ...units }; }) };
     validateMoney(total(lines), 1_000_000_000_000);
     const saved = await purchasesApi.saveOrder(payload, order?.id);
     if (onSaved) onSaved(saved.id);
@@ -155,9 +206,10 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
   }); };
   const footer = <div className="purchase-editor-footer" data-step={step}>
     <div className="purchase-editor-total">{step === 1 ? <><span>Bước 1 / 2 · Chọn sản phẩm</span><strong className="purchase-editor-selection-count">Đã chọn {lines.length} sản phẩm</strong></> : <><span>{lines.length} SKU · Tổng giá trị đặt</span><strong>{money(total(lines))}</strong></>}</div>
-    <div className="purchase-actions">{popup && <button type="button" disabled={action.busy} onClick={onClose}>Hủy</button>}{step === 2 && <button type="button" disabled={action.busy} onClick={backToSelection}>Quay lại chọn sản phẩm</button>}<button className="purchase-primary" form={step === 1 ? `${formId}-selection` : formId} type="submit" disabled={action.busy || !lines.length || lines.length > 500 || !supplierId}>{step === 1 ? "Tiếp theo: Nhập chi tiết" : action.busy ? "Đang lưu…" : "Lưu đơn nháp"}</button></div>
+    <div className="purchase-actions">{popup && <button type="button" disabled={action.busy} onClick={onClose}>Hủy</button>}{step === 2 && <button type="button" disabled={action.busy} onClick={backToSelection}>Quay lại chọn sản phẩm</button>}<button className="purchase-primary" form={step === 1 ? `${formId}-selection` : formId} type="submit" disabled={action.busy || !lines.length || lines.length > 500 || !supplierId || (!!reorderSource && !reorderSource.items.length)}>{step === 1 ? "Tiếp theo: Nhập chi tiết" : action.busy ? "Đang lưu…" : "Lưu đơn nháp"}</button></div>
   </div>;
   const content = <>{!popup && <><Back to={order ? `/purchases/${order.id}` : undefined} /><Heading title={order ? `Sửa ${order.poCode}` : "Tạo đơn đặt mua"} description="Chọn sản phẩm, sau đó nhập chi tiết. Lưu mới tạo đơn nháp; xác nhận với NCC ở bước tiếp theo." /></>}
+    {reorderSource && <ReorderNotice preview={reorderSource} review={reorderReview} busy={action.busy} onReviewChange={patch => setReorderReview(current => ({ ...current, ...patch }))} onRefresh={refreshReorder} />}
     <ol className="purchase-editor-steps" aria-label="Các bước tạo đơn đặt mua">
       <li className={step === 1 ? "is-current" : "is-done"} aria-current={step === 1 ? "step" : undefined}><span>{step === 2 ? <Check size={18} aria-hidden="true" /> : "1"}</span><div><strong>Chọn sản phẩm</strong><small>Nhà cung cấp và mặt hàng cần mua</small></div></li>
       <li className={step === 2 ? "is-current" : ""} aria-current={step === 2 ? "step" : undefined}><span>2</span><div><strong>Nhập chi tiết</strong><small>Số lượng, đơn giá và quy cách</small></div></li>
@@ -170,7 +222,7 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
         <div className="purchase-editor-supplier-choice"><ErrorBox error={suppliers.error} />
         <div className="purchase-field">
           <div className="purchase-picker-heading"><label htmlFor={supplierSelectId}>Nhà cung cấp *</label><button type="button" className="purchase-search-toggle" aria-label={showSupplierSearch ? "Đóng tìm nhà cung cấp" : "Tìm nhà cung cấp"} title={showSupplierSearch ? "Đóng tìm nhà cung cấp" : "Tìm nhà cung cấp"} aria-expanded={showSupplierSearch} aria-controls={supplierSearchId} onClick={() => { setShowSupplierSearch(!showSupplierSearch); if (showSupplierSearch) { setSupplierSearch(""); setSupplierTerm(""); } }}>{showSupplierSearch ? <X size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}</button></div>
-          <select id={supplierSelectId} required value={supplierId} onChange={(e) => { setLines([]); setActiveVariantId(""); setSkuSearch(""); setSkuTerm(""); setSupplierId(e.target.value); setSelectedSupplier(suppliers.data?.items.find((item) => item.id === e.target.value)); }}><option value="">{suppliers.loading ? "Đang tải…" : "Chọn nhà cung cấp"}</option>{selectedSupplier && !suppliers.data?.items.some((s) => s.id === selectedSupplier.id) && <option value={selectedSupplier.id}>{selectedSupplier.name}</option>}{suppliers.data?.items.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
+          <select id={supplierSelectId} required value={supplierId} onChange={(e) => { setReorderPreview(undefined); setReorderReview(emptyReorderAcknowledgements()); setLines([]); setActiveVariantId(""); setSkuSearch(""); setSkuTerm(""); setSupplierId(e.target.value); setSelectedSupplier(suppliers.data?.items.find((item) => item.id === e.target.value)); }}><option value="">{suppliers.loading ? "Đang tải…" : "Chọn nhà cung cấp"}</option>{selectedSupplier && !suppliers.data?.items.some((s) => s.id === selectedSupplier.id) && <option value={selectedSupplier.id}>{selectedSupplier.name}</option>}{suppliers.data?.items.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
           {showSupplierSearch && <div id={supplierSearchId} className="purchase-picker-search"><input autoFocus aria-label="Tìm nhà cung cấp" value={supplierSearch} onChange={(e) => setSupplierSearch(e.target.value)} placeholder="Tên hoặc số điện thoại" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setSupplierTerm(supplierSearch.trim()); } }} /><button type="button" aria-label="Tìm nhà cung cấp theo từ khóa" onClick={() => setSupplierTerm(supplierSearch.trim())}><Search size={18} aria-hidden="true" /></button></div>}
         </div>
         </div>
@@ -216,7 +268,8 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
             <div className="purchase-editor-product"><strong>{line.sku}</strong><span>{line.name}</span><small>Đơn vị tồn: {line.baseUnit || "sản phẩm"}</small></div>
             <button className="purchase-editor-remove" type="button" aria-label={`Xóa ${line.sku}`} title={`Xóa ${line.sku}`} onClick={() => remove(index)}><Trash2 size={17} aria-hidden="true" /></button>
           </div>
-          <PurchaseUnitFields expanded label={line.sku} baseUnit={line.baseUnit} value={line} defaultPurchase={line.defaultPurchase} loosePrice={line.loosePrice} looseQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple)} defaultQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple, line.defaultPurchase?.unitsPerPurchase)} onChange={patch => change(index, patch)} />
+          {reorderSource && <ReorderLineContext item={reorderSource.items.find(item => item.variantId === line.variantId)} reviewed={reorderReview.reviewedVariantIds.includes(line.variantId)} onReviewedChange={checked => setReorderReview(current => ({ ...current, reviewedVariantIds: checked ? [...new Set([...current.reviewedVariantIds, line.variantId])] : current.reviewedVariantIds.filter(id => id !== line.variantId) }))} />}
+          <PurchaseUnitFields manualPricing={!!reorderSource} expanded label={line.sku} baseUnit={line.baseUnit} value={line} defaultPurchase={line.defaultPurchase} loosePrice={line.loosePrice} looseQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple)} defaultQty={minimumPurchaseQty(line.minOrderQty, line.orderMultiple, line.defaultPurchase?.unitsPerPurchase)} onChange={patch => change(index, patch)} />
           <div className="purchase-editor-line-main">
             <Field label={`Số lượng (${line.unitsPerPurchase === undefined ? line.baseUnit || "sản phẩm" : line.purchaseUnit || "thùng/lô"})`}><input aria-label={`Số lượng ${line.sku}`} type="number" min={line.unitsPerPurchase === undefined ? "1" : "0"} max="2147483647" step="1" required placeholder="Nhập số lượng" value={line.qty} onChange={(e) => change(index, { qty: e.target.value })} /><AddExtraUnits label={line.sku} value={line} basePrice={line.loosePrice} onChange={patch => change(index, patch)} />{(() => { const units = Number(line.qty || 0) * (line.unitsPerPurchase === undefined ? 1 : Number(line.unitsPerPurchase) || 0) + Number(line.extraQty || 0); const warning = minOrderWarning(policyFor(returnPolicies.data?.policies ?? [], line.variantId), units); return warning && <small className="purchase-line-warning" role="note">Đổi trả cận date: {warning}</small>; })()}</Field>
             <Field label="Đơn giá (đ)"><MoneyInput aria-label={`Đơn giá ${line.sku}`} min="0" max="9999999999.99" required placeholder="Nhập đơn giá" value={line.price} onValueChange={(value) => change(index, { price: value })} /><small>Giá cho {line.unitsPerPurchase === undefined ? line.baseUnit || "1 sản phẩm" : `1 ${line.purchaseUnit || "đơn vị mua"}`}{line.purchaseGroup ? " · phần SKU này" : ""}</small></Field>
@@ -232,7 +285,7 @@ export function Editor({ order, initial, popup = false, onClose, onSaved }: { or
   </>;
   if (!popup) return content;
   return <dialog ref={dialog} className="purchase-create-dialog purchase-editor-dialog" data-step={step} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); if (!action.busy) onClose?.(); }}>
-    <div className="purchase-dialog-header"><div><h2 id={titleId}>Tạo đơn đặt mua</h2><p>{step === 1 ? "Bước 1: Chọn nhà cung cấp và sản phẩm cần đặt mua." : "Bước 2: Nhập số lượng, giá và quy cách. Đơn được lưu nháp để kiểm tra và xác nhận với NCC sau."}</p></div><button type="button" className="purchase-dialog-close" aria-label="Đóng tạo đơn đặt mua" disabled={action.busy} onClick={onClose}><X size={20} aria-hidden="true" /></button></div>
+    <div className="purchase-dialog-header"><div><h2 id={titleId}>{reorderSource ? `Đặt lại từ ${reorderSource.source.poCode}` : "Tạo đơn đặt mua"}</h2><p>{step === 1 ? "Bước 1: Chọn nhà cung cấp và sản phẩm cần đặt mua." : "Bước 2: Nhập số lượng, giá và quy cách. Đơn được lưu nháp để kiểm tra và xác nhận với NCC sau."}</p></div><button type="button" className="purchase-dialog-close" aria-label="Đóng tạo đơn đặt mua" disabled={action.busy} onClick={onClose}><X size={20} aria-hidden="true" /></button></div>
     <div className="purchase-dialog-body">{content}</div>
     {footer}
   </dialog>;
@@ -248,6 +301,7 @@ export function OrderDetail() {
   if (result.loading) return <>{voucher}<Empty>Đang tải chi tiết đơn…</Empty></>;
   if (!order) return <>{voucher}<Link className="workspace-back" to="/purchases"><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" /><span>Quay lại danh sách đơn đặt mua</span></Link><ErrorBox error={result.error} /><button onClick={result.reload}>Thử lại</button></>;
   const writable = can("inventory.receive") && order.supplierLedgerAvailable !== false && order.paymentPolicyAvailable !== false; const open = ["ORDERED", "PARTIALLY_RECEIVED"].includes(order.status);
+  const receiptProgress = orderReceiving(order);
   const received = order.purchaseReceipts.filter((receipt) => receipt.status === "RECEIVED");
   const unpaid = received.filter((receipt) => Number(receipt.debtAmount) > 0);
   const progress = <section className="purchase-flow" aria-label="Tiến trình mua hàng">
@@ -256,16 +310,17 @@ export function OrderDetail() {
       <li className={open ? "is-current" : received.length ? "is-done" : ""}><span>2</span><div><strong>Nhận hàng</strong><small>{order.totals.receivedQty} / {order.totals.orderedQty} sản phẩm đã nhận</small></div></li>
       <li className={received.length && !unpaid.length ? "is-done" : unpaid.length ? "is-current" : ""}><span>3</span><div><strong>Thanh toán</strong><small>{unpaid.length ? `${unpaid.length} phiếu còn nợ` : received.length ? "Đã thanh toán đủ hàng đã nhận" : "Sau khi nhận hàng"}</small></div></li>
     </ol>
-    <div className="purchase-next-action"><div><strong>{order.status === "CANCELLED" ? "Đơn đặt mua đã hủy" : !received.length ? "Bước tiếp theo: nhận hàng từ nhà cung cấp" : unpaid.length ? "Bạn có khoản cần thanh toán" : open ? "Tiếp tục nhận phần hàng còn lại" : "Đã xử lý xong phần hàng thực nhận"}</strong><p>{order.status === "CANCELLED" ? "Không thể nhận hàng cho đơn này." : !received.length ? "Khi hàng được giao, bấm Nhận hàng để nhập số lượng thực nhận. Nhân viên ghi nhận hàng; chủ cửa hàng kiểm tra và xác nhận khoản chi." : unpaid.length ? "Chủ cửa hàng chọn Thanh toán ở phiếu nhận bên dưới. Mỗi đợt nhận hàng có số tiền và lịch sử thanh toán riêng." : open ? "Các phiếu đã nhận không còn khoản phải trả. Bạn có thể ghi nhận đợt giao tiếp theo." : "Xem lại từng phiếu nhận để kiểm tra hàng hóa và lịch sử trả tiền."}</p></div><div className="purchase-actions">{writable && open && <button type="button" className="purchase-primary" onClick={() => setReceiving(!receiving)}>{receiving ? "Đóng nhận hàng" : received.length ? "Nhận thêm hàng" : "Nhận hàng"}</button>}{writable && isOwner && unpaid.length > 0 && <button type="button" className="purchase-primary" onClick={() => { if (unpaid.length === 1) setPaymentId(unpaid[0].id); else setChoosingPayment(true); }}>Thanh toán</button>}</div></div>
+    <div className="purchase-next-action"><div><strong>{order.status === "CANCELLED" ? "Đơn đặt mua đã hủy" : receiptProgress.limitReached ? `Đã hết ${receiptProgress.maxReceipts} đợt nhận hàng` : !received.length ? "Bước tiếp theo: nhận hàng từ nhà cung cấp" : unpaid.length ? "Bạn có khoản cần thanh toán" : open ? "Tiếp tục nhận phần hàng còn lại" : "Đã xử lý xong phần hàng thực nhận"}</strong><p>{order.status === "CANCELLED" ? "Không thể nhận hàng cho đơn này." : receiptProgress.limitReached ? `Còn thiếu ${receiptProgress.remainingQty} sản phẩm. Chủ cửa hàng chọn cho nhận thêm đợt hoặc đóng phần giao thiếu trong Kế hoạch nhận hàng bên dưới.` : !received.length ? "Khi hàng được giao, bấm Nhận hàng để nhập số lượng thực nhận. Nhân viên ghi nhận hàng; chủ cửa hàng kiểm tra và xác nhận khoản chi." : unpaid.length ? "Chủ cửa hàng chọn Thanh toán ở phiếu nhận bên dưới. Mỗi đợt nhận hàng có số tiền và lịch sử thanh toán riêng." : open ? "Các phiếu đã nhận không còn khoản phải trả. Bạn có thể ghi nhận đợt giao tiếp theo." : "Xem lại từng phiếu nhận để kiểm tra hàng hóa và lịch sử trả tiền."}</p></div><div className="purchase-actions">{writable && open && !receiptProgress.limitReached && <button type="button" className="purchase-primary" onClick={() => setReceiving(!receiving)}>{receiving ? "Đóng nhận hàng" : received.length ? "Nhận thêm hàng" : "Nhận hàng"}</button>}{writable && isOwner && unpaid.length > 0 && <button type="button" className="purchase-primary" onClick={() => { if (unpaid.length === 1) setPaymentId(unpaid[0].id); else setChoosingPayment(true); }}>Thanh toán</button>}</div></div>
   </section>;
   return <>{voucher}<Link className="workspace-back" to="/purchases"><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" /><span>Quay lại danh sách đơn đặt mua</span></Link><Heading title={order.poCode} description={`${order.supplier.name} · Ngày đặt ${date(order.orderDate)} · Dự kiến giao ${date(order.expectedDeliveryDate)}`}><Status value={order.status} /><button disabled={action.busy} onClick={() => { setReceiving(false); setFinish(null); result.reload(); }}>Tải lại</button>{writable && order.status === "DRAFT" && !order.purchaseReceipts.length && <Link to={`/purchases/${id}/edit`}>Sửa đơn</Link>}</Heading>
     {order.supplierLedgerAvailable === false && <p role="status">Cửa hàng đang chờ cập nhật dữ liệu công nợ và minh chứng NCC. Tạm thời chỉ xem đơn.</p>}{order.schemaWarning && <div className="purchase-confirm" role="status">{order.schemaWarning}</div>}
     {order.status === "DRAFT" && order.supplierLedgerAvailable !== false && order.paymentPolicyAvailable !== false && <OrderConfirmation order={order} writable={writable} onSaved={result.reload} />}
 
     {order.status !== "DRAFT" && progress}
+    {order.status !== "DRAFT" && <ReceivingLimitPanel key={`${order.id}:${receiptProgress.maxReceipts}:${receiptProgress.receiptCount}`} order={order} writable={writable && isOwner} onSaved={() => { setReceiving(false); result.reload(); }} />}
     <div className="purchase-metrics">{[["Giá trị đặt", order.totals.orderedAmount], ["Giá trị đã nhận", order.totals.receivedAmount], ["Đã thanh toán", order.totals.paidAmount], ["Còn nợ NCC", order.totals.debtAmount]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}</div>
     <section id="order-items" className="purchase-panel"><h3>Chi tiết SKU</h3><div className="purchase-table"><table><thead><tr><th>SKU / Sản phẩm / Quy cách mua</th><th>Đặt</th><th>Đã nhận</th><th>Còn thiếu</th><th>Giá / đơn vị tồn</th><th>Thành tiền</th></tr></thead><tbody>{order.purchaseOrderItems.map((item) => <tr key={item.id}><td><strong>{item.variant.sku}</strong><small>{item.variant.template.name}</small><PurchaseUnitSummary item={item} baseQty={item.orderedQty} baseUnit={item.variant.template.unitOfMeasure} /></td><td>{item.orderedQty} {item.variant.template.unitOfMeasure}</td><td>{item.receivedQty}</td><td>{item.remainingQty}</td><td>{money(item.unitPrice)}</td><td>{money(item.subtotal)}</td></tr>)}</tbody></table></div></section>
-    {receiving && writable && open && <ReceiveForm key={order.id} order={order} onClose={() => setReceiving(false)} onSaved={(receiptId) => { setReceiving(false); setVoucherId(receiptId); toast.success("Đã lưu phiếu nhập hàng. Bạn có thể in phiếu hoặc thanh toán sau."); result.reload(); }} />}
+    {receiving && writable && open && !receiptProgress.limitReached && <ReceiveForm key={order.id} order={order} onClose={() => setReceiving(false)} onSaved={(receiptId) => { setReceiving(false); setVoucherId(receiptId); toast.success("Đã lưu phiếu nhập hàng. Bạn có thể in phiếu hoặc thanh toán sau."); result.reload(); }} />}
     {paymentId && writable && isOwner && <PaymentDialog receiptId={paymentId} onClose={() => setPaymentId("")} onSaved={() => { setPaymentId(""); toast.success("Đã ghi nhận thanh toán nhà cung cấp."); result.reload(); }} />}
     {choosingPayment && writable && isOwner && <PurchaseDialog compact title="Chọn phiếu cần thanh toán" onClose={() => setChoosingPayment(false)}><div className="purchase-receipt-choices">{unpaid.map((receipt) => <button key={receipt.id} type="button" onClick={() => { setChoosingPayment(false); setPaymentId(receipt.id); }}><span><strong>{receipt.receiptCode}</strong><small>{date(receipt.receivedAt)}</small></span><span>Còn nợ {money(receipt.debtAmount)}</span></button>)}</div></PurchaseDialog>}
     <section id="order-receipts" className="purchase-panel"><Heading title="Các đợt nhận hàng" description="Mở phiếu nhận để xem chi tiết, lịch sử kho và thanh toán." /><div className="purchase-table"><table><thead><tr><th>Phiếu nhận</th><th>Thời điểm / Người ghi nhận</th><th>Căn cứ giao nhận</th><th>Trạng thái</th><th>Tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th aria-label="Thao tác" /></tr></thead><tbody>{order.purchaseReceipts.map((receipt) => <tr key={receipt.id}><td><Link to={`/purchases/receipts/${receipt.id}`}>{receipt.receiptCode}</Link></td><td>{formatDateTimeVi(receipt.receivedAt)}<small>{receipt.createdByUser?.fullName || "Chưa rõ người ghi nhận"}</small></td><td>{receipt.deliveryReference || <Link to={`/purchases/receipts/${receipt.id}`}>Xem ảnh giao nhận</Link>}</td><td><Status value={receipt.status} /></td><td>{money(receipt.totalAmount)}</td><td>{money(receipt.paidAmount)}</td><td>{money(receipt.debtAmount)}{Number(receipt.creditAmount) > 0 && <small>Tín dụng: {money(receipt.creditAmount!)}</small>}</td><td><div className="purchase-actions">{writable && isOwner && receipt.status === "RECEIVED" && Number(receipt.debtAmount) > 0 ? <button type="button" className="purchase-primary" onClick={() => setPaymentId(receipt.id)}>Thanh toán</button> : <Link to={`/purchases/receipts/${receipt.id}`}>Xem phiếu</Link>}<ReceiptVoucherButton receiptId={receipt.id} /></div></td></tr>)}</tbody>{order.purchaseReceipts.length > 0 && <tfoot className="purchase-receipts-total"><tr><th scope="row" colSpan={4}>Tổng công nợ đơn mua<small>{received.length} phiếu đã nhận{received.length < order.purchaseReceipts.length ? " · Không tính phiếu đã hủy" : ""}</small></th><td><strong>{money(order.totals.receivedAmount)}</strong></td><td><strong>{money(order.totals.paidAmount)}</strong></td><td><strong>{money(order.totals.debtAmount)}</strong>{Number(order.totals.creditAmount) > 0 && <small>Tín dụng: {money(order.totals.creditAmount!)}</small>}</td><td /></tr></tfoot>}</table>{!order.purchaseReceipts.length && <Empty>Đơn chưa nhận hàng.</Empty>}</div></section>
