@@ -12,6 +12,7 @@ vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ isOwner: tr
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer}</div> }));
 const order = {
   id: "po", poCode: "PO-01", supplierId: "ncc", supplier: { name: "NCC" }, status: "ORDERED", paymentPolicy: "FULL_ON_RECEIPT",
+  purchaseReceipts: [],
   purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, remainingQty: 10, receivedQty: 0, unitPrice: "100", variant: { sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }],
 } as Order;
 const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -57,9 +58,10 @@ it("rejects unsupported, oversized and excessive photos before changing the sele
 });
 
 it("limits the cumulative selection to ten without replacing old photos, then allows deleting and adding a replacement", () => {
+  const change = vi.fn();
   function Picker() {
     const [files, setFiles] = useState<File[]>([]);
-    return <ReceiptPhotoPicker files={files} onChange={setFiles} />;
+    return <ReceiptPhotoPicker files={files} onChange={next => { change(next); setFiles(next); }} />;
   }
   render(<Picker />);
   const input = screen.getByLabelText("Chọn ảnh giao nhận");
@@ -68,18 +70,23 @@ it("limits the cumulative selection to ten without replacing old photos, then al
   fireEvent.change(input, { target: { files: [photo("extra-1.png"), photo("extra-2.png")] } });
   expect(screen.getByRole("alert")).toHaveTextContent(/Đã chọn 9 ảnh, chỉ còn 1 chỗ/);
   expect(screen.getAllByRole("img")).toHaveLength(9);
-  expect(screen.queryByAltText(/extra-/)).not.toBeInTheDocument();
-  fireEvent.change(input, { target: { files: [photo("tenth.png")] } });
+  expect(change).toHaveBeenCalledTimes(1);
+  expect(change).toHaveBeenLastCalledWith(existing);
+  const tenth = photo("tenth.png");
+  fireEvent.change(input, { target: { files: [tenth] } });
   expect(screen.getAllByRole("img")).toHaveLength(10);
+  expect(change).toHaveBeenLastCalledWith([...existing, tenth]);
   expect(screen.getByRole("button", { name: "Chụp ảnh" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Bỏ ảnh 1" }));
+  expect(change).toHaveBeenLastCalledWith([...existing.slice(1), tenth]);
   expect(screen.getByRole("button", { name: "Chọn ảnh" })).toBeEnabled();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  fireEvent.change(input, { target: { files: [photo("replacement.png")] } });
+  const replacement = photo("replacement.png");
+  fireEvent.change(input, { target: { files: [replacement] } });
   expect(screen.getAllByRole("img")).toHaveLength(10);
-  expect(screen.queryByAltText(/old-0\.png/)).not.toBeInTheDocument();
-  expect(screen.getByAltText(/old-1\.png/)).toBeVisible();
-  expect(screen.getByAltText(/replacement\.png/)).toBeVisible();
+  expect(change).toHaveBeenLastCalledWith([...existing.slice(1), tenth, replacement]);
+  expect(screen.getByRole("img", { name: "Ảnh giao nhận 1" })).toBeVisible();
+  expect(screen.getByRole("img", { name: "Ảnh giao nhận 10" })).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(/Đã đủ 10 ảnh/);
 });
 
@@ -106,7 +113,7 @@ it("accepts five million against 5.6 million received in cartons and blocks smal
   fireEvent.change(screen.getByLabelText("Ngày giờ nhận hàng / trả ngay (giờ Việt Nam) *"), { target: { value: "2026-12-16T20:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/Chọn ít nhất 1 ảnh làm minh chứng khoản trả/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Minh chứng trả tiền: phieu-giao.png/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ảnh 1 · Minh chứng trả tiền" }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   const confirm = await screen.findByRole("button", { name: "Xác nhận nhập kho & thanh toán" });
   const payload = mocks.preview.mock.calls[0][1];
@@ -122,7 +129,7 @@ it("accepts five million against 5.6 million received in cartons and blocks smal
   expect(screen.getByText(/^Còn nợ:/)).toHaveTextContent(/600.000/);
   fireEvent.click(confirm);
   await waitFor(() => expect(saved).toHaveBeenCalledWith("received"));
-  expect(mocks.confirm).toHaveBeenCalledWith("po", "photo-token", [file]);
+  expect(mocks.confirm).toHaveBeenCalledWith("po", "photo-token", [file], []);
 });
 
 it("removing the only photo blocks receiving until another photo is attached", async () => {
@@ -139,7 +146,7 @@ it("removing the only photo blocks receiving until another photo is attached", a
 it("loads saved photos with uploader details and lets the user refresh expired links", async () => {
   mocks.receiptPhotos.mockResolvedValue({ items: [{ id: "image", name: "thung-hang.png", url: "https://private.test/temporary", uploadedAt: "2026-12-13T06:30:00Z", uploadedByName: "Lan" }] });
   render(<ReceiptPhotoGallery receiptId="receipt" />);
-  expect(await screen.findByAltText("thung-hang.png")).toBeVisible();
+  expect(await screen.findByRole("img", { name: "Ảnh giao nhận 1" })).toBeVisible();
   expect(screen.getByText(/Lan · Lưu lúc/)).toBeInTheDocument();
   expect(screen.getByRole("link")).toHaveAttribute("href", "https://private.test/temporary");
   fireEvent.click(screen.getByRole("button", { name: "Tải lại ảnh" }));
@@ -154,7 +161,7 @@ it("receives a full-payment order by bank transfer with explicitly selected proo
   fireEvent.change(screen.getByLabelText("Mã giao dịch chuyển khoản *"), { target: { value: "TX-INITIAL" } });
   fireEvent.change(screen.getByLabelText("Tài khoản nguồn trả ngay *"), { target: { value: "Bank · 1234" } });
   fireEvent.change(screen.getByLabelText("Chọn ảnh giao nhận"), { target: { files: [photo()] } });
-  fireEvent.click(await screen.findByRole("checkbox", { name: /Minh chứng trả tiền: phieu-giao.png/ }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Ảnh 1 · Minh chứng trả tiền" }));
   fireEvent.click(screen.getByRole("button", { name: "Tiếp tục: kiểm tra phiếu nhận" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledOnce());
   expect(mocks.preview.mock.calls[0][1].initialPayment.paidAt).toBe(mocks.preview.mock.calls[0][1].receivedAt);
