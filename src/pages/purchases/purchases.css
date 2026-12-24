@@ -749,3 +749,46 @@
   .purchase-filters > * { flex: 1 1 100%; }
 }
 #order-items { scroll-margin-top: 190px; }
+
+/* Reorder an approved purchase into a new editable draft. */
+.purchase-reorder-dialog { width: min(1120px, calc(100vw - 32px)); }
+.purchase-reorder-periods { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchase-reorder-periods button { min-width: 78px; }
+.purchase-reorder-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.purchase-reorder-dialog .purchase-filters button { display: inline-flex; align-items: center; gap: 6px; }
+.purchase-reorder-notice { margin: 0 0 18px; padding: 16px 18px; border: 1px solid #b8d9cb; border-radius: 10px; background: #f2faf6; color: #244838; font-size: 13px; line-height: 1.6; }
+.purchase-reorder-notice p { margin: 6px 0; }
+.purchase-reorder-notice details, .purchase-reorder-notice [role="status"] { margin-top: 10px; }
+.purchase-reorder-notice summary { cursor: pointer; font-weight: 600; }
+.purchase-reorder-notice ul { margin: 6px 0 0; padding-left: 20px; }
+@media (max-width: 640px) {
+  .purchase-reorder-dialog { width: calc(100vw - 16px); }
+  .purchase-reorder-periods button { flex: 1 1 28%; min-width: 0; }
+  .purchase-reorder-notice { padding: 12px; }
+}
+
+/* Purchasing review and explicit acknowledgements for a new reorder. */
+.purchase-reorder-warning { margin: 12px 0; padding: 12px; border: 1px solid #f0cb85; border-radius: 8px; background: #fff9ed; color: #744b12; }
+.purchases .purchase-reorder-check { display: flex; align-items: flex-start; gap: 9px; margin: 12px 0; cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1.6; }
+.purchases .purchase-reorder-check input { flex: 0 0 17px; width: 17px; min-height: 17px; height: 17px; margin: 3px 0 0; padding: 0; accent-color: #0f4c3a; }
+.purchase-reorder-notice a { color: #0f4c3a; font-weight: 600; }
+.purchase-reorder-refresh-hint { display: block; margin-top: 6px; line-height: 1.6; }
+.purchase-reorder-line-context { margin: 0 0 14px; padding: 12px; border: 1px solid #dce5df; border-radius: 8px; background: #f7faf8; font-size: 12px; line-height: 1.6; }
+.purchase-reorder-line-context dl { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; }
+.purchase-reorder-line-context dt { color: #5f6b7a; }
+.purchase-reorder-line-context dd { margin: 3px 0 0; font-weight: 600; }
+.purchase-reorder-line-context p { margin: 10px 0 0; }
+
+/* Keep an unselected payment method visibly incomplete, even after the review checkbox is checked. */
+.purchase-approval-terms.is-pending { background: #f8fafc; color: #475467; }
+.purchases .purchase-field-error { display: block; color: #b42318; font-size: 12px; font-weight: 500; line-height: 1.5; }
+
+/* Receipt rounds belong to the purchase order, independently of payment installments. */
+.purchase-approval-receiving { margin: 0 0 22px; padding: 16px; border: 1px solid #dce5df; border-radius: 10px; background: #f7faf8; }
+.purchase-approval-receiving .purchase-hint { margin: 10px 0 0; }
+.purchase-receiving-plan p { font-size: 13px; line-height: 1.7; margin: 8px 0; }
+.purchase-receiving-plan.is-exhausted { border-color: #f0cb85; background: #fff9ed; }
+.purchase-receiving-plan.is-exhausted [role="status"] { color: #744b12; }
+.purchase-receiving-plan .purchase-actions { margin-top: 12px; }
+.purchase-receiving-round { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #344054; }
+.purchase-receiving-last { padding: 12px; border: 1px solid #f0cb85; border-radius: 8px; background: #fff9ed; color: #744b12; font-size: 13px; line-height: 1.6; }
