@@ -180,6 +180,8 @@ export interface ExpiringLot {
   /** Of the quarantined units, those pulled off as defective: they do not go back to the supplier. */
   quarantineDefectiveQty?: number | null;
   quarantinedAt: string | null;
+  isLockedForAudit?: boolean;
+  auditLock?: { auditCode: string; auditName: null } | null;
   variant: LotVariant;
   /** Where the lot physically sits, or null when it has no location yet. */
   shelfCell?: ShelfCellLocation | null;

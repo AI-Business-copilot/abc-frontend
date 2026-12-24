@@ -304,7 +304,7 @@ export function CreateScrapDialog({
           <span className="mt-1 block text-xs font-normal text-slate-500">
             {fromAudit
               ? `Chỉ hủy hàng lỗi từ kiểm kê trong lô này (tối đa ${damagedPool}). Không trừ vào ${lot.onHand} hàng đang bán được.`
-              : `Chỉ hủy hàng đang bán được (tối đa ${lot.onHand}). ${damagedPool > 0 ? `Lô còn ${damagedPool} hàng lỗi từ kiểm kê; muốn hủy chúng thì lập phiếu riêng.` : ""}`}
+              : `Chỉ hủy hàng đang bán được (tối đa ${lot.onHand}). ${damagedPool > 0 ? `Lô còn ${damagedPool} hàng lỗi từ kiểm kê, nếu muốn hủy thì lập phiếu riêng.` : ""}`}
           </span>
         </div>
       ) : (

@@ -26,7 +26,7 @@ import {
   LotLabelPrintModal,
   type PrintableLotItem,
 } from "./components/lot-label-print-modal";
-import { LotStatusBadge, formatDate, formatDaysLeft } from "./components/scrap-ui";
+import { LotStatusBadge, Modal, formatDate, formatDaysLeft } from "./components/scrap-ui";
 import { shelfLocationText } from "@/types/shelf";
 import { useExpiringLots } from "./hooks/use-expiring-lots";
 
@@ -91,6 +91,7 @@ export function LotsPage() {
   const [details, setDetails] = useState<Record<string, boolean>>({});
   // The lot the Owner is handing over to an employee.
   const [taskLot, setTaskLot] = useState<ExpiringLot | null>(null);
+  const [auditLockLot, setAuditLockLot] = useState<{ lot: ExpiringLot; kind: "scrap" | "task" } | null>(null);
   // The lot items whose label is being printed.
   const [printLots, setPrintLots] = useState<PrintableLotItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -367,7 +368,6 @@ export function LotsPage() {
                                     const canHandOver =
                                       canAssignTask &&
                                       !blocked &&
-                                      (broken > 0 || lot.onHand > 0) &&
                                       !orderInProgress;
                                     const handling = lot.handling ?? null;
                                     const showReturnSlip = canReturnVendor && !blocked && canReturnNow(handling);
@@ -474,7 +474,13 @@ export function LotsPage() {
                                             {scrapOrder ? (
                                               <div className="flex items-center gap-2">
                                                 {canFileScrap && (
-                                                  <Button onClick={() => setScrapLot(lot)} size="sm">
+                                                  <Button onClick={() => {
+                                                    if (lot.isLockedForAudit) {
+                                                      setAuditLockLot({ lot, kind: "scrap" });
+                                                      return;
+                                                    }
+                                                    setScrapLot(lot);
+                                                  }} size="sm">
                                                     Tạo phiếu hủy hàng
                                                   </Button>
                                                 )}
@@ -497,7 +503,13 @@ export function LotsPage() {
                                               <>
                                                 <Button
                                                   disabled={assignedToOther}
-                                                  onClick={() => setScrapLot(lot)}
+                                                  onClick={() => {
+                                                    if (lot.isLockedForAudit) {
+                                                      setAuditLockLot({ lot, kind: "scrap" });
+                                                      return;
+                                                    }
+                                                    setScrapLot(lot);
+                                                  }}
                                                   size="sm"
                                                   title={assignedToOther ? `Lô đã giao cho ${task?.assignedToUserName || "nhân viên khác"}, chỉ người đó được lập phiếu hủy.` : undefined}
                                                 >
@@ -529,7 +541,13 @@ export function LotsPage() {
                                             )}
                                             {canHandOver && (
                                               <Button
-                                                onClick={() => setTaskLot(lot)}
+                                                onClick={() => {
+                                                  if (lot.isLockedForAudit) {
+                                                    setAuditLockLot({ lot, kind: "task" });
+                                                    return;
+                                                  }
+                                                  setTaskLot(lot);
+                                                }}
                                                 size="sm"
                                                 variant="outline"
                                               >
@@ -571,6 +589,17 @@ export function LotsPage() {
         </PermissionGate>
       </main>
 
+      {auditLockLot && (
+        <Modal onClose={() => setAuditLockLot(null)} title={auditLockLot.kind === "scrap" ? "Không thể tạo phiếu hủy hàng" : "Không thể giao việc hủy hàng"}>
+          <p className="text-sm text-slate-700">
+            Không thể {auditLockLot.kind === "scrap" ? "tạo phiếu hủy hàng" : "giao việc hủy hàng"} vì lô này còn trong kiểm kê
+            {auditLockLot.lot.auditLock?.auditCode ? ` (kiểm kê: ${auditLockLot.lot.auditLock.auditCode})` : ""}.
+          </p>
+          <div className="mt-4 flex justify-end">
+            <Button onClick={() => setAuditLockLot(null)} variant="outline">Đóng</Button>
+          </div>
+        </Modal>
+      )}
       {scrapLot && (
         <CreateScrapDialog
           lot={scrapLot}

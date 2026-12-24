@@ -38,6 +38,7 @@ const mapTypeName = (type?: string, isPositive?: boolean) => {
       return "Cân chỉnh giảm";
     case "SCRAP":
     case "SCRAP_DISPOSAL":
+    case "SCRAP_PHYSICALLY_DISPOSED":
       return "Xuất hủy hàng hỏng";
     case "SCRAP_HELD":
       return "Giữ hàng chờ hủy";
