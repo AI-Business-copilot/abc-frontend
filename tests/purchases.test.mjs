@@ -198,8 +198,8 @@ test("confirmation sends the preview token and payment sends the new cumulative 
 });
 test("correction and debt reconciliation include their concurrency safeguards", async () => {
   const lines = [{ id: "item", receivedQty: 3, actualCost: "20", expectedReceivedQty: 2, expectedActualCost: "10" }];
-  await purchasesApi.correct({ id: "receipt-id", totalAmount: "20.00" }, lines);
-  assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), { expectedTotalAmount: "20.00", items: lines });
+  await purchasesApi.correct({ id: "receipt-id", totalAmount: "20.00" }, lines, "Checked delivery");
+  assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), { expectedTotalAmount: "20.00", items: lines, reason: "Checked delivery" });
   await purchasesApi.applyReconciliation({ supplierId: "supplier-id", storedDebtAmount: "-100.00" });
   assert.deepEqual(JSON.parse(globalThis.purchaseApiCalls.at(-1).init.body), { apply: true, expectedDebtAmount: "-100.00" });
 });

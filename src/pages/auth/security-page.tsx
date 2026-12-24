@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Check, KeyRound, ShieldCheck, Trash2, AlertTriangle } from "lucide-react";
+import { ArrowRight, Check, KeyRound, ShieldCheck } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
@@ -11,8 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import { isStrongPassword } from "@/lib/password-policy";
 import { updatePassword } from "@/services/auth.service";
-import { apiJson } from "@/lib/api-client";
-import { supabase } from "@/lib/supabase";
+import { AccountDeletionPanel } from "@/components/auth/account-deletion-panel";
 
 export function SecurityPage() {
   const { session } = useAuth();
@@ -26,11 +25,6 @@ export function SecurityPage() {
   const [success, setSuccess] = useState(searchParams.get("password") === "updated");
 
   // Xóa tài khoản
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -54,24 +48,6 @@ export function SecurityPage() {
       setError(reason instanceof Error ? reason.message : "Không thể cập nhật mật khẩu.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleDeleteAccount() {
-    if (deleteConfirmation !== "XOA TAI KHOAN") {
-      setDeleteError('Vui lòng gõ chính xác cụm từ "XOA TAI KHOAN" để xác nhận.');
-      return;
-    }
-    setDeleteBusy(true);
-    setDeleteError("");
-    try {
-      await apiJson("/auth/me", { method: "DELETE" });
-      await supabase.auth.signOut();
-      window.location.assign("/login");
-    } catch (err: any) {
-      setDeleteError(err?.message || "Lỗi khi xóa tài khoản.");
-    } finally {
-      setDeleteBusy(false);
     }
   }
 
@@ -180,86 +156,10 @@ export function SecurityPage() {
         </Card>
 
         {/* KHU VỰC NGUY HIỂM: XÓA TÀI KHOẢN */}
-        <Card className="border-red-200">
-          <CardHeader>
-            <div className="card-heading-row text-red-600">
-              <Trash2 size={18} />
-              <CardTitle className="text-red-700">Khu vực nguy hiểm</CardTitle>
-            </div>
-            <p className="card-subtitle text-gray-600">
-              Xóa tài khoản cá nhân và hủy tư cách thành viên trong tất cả không gian làm việc.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-xl border-0 border-t border-red-100 bg-transparent p-4 pt-4">
-              <p className="text-[13px] text-red-800">
-                Khi xóa tài khoản, bạn sẽ mất toàn bộ quyền truy cập và dữ liệu phiên làm việc. Hành động này không thể hoàn tác.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(true)}
-                className="mt-3.5 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-[13px] font-bold text-white hover:bg-red-700 transition-colors shadow-xs"
-              >
-                <Trash2 size={15} />
-                Yêu cầu xóa tài khoản của tôi
-              </button>
-            </div>
-          </CardContent>
-        </Card>
+        <AccountDeletionPanel />
       </div>
 
       {/* Modal Xác nhận Xóa Tài khoản */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-red-200">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600 mb-4">
-              <AlertTriangle size={24} />
-            </div>
-            <h3 className="text-[18px] font-black text-gray-900">Xác nhận xóa vĩnh viễn tài khoản</h3>
-            <p className="mt-2 text-[13.5px] text-gray-600 leading-relaxed">
-              Bạn đang thực hiện thao tác xóa tài khoản <b className="text-gray-900">{session?.user.email}</b>.
-              Vui lòng gõ chính xác cụm từ <code className="bg-red-50 text-red-700 font-bold px-1.5 py-0.5 rounded">XOA TAI KHOAN</code> để xác nhận:
-            </p>
-
-            {deleteError && (
-              <div className="mt-3 text-[12.5px] text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
-                {deleteError}
-              </div>
-            )}
-
-            <input
-              type="text"
-              value={deleteConfirmation}
-              onChange={(e) => setDeleteConfirmation(e.target.value)}
-              placeholder="Gõ XOA TAI KHOAN..."
-              className="mt-4 w-full h-11 px-3.5 rounded-xl border border-gray-300 bg-white font-mono text-[13px] outline-none focus:border-red-600"
-            />
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                disabled={deleteBusy}
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  setDeleteConfirmation("");
-                  setDeleteError("");
-                }}
-                className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-[13px] font-semibold text-gray-700 hover:bg-gray-50"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={deleteBusy || deleteConfirmation !== "XOA TAI KHOAN"}
-                onClick={() => void handleDeleteAccount()}
-                className="rounded-xl bg-red-600 px-5 py-2.5 text-[13px] font-bold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                {deleteBusy ? "Đang xử lý..." : "Xác nhận xóa ngay"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </AppLayout>
   );
 }
