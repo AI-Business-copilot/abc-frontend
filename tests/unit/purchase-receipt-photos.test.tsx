@@ -10,11 +10,13 @@ const mocks = vi.hoisted(() => ({ preview: vi.fn(), confirm: vi.fn(), shift: vi.
 vi.mock("@/api/purchases", () => ({ purchasesApi: mocks }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ isOwner: true, can: () => true }) }));
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer}</div> }));
-const order = {
-  id: "po", poCode: "PO-01", supplierId: "ncc", supplier: { name: "NCC" }, status: "ORDERED", paymentPolicy: "FULL_ON_RECEIPT",
+const order: Order = {
+  id: "po", poCode: "PO-01", supplierId: "ncc", supplier: { id: "ncc", name: "NCC" }, status: "ORDERED", paymentPolicy: "FULL_ON_RECEIPT",
+  orderDate: "2026-12-01", expectedDeliveryDate: "2026-12-16",
   purchaseReceipts: [],
-  purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, remainingQty: 10, receivedQty: 0, unitPrice: "100", variant: { sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }],
-} as Order;
+  purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, remainingQty: 10, receivedQty: 0, unitPrice: "100", subtotal: "1000", variant: { id: "sku", sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }],
+  totals: { orderedQty: 10, receivedQty: 0, orderedAmount: "1000", receivedAmount: "0", paidAmount: "0", debtAmount: "0" },
+};
 const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 function photo(name = "phieu-giao.png") {
   const file = new File([bytes], name, { type: "image/png" });
@@ -92,7 +94,11 @@ it("limits the cumulative selection to ten without replacing old photos, then al
 
 it("accepts five million against 5.6 million received in cartons and blocks small payments before preview", async () => {
   const saved = vi.fn();
-  const packaged = { ...order, purchaseOrderItems: [{ ...order.purchaseOrderItems[0], orderedQty: 200, remainingQty: 200, purchaseUnit: "Thùng", purchaseQty: 10, unitsPerPurchase: 20, purchasePrice: "2800000" }] } as Order;
+  const packaged: Order = {
+    ...order,
+    purchaseOrderItems: [{ ...order.purchaseOrderItems[0], orderedQty: 200, remainingQty: 200, unitPrice: "140000", subtotal: "28000000", purchaseUnit: "Thùng", purchaseQty: 10, unitsPerPurchase: 20, purchasePrice: "2800000" }],
+    totals: { ...order.totals, orderedQty: 200, orderedAmount: "28000000" },
+  };
   const { container } = render(<ReceiveForm order={packaged} onClose={vi.fn()} onSaved={saved} />);
   fireEvent.change(screen.getByLabelText("Phương thức trả ngay"), { target: { value: "CASH_EXTERNAL" } });
   expect(container.querySelectorAll('input[type="datetime-local"]')).toHaveLength(1);
