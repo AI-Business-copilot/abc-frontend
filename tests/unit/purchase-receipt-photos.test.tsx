@@ -12,6 +12,7 @@ vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ isOwner: tr
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer}</div> }));
 const order = {
   id: "po", poCode: "PO-01", supplierId: "ncc", supplier: { name: "NCC" }, status: "ORDERED", paymentPolicy: "FULL_ON_RECEIPT",
+  purchaseReceipts: [],
   purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, remainingQty: 10, receivedQty: 0, unitPrice: "100", variant: { sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }],
 } as Order;
 const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
