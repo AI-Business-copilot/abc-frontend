@@ -4,7 +4,8 @@ import { aiInsightsApi, type ForecastCorrection, type ForecastFactorsResult, typ
 import { useLoad } from "@/pages/purchases/shared";
 import { formatDate } from "../today/describe-finding";
 import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "./forecast-check";
-import { behaviourLines, factorRows, STATE_LABELS } from "./forecast-factors";
+import { behaviourLines, factorRows, rowGuide, stateLabel } from "./forecast-factors";
+import { guideHref } from "../today/guide-link";
 import { MIN_PRODUCTS, methodRows, methodSummary } from "./forecast-methods";
 import { ExplainButton, ExplainRow } from "../today/summary-block";
 
@@ -16,17 +17,19 @@ const fmt = (value: number | null) => (value === null ? "—" : value.toLocaleSt
  * How the forecasts of this product compared with what sold in the last weeks, and whether the next forecast was moved
  * because of it. Only the nightly forecast of each week is counted, and a week that ran out of stock is not.
  */
-export function ForecastCheck({ history, loading, correction, variantId, withShop = true }: {
+export function ForecastCheck({ history, loading, correction, variantId, withShop = true, heading = true }: {
   history: ForecastHistory | null | undefined; loading: boolean; correction?: ForecastCorrection; variantId?: string;
   /** Show the shop's factors and comparison of methods under the weeks; false where they are given apart. */
   withShop?: boolean;
+  /** Show the section's own heading; false where a title above already names it. */
+  heading?: boolean;
 }) {
   const weeks = checkWeeks(history);
   const summary = summarizeCheck(weeks);
   const why = correctionSentence(correction, comparable(weeks).length);
   return (
     <section aria-label="Đối chiếu dự báo với thực tế" className="td-detail-section">
-      <h4>Đối chiếu dự báo với thực tế</h4>
+      {heading && <h4>Đối chiếu dự báo với thực tế</h4>}
       {loading ? <p className="bd-modal-note" role="status">Đang tải các lần dự báo trước…</p> : <>
         <p>{checkSentence(summary)}</p>
         {why && <p className={correction?.reason === "APPLIED" ? "fc-correction" : "bd-modal-note"}>{why}</p>}
@@ -63,12 +66,16 @@ export function ForecastCheck({ history, loading, correction, variantId, withSho
  * Besides the product's level, the factors the shop's past forecasts are measured on: each one is only taken up once there is
  * enough evidence for it and it made the newest weeks closer. They are measured for now, not yet applied to the forecast.
  */
-export function ForecastFactorsPanel({ correction, variantId, data, bare = false }: {
+export function ForecastFactorsPanel({ correction, variantId, data, bare = false, withBehaviour = true, applied }: {
   correction?: ForecastCorrection; variantId?: string;
   /** The shop's factors when the caller already read them. */
   data?: ForecastFactorsResult | null;
   /** Shown as it is, without its own fold (inside a block that already folds). */
   bare?: boolean;
+  /** Whether to list what the product's sales history shows; off where that has a block of its own. */
+  withBehaviour?: boolean;
+  /** Whether each row moves this product's next 28 days, by row key; given, it gets a column of its own. */
+  applied?: Record<string, string> | null;
 }) {
   const loaded = useLoad<ForecastFactorsResult | null>(() => (data !== undefined ? Promise.resolve(data) : aiInsightsApi.forecastFactors().catch(() => null)), [data]);
   if (loaded.loading || !loaded.data?.factors) return null;
@@ -83,7 +90,7 @@ export function ForecastFactorsPanel({ correction, variantId, data, bare = false
         dịp lễ, 2 tuần gần nhất với thứ trong tuần, hay 2 tháng gần nhất với chu kỳ trong tháng) làm dự báo sát hơn, kể cả khi tính chung
         với các yếu tố đang dùng; các yếu tố khác vẫn được theo dõi cho đến khi đủ điều kiện.
       </p>
-      {reactions.length > 0 && (
+      {withBehaviour && reactions.length > 0 && (
         <div className="fc-behaviour">
           <p className="bd-modal-note">Lịch sử bán của sản phẩm này cho thấy:</p>
           <ul>{reactions.map((line) => <li key={line}>{line}</li>)}</ul>
@@ -92,13 +99,17 @@ export function ForecastFactorsPanel({ correction, variantId, data, bare = false
       <div className="bd-table-wrap">
         <table className="bd-table fc-factor-table">
           <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
-          <thead><tr><th>Yếu tố</th><th>Học từ</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+          <thead><tr><th>Yếu tố</th><th>Học từ</th><th>Trạng thái</th>{applied && <th>28 ngày tới</th>}<th>Chi tiết</th></tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.key}>
               <th scope="row">{row.label}</th>
               <td>{row.scope}</td>
-              <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{STATE_LABELS[row.state]}</span></td>
-              <td>{row.text}</td>
+              <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{stateLabel(row)}</span></td>
+              {applied && <td>{row.state !== "IN_USE" ? "—" : applied[row.key] ?? "Chưa áp cho mặt hàng này"}</td>}
+              <td>
+                {row.text}
+                {applied && <a aria-label={`Cách tính: ${row.label}`} className="fc-row-guide" href={guideHref(rowGuide(row.key))} rel="noreferrer" target="_blank">Cách tính</a>}
+              </td>
             </tr>
           ))}</tbody>
         </table>

@@ -594,3 +594,65 @@
 .fc-level-checks li.fail .fc-check-state { background: #fee2e2; color: #991b1b; }
 .fc-level-checks li.skipped { color: #94a3b8; }
 .fc-recent { display: inline-block; margin-left: 0.4rem; border-radius: 999px; padding: 0.05rem 0.45rem; background: #e0f2fe; color: #075985; font-size: 0.7rem; font-weight: 700; }
+
+/* Layer 4 link at the end of a forecast tab, and the forecast tab's line pointing to the adjustment tab. */
+.fc-guide-link { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; color: #0f4c3a; font-weight: 600; text-decoration: none; padding: 0.25rem 0; }
+.fc-guide-link:hover, .fc-guide-link:focus-visible { text-decoration: underline; }
+.fc-adjust-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
+.fc-adjust-totals { margin-top: 0.35rem; }
+.fc-guide-link.small { font-size: 0.85rem; margin-top: 0.5rem; }
+.fc-row-guide { display: block; font-size: 0.78rem; font-weight: 400; color: #0f4c3a; text-decoration: underline; margin-top: 0.15rem; }
+
+/* The weekly table of the adjustment tab: figures stay on one line, the week's tag goes under its dates. */
+.fc-weeks-table td { white-space: nowrap; }
+.fc-weeks-table th[scope="row"] .fc-recent { display: block; width: fit-content; margin: 0.2rem 0 0; }
+
+/* F2's first layer: the recent sales, the plan ahead and the shop's own adjustment, each under its own small title. */
+.fc-factor-section { display: grid; gap: 0.2rem; }
+.fc-factor-section + .fc-factor-section { margin-top: 0.6rem; }
+.fc-factor-section h5 { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.fc-factor-section p { margin: 0; }
+.fc-factor-section .sb-link { justify-self: start; padding: 0; height: auto; }
+
+/* F3: the period checked above the cards, the folded parts of the second layer, the line under "Dự báo đang dùng". */
+.fc-check-period { margin: 0; font-size: 0.85rem; color: var(--muted-foreground, #64748b); }
+/* The three parts behind the quality verdict: closed cards, each opened on its own. */
+.fc-folds { display: grid; gap: 0.6rem; margin-top: 0.85rem; }
+.fc-fold { border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; }
+.fc-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.9rem; cursor: pointer; list-style: none; }
+.fc-fold > summary::-webkit-details-marker { display: none; }
+.fc-fold > summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 0.6rem; }
+.fc-fold-text { display: grid; gap: 0.2rem; }
+.fc-fold-text strong { font-size: 0.9rem; font-weight: 650; color: #0f172a; }
+.fc-fold-text small { font-size: 0.8rem; color: #64748b; }
+.fc-fold-icon { flex: none; color: #64748b; transition: transform 0.15s ease; }
+.fc-fold[open] > summary .fc-fold-icon { transform: rotate(180deg); }
+.fc-fold-body { padding: 0 0.9rem 0.85rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem; }
+.fc-check-note { margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: #f8fafc; color: #475569; font-size: 0.85rem; }
+.fc-check-note > * { display: inline; margin: 0; }
+.fc-check-note > * + *::before { content: " "; }
+.fc-quality-guide { position: relative; display: flex; align-items: center; margin-top: 0.15rem; color: #64748b; }
+.fc-quality-guide .fc-guide-link { flex: 1; padding: 0.5rem 1.5rem 0.5rem 0; }
+.fc-quality-guide > svg { position: absolute; right: 0.25rem; pointer-events: none; }
+/* The checked weeks: each figure with how it stood against what sold right under it. */
+.fc-week-value { display: block; }
+.fc-week-sub { display: block; font-size: 0.75rem; font-weight: 400; color: #64748b; }
+.fc-weeks-chart { margin-bottom: 0.75rem; }
+@media (max-width: 560px) {
+  .fc-weeks-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .fc-weeks-table, .fc-weeks-table tbody, .fc-weeks-table tr, .fc-weeks-table th, .fc-weeks-table td { display: block; width: 100%; }
+  .fc-weeks-table tr { margin-bottom: 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 0.4rem 0.6rem; }
+  .fc-weeks-table td { display: flex; justify-content: space-between; gap: 0.75rem; text-align: right; border: 0; padding: 0.25rem 0; }
+  .fc-weeks-table td::before { content: attr(data-label); color: #64748b; text-align: left; }
+}
+.fc-method-sub { display: block; font-weight: 400; color: var(--muted-foreground, #64748b); }
+
+/* A note the figures of the check rest on: bold, with its question icon. */
+.fc-key-note { margin: 0.6rem 0 0.3rem; color: #1e293b; font-size: 0.85rem; }
+.fc-key-note strong { font-weight: 650; }
+.fc-key-note .xp-toggle { margin-left: 0.3rem; vertical-align: middle; }
+
+/* Why the forecast keeps its method though another scored lower on the checked weeks. */
+.fc-method-choice { margin: 0.5rem 0 0.75rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: #f8fafc; }
+.fc-method-choice h5 { margin: 0 0 0.25rem; font-size: 0.85rem; }
+.fc-method-choice p { margin: 0; font-size: 0.85rem; color: #334155; }

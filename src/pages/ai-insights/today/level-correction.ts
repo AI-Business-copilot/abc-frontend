@@ -96,4 +96,5 @@ export const LEVEL_EXPLANATION: Explanation = {
     "Mức điều chỉnh = 1 + (tỷ lệ ở giữa của các tuần − 1) × số tuần / (số tuần + 1): " +
     `2 tuần thì chỉnh 2/3 khoảng lệch, càng nhiều tuần cùng chiều càng chỉnh sát, và luôn trong khoảng ${times(LEVEL_RULE.min)} đến ${times(LEVEL_RULE.max)}. ` +
     "Vì luôn so với dự báo gốc, khi số bán trở lại như dự báo thì mức điều chỉnh tự mất. Quyết định được xét lại mỗi lần phân tích.",
+  guide: "muc-ban",
 };

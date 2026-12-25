@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  driverBars, factorDays, forecastHeadline, modelFacts, productMethodRows, productMethodSummary, technicalFacts,
+  driverBars, factorDays, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, technicalFacts,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -41,10 +41,10 @@ describe("the methods scored on the product's own past weeks", () => {
       ["SERVED", 0.28, true, true], ["MODEL", 0.3, false, false], ["WEEKDAY_MEAN", 0.32, false, false],
       ["MEAN_28", 0.35, false, false], ["SES", 0.5, false, false],
     ]);
-    expect(rows[1].label).toBe("Mô hình AI gốc (chưa áp yếu tố riêng)");
+    expect(rows[1].label).toBe("Mô hình AI gốc");
     expect(rows[3].bias).toBe(0); // the 28-day mean carries no bias
     expect(productMethodSummary(rows, 4)).toBe(
-      "Trên 4 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 28% tổng số bán, sát hơn phương pháp mức bán ngày thường (32%).",
+      "Trong 4 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 28%. Đây là sai số thấp nhất trong các phương pháp được so sánh.",
     );
   });
 
@@ -53,13 +53,40 @@ describe("the methods scored on the product's own past weeks", () => {
     expect(rows.find((row) => row.inUse)?.method).toBe("MEAN_28");
     expect(rows.find((row) => row.method === "MODEL")?.label).toBe("Mô hình AI");
     expect(productMethodSummary(rows, 2)).toBe(
-      "Trên 2 tuần gần nhất của sản phẩm này, dự báo đang dùng lệch 35% tổng số bán, kém hơn phương pháp mức bán ngày thường (32%). Mới có 2 tuần nên chỉ để tham khảo.",
+      "Trong 2 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 35%. Phương pháp Mô hình AI có sai số thấp nhất là 30%, nhưng cần thêm dữ liệu để đánh giá sự khác biệt giữa các phương pháp.",
     );
   });
 
-  it("calls a gap of two points or less even", () => {
-    const rows = productMethodRows(backtest({ model: { wape: 0.31, bias: 0 } }), "MODEL")!;
-    expect(productMethodSummary(rows, 4)).toContain("tương đương phương pháp mức bán ngày thường (32%)");
+  it("says when a method the forecast does not choose between scored best", () => {
+    const rows = productMethodRows(backtest({ model: { wape: 0.4, bias: 0 } }), "MODEL")!;
+    expect(productMethodSummary(rows, 6)).toBe(
+      "Trong 6 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 40%. Phương pháp Mức bán ngày thường có sai số thấp nhất là 32%.",
+    );
+    // Why the model stays is said as the system really chooses: the weekday mean is only compared.
+    expect(methodChoiceNote(rows, 6, true, null)).toEqual({
+      title: "Vì sao vẫn dùng mô hình AI?",
+      text: "Mức bán ngày thường có sai số thấp hơn trong 6 tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo. Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.",
+    });
+  });
+
+  it("says a lower error on few sales may be chance, and that the 28-day mean never replaces the model for its error", () => {
+    // The hoodie: SES 31% against 48.7% as served, on 4 weeks of 4.8 sold: chance alone swings about 36%.
+    const hoodie = productMethodRows(backtest({ served: { wape: 0.487, bias: -0.487 }, model: { wape: 0.536, bias: -0.52 }, simple: { ses: { wape: 0.31, bias: -0.2 } } }), "MODEL")!;
+    expect(methodChoiceNote(hoodie, 4, true, 4.8)?.text).toBe(
+      "Làm mượt mũ (SES) có sai số thấp hơn trong 4 tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo. Số bán trong các tuần kiểm tra còn ít nên khoảng cách này có thể chỉ do ngẫu nhiên. Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.",
+    );
+    // Many sold: the gap is no chance, but four weeks are still too few to settle it.
+    expect(methodChoiceNote(hoodie, 4, true, 100)?.text).toContain("Mới kiểm tra 4 tuần nên chưa đủ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn.");
+    const mean = productMethodRows(backtest({ model: { wape: 0.4, bias: 0 }, mean28: { wape: 0.3 }, simple: { weekday: { wape: 0.35, bias: 0 } } }), "MODEL")!;
+    expect(methodChoiceNote(mean, 6, true, null)?.text).toMatch(/^Trung bình 28 ngày có sai số thấp hơn trong 6 tuần được kiểm tra, nhưng hệ thống chỉ chuyển sang trung bình 28 ngày khi mặt hàng thiếu dữ liệu hoặc bán quá ít/);
+    // A product on the 28-day mean: the question is why not the lower one, and the model's factors are not claimed.
+    const fallback = productMethodRows(backtest({ simple: { ses: { wape: 0.2, bias: 0 } } }), "LOW_VOLUME")!;
+    expect(methodChoiceNote(fallback, 4, false, null)).toEqual({
+      title: "Vì sao không dùng Làm mượt mũ (SES)?",
+      text: "Làm mượt mũ (SES) có sai số thấp hơn trong 4 tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo. Mới kiểm tra 4 tuần nên chưa đủ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn.",
+    });
+    // Nothing to say when the method in use scored lowest.
+    expect(methodChoiceNote(productMethodRows(backtest({ served: { wape: 0.1, bias: 0 } }), "MODEL")!, 4, true, null)).toBeNull();
   });
 
   it("compares nothing without scores or with a single method", () => {

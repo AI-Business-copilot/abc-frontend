@@ -1,6 +1,8 @@
 import type { ComparedMethod, ForecastDetail, ForecastDetails } from "@/api/ai-insights";
-import { METHOD_LABELS, methodExplanation } from "../replenishment/forecast-methods";
+import type { GuideSection } from "./guide-link";
+import { METHOD_LABELS, MODEL_ALONE, methodExplanation } from "../replenishment/forecast-methods";
 import { addDays } from "../charts/chart-utils";
+import { chanceError } from "./stock-summary";
 import { buildDemandPlan, versusText } from "./demand-table";
 
 /** Read pieces of one product's forecast for the "Dự báo & mô hình AI" tab and the one-line summary of the alert tab. */
@@ -22,7 +24,12 @@ export function forecastHeadline(detail: ForecastDetail | null): string | null {
   return `Dự kiến bán ${count(row.expected)} sản phẩm trong 14 ngày tới${usual}. Độ chắc chắn: ${level ? CONFIDENCE_LABELS[level] : "chưa đánh giá được"}.`;
 }
 
-export interface MethodRow { method: ComparedMethod; label: string; wape: number; bias: number; inUse: boolean; best: boolean; explain: Explanation }
+export interface MethodRow {
+  method: ComparedMethod; label: string;
+  /** A second line under the name: what the forecast in use is made of. */
+  sub: string | null;
+  wape: number; bias: number; inUse: boolean; best: boolean; explain: Explanation;
+}
 
 /**
  * Every method scored on the same past weeks of this product, best first. The row in use is the forecast as served when it
@@ -40,8 +47,9 @@ export function productMethodRows(backtest: Backtest | null | undefined, selecti
     .filter((entry): entry is [ComparedMethod, { wape: number; bias?: number | null }] => !!entry[1] && typeof entry[1].wape === "number")
     .map(([method, score]) => ({
       method, wape: score.wape, bias: typeof score.bias === "number" ? score.bias : 0, inUse: method === inUse, best: false,
-      label: method === "MODEL" && served ? "Mô hình AI gốc (chưa áp yếu tố riêng)" : METHOD_LABELS[method],
-      explain: methodExplanation(method, !!served),
+      label: method === "MODEL" && served ? MODEL_ALONE : METHOD_LABELS[method],
+      sub: method === "SERVED" ? (selectionReason === "MODEL" ? "AI + tự điều chỉnh" : "Trung bình 28 ngày") : null,
+      explain: methodExplanation(method, !!served, selectionReason === "MODEL"),
     }))
     .sort((a, b) => a.wape - b.wape);
   if (rows.length < 2) return null;
@@ -49,19 +57,53 @@ export function productMethodRows(backtest: Backtest | null | undefined, selecti
   return rows;
 }
 
-/** What the rows say, honestly: the forecast in use against the best simple method of this product, with how little it rests on. */
+/** The methods the forecast can be made with; the others are only compared. */
+/** Fewer checked weeks than this (the check's full run) and a gap between methods is not taken as settled. */
+const FULL_WEEKS = 6;
+
+/** What the rows say, honestly: the forecast in use, the lowest error when another has it, and that only some can be chosen. */
 export function productMethodSummary(rows: MethodRow[], weeks: number): string {
   const used = rows.find((row) => row.inUse);
-  const rival = rows.find((row) => row.method !== "SERVED" && row.method !== "MODEL" && !row.inUse);
-  const few = weeks < 3 ? ` Mới có ${weeks} tuần nên chỉ để tham khảo.` : "";
-  if (!used || !rival) return `Đối chiếu trên ${weeks} tuần gần nhất của sản phẩm này.${few}`;
-  const gap = rival.wape - used.wape;
-  const verdict = Math.abs(gap) <= 0.02
-    ? `tương đương phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`
-    : gap > 0
-      ? `sát hơn phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`
-      : `kém hơn phương pháp ${rival.label.toLowerCase()} (${percent(rival.wape)})`;
-  return `Trên ${weeks} tuần gần nhất của sản phẩm này, dự báo đang dùng lệch ${percent(used.wape)} tổng số bán, ${verdict}.${few}`;
+  if (!used) return `Kiểm tra trên ${weeks} tuần của mặt hàng này.`;
+  const lead = `Trong ${weeks} tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng ${percent(used.wape)}.`;
+  const best = rows.find((row) => row.best);
+  if (!best || best === used || best.wape >= used.wape) return `${lead} Đây là sai số thấp nhất trong các phương pháp được so sánh.`;
+  const settle = weeks < FULL_WEEKS ? ", nhưng cần thêm dữ liệu để đánh giá sự khác biệt giữa các phương pháp" : "";
+  // Why the forecast does not move to that method is said under it, by methodChoiceNote.
+  return `${lead} Phương pháp ${best.label} có sai số thấp nhất là ${percent(best.wape)}${settle}.`;
+}
+
+/**
+ * Why the forecast keeps its method when another scored lower on the checked weeks, told as the system really chooses:
+ * SES, Croston-SBA and the weekday mean are only compared, never forecast with; the 28-day mean replaces the model only for a
+ * product short of data or selling too little, never for its error. Then whether the gap could be chance alone, and what the
+ * model weighs that the other does not. Null when the method in use scored lowest, or when the lower one is the model itself
+ * (what the shop's adjustments did is told by adjustmentComment).
+ */
+export function methodChoiceNote(rows: MethodRow[], weeks: number, byModel: boolean, soldPerWeek: number | null): { title: string; text: string } | null {
+  const used = rows.find((row) => row.inUse);
+  const best = rows.find((row) => row.best);
+  if (!used || !best || best === used || best.wape >= used.wape || best.method === "MODEL" || best.method === "SERVED") return null;
+  if (best.method === "MEAN_28" && !byModel) return null;
+  const parts = [best.method === "MEAN_28"
+    ? `Trung bình 28 ngày có sai số thấp hơn trong ${weeks} tuần được kiểm tra, nhưng hệ thống chỉ chuyển sang trung bình 28 ngày khi mặt hàng thiếu dữ liệu hoặc bán quá ít, không chuyển chỉ vì sai số của các tuần kiểm tra.`
+    : `${best.label} có sai số thấp hơn trong ${weeks} tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo.`];
+  if (soldPerWeek && soldPerWeek > 0 && used.wape - best.wape < chanceError(soldPerWeek)) parts.push("Số bán trong các tuần kiểm tra còn ít nên khoảng cách này có thể chỉ do ngẫu nhiên.");
+  else if (weeks < FULL_WEEKS) parts.push(`Mới kiểm tra ${weeks} tuần nên chưa đủ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn.`);
+  if (byModel) parts.push("Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.");
+  return { title: byModel ? "Vì sao vẫn dùng mô hình AI?" : `Vì sao không dùng ${best.label}?`, text: parts.join(" ") };
+}
+
+/** What the shop's own adjustments did to the model's error, when both rows are there; null otherwise. */
+export function adjustmentComment(rows: MethodRow[]): string | null {
+  const served = rows.find((row) => row.method === "SERVED");
+  const model = rows.find((row) => row.method === "MODEL");
+  if (!served || !model) return null;
+  const [before, after] = [Math.round(model.wape * 100), Math.round(served.wape * 100)];
+  if (before === after) return `Tự điều chỉnh gần như không làm thay đổi sai số của AI (khoảng ${after}%).`;
+  return before > after
+    ? `Tự điều chỉnh đã giúp giảm sai số của AI từ ${before}% xuống ${after}%.`
+    : `Tự điều chỉnh làm sai số của AI tăng từ ${before}% lên ${after}%.`;
 }
 
 const DRIVER_NAMES: Record<string, string> = { promotion: "Khuyến mãi sắp tới (14 ngày)", events: "Ngày lễ, sự kiện (28 ngày)", closure: "Ngày cửa hàng nghỉ (28 ngày)", price: "Đổi giá bán (14 ngày)" };
@@ -92,7 +134,11 @@ const WARNING_LABELS: Record<string, string> = {
 };
 
 /** A third layer under a hard figure, folded until asked for: what it is, what it is for and how it is worked out. */
-export interface Explanation { what: string; use?: string; how?: string }
+export interface Explanation {
+  what: string; use?: string; how?: string;
+  /** The section of the guide that tells more (layer 4), linked under the explanation. */
+  guide?: GuideSection;
+}
 
 export interface Fact { label: string; value: string; explain?: Explanation }
 
@@ -129,7 +175,7 @@ export function technicalFacts(detail: ForecastDetail): Fact[] {
   if (detail.asOf) facts.push({ label: "Dữ liệu bán tính đến", value: detail.asOf.split("-").reverse().join("/") });
   if (forecast.model) facts.push({ label: "Mã cách dự báo", value: forecast.model });
   if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
-  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện", value: forecast.datasetKind });
+  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: forecast.datasetKind });
   if (forecast.details) facts.push({ label: "Lý do chọn cách dự báo", value: forecast.details.selectionReason });
   for (const code of forecast.details?.warnings ?? []) facts.push({ label: "Lưu ý của dịch vụ", value: WARNING_LABELS[code] ?? code });
   return facts;

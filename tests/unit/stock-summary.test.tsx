@@ -2,9 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { checkMetrics, forecastFactors, metricCards, replayMetrics, replayWeeks, salesDetail, salesOutlook, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
+import { checkMetrics, factorSections, fewSalesNote, forecastFactors, planText, recentLevelText, metricCards, replayMetrics, replayWeeks, salesDetail, salesOutlook, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
-import { actionStory, cardTodo, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
+import {
+  doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
 import { closeShortOrder, orderProgress, orderProgressLine, type PlanStep } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
@@ -35,6 +36,11 @@ const forecast = (details: Partial<Details> | null = null, inner: Partial<Foreca
   },
   history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 2 })), ...overrides,
 });
+/** A forecast checked on the six weeks the check runs on, each 5% above 10 sold: nothing to point out. */
+const sixWeeks = Array.from({ length: 6 }, (_, n) => ({ asOf: `2026-11-${String(25 - 7 * (n % 4)).padStart(2, "0")}`, days: 7, actual: 10, model: 10.5, mean28: 10, weekday: 10, ses: 10, croston: 10 }))
+  .map((week, n) => ({ ...week, asOf: new Date(Date.UTC(2026, 10, 25) - n * 7 * 86_400_000).toISOString().slice(0, 10) }));
+const checked = (details: Partial<Details> = {}, inner: Partial<ForecastDetail["forecast"]> = {}, overrides: Partial<ForecastDetail> = {}) =>
+  forecast({ backtest: { count: 6, weeks: sixWeeks, model: { wape: 0.05, bias: 0.05 }, mean28: { wape: 0.1, bias: 0 } } as never, ...details }, inner, overrides);
 const q = (p10: number, p90: number) => ({ p05: p10, p10, p25: p10, p50: (p10 + p90) / 2, p75: p90, p90, p95: p90 });
 /** What a sentence reads once its bold markers are gone. */
 const plain = (text: string | null) => text?.replaceAll("**", "") ?? null;
@@ -162,12 +168,14 @@ describe("cardTodo and actionStory (K3)", () => {
 
 describe("forecastTrust and reasonLines (K2)", () => {
   it("R2: labels the pace by where it comes from, and gives the reasons it is held back", () => {
-    expect(forecastTrust(forecast())).toEqual({ tone: "good", label: "Khá đáng tin", reasons: [], basis: "FORECAST" });
+    expect(forecastTrust(checked())).toEqual({ tone: "good", label: "Kết quả kiểm tra tốt", reasons: [], basis: "FORECAST" });
+    // Without a check there is nothing to rest the label on.
+    expect(forecastTrust(forecast())).toEqual({ tone: "limited", label: "Chưa đủ dữ liệu", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo."], basis: "FORECAST" });
     expect(forecastTrust(null)).toMatchObject({ tone: "missing", label: "Chưa có dự báo" });
     expect(forecastTrust(null, {}, true)).toMatchObject({ label: "Đang kiểm tra" });
-    expect(forecastTrust(forecast(null, { confidence: "LOW" }))).toMatchObject({ tone: "limited", label: "Còn hạn chế", reasons: ["Số bán gần đây tăng giảm thất thường."] });
-    expect(forecastTrust(forecast(null, { confidence: null })).label).toBe("Chưa đủ căn cứ");
-    expect(forecastTrust(forecast(null, {}, { history: forecast().history.slice(0, 10) })).reasons).toEqual(["Mặt hàng mới có số liệu bán của 10 ngày."]);
+    expect(forecastTrust(checked({}, { confidence: "LOW" }))).toMatchObject({ tone: "limited", label: "Cần theo dõi thêm", reasons: ["Số bán gần đây tăng giảm thất thường."] });
+    expect(forecastTrust(checked({}, { confidence: null })).label).toBe("Chưa đủ dữ liệu");
+    expect(forecastTrust(checked({}, {}, { history: forecast().history.slice(0, 10) })).reasons).toEqual(["Mặt hàng mới có số liệu bán của 10 ngày."]);
     const average = forecastTrust(forecast({ selectionReason: "LOW_VOLUME" }, { confidence: "LOW" }), { possibleStockoutBias: true });
     expect(average.label).toBe("Theo số bán gần đây");
     expect(average.reasons).toEqual([
@@ -178,10 +186,10 @@ describe("forecastTrust and reasonLines (K2)", () => {
   });
 
   it("R1, R2, R3: the stock, the pace and the goods to come, each with its own status", () => {
-    const lines = reasonLines(finding({ supply: supply({ onOrder: 10, incoming: [order()] }) }), forecast());
+    const lines = reasonLines(finding({ supply: supply({ onOrder: 10, incoming: [order()] }) }), checked());
     expect(lines.map((line) => [line.icon, plain(line.text), line.trust.label])).toEqual([
       ["stock", "Hiện còn 10 cái có thể bán.", "Đã cập nhật"],
-      ["rate", "Dự kiến bán trung bình 3 cái/ngày trong thời gian tới.", "Khá đáng tin"],
+      ["rate", "Dự kiến bán trung bình 3 cái/ngày trong thời gian tới.", "Kết quả kiểm tra tốt"],
       ["incoming", "Có 10 cái đang về, dự kiến nhận ngày 05/12.", "Đã đặt"],
     ]);
     const incoming = (s: Partial<SupplyView>) => { const line = reasonLines(finding({ supply: supply(s) }), forecast())[2]; return [plain(line.text), line.trust.label]; };
@@ -254,13 +262,14 @@ describe("the forecast tab in plain words", () => {
     );
     const rich = salesDetail(full, salesOutlook(full));
     expect(rich.facts.map((fact) => [fact.label, fact.value])).toEqual([
-      ["Mức bán ngày thường", "80 cái, nếu 28 ngày tới đều không khuyến mãi và luôn có hàng"],
-      ["So với mức ngày thường", "Gần bằng: dự kiến cao hơn 4 cái (5%)"],
+      ["Mức bán ngày thường", "Khoảng 80 cái trong 28 ngày, nếu không khuyến mãi và có đủ hàng."],
+      ["So với mức bán ngày thường", "Gần bằng: dự kiến cao hơn 4 cái (5%)"],
       ["Khoảng có thể bán", "60–111 cái"],
       ["Ngày nghỉ trong kỳ dự báo", "24–26/12, không tính số lượng bán những ngày này"],
     ]);
-    // The range says its 8-in-10 is about the width, not the chance of selling the forecast itself.
-    expect(rich.facts[2].explain!.how).toContain("không phải khả năng bán được đúng 84 cái");
+    // The range says 8 in 10 is what it aims at, and that sales can still fall outside it.
+    expect(rich.facts[2].explain!.how).toBe("Hệ thống ước tính mức dưới và mức trên với mục tiêu khoảng 8 trong 10 lần dự báo, số bán thực tế sẽ nằm trong khoảng đó. Số bán vẫn có thể thấp hơn 60 cái hoặc cao hơn 111 cái.");
+    expect(rich.facts[2].explain!.what).toBe("Mức dự kiến 84 cái là một giá trị ước tính. Khoảng 60–111 cái cho biết số lượng có thể bán được trong 28 ngày tới nếu có đủ hàng.");
     expect(salesDetail(null, salesOutlook(null))).toEqual({ compare: null, facts: [] });
   });
 
@@ -279,9 +288,8 @@ describe("the forecast tab in plain words", () => {
     expect(view.cards[3].points).toEqual(["Cửa hàng nghỉ 28–29/12, không tính số bán những ngày này."]);
     const fallback = forecastFactors(forecast({ selectionReason: "LOW_VOLUME" }));
     expect(fallback.cards[0]).toMatchObject({ title: "Phương pháp dự báo", effect: null, points: ["Mặt hàng bán không thường xuyên. Dự báo hiện dựa trên mức bán trung bình gần đây."] });
-    expect(forecastFactors(forecast({})).note).toBe("Chưa ghi nhận khuyến mãi, dịp lễ hay lịch nghỉ ảnh hưởng đáng kể. Dự báo dựa trên diễn biến bán hàng gần đây của mặt hàng.");
-    expect(forecastFactors(forecast({ reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 21, d14: 42, d28: 84 } } })).note)
-      .toBe("Chưa ghi nhận yếu tố ảnh hưởng đáng kể. Số lượng bán dự kiến gần bằng mức bán ngày thường.");
+    // Nothing to name: the sections under the cards say what is (not) there.
+    expect(forecastFactors(forecast({})).note).toBeNull();
     expect(forecastFactors(forecast()).note).toBe("Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.");
     expect(forecastFactors(null).note).toBe("Chưa có dự báo để giải thích.");
     // The shop's factors: the share of the 28 days they account for, from the days with and without them.
@@ -299,14 +307,21 @@ describe("the forecast tab in plain words", () => {
     const metrics = checkMetrics(forecast(), history)!;
     expect(metrics).toMatchObject({ kind: "PUBLISHED", weeks: 3, mae: 1, wape: 0.1, bias: -1 });
     const view = trustView(forecast(), metrics);
-    expect(view.label).toBe("Khá đáng tin");
-    expect(view.lines.map(plain)).toEqual(["Kết quả kiểm chứng trong 3 tuần gần đây: sai số dự báo khoảng 10% so với số lượng bán thực tế.", "Hệ thống thường dự báo thấp hơn số bán thực tế."]);
+    // Three weeks of six: worth watching, and said to be only a hint; the short check is not repeated among the notes.
+    expect([view.label, view.period, view.notes]).toEqual(["Cần theo dõi thêm", "Kiểm tra 3 tuần", []]);
+    expect(view.lines.map(plain)).toEqual([
+      "Mặt hàng bán trung bình 10 cái mỗi tuần và dự báo lệch khoảng 1 cái mỗi tuần. Tổng lượng dự báo thấp hơn số bán thực tế khoảng 10%.",
+      "Kết quả mới được kiểm tra trên 3 tuần nên chỉ mang tính tham khảo.",
+    ]);
     expect(metricCards(metrics).map((card) => card.value)).toEqual(["1 cái/tuần", "10%", "−10%"]);
     // Each card says what its figure means for ordering: MAE beside the weekly sales, WAPE per 100 sold, the lean in %.
     expect(metricCards(metrics).map((card) => card.note)).toEqual([
       "Mỗi tuần bán trung bình 10 cái, dự báo thường lệch khoảng 1 cái.",
-      "Cứ bán 100 cái, dự báo lệch tổng cộng khoảng 10 cái.",
-      "Dự báo thường thấp hơn thực tế khoảng 10%, nhập theo dự báo dễ bị thiếu hàng.",
+      "Tổng mức lệch của các tuần kiểm tra bằng khoảng 10% tổng số bán thực tế.",
+      "Tổng lượng dự báo thấp hơn tổng số bán thực tế khoảng 10%. Cần lưu ý nguy cơ dự báo thiếu nếu tình trạng này tiếp diễn.",
+    ]);
+    expect(metricCards(metrics).map((card) => [card.title, card.term])).toEqual([
+      ["Mức lệch trung bình", "Mức lệch trung bình (MAE)"], ["Tỷ lệ sai số", "Tỷ lệ sai số (WAPE)"], ["Xu hướng sai lệch", "Xu hướng sai lệch (Bias)"],
     ]);
     // Re-run on past weeks when no forecast that was given can be compared yet; WAPE above 100% is kept.
     const backtest = forecast({ backtest: { count: 2, model: { wape: 0.5 }, mean28: null, weeks: [
@@ -316,9 +331,10 @@ describe("the forecast tab in plain words", () => {
     const re = checkMetrics(backtest, null)!;
     expect(re).toMatchObject({ kind: "BACKTEST", from: "2026-11-19", to: "2026-12-02", wape: 1 });
     const limited = trustView(backtest, re);
-    expect(limited.label).toBe("Còn hạn chế");
-    expect(plain(limited.lines[0])).toBe("Kiểm chứng trên dữ liệu từ 19/11 đến 02/12: sai số dự báo khoảng 100% so với số lượng bán thực tế. Nên cân nhắc khi nhập hàng dựa trên dự báo này.");
-    expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường."]);
+    // 8 units over the 2 weeks checked: too few to judge the error, nor its lean.
+    expect([limited.label, limited.period]).toEqual(["Chưa đủ dữ liệu", "Kiểm tra 2 tuần · 19/11–02/12/2026"]);
+    expect(plain(limited.lines[0])).toBe("Mặt hàng bán trung bình 4 cái mỗi tuần và dự báo lệch khoảng 4 cái mỗi tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 100%.");
+    expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường.", "Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác."]);
     expect(trustView(forecast(), null).lines).toEqual(["Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo."]);
     expect(trustView(forecast(null, {}, { stale: true }), null).stale).toBe("Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng.");
     expect(trustView(null, null)).toMatchObject({ label: "Chưa có dự báo", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."] });
@@ -375,9 +391,14 @@ describe("the forecast tab in plain words", () => {
     const view = technicalView(detail);
     expect(plain(view.line)).toBe("Cập nhật dự báo lúc 06:05 ngày 03/12/2026. Sử dụng số liệu bán hàng đến hết ngày 02/12/2026.");
     expect(Object.fromEntries(view.facts.map((fact) => [fact.label, fact.value]))).toMatchObject({
-      "Phương pháp": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Ngày chốt dữ liệu": "02/12/2026",
-      "Kỳ dự báo": "03/12/2026–30/12/2026 (28 ngày)", "Thời điểm tạo": "03/12/2026, 06:05", "Phương pháp thay thế": "Không", "Mã lần dự báo": "run-1",
+      "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Ngày chốt dữ liệu": "02/12/2026",
+      "Dữ liệu huấn luyện mô hình": "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng.", "Phạm vi dự báo": "Từng mặt hàng (SKU)",
+      "Lịch sử bán hàng sử dụng": "60 ngày", "Kỳ dự báo": "03/12/2026–30/12/2026 (28 ngày)", "Thời điểm tạo dự báo": "03/12/2026, 06:05",
+      "Phương pháp thay thế": "Không sử dụng", "Tự điều chỉnh dự báo": "Không sử dụng", "Mã lần dự báo": "run-1",
     });
+    // Trained on simulated sales, the forecast itself still reads the shop's own: said under the facts.
+    expect(view.note).toBe("Mô hình được huấn luyện trước bằng dữ liệu bán hàng mô phỏng. Khi tạo dự báo cho mặt hàng này, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào.");
+    expect(technicalView(forecast({}, { datasetKind: "shop-v1" })).note).toBeNull();
     expect(plain(technicalView({ ...detail, stale: true }).line)).toBe("Cập nhật dự báo ngày 03/12/2026. Dự báo chưa sử dụng số liệu bán hàng mới nhất.");
     expect(plain(technicalView(forecast()).line)).toBe("Sử dụng số liệu bán hàng đến hết ngày 02/12/2026.");
     expect(technicalView(null).line).toBe("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.");
@@ -570,18 +591,90 @@ describe("the forecast compared with the usual days, and a large checked error",
   const reference = (d28: number) => ({ reference: { method: "WEEKDAY_MEAN" as const, daily: [], totals: { d7: d28 / 4, d14: d28 / 2, d28 } } });
   it("names the usual days with their total, and why fewer were sold when the product ran out", () => {
     const out = salesOutlook(forecast({ ...reference(175), stockoutDays28: 6 }, { totals: { d7: 32, d14: 64, d28: 127.6 } }));
-    expect(plain(out.change!.text)).toBe("Thấp hơn 27% so với mức bán những ngày còn hàng, không khuyến mãi (khoảng 175 cái cho 28 ngày). Số đã bán 56 cái thấp hơn mức này vì có 6 ngày hết hàng.");
+    expect(plain(out.change!.text)).toBe("Dự kiến bán nhiều hơn 128% so với 28 ngày qua, nhưng vẫn thấp hơn 27% so với mức bán ngày thường (khoảng 175 cái). Số đã bán 56 cái thấp hơn mức này vì có 6 ngày hết hàng.");
     const noOut = salesOutlook(forecast({ ...reference(60) }, { totals: { d7: 21, d14: 42, d28: 84 } }));
-    expect(plain(noOut.change!.text)).toBe("Cao hơn 40% so với mức bán những ngày còn hàng, không khuyến mãi (khoảng 60 cái cho 28 ngày).");
+    expect(plain(noOut.change!.text)).toBe("Dự kiến bán cao hơn 40% so với mức bán ngày thường (khoảng 60 cái cho 28 ngày, nếu không khuyến mãi và luôn có hàng).");
+    // Sold 22 in the last 28 days, 13,2 ahead, usual 10,9: both are said, and the share is worked from the figures shown.
+    const hoodie = forecast({ ...reference(10.86) }, { totals: { d7: 3.4, d14: 6.7, d28: 13.24 } }, { history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: index < 22 ? 1 : 0 })) });
+    expect(plain(salesOutlook(hoodie).change!.text)).toBe("Dự kiến bán ít hơn 40% so với 28 ngày qua, nhưng vẫn cao hơn 21% so với mức bán ngày thường (khoảng 10,9 cái).");
+    expect(salesDetail(hoodie, salesOutlook(hoodie)).facts[1].value).toBe("Dự kiến cao hơn 2,3 cái (21%)");
   });
   it("does not call a forecast reliable when its checked weeks were off by half of what sold or more", () => {
     const weeks = [1, 2, 3].map((n) => ({ asOf: `2026-11-0${n}`, days: 7, actual: 10, model: 16.4, mean28: 12 }));
     const off = forecast({ backtest: { count: 3, weeks, model: { wape: 0.64, bias: 0.64 }, mean28: { wape: 0.2, bias: 0.2 } } as never });
-    expect(forecastTrust(off)).toMatchObject({ tone: "limited", label: "Còn hạn chế", reasons: ["Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng 64%)."] });
-    expect(forecastTrust(forecast(), {}, false, 0.49).label).toBe("Khá đáng tin");
-    // The forecast tab says the error in its check line already, so it is not repeated among the notes.
+    expect(forecastTrust(off)).toMatchObject({ tone: "limited", label: "Cần lưu ý sai lệch", reasons: [
+      "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng 64%).",
+      "Dự báo cao hơn số bán thực tế ở 3/3 tuần đã kiểm tra (tổng cộng khoảng 64%).",
+      "Mới kiểm tra trên 3 tuần.",
+    ] });
+    const check = (wape: number, soldPerWeek: number | null, weeks = 4) => ({ kind: "BACKTEST" as const, weeks, from: null, to: null, mae: null, bias: null, biasShare: null, wape, soldPerWeek });
+    expect(forecastTrust(forecast(), {}, false, check(0.49, null, 6)).label).toBe("Kết quả kiểm tra tốt");
+    // The forecast tab says the error and the short check in its lines already, so they are not repeated among the notes.
     const view = trustView(off, replayMetrics(off, 2));
-    expect([view.label, view.notes]).toEqual(["Còn hạn chế", []]);
-    expect(view.lines.some((line) => line.includes("Nên cân nhắc khi nhập hàng"))).toBe(true);
+    // Nor is the lean: the check line says by how much the total was off already.
+    expect([view.label, view.notes, view.more]).toEqual(["Cần lưu ý sai lệch", [], []]);
+  });
+
+  it("lays out F2's first layer: the recent sales, the plan ahead, then the shop's own adjustment", () => {
+    const days = (units: number[]) => units.map((value, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: value }));
+    // Usual 10,9 for 28 days, the last 28 days 22 sold with 3 days out of stock: 0,9 a day against 0,4.
+    const events = [{ id: "new_year", date: "2027-01-01", daysFromOrigin: 7 }, { id: "tet", date: "2027-02-06", daysFromOrigin: 43 }];
+    const rising = forecast({ ...reference(10.9), stockoutDays28: 3, events }, { totals: { d7: 3.4, d14: 6.7, d28: 13.2 } }, { history: days([...Array(25).fill(0.88), 0, 0, 0]) });
+    const sections = factorSections(rising, "cái", { planFactors: false, shopLine: "Câu điều chỉnh." });
+    expect(sections.map((section) => [section.title, plain(section.text)])).toEqual([
+      ["Mức bán gần đây", "Trong 28 ngày qua, những ngày còn hàng bán trung bình 0,9 cái/ngày, cao hơn mức bán ngày thường là 0,4 cái/ngày (tính trên 8 tuần)."],
+      // The Tết 43 days ahead is beyond the 28 days and left out.
+      ["Khuyến mãi, dịp lễ và ngày nghỉ", "Không có khuyến mãi hay ngày nghỉ trong 28 ngày tới. Tết Dương lịch (01/01) chỉ ảnh hưởng nhỏ đến dự báo (dưới 3%)."],
+      ["Tự điều chỉnh dự báo", "Câu điều chỉnh."],
+    ]);
+    // A factor in the plan is a card already: no plan section; nothing adjusted: no adjustment section.
+    expect(factorSections(rising, "cái", { planFactors: true, shopLine: null }).map((section) => section.key)).toEqual(["recent"]);
+    // Recent sales within 10% of the usual level: nothing to say about them.
+    expect(recentLevelText(forecast({ ...reference(10.9) }, {}, { history: days(Array(28).fill(0.4)) }))).toBeNull();
+    expect(plain(recentLevelText(forecast({ ...reference(60) }, {}, { history: days(Array(28).fill(1)) })))).toBe("Trong 28 ngày qua, những ngày còn hàng bán trung bình 1 cái/ngày, thấp hơn mức bán ngày thường là 2,1 cái/ngày (tính trên 8 tuần).");
+    expect(planText(forecast({}))).toBe("Không có khuyến mãi, dịp lễ hay ngày nghỉ trong 28 ngày tới.");
+    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }] } as Partial<Details>, {}, { closedRanges: [{ from: "2026-12-10", to: "2026-12-11", note: null }] })))
+      .toBe("Không có dịp lễ trong 28 ngày tới. Khuyến mãi và lịch nghỉ 10–11/12 chỉ ảnh hưởng nhỏ đến dự báo (dưới 3%).");
+    expect(factorSections(null, "cái", { planFactors: false, shopLine: null })).toEqual([]);
+  });
+
+  it("weighs a large error against how much a product selling a few units a week swings by chance alone", () => {
+    const check = (wape: number, soldPerWeek: number | null, weeks = 4) => ({ kind: "BACKTEST" as const, weeks, from: null, to: null, mae: null, bias: null, biasShare: null, wape, soldPerWeek });
+    // Chance alone gives about 38% at 4,3 a week: 74,7% is about twice that, so the error is large.
+    expect(checkVerdict(check(0.747, 13 / 3, 3))).toBe("LARGE");
+    // At 3 a week chance gives about 46%, so 60% is not clearly beyond it.
+    expect(checkVerdict(check(0.6, 3))).toBeNull();
+    expect(forecastTrust(forecast(), {}, false, check(0.6, 3, 6))).toMatchObject({ label: "Kết quả kiểm tra tốt", reasons: [] });
+    // At 200 a week the 50% line decides, as before.
+    expect(checkVerdict(check(0.5, 200))).toBe("LARGE");
+    expect(checkVerdict(check(0.45, 200))).toBeNull();
+    // Without the weeks only the share is read.
+    expect(checkVerdict(check(0.5, null))).toBe("LARGE");
+    // Fewer than 10 units over the weeks checked: nothing can be said either way.
+    expect(checkVerdict(check(0.2, 2))).toBe("FEW_UNITS");
+    expect(forecastTrust(forecast(), {}, false, check(0.9, 2))).toMatchObject({ label: "Chưa đủ dữ liệu", reasons: ["Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác.", "Mới kiểm tra trên 4 tuần."] });
+    // A lean of 20% or more, on the same side in 3 of 4 weeks or more, is a miss to point out; 2 of 4 is not.
+    const lean = (biasShare: number, sameSide: number) => ({ kind: "BACKTEST" as const, weeks: 4, from: null, to: null, mae: 2, bias: null, wape: 0.3, soldPerWeek: 10, biasShare, sameSide });
+    expect(forecastTrust(forecast(), {}, false, lean(-0.25, 3)).label).toBe("Cần lưu ý sai lệch");
+    expect(forecastTrust(forecast(), {}, false, lean(-0.25, 2)).label).toBe("Cần theo dõi thêm");
+    expect(forecastTrust(forecast(), {}, false, lean(-0.15, 4)).label).toBe("Cần theo dõi thêm");
+    // The suggested quantity is doubted for a miss or a doubt of its own, not for a check that is only short or not run yet.
+    expect(doubtsQuantity(forecastTrust(forecast(), {}, false, lean(-0.25, 3)))).toBe(true);
+    expect(doubtsQuantity(forecastTrust(forecast(), {}, false, check(0.3, 20)))).toBe(false);
+    expect(doubtsQuantity(forecastTrust(forecast()))).toBe(false);
+    expect(doubtsQuantity(forecastTrust(forecast(null, { confidence: "LOW" })))).toBe(true);
+    expect(doubtsQuantity(forecastTrust(checked()))).toBe(false);
+    expect(chanceError(5)).toBeCloseTo(0.357, 3);
+  });
+
+  it("explains, in the forecast's footnote, that a high error comes from a handful of units sold a week", () => {
+    const base = { kind: "BACKTEST" as const, weeks: 4, from: null, to: null, bias: null, biasShare: null };
+    expect(fewSalesNote({ ...base, mae: 2.3, wape: 0.487, soldPerWeek: 4.75 })).toBe(
+      "Do số bán ít, chênh lệch vài cái cũng có thể tạo ra tỷ lệ sai số cao, chưa hẳn do dự báo kém. Nên xem thêm mức lệch mỗi tuần thay vì chỉ nhìn vào phần trăm.",
+    );
+    expect(fewSalesNote({ ...base, mae: 1, wape: 0.2, soldPerWeek: 5 })).toBeNull();
+    expect(fewSalesNote({ ...base, mae: 12, wape: 0.4, soldPerWeek: 30 })).toBeNull();
+    expect(fewSalesNote({ ...base, mae: null, wape: 0.5, soldPerWeek: null })).toBeNull();
+    expect(fewSalesNote(null)).toBeNull();
   });
 });

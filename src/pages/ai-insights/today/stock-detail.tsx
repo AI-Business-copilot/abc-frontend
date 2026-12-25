@@ -14,7 +14,7 @@ import { shortDay } from "../charts/stock-chart-data";
 import { addDays } from "../charts/chart-utils";
 import { nextOrderIfOrdered, withPlannedOrder, type NextOrder } from "./next-order";
 import { StockTimeline } from "./stock-timeline";
-import { actionStory, forecastTrust, otherProblems, reasonLines, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
+import { actionStory, doubtsQuantity, forecastTrust, otherProblems, reasonLines, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
 import { ReasonLines, Spoken, SummaryBlock } from "./summary-block";
 
 /**
@@ -37,7 +37,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   const actions = supply ? supplyActions(supply, finding.variantId) : [];
   const others = item ? item.signals.filter((signal) => signal.id !== finding.id) : [];
   const unit = unitOf(finding);
-  const lowConfidence = forecastTrust(detail, finding.metrics, forecast.loading).tone !== "good";
+  const lowConfidence = doubtsQuantity(forecastTrust(detail, finding.metrics, forecast.loading));
   // A quantity the owner tries instead of the suggested one: the plan, the dates, the cost and the check follow it.
   const [tryQty, setTryQty] = useState<number | null>(null);
   const planQty = supply?.suggestion && supply.suggestion.qty > 0 && tryQty !== null ? tryQty : undefined;

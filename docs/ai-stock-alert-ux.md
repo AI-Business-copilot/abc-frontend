@@ -264,3 +264,24 @@ Nguồn: `abc-backend/tmp/ux ui/ABC_Stockout_Alert_Tab1_Spec.md`. Phạm vi đã
 - Tách phần chấm lại các tuần đã qua sang `today/check-metrics.ts` để thẻ và tab dự báo dùng chung.
 - Bảng yếu tố trong modal không còn tràn ngang (`minmax(0, 1fr)`, cột cố định, chữ xuống dòng).
 - Trang mô phỏng: bảng "Đổi giá bán thì bán được bao nhiêu?" (`list-price-card.tsx`, nhãn "Tăng giá X%" / "Hạ giá X%"); lợi nhuận trong cả hai bảng tính trên số nguyên cái nên khớp kịch bản.
+
+## 11. Ba tab và bốn tầng thông tin (22/12/2026, bản làm trước để chỉnh chữ sau)
+
+- Tab: "Cảnh báo & xử lý" (giữ nguyên) / "Dự báo bán hàng" (đổi từ "Dự báo & AI") / "Điều chỉnh theo cửa hàng" (mới).
+- Tab "Dự báo bán hàng": Dự báo bán hàng, Yếu tố ảnh hưởng đến dự báo (chỉ yếu tố mô hình tự tính: khuyến mãi, dịp lễ, nghỉ, đổi giá; kèm một dòng "Dự báo còn được điều chỉnh X% theo những gì hệ thống học được từ cửa hàng" và nút sang tab 3), Độ tin cậy của dự báo (bỏ khối tự điều chỉnh mức bán), Thông tin kỹ thuật.
+- Tab "Điều chỉnh theo cửa hàng" (`adjust-tab.tsx`, `adjust-summary.ts`):
+  - "Điều chỉnh đang áp dụng": tầng 1 nói dự báo đã được chỉnh bao nhiêu, hoặc có điều chỉnh dùng được nhưng 28 ngày tới chưa có ngày nào cần chỉnh, hoặc vì sao chưa chỉnh mức bán. Tầng 2: các ngày được chỉnh và khối "Tự điều chỉnh mức bán" với 4 điều kiện.
+  - "Các điều chỉnh hệ thống theo dõi": tầng 1 đếm theo trạng thái; tầng 2 là bảng đủ các điều chỉnh.
+  - "Lịch sử bán của nhóm hàng" (trước là "Đặc điểm bán hàng của cửa hàng"): ghi rõ chỉ để tham khảo, không cộng thẳng vào dự báo; mỗi thẻ nói có điều chỉnh tương ứng đang dùng hay không.
+- Tầng 3: giữ nút ⓘ bấm để mở.
+- Tầng 4: trang `/app/forecast-guide` "Cách hệ thống dự báo" (mục lục, 11 mục, bảng điều chỉnh, thuật ngữ). Mở trong tab trình duyệt mới từ liên kết cuối tab 2 và tab 3, nhảy đúng mục. Chưa ghi "huấn luyện trên dữ liệu mô phỏng" (chờ chủ dự án quyết định).
+- Còn làm sau: nhờ ChatGPT chỉnh chữ từng khối.
+
+### 11.1. Bổ sung theo đề xuất ChatGPT (22/12/2026)
+
+- "Điều chỉnh đang áp dụng" thêm dòng "28 ngày tới: mô hình dự báo X, sau điều chỉnh là Y (±Z%)" (`adjustTotals`): số của mô hình = số đang dùng ÷ hệ số mức bán ÷ hệ số từng ngày (`factorMultipliers`).
+- Bảng các điều chỉnh (chỉ trong tab 3) thêm cột "28 ngày tới" (`appliedDays`): tách "đang dùng" với "có áp vào kỳ này". Ngày dịp lễ tính theo cửa sổ trước/trong/sau giống `EVENT_SPECS` của backend; ngày khuyến mãi đọc ra từ hệ số từng ngày. Mỗi dòng có liên kết "Cách tính" tới bài tương ứng.
+- Trạng thái chờ đủ dữ liệu nhưng chưa kiểm chứng hiện là "Đang chờ kiểm chứng" (trước ghi chung "Đang chờ dữ liệu").
+- Giải thích ⓘ có trường `guide`: hiện liên kết "Đọc thêm trong hướng dẫn" (sai số, khoảng có thể bán, mức bán, so sánh phương pháp).
+- Trang hướng dẫn: 5 nhóm, 19 bài; mỗi bài có "Đọc nhanh", "Chi tiết", "Công thức & tham số" (thu gọn, có nút mở tất cả). Tham số lấy từ `FACTOR_RULES`, `EVENT_SPECS`, `CORRECTION`, `BEHAVIOUR_RULES`; đổi ở backend thì sửa trang này theo.
+- Không làm: trạng thái "Đang kiểm tra" và "Kết hợp không đạt" tách riêng (backend không có/không lưu riêng), biểu đồ riêng từng hệ số, nút lọc trạng thái.

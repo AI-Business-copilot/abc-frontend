@@ -96,7 +96,8 @@ export function ForecastExplain({ forecast, closedRanges = [], showRange = true,
   const band = details.quantiles;
   const backtest = details.backtest;
   const model = backtest?.model?.wape;
-  const events = details.events.map((event) => eventLabel(event, today)).filter((label): label is string => label !== null);
+  // Only the 28 days forecast: the analysis also sends later events (a Tết 43 days ahead), which are not "in 4 weeks".
+  const events = details.events.filter((event) => event.daysFromOrigin <= 28).map((event) => eventLabel(event, today)).filter((label): label is string => label !== null);
   const eventsMatter = details.drivers.some((driver) => driver.key === "events");
   const adjusted = adjustmentSentence(details.adjustments, details.factorMultipliers);
   return (

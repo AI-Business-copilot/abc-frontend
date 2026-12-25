@@ -5,7 +5,7 @@ import { shortDate, stockDates } from "./describe-finding";
 import { TYPE_LABELS } from "./labels";
 import type { EvidenceTone } from "./stock-evidence";
 import type { ReasonLine } from "./summary-block";
-import { replayMetrics } from "./check-metrics";
+import { replayMetrics, type CheckMetrics } from "./check-metrics";
 
 /**
  * The first layer of a stock alert, said the way a stock keeper would report to the owner: how much is left, when it runs
@@ -225,6 +225,18 @@ export function cardTodo(supply: SupplyView | null, unit = "cái"): string | nul
 }
 
 /** K3 "Nên làm gì?", tier 1: the action first, then what is missing to act on it. */
+const NO_CHECK_REASON = "Chưa có đủ số liệu để đánh giá độ chính xác của dự báo.";
+
+/**
+ * Whether the suggested quantity should carry a caution: a forecast that missed, or one with a doubt of its own (sales that
+ * swing, a new product, too few units checked). A check that is only short, or not run yet, is no reason to doubt the quantity.
+ */
+export function doubtsQuantity(trust: RateTrust): boolean {
+  if (trust.tone === "good") return false;
+  if (trust.basis !== "FORECAST" || trust.label === TRUST_LABELS.OFF) return true;
+  return trust.reasons.some((reason: string) => reason !== NO_CHECK_REASON && !reason.startsWith(SHORT_CHECK_REASON));
+}
+
 export function actionStory(supply: SupplyView | null, unit = "cái", options: { lowConfidence?: boolean } = {}): string {
   if (!supply) return "Chưa đủ thông tin để gợi ý nhập hàng. Hãy kiểm tra tồn kho và các đơn nhập đang chờ nhận.";
   const q = (value: number) => qtyText(value, unit);
@@ -291,12 +303,37 @@ export type RateTrust = { tone: EvidenceTone; label: string; reasons: string[]; 
 /** A forecast whose checked weeks were off by this share of what sold or more is not called reliable. */
 export const LARGE_ERROR = 0.5;
 export const LARGE_ERROR_REASON = "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế";
+/** Fewer units than this sold over the checked weeks and their error says nothing either way. */
+export const FEW_CHECKED_UNITS = 10;
+export const FEW_CHECKED_REASON = "Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác.";
+/** An error counts as large only this many times above what chance alone gives at the product's weekly sales. */
+const CHANCE_MARGIN = 1.5;
 
 /**
- * `checkError`: the error the forecast tab's check found (its WAPE); left out, the method in use re-run on the product's past
- * weeks gives it, so the alert tab and the forecast tab say the same.
+ * The error a forecast that knew the true weekly mean would still make, from chance alone: for sales drawn at random
+ * around `perWeek` units a week, the average miss is about √(2 / (π · perWeek)) of what sold. Real sales swing more, so
+ * this is the least error to expect, never the most.
  */
-export function forecastTrust(detail: ForecastDetail | null, metrics: Record<string, unknown> = {}, loading = false, checkError?: number | null): RateTrust {
+export const chanceError = (perWeek: number) => Math.sqrt(2 / (Math.PI * perWeek));
+
+/**
+ * What the check says about the forecast: too few units to judge, an error clearly beyond what the product's own weekly
+ * sales swing by, or nothing to say. Without the weeks (only a WAPE) the error alone is read, as before.
+ */
+export function checkVerdict(check: Pick<CheckMetrics, "wape" | "weeks" | "soldPerWeek"> | null): "FEW_UNITS" | "LARGE" | null {
+  if (!check || check.wape === null) return null;
+  if (check.soldPerWeek !== null) {
+    if (check.soldPerWeek * check.weeks < FEW_CHECKED_UNITS) return "FEW_UNITS";
+    if (check.wape < CHANCE_MARGIN * chanceError(check.soldPerWeek)) return null;
+  }
+  return check.wape >= LARGE_ERROR ? "LARGE" : null;
+}
+
+/**
+ * `check`: what the forecast tab's check found; left out, the method in use re-run on the product's past weeks gives it,
+ * so the alert tab and the forecast tab say the same.
+ */
+export function forecastTrust(detail: ForecastDetail | null, metrics: Record<string, unknown> = {}, loading = false, check?: CheckMetrics | null): RateTrust {
   if (loading) return { tone: "limited", label: "Đang kiểm tra", reasons: [], basis: "LOADING" };
   const reasons: string[] = [];
   const bias = metrics.possibleStockoutBias === true ? "Mặt hàng từng hết hàng nên nhu cầu thực tế có thể cao hơn số bán ghi nhận." : null;
@@ -317,13 +354,47 @@ export function forecastTrust(detail: ForecastDetail | null, metrics: Record<str
   if (history.days > 0 && history.days < HISTORY_DAYS) reasons.push(`Mặt hàng mới có số liệu bán của ${days(history.days)}.`);
   const level = detail.forecast.confidence;
   if (level === "LOW") reasons.push("Số bán gần đây tăng giảm thất thường.");
-  const error = checkError !== undefined ? checkError : replayMetrics(detail, 2)?.wape ?? null;
-  if (error !== null && error >= LARGE_ERROR) reasons.push(`${LARGE_ERROR_REASON} (khoảng ${Math.round(error * 100)}%).`);
+  const checked = check !== undefined ? check : replayMetrics(detail, 2);
+  const verdict = checkVerdict(checked);
+  if (verdict === "FEW_UNITS") reasons.push(FEW_CHECKED_REASON);
+  else if (verdict === "LARGE") reasons.push(`${LARGE_ERROR_REASON} (khoảng ${Math.round(checked!.wape! * 100)}%).`);
+  // Too few units to judge the error are too few to judge its lean too.
+  const leaning = verdict === "FEW_UNITS" ? null : leanVerdict(checked);
+  if (leaning) reasons.push(leaning);
+  const weeks = checked && checked.wape !== null ? checked.weeks : 0;
+  if (weeks >= MIN_CHECK_WEEKS && weeks < FULL_CHECK_WEEKS) reasons.push(`${SHORT_CHECK_REASON} ${weeks} tuần.`);
   if (bias) reasons.push(bias);
   if (average) return { tone: "limited", label: "Theo số bán gần đây", reasons, basis: "AVERAGE" };
-  if (level === null) return { tone: "limited", label: "Chưa đủ căn cứ", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo.", ...reasons], basis: "FORECAST" };
-  return { tone: reasons.length ? "limited" : "good", label: reasons.length ? "Còn hạn chế" : "Khá đáng tin", reasons, basis: "FORECAST" };
+  // The check decides the label, the most serious state first.
+  if (level === null || weeks < MIN_CHECK_WEEKS || verdict === "FEW_UNITS") {
+    const why = level === null || weeks < MIN_CHECK_WEEKS ? [NO_CHECK_REASON] : [];
+    return { tone: "limited", label: TRUST_LABELS.FEW, reasons: [...why, ...reasons], basis: "FORECAST" };
+  }
+  if (verdict === "LARGE" || leaning) return { tone: "limited", label: TRUST_LABELS.OFF, reasons, basis: "FORECAST" };
+  if (reasons.length) return { tone: "limited", label: TRUST_LABELS.WATCH, reasons, basis: "FORECAST" };
+  return { tone: "good", label: TRUST_LABELS.GOOD, reasons, basis: "FORECAST" };
 }
+
+/** The four states of a checked forecast: too little to check, a clear miss, a short or held-back check, a good one. */
+export const TRUST_LABELS = { FEW: "Chưa đủ dữ liệu", OFF: "Cần lưu ý sai lệch", WATCH: "Cần theo dõi thêm", GOOD: "Kết quả kiểm tra tốt" } as const;
+/** Fewer checked weeks than this and nothing is said of the check. */
+export const MIN_CHECK_WEEKS = 2;
+/** The weeks the check re-runs each product on (abc-ml backtest); fewer and the result is only a hint. */
+export const FULL_CHECK_WEEKS = 6;
+export const SHORT_CHECK_REASON = "Mới kiểm tra trên";
+/** A lean this large, on the same side in this share of the weeks or more, is a miss to point out. */
+const LEAN_LARGE = 0.2;
+const LEAN_WEEKS = 0.75;
+
+/** The forecasts ran clearly above or below what sold, week after week: said with the weeks and the total share; null otherwise. */
+export function leanVerdict(check: Pick<CheckMetrics, "weeks" | "biasShare" | "sameSide"> | null): string | null {
+  if (!check || check.biasShare === null || check.sameSide == null || check.weeks < MIN_CHECK_WEEKS) return null;
+  if (Math.abs(check.biasShare) < LEAN_LARGE || check.sameSide < LEAN_WEEKS * check.weeks) return null;
+  return `Dự báo ${check.biasShare > 0 ? "cao" : "thấp"} hơn số bán thực tế ở ${check.sameSide}/${check.weeks} tuần đã kiểm tra (tổng cộng khoảng ${Math.round(Math.abs(check.biasShare) * 100)}%).`;
+}
+
+/** Whether a reason is the lean of leanVerdict, which the quality block says in its own line already. */
+export const isLeanReason = (reason: string) => /^Dự báo (cao|thấp) hơn số bán thực tế ở \d+\/\d+ tuần/.test(reason);
 
 /** K2's three lines (R-1 stock, R-2 pace of sales, R-3 goods to come), each with its own status label. */
 export function reasonLines(finding: Insight, detail: ForecastDetail | null, loading = false): ReasonLine[] {

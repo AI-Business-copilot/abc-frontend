@@ -2,6 +2,7 @@ import { ChevronDown, CircleHelp, Package, TrendingUp, Truck, type LucideIcon } 
 import { Fragment, useId, useState, type ReactNode } from "react";
 
 import type { Explanation } from "./forecast-model";
+import { GuideLink } from "./guide-link";
 import type { EvidenceTone } from "./stock-evidence";
 
 /**
@@ -101,6 +102,7 @@ export function ExplainPanel({ id, title, explain, onClose }: { id: string; titl
         {explain.use && <div><dt>Dùng để làm gì</dt><dd>{explain.use}</dd></div>}
         {explain.how && <div><dt>Cách tính</dt><dd>{explain.how}</dd></div>}
       </dl>
+      {explain.guide && <GuideLink section={explain.guide} small>Đọc thêm trong hướng dẫn</GuideLink>}
     </div>
   );
 }

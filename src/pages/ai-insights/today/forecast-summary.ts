@@ -6,7 +6,7 @@ import { checkWeeks, comparable } from "../replenishment/forecast-check";
 import { LEAN_SHARE } from "../replenishment/forecast-methods";
 import { buildDemandPlan, periodText, versusReference } from "./demand-table";
 import type { Explanation, Fact } from "./forecast-model";
-import { forecastTrust, LARGE_ERROR_REASON } from "./stock-summary";
+import { forecastTrust, FULL_CHECK_WEEKS, isLeanReason, LARGE_ERROR_REASON, SHORT_CHECK_REASON } from "./stock-summary";
 import { fromPairs, replayMetrics, type CheckMetrics } from "./check-metrics";
 
 export { replayMetrics, replayWeeks, type CheckMetrics, type ReplayWeek } from "./check-metrics";
@@ -21,6 +21,8 @@ import type { EvidenceTone } from "./stock-evidence";
 
 const num = (value: number, digits = 1) => value.toLocaleString("vi-VN", { maximumFractionDigits: digits });
 const qty = (value: number, unit: string) => `${num(value)} ${unit}`;
+/** A figure as it is shown (one decimal), so a gap or a share worked from it matches the figures on screen. */
+const shown = (value: number) => Math.round(value * 10) / 10;
 const whole = (value: number, unit: string) => `${Math.round(value).toLocaleString("vi-VN")} ${unit}`;
 /** A share as a percentage without sign: 0.119 → "12%" (or "11,9%" with one digit). */
 const pct = (share: number, digits = 0) => `${num(Math.abs(share) * 100, digits)}%`;
@@ -48,6 +50,14 @@ export interface SalesOutlook {
   /** The closed days the forecast counts no sales on (F1-06). */
   closed: { periods: string[]; text: string } | null;
 }
+
+/** The usual level as F1's sentence names it; the view puts its explanation right after these words. */
+export const USUAL_TERM = "mức bán ngày thường";
+export const USUAL_EXPLAIN: Explanation = {
+  what: "Số lượng ước tính bán được trong 28 ngày tới dựa trên mức bán quen thuộc của mặt hàng, khi không có khuyến mãi và có đủ hàng.",
+  use: "Làm mốc để thấy dự báo đang cao hơn hay thấp hơn mức bán quen thuộc. Dự báo cao hơn mốc này thường do có khuyến mãi hay dịp lễ sắp tới; thấp hơn thường do có ngày nghỉ hoặc mặt hàng đang bán chậm lại.",
+  how: "Hệ thống tính mức bán trung bình của từng thứ trong tuần dựa trên 8 tuần gần nhất, chỉ sử dụng những ngày không khuyến mãi và còn hàng. Sau đó cộng mức bán tương ứng với từng ngày trong 28 ngày tới. Những ngày cửa hàng dự kiến nghỉ được tính là không bán.",
+};
 
 /**
  * F1: what sold over the last 28 days, what is expected over the next 28 and whether that is more or less than the usual
@@ -77,7 +87,7 @@ export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): Sale
 
   let change: SalesOutlook["change"] = null;
   if (base) {
-    const versus = versusReference(total, base.total);
+    const versus = versusReference(shown(total), shown(base.total));
     const usual = typeof reference === "number";
     if (versus.kind === "EQUAL") change = { kind: "FLAT", share: null, text: `Gần bằng ${base.label}.` };
     else if (versus.share !== null && usual) {
@@ -87,9 +97,15 @@ export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): Sale
       const out = detail.forecast.details?.stockoutDays28 ?? 0;
       const why = out > 0 && past && past.total < base.total
         ? ` Số đã bán ${whole(past.total, unit)} thấp hơn mức này vì có **${out} ngày hết hàng**.` : "";
+      // The last 28 days the other way (sold 22, 13,2 ahead, yet above the usual 10,9): both are said, so the share is
+      // not read against what was just sold.
+      const pastVersus = past && past.days >= 28 && past.total > 0 ? versusReference(shown(total), past.total) : null;
+      const against = pastVersus && pastVersus.kind !== "EQUAL" && pastVersus.share !== null && (pastVersus.kind === "HIGHER") !== up ? pastVersus : null;
       change = {
         kind: up ? "UP" : "DOWN", share: up ? versus.share : -versus.share,
-        text: `${up ? "Cao" : "Thấp"} hơn **${pct(versus.share)}** so với mức bán những ngày còn hàng, không khuyến mãi (khoảng **${whole(base.total, unit)}** cho 28 ngày).${why}`,
+        text: against
+          ? `Dự kiến bán **${up ? "ít" : "nhiều"} hơn ${pct(against.share!)}** so với 28 ngày qua, nhưng vẫn **${up ? "cao" : "thấp"} hơn ${pct(versus.share)}** so với ${USUAL_TERM} (khoảng **${qty(base.total, unit)}**).${why}`
+          : `Dự kiến bán **${up ? "cao" : "thấp"} hơn ${pct(versus.share)}** so với ${USUAL_TERM} (khoảng **${qty(base.total, unit)}** cho 28 ngày, nếu không khuyến mãi và luôn có hàng).${why}`,
       };
     } else if (versus.share !== null) {
       const up = versus.kind === "HIGHER";
@@ -148,19 +164,15 @@ export function salesDetail(detail: ForecastDetail | null, outlook: SalesOutlook
     if (usual) {
       facts.push({
         label: "Mức bán ngày thường",
-        value: `${qty(base.total, unit)}, nếu 28 ngày tới đều không khuyến mãi và luôn có hàng`,
-        explain: {
-          what: `Số lượng ước tính bán được trong 28 ngày tới nếu đó đều là ngày bình thường: không khuyến mãi và luôn có hàng.`,
-          use: "Làm mốc để thấy dự báo đang cao hơn hay thấp hơn mức bán quen thuộc. Dự báo cao hơn mốc này thường do có khuyến mãi hay dịp lễ sắp tới; thấp hơn thường do có ngày nghỉ hoặc mặt hàng đang bán chậm lại.",
-          how: "Lấy số bán trung bình của từng thứ trong tuần (thứ Hai, thứ Ba, …) trong 8 tuần gần nhất, chỉ tính những ngày không khuyến mãi và còn hàng, rồi cộng theo đúng các thứ của 28 ngày tới. Ngày cửa hàng nghỉ tính là không bán.",
-        },
+        value: `Khoảng ${qty(base.total, unit)} trong 28 ngày, nếu không khuyến mãi và có đủ hàng.`,
+        explain: USUAL_EXPLAIN,
       });
     }
-    const gap = next.total - base.total;
-    const share = base.total > 0 ? gap / base.total : null;
-    const versus = versusReference(next.total, base.total);
+    const gap = shown(next.total) - shown(base.total);
+    const share = base.total > 0 ? gap / shown(base.total) : null;
+    const versus = versusReference(shown(next.total), shown(base.total));
     const amount = `${qty(Math.abs(gap), unit)}${share === null ? "" : ` (${pct(share)})`}`;
-    const against = usual ? "mức ngày thường" : "28 ngày qua";
+    const against = usual ? "mức bán ngày thường" : "28 ngày qua";
     facts.push({
       label: `So với ${against}`,
       value: versus.kind === "EQUAL"
@@ -169,7 +181,7 @@ export function salesDetail(detail: ForecastDetail | null, outlook: SalesOutlook
       explain: {
         what: `Số lượng dự kiến bán (${qty(next.total, unit)}) chênh bao nhiêu so với ${usual ? "mức bán ngày thường" : "số lượng đã bán trong 28 ngày qua"} (${qty(base.total, unit)}).`,
         use: "Cho biết 28 ngày tới nhiều khả năng bán chạy hơn hay chậm hơn bình thường, để nhập nhiều hơn hay ít hơn mọi khi.",
-        how: `Lấy số lượng dự kiến trừ ${usual ? "mức ngày thường" : "số lượng đã bán"}, rồi chia cho ${usual ? "mức ngày thường" : "số lượng đã bán"} để ra phần trăm. Chênh lệch không quá 10% (hoặc không quá 1 ${unit}) được coi là gần bằng, vì nằm trong mức dao động thường gặp của dự báo.`,
+        how: `Lấy số lượng dự kiến bán trừ ${usual ? "mức bán ngày thường" : "số lượng đã bán"} để biết chênh lệch bao nhiêu ${unit}, sau đó chia cho ${usual ? "mức bán ngày thường" : "số lượng đã bán"} để tính phần trăm. Nếu chênh lệch không quá 10% hoặc không quá 1 ${unit}, hệ thống xem hai mức bán là gần bằng nhau vì nằm trong mức dao động thường gặp của dự báo.`,
       },
     });
   }
@@ -180,9 +192,10 @@ export function salesDetail(detail: ForecastDetail | null, outlook: SalesOutlook
       label: "Khoảng có thể bán",
       value: `${range.low.toLocaleString("vi-VN")}–${whole(range.high, unit)}`,
       explain: {
-        what: `Số lượng bán thực tế khó trùng đúng ${qty(next.total, unit)}. Đây là khoảng mà số lượng bán của 28 ngày tới nhiều khả năng sẽ rơi vào, nếu có đủ hàng để bán.`,
-        use: `Cho biết dự báo chắc chắn đến đâu: khoảng càng hẹp thì càng chắc. Muốn hạn chế hết hàng thì nhập gần mức trên (${whole(range.high, unit)}); muốn hạn chế tồn kho thì nhập gần mức dưới (${whole(range.low, unit)}).`,
-        how: `Hệ thống ước tính mức dưới và mức trên sao cho cứ 10 lần thì khoảng 8 lần số lượng bán thực tế nằm trong khoảng này, 1 lần thấp hơn ${whole(range.low, unit)} và 1 lần cao hơn ${whole(range.high, unit)}. Con số 8 trên 10 nói về độ rộng của khoảng, không phải khả năng bán được đúng ${qty(next.total, unit)}.${approximate}`,
+        what: `Mức dự kiến ${qty(next.total, unit)} là một giá trị ước tính. Khoảng ${range.low.toLocaleString("vi-VN")}–${whole(range.high, unit)} cho biết số lượng có thể bán được trong 28 ngày tới nếu có đủ hàng.`,
+        use: `Giúp hình dung những mức bán có thể xảy ra, thay vì chỉ dựa vào một con số dự kiến. Muốn hạn chế hết hàng thì nhập gần mức trên (${whole(range.high, unit)}); muốn hạn chế tồn kho thì nhập gần mức dưới (${whole(range.low, unit)}).`,
+        how: `Hệ thống ước tính mức dưới và mức trên với mục tiêu khoảng 8 trong 10 lần dự báo, số bán thực tế sẽ nằm trong khoảng đó. Số bán vẫn có thể thấp hơn ${whole(range.low, unit)} hoặc cao hơn ${whole(range.high, unit)}.${approximate}`,
+        guide: "khoang-du-bao",
       },
     } : { label: "Khoảng có thể bán", value: "Chưa có" });
     facts.push({ label: "Ngày nghỉ trong kỳ dự báo", value: closed ? `${closed.periods.join(", ")}, không tính số lượng bán những ngày này` : "Không có" });
@@ -315,13 +328,65 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
 
   cards.sort((a, b) => Number(b.key === "method") - Number(a.key === "method") || Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
   if (cards.length) return { cards, note: null, method, reason };
-  const flat = salesOutlook(detail).change?.kind === "FLAT";
-  return {
-    cards, method, reason,
-    note: flat
-      ? "Chưa ghi nhận yếu tố ảnh hưởng đáng kể. Số lượng bán dự kiến gần bằng mức bán ngày thường."
-      : "Chưa ghi nhận khuyến mãi, dịp lễ hay lịch nghỉ ảnh hưởng đáng kể. Dự báo dựa trên diễn biến bán hàng gần đây của mặt hàng.",
-  };
+  return { cards, method, reason, note: null };
+}
+
+/** Recent sales this far from the usual level count as worth saying. */
+const RECENT_GAP = 0.1;
+
+export interface FactorSection { key: "recent" | "plan" | "adjust"; title: string; text: string }
+
+const joinOr = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} hay ${items[items.length - 1]}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The last 28 days on the days in stock against the usual level, when they are at least 10% apart; null otherwise. */
+export function recentLevelText(detail: ForecastDetail | null, unit = "cái"): string | null {
+  const usualTotal = detail?.forecast.details?.reference?.totals.d28;
+  const past = salesOutlook(detail, unit).past;
+  if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28) return null;
+  const inStock = past.days - (detail?.forecast.details?.stockoutDays28 ?? 0);
+  if (inStock <= 0) return null;
+  const recent = past.total / inStock;
+  const usual = usualTotal / 28;
+  if (Math.abs(recent - usual) < usual * RECENT_GAP) return null;
+  return `Trong 28 ngày qua, những ngày còn hàng bán trung bình **${qty(recent, unit)}/ngày**, ${recent > usual ? "cao" : "thấp"} hơn mức bán ngày thường là **${qty(usual, unit)}/ngày** (tính trên 8 tuần).`;
+}
+
+/**
+ * The plan of the 28 days ahead when none of it moves the forecast enough to be a factor: what is not there, and what is
+ * there but moves it by less than 3%.
+ */
+export function planText(detail: ForecastDetail | null): string | null {
+  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
+  if (!detail?.asOf || !details) return null;
+  const first = addDays(detail.asOf, 1);
+  const last = addDays(detail.asOf, 28);
+  const promotion = details.drivers.some((driver) => driver.key === "promotion");
+  const events = details.events
+    .filter((event) => event.date && event.daysFromOrigin >= 1 && event.daysFromOrigin <= 28)
+    .map((event) => `${EVENT_NAMES[event.id] ?? event.id} (${dm(event.date)})`);
+  const closed = (detail.closedRanges ?? []).filter((range) => range.to >= first && range.from <= last).map((range) => periodText(range.from, range.to));
+  const absent = [!promotion && "khuyến mãi", !events.length && "dịp lễ", !closed.length && "ngày nghỉ"].filter((item): item is string => !!item);
+  const present = [promotion && "khuyến mãi", ...events, ...(closed.length ? [`lịch nghỉ ${closed.join(", ")}`] : [])].filter((item): item is string => !!item);
+  const lines: string[] = [];
+  if (absent.length) lines.push(`Không có ${joinOr(absent)} trong 28 ngày tới.`);
+  if (present.length) lines.push(`${capital(present.join(" và "))} chỉ ảnh hưởng nhỏ đến dự báo (dưới 3%).`);
+  return lines.join(" ");
+}
+
+/**
+ * F2's first layer under the factor cards, the most telling first: the recent sales against the usual level, the plan
+ * ahead when nothing in it is a factor (`planFactors` false), and what the shop's own history adjusted (`shopLine`).
+ */
+export function factorSections(detail: ForecastDetail | null, unit: string, { planFactors, shopLine }: { planFactors: boolean; shopLine: string | null }): FactorSection[] {
+  if (detail?.status !== "OK") return [];
+  const sections: FactorSection[] = [];
+  const recent = recentLevelText(detail, unit);
+  if (recent) sections.push({ key: "recent", title: "Mức bán gần đây", text: recent });
+  const plan = planFactors ? null : planText(detail);
+  if (plan) sections.push({ key: "plan", title: "Khuyến mãi, dịp lễ và ngày nghỉ", text: plan });
+  if (shopLine) sections.push({ key: "adjust", title: "Tự điều chỉnh dự báo", text: shopLine });
+  return sections;
 }
 
 export const effectText = (effect: number) => signedPct(effect);
@@ -345,7 +410,9 @@ export function checkMetrics(detail: ForecastDetail | null, history: ForecastHis
 export interface TrustView {
   label: string;
   tone: EvidenceTone;
-  /** The result of the check, and which way the forecasts lean when they clearly do. */
+  /** What was checked: "Kiểm tra 4 tuần · 27/11–24/12/2026"; null without a check. */
+  period: string | null;
+  /** The result of the check in units first, then the lean, why a high share may come from few sales, and how short it is. */
   lines: string[];
   /** The forecast is old (F3-08). */
   stale: string | null;
@@ -357,33 +424,62 @@ export interface TrustView {
 const NO_CHECK_REASON = "Chưa có đủ số liệu để đánh giá độ chính xác của dự báo.";
 const STALE_REASON = "Dự báo chưa được cập nhật gần đây.";
 
-/** F3: the trust label (the same rule and words as the alert tab), what the check found and what holds the forecast back. */
+/** A product selling up to this many units a week swings by chance alone by about a third of that, so a large error there says little about the forecast. */
+const FEW_SOLD_PER_WEEK = 10;
+const NOTABLE_ERROR = 0.3;
+
+/** When the error is high only because the checked weeks sold a handful of units: said right under the three cards. Null otherwise. */
+export function fewSalesNote(metrics: CheckMetrics | null, unit = "cái"): string | null {
+  if (!metrics || metrics.wape === null || metrics.mae === null || !metrics.soldPerWeek) return null;
+  if (metrics.wape < NOTABLE_ERROR || metrics.soldPerWeek > FEW_SOLD_PER_WEEK) return null;
+  return `Do số bán ít, chênh lệch vài ${unit} cũng có thể tạo ra tỷ lệ sai số cao, chưa hẳn do dự báo kém. Nên xem thêm mức lệch mỗi tuần thay vì chỉ nhìn vào phần trăm.`;
+}
+
+/** The total lean in words: above or below what sold, or about even. */
+function leanLine(share: number): string {
+  return Math.abs(share) < LEAN_SHARE
+    ? "Tổng lượng dự báo gần bằng tổng số bán thực tế (lệch dưới 5%)."
+    : `Tổng lượng dự báo ${share > 0 ? "cao" : "thấp"} hơn số bán thực tế khoảng **${pct(share)}**.`;
+}
+
+/** F3: the label (the same rule and words as the alert tab), what the check found and what holds the forecast back. */
 export function trustView(detail: ForecastDetail | null, metrics: CheckMetrics | null, loading = false, unit = "cái"): TrustView {
-  const trust = forecastTrust(detail, {}, loading, metrics?.wape ?? null);
-  if (loading) return { label: trust.label, tone: trust.tone, lines: ["Đang kiểm tra dự báo…"], stale: null, notes: [], more: [] };
-  if (trust.tone === "missing") return { label: trust.label, tone: "missing", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."], stale: null, notes: [], more: [] };
+  const trust = forecastTrust(detail, {}, loading, metrics);
+  if (loading) return { label: trust.label, tone: trust.tone, period: null, lines: ["Đang kiểm tra dự báo…"], stale: null, notes: [], more: [] };
+  if (trust.tone === "missing") return { label: trust.label, tone: "missing", period: null, lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."], stale: null, notes: [], more: [] };
   const lines: string[] = [];
-  const careful = trust.tone === "limited" ? " Nên cân nhắc khi nhập hàng dựa trên dự báo này." : "";
-  if (metrics) {
-    const lead = metrics.kind === "PUBLISHED" ? `Kết quả kiểm chứng trong ${metrics.weeks} tuần gần đây`
-      : metrics.from && metrics.to ? `Kiểm chứng trên dữ liệu từ ${dm(metrics.from)} đến ${dm(metrics.to)}`
-        : `Kiểm chứng trên ${metrics.weeks} tuần dữ liệu gần đây`;
-    if (metrics.wape !== null) lines.push(`${lead}: sai số dự báo khoảng **${pct(metrics.wape)}** so với số lượng bán thực tế.${careful}`);
-    else if (metrics.mae !== null) lines.push(`${lead}: mỗi tuần, dự báo lệch trung bình khoảng **${qty(metrics.mae, unit)}** so với số lượng bán thực tế.${careful}`);
-    if (metrics.biasShare !== null && Math.abs(metrics.biasShare) >= LEAN_SHARE) {
-      lines.push(metrics.biasShare > 0 ? "Hệ thống thường dự báo **cao** hơn số bán thực tế." : "Hệ thống thường dự báo **thấp** hơn số bán thực tế.");
-    }
+  let period: string | null = null;
+  if (metrics && (metrics.wape !== null || metrics.mae !== null)) {
+    period = `Kiểm tra ${metrics.weeks} tuần${metrics.from && metrics.to ? ` · ${dm(metrics.from)}–${dmy(metrics.to)}` : ""}`;
+    const lean = metrics.biasShare !== null ? ` ${leanLine(metrics.biasShare)}` : "";
+    if (metrics.mae !== null && metrics.soldPerWeek) {
+      lines.push(`Mặt hàng bán trung bình **${qty(metrics.soldPerWeek, unit)}** mỗi tuần và dự báo lệch khoảng **${qty(metrics.mae, unit)}** mỗi tuần.${lean}`);
+    } else if (metrics.wape !== null) {
+      lines.push(`Tỷ lệ sai số khoảng **${pct(metrics.wape)}** so với số bán thực tế.${lean}`);
+    } else lines.push(`Mỗi tuần, dự báo lệch trung bình khoảng **${qty(metrics.mae!, unit)}** so với số bán thực tế.`);
+    const few = fewSalesNote(metrics, unit);
+    if (few) lines.push(few);
+    if (metrics.weeks < FULL_CHECK_WEEKS) lines.push(`Kết quả mới được kiểm tra trên ${metrics.weeks} tuần nên chỉ mang tính tham khảo.`);
   }
   if (!lines.length) lines.push("Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo.");
   const stale = trust.basis === "STALE" ? "Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng." : null;
-  // The large error is the check line above already: it is not said twice.
-  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && !(reason === NO_CHECK_REASON && !metrics) && !reason.startsWith(LARGE_ERROR_REASON));
-  return { label: trust.label, tone: trust.tone, lines, stale, notes: reasons.slice(0, 2), more: reasons.slice(2) };
+  // What the lines above say already (the large error, the lean, the short check) is not said twice among the notes.
+  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && !(reason === NO_CHECK_REASON && !metrics)
+    && !reason.startsWith(LARGE_ERROR_REASON) && !reason.startsWith(SHORT_CHECK_REASON) && !isLeanReason(reason));
+  return { label: trust.label, tone: trust.tone, period, lines, stale, notes: reasons.slice(0, 2), more: reasons.slice(2) };
 }
 
-export interface MetricCard { key: "mae" | "wape" | "bias"; title: string; value: string; note: string; explain: Explanation }
+export interface MetricCard {
+  key: "mae" | "wape" | "bias";
+  /** The plain name on the card; `term` adds the technical one where the explanation opens. */
+  title: string;
+  term: string;
+  value: string;
+  note: string;
+  explain: Explanation;
+}
 
-/** F3's second layer: MAE, WAPE and bias in plain words, each unknown one said so. */
+/** F3: the three measures in plain words, each unknown one said so. */
 export function metricCards(metrics: CheckMetrics | null, unit = "cái"): MetricCard[] {
   const unknown = "Chưa xác định";
   const mae = metrics?.mae ?? null;
@@ -391,38 +487,40 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
   const lean = metrics?.biasShare ?? null;
   return [
     {
-      key: "mae", title: "Sai số trung bình (MAE)",
+      key: "mae", title: "Mức lệch trung bình", term: "Mức lệch trung bình (MAE)",
       value: mae === null ? unknown : `${qty(mae, unit)}/tuần`,
       note: mae === null ? "Chưa có số liệu từng tuần để tính."
         : metrics?.soldPerWeek ? `Mỗi tuần bán trung bình ${qty(metrics.soldPerWeek, unit)}, dự báo thường lệch khoảng ${qty(mae, unit)}.`
           : `Mỗi tuần dự báo thường lệch khoảng ${qty(mae, unit)}.`,
       explain: {
-        what: `Trung bình mỗi tuần, dự báo lệch bao nhiêu ${unit} so với số lượng bán thực tế, không phân biệt dự báo cao hay thấp.`,
-        use: `Cho biết sai số bằng chính số lượng hàng, để hình dung khi nhập hàng mỗi tuần có thể thừa hoặc thiếu khoảng bao nhiêu ${unit}. Đặt cạnh số bán trung bình mỗi tuần để thấy mức lệch đó lớn hay nhỏ.`,
-        how: "Với mỗi tuần được kiểm chứng, lấy tổng dự báo 7 ngày trừ số lượng bán thực tế của tuần đó, bỏ dấu âm, rồi lấy trung bình các tuần.",
+        what: `Trung bình mỗi tuần, số lượng dự báo lệch bao nhiêu ${unit} so với số bán thực tế, không phân biệt dự báo cao hay thấp.`,
+        use: "Giúp hình dung mức lệch bằng số lượng hàng. So sánh với số bán trung bình mỗi tuần để biết mức lệch đó lớn hay nhỏ.",
+        how: "Với mỗi tuần được kiểm tra, lấy chênh lệch giữa số lượng dự báo và số bán thực tế, bỏ dấu âm, rồi tính trung bình của tất cả các tuần.",
+        guide: "sai-so",
       },
     },
     {
-      key: "wape", title: "Tỷ lệ sai số (WAPE)",
+      key: "wape", title: "Tỷ lệ sai số", term: "Tỷ lệ sai số (WAPE)",
       value: wape === null ? unknown : pct(wape, 1),
-      note: wape === null ? "Chưa có số lượng bán thực tế để so sánh." : `Cứ bán 100 ${unit}, dự báo lệch tổng cộng khoảng ${num(wape * 100, 0)} ${unit}.`,
+      note: wape === null ? "Chưa có số lượng bán thực tế để so sánh." : `Tổng mức lệch của các tuần kiểm tra bằng khoảng ${pct(wape)} tổng số bán thực tế.`,
       explain: {
-        what: "Tổng phần dự báo bị lệch so với tổng số lượng bán thực tế, tính bằng phần trăm. Càng thấp thì dự báo càng sát.",
-        use: "Là thước đo chính để đánh giá độ chính xác: so sánh được giữa các mặt hàng hay giữa các phương pháp dự báo, vì không phụ thuộc mặt hàng bán nhiều hay ít. Cột tỷ lệ sai số trong bảng so sánh phương pháp cũng là chỉ số này.",
-        how: `Cộng phần lệch (bỏ dấu âm) của tất cả các tuần được kiểm chứng, rồi chia cho tổng số lượng bán thực tế của các tuần đó. Ví dụ bán 100 ${unit}, tổng lệch 20 ${unit} thì tỷ lệ sai số là 20%. Với mặt hàng bán rất ít, tỷ lệ này có thể vượt 100%.`,
+        what: "Cho biết tổng mức lệch của các tuần kiểm tra chiếm bao nhiêu phần trăm tổng số bán thực tế. Khi so sánh trên cùng dữ liệu, tỷ lệ càng thấp thì dự báo càng sát thực tế.",
+        use: "Giúp so sánh các phương pháp dự báo trên cùng mặt hàng. Với mặt hàng bán ít, tỷ lệ sai số có thể cao dù số lượng lệch không nhiều, nên cần xem thêm mức lệch trung bình mỗi tuần.",
+        how: `Cộng mức lệch của tất cả các tuần được kiểm tra, không để phần dự báo cao và thấp bù trừ cho nhau, rồi chia cho tổng số bán thực tế. Ví dụ, tổng bán 100 ${unit} và tổng mức lệch 20 ${unit} thì tỷ lệ sai số là 20%. Tỷ lệ sai số có thể vượt 100%, đặc biệt khi số bán thực tế rất ít.`,
+        guide: "sai-so",
       },
     },
     {
-      key: "bias", title: "Xu hướng sai lệch (Bias)",
+      key: "bias", title: "Xu hướng sai lệch", term: "Xu hướng sai lệch (Bias)",
       value: lean === null ? unknown : signedPct(lean),
       note: lean === null ? "Chưa có số liệu để tính."
         : Math.abs(lean) < LEAN_SHARE ? "Dưới 5%: dự báo không lệch hẳn về phía cao hay thấp."
-          : lean > 0 ? `Dự báo thường cao hơn thực tế khoảng ${pct(lean)}, nhập theo dự báo dễ bị dư hàng.`
-            : `Dự báo thường thấp hơn thực tế khoảng ${pct(lean)}, nhập theo dự báo dễ bị thiếu hàng.`,
+          : `Tổng lượng dự báo ${lean > 0 ? "cao" : "thấp"} hơn tổng số bán thực tế khoảng ${pct(lean)}. Cần lưu ý nguy cơ dự báo ${lean > 0 ? "thừa" : "thiếu"} nếu tình trạng này tiếp diễn.`,
       explain: {
-        what: "Dự báo thường cao hơn hay thấp hơn số lượng bán thực tế, tính bằng phần trăm số lượng bán. Dấu + là dự báo cao hơn, dấu − là dự báo thấp hơn.",
-        use: "Nếu dự báo thường cao hơn, nhập hàng theo dự báo dễ bị tồn kho; nếu thường thấp hơn, dễ bị hết hàng. Tỷ lệ sai số lớn nhưng xu hướng gần 0% nghĩa là dự báo lúc cao lúc thấp, không lệch hẳn về một phía.",
-        how: "Cộng phần chênh (dự báo trừ số lượng bán thực tế, giữ nguyên dấu) của tất cả các tuần, rồi chia cho tổng số lượng bán thực tế. Lệch dưới 5% được coi là không lệch hẳn về phía nào.",
+        what: "Cho biết khi tính gộp các tuần đã kiểm tra, hệ thống dự báo nhiều hơn hay ít hơn số bán thực tế. Dấu cộng là dự báo thừa, dấu trừ là dự báo thiếu.",
+        use: "Giúp nhận biết dự báo có lệch về một phía hay không. Nếu tình trạng dự báo thừa tiếp diễn, cửa hàng có thể đánh giá nhu cầu quá cao. Ngược lại, dự báo thiếu có thể khiến cửa hàng đánh giá nhu cầu quá thấp. Tỷ lệ sai số cao nhưng xu hướng sai lệch gần 0% nghĩa là các phần dự báo thừa và thiếu đang bù trừ nhau, không có nghĩa là dự báo đã chính xác.",
+        how: "Cộng các phần chênh lệch giữa dự báo và số bán thực tế của từng tuần, giữ nguyên dấu cộng hoặc trừ, rồi chia cho tổng số bán thực tế. Hệ thống xem mức lệch nằm trong khoảng −5% đến +5% là không lệch rõ rệt về một phía.",
+        guide: "sai-so",
       },
     },
   ];
@@ -430,16 +528,26 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
 
 /** F3's second layer: what kind of check it is, on what and over which weeks. */
 export function checkFacts(metrics: CheckMetrics | null, product?: { name: string; sku: string } | null): Fact[] {
-  if (!metrics) return [{ label: "Kết quả kiểm chứng", value: "Chưa có đủ tuần để so sánh dự báo với số bán thực tế." }];
+  if (!metrics) return [{ label: "Kết quả kiểm tra", value: "Chưa có đủ tuần để so sánh dự báo với số bán thực tế." }];
   const facts: Fact[] = [
-    { label: "Loại kiểm chứng", value: metrics.kind === "PUBLISHED" ? "So sánh dự báo đã đưa ra với số lượng bán thực tế sau đó" : "Kiểm chứng trên dữ liệu quá khứ: mỗi tuần chỉ dùng số liệu có trước tuần đó" },
-    { label: "Phạm vi", value: product ? `Chỉ mặt hàng ${product.name} (mã ${product.sku})` : "Mặt hàng đang xem" },
+    { label: "Cách kiểm tra", value: metrics.kind === "PUBLISHED" ? "So sánh dự báo đã đưa ra với số lượng bán thực tế sau đó." : "Dự báo lại từng tuần bằng dữ liệu có trước tuần đó." },
+    { label: "Mặt hàng được kiểm tra", value: product ? `${product.name} (${product.sku})` : "Mặt hàng đang xem" },
   ];
-  if (metrics.from && metrics.to) facts.push({ label: "Khoảng thời gian", value: `${dmy(metrics.from)}–${dmy(metrics.to)}` });
-  facts.push({ label: "Số tuần kiểm chứng", value: `${metrics.weeks} tuần (không tính tuần có ngày hết hàng)` });
-  facts.push({ label: "Kỳ dự báo dùng để đánh giá", value: "Tổng số lượng bán 7 ngày" });
+  if (metrics.from && metrics.to) facts.push({ label: "Thời gian kiểm tra", value: `${dmy(metrics.from)}–${dmy(metrics.to)}` });
+  facts.push({ label: "Số tuần đã kiểm tra", value: `${metrics.weeks} tuần hợp lệ` });
+  facts.push({ label: "Kỳ dự báo được kiểm tra", value: "7 ngày" });
   return facts;
 }
+
+/** Under the facts of the check: what it covers, and which days and weeks it counts (the rule of abc-ml's backtest). */
+export const CHECK_SCOPE_NOTE = "Kết quả này chỉ cho biết dự báo 7 ngày của riêng mặt hàng đang xem sát với thực tế đến đâu. Đây không phải đánh giá chức năng dự báo của cả cửa hàng, và cũng không áp dụng cho dự báo 14 ngày hay 28 ngày.";
+export const CHECK_DAYS_NOTE = "Không tính những ngày hết hàng hoặc chưa rõ tồn kho. Chỉ kiểm tra những tuần có ít nhất 4 ngày đủ điều kiện.";
+/** What a day fit to be counted is, behind the question icon of CHECK_DAYS_NOTE. */
+export const CHECK_DAYS_EXPLAIN: Explanation = {
+  what: "Ngày đủ điều kiện là ngày mà cuối ngày mặt hàng vẫn còn hàng và hệ thống xác định được số tồn kho đó.",
+  use: "Vào ngày hết hàng, số bán thấp vì không có hàng để bán chứ không phải vì khách mua ít. Nếu tính cả những ngày này, dự báo sẽ bị xem là lệch dù nhu cầu thực tế vẫn có.",
+  how: "Mỗi tuần kiểm tra có 7 ngày. Ngày hết hàng hoặc chưa rõ tồn kho cuối ngày được bỏ ra khỏi cả dự báo lẫn số bán. Tuần còn từ 4 ngày đủ điều kiện trở lên mới được dùng để kiểm tra; tuần ít hơn 4 ngày bị bỏ qua vì còn quá ít ngày để so sánh. Cột \"Số ngày\" trong bảng từng tuần cho biết mỗi tuần được tính bao nhiêu ngày.",
+};
 
 /* ------------------------------------------------------------------ F4 */
 
@@ -527,11 +635,11 @@ const CATEGORY_NAMES: Record<string, string> = {
   cham_soc_da: "Chăm sóc da", trang_diem: "Trang điểm", nuoc_hoa_qua_tang: "Nước hoa, quà tặng",
 };
 
-export interface TechView { line: string; facts: Fact[]; warnings: string[] }
+export interface TechView { line: string; facts: Fact[]; warnings: string[]; note: string | null }
 
 /** F5: when the forecast in use was made and from which sales, then how. Every fact comes from that same forecast. */
 export function technicalView(detail: ForecastDetail | null): TechView {
-  if (!detail) return { line: "Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.", facts: [], warnings: [] };
+  if (!detail) return { line: "Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.", facts: [], warnings: [], note: null };
   const made = detail.run?.madeAt ? shopClock(detail.run.madeAt) : null;
   const cutoff = detail.asOf ? dmy(detail.asOf) : null;
   const line = detail.stale && made ? `Cập nhật dự báo ngày **${made.date}**. Dự báo chưa sử dụng số liệu bán hàng mới nhất.`
@@ -542,27 +650,30 @@ export function technicalView(detail: ForecastDetail | null): TechView {
   const details = forecast.details;
   const ready = detail.status === "OK";
   const facts: Fact[] = [];
-  if (ready) facts.push({ label: "Phương pháp", value: methodName(detail) });
+  if (ready) facts.push({ label: "Phương pháp dự báo", value: methodName(detail) });
   if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
-  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện", value: forecast.datasetKind.startsWith("synthetic") ? "Dữ liệu bán hàng mô phỏng, không phải dữ liệu của cửa hàng" : forecast.datasetKind });
+  const synthetic = !!forecast.datasetKind?.startsWith("synthetic");
+  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: synthetic ? "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng." : forecast.datasetKind });
   const match = details?.modelCategory;
-  if (match?.category) facts.push({ label: "Nhóm hàng mô hình nhận diện", value: CATEGORY_NAMES[match.category] ?? match.category });
-  facts.push({ label: "Cấp dự báo", value: "Từng mặt hàng (SKU)" });
-  facts.push({ label: "Kỳ dữ liệu lịch sử", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
+  if (match?.category) facts.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[match.category] ?? match.category });
+  facts.push({ label: "Phạm vi dự báo", value: "Từng mặt hàng (SKU)" });
+  facts.push({ label: "Lịch sử bán hàng sử dụng", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
   if (cutoff) facts.push({ label: "Ngày chốt dữ liệu", value: cutoff });
   if (ready && detail.asOf) facts.push({ label: "Kỳ dự báo", value: span(addDays(detail.asOf, 1), addDays(detail.asOf, 28), 28) });
-  if (made) facts.push({ label: "Thời điểm tạo", value: `${made.date}, ${made.time}` });
+  if (made) facts.push({ label: "Thời điểm tạo dự báo", value: `${made.date}, ${made.time}` });
   if (details) {
     const fallback = details.selectionReason !== "MODEL";
-    facts.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không" });
+    facts.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không sử dụng" });
     if (fallback) facts.push({ label: "Lý do dùng phương pháp thay thế", value: SELECTION_TEXT[details.selectionReason] });
     const steps: string[] = [];
     if (details.correction?.reason === "APPLIED") steps.push("theo sai lệch trước đây");
     if (details.adjustments && details.factorMultipliers?.some((value) => Math.abs(value - 1) > 0.005)) steps.push("theo đặc điểm bán hàng của cửa hàng");
     if ((detail.closedRanges ?? []).length) steps.push("theo lịch nghỉ");
-    facts.push({ label: "Điều chỉnh", value: steps.length ? `Có: ${steps.join(", ")}` : "Không" });
+    facts.push({ label: "Tự điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
   }
   if (detail.run?.id) facts.push({ label: "Mã lần dự báo", value: detail.run.id });
   const warnings = (details?.warnings ?? []).map((code) => WARNING_TEXT[code] ?? code);
-  return { line, facts, warnings };
+  // Trained on simulated sales, yet forecasting from the shop's own: said so the owner does not read the forecast as made up.
+  const note = synthetic ? "Mô hình được huấn luyện trước bằng dữ liệu bán hàng mô phỏng. Khi tạo dự báo cho mặt hàng này, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào." : null;
+  return { line, facts, warnings, note };
 }

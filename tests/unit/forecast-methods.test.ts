@@ -93,7 +93,7 @@ describe("the shop's comparison of forecasting methods", () => {
     );
     const rows = methodRows(comparison({ methods }));
     expect(rows.map((row) => row.label)).toEqual([
-      "Dự báo đang dùng (AI + yếu tố riêng của cửa hàng)", "Mức bán ngày thường", "Trung bình 28 ngày", "Mô hình AI gốc (chưa áp yếu tố riêng)",
+      "Dự báo đang dùng", "Mức bán ngày thường", "Trung bình 28 ngày", "Mô hình AI gốc",
     ]);
     // Corrections that made it worse are said plainly too.
     const hurt = comparison({ methods: [{ method: "MODEL", wape: 0.3, bias: 0 }, { method: "WEEKDAY_MEAN", wape: 0.33, bias: 0 }, { method: "SERVED", wape: 0.36, bias: 0.1 }] });
@@ -107,7 +107,7 @@ describe("methodExplanation", () => {
       const explain = methodExplanation(method);
       expect(explain.what && explain.use && explain.how).toBeTruthy();
     }
-    expect(methodExplanation("MODEL", true).what).toBe("Kết quả của mô hình AI trước khi điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng.");
+    expect(methodExplanation("MODEL", true).what).toBe("Kết quả dự báo của mô hình AI trước khi áp dụng các yếu tố tự điều chỉnh của cửa hàng.");
     expect(methodExplanation("SES").how).toContain("20% số bán của ngày đó");
   });
 });

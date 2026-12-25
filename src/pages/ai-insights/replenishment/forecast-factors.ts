@@ -2,6 +2,7 @@ import type {
   BehaviourDimension, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastFactorEstimate, ForecastFactors, IntervalStratum, ProductSegment, Reaction,
   StratumCalibration,
 } from "@/api/ai-insights";
+import type { GuideSection } from "../today/guide-link";
 
 const GROUP_LABELS: Record<EventGroup, string> = {
   tet: "Tết", gift: "Dịp tặng quà (8/3, 20/10, 20/11…)", shopping_day: "Ngày hội mua sắm (11/11, 12/12, Black Friday…)", school: "Mùa tựu trường",
@@ -31,6 +32,8 @@ export type FactorRow = {
   /** Who the factor is learned from. */
   scope: string;
   state: FactorState;
+  /** For WAITING: whether more data or the check of the newest weeks or occasions is awaited. */
+  waitingFor?: "DATA" | "CHECK";
   text: string;
 };
 
@@ -196,6 +199,7 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
     rows.push({
       key, label, scope: factor.scope === "SEGMENT" && factor.segment ? segmentLabel(factor.segment) : "Cả cửa hàng",
       state: factorState(factor), text: factorText(factor),
+      ...(factor.status === "WAITING" && factor.waitingFor ? { waitingFor: factor.waitingFor } : {}),
     });
   };
   add("WEEKDAY", "Thói quen mua theo thứ", list.find((factor) => factor.key === "WEEKDAY"));
@@ -224,6 +228,7 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
     rows.push({
       key: `INTERVAL-${stratum}`, label: INTERVAL_LABELS[stratum], scope: "Cả cửa hàng",
       state: calibration.status === "READY" ? "IN_USE" : calibration.status, text: intervalText(calibration),
+      ...(calibration.status === "WAITING" && calibration.waitingFor ? { waitingFor: calibration.waitingFor } : {}),
     });
   }
   return rows;
@@ -232,6 +237,22 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
 export const STATE_LABELS: Record<FactorState, string> = {
   IN_USE: "Đang dùng", NO_CHANGE: "Không cần chỉnh", NOT_HELPFUL: "Chưa dùng", WAITING: "Đang chờ dữ liệu",
 };
+
+/** A row's state as shown: a factor with enough data that only awaits its check is not said to wait for data. */
+export const stateLabel = (row: Pick<FactorRow, "state" | "waitingFor">) =>
+  row.state === "WAITING" && row.waitingFor === "CHECK" ? "Đang chờ kiểm chứng" : STATE_LABELS[row.state];
+
+/** The guide's article on how a row's factor is worked out. */
+export function rowGuide(key: string): GuideSection {
+  if (key === "LEVEL") return "muc-ban";
+  if (key === "WEEKDAY") return "thu-trong-tuan";
+  if (key === "MONTH_CYCLE") return "chu-ky-thang";
+  if (key === "PROMOTION") return "khuyen-mai";
+  if (key.startsWith("PROMO_EVENT-")) return "khuyen-mai-dip-le";
+  if (key.startsWith("EVENT-")) return "dip-le";
+  if (key.startsWith("INTERVAL-")) return "khoang-du-bao";
+  return "dieu-chinh";
+}
 
 const EVENT_NAMES: Record<EventGroup, string> = { tet: "Tết", gift: "dịp tặng quà", shopping_day: "ngày hội mua sắm", school: "mùa tựu trường" };
 

@@ -17,6 +17,8 @@ export interface CheckMetrics {
   biasShare: number | null;
   /** Units sold a week on average over the weeks checked; null when the weeks themselves are not known. */
   soldPerWeek: number | null;
+  /** Weeks that missed on the same side as the total lean (above or below what sold); null when the weeks are not known. */
+  sameSide?: number | null;
 }
 
 /** MAE, WAPE and lean of 7-day forecasts against what sold. */
@@ -25,8 +27,9 @@ export function fromPairs(kind: CheckMetrics["kind"], pairs: Array<{ predicted: 
   const sold = pairs.reduce((sum, pair) => sum + pair.actual, 0);
   const miss = pairs.reduce((sum, pair) => sum + Math.abs(pair.predicted - pair.actual), 0);
   const lean = pairs.reduce((sum, pair) => sum + pair.predicted - pair.actual, 0);
+  const sameSide = lean === 0 ? 0 : pairs.filter((pair) => Math.sign(pair.predicted - pair.actual) === Math.sign(lean)).length;
   return {
-    kind, weeks: pairs.length, from, to, mae: miss / pairs.length, bias: lean / pairs.length, soldPerWeek: sold / pairs.length,
+    kind, weeks: pairs.length, from, to, mae: miss / pairs.length, bias: lean / pairs.length, soldPerWeek: sold / pairs.length, sameSide,
     wape: sold > 0 ? miss / sold : null, biasShare: sold > 0 ? lean / sold : null,
   };
 }

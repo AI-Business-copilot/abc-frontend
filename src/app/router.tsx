@@ -56,6 +56,7 @@ const ReplenishmentPage = lazy(() => import("@/pages/ai-insights/replenishment/r
 const SalesResultsPage = lazy(() => import("@/pages/ai-insights/sales/sales-results-page").then((module) => ({ default: module.SalesResultsPage })));
 const AssistantPage = lazy(() => import("@/pages/ai-insights/assistant/qa-page").then((module) => ({ default: module.AssistantPage })));
 const AssistantWidget = lazy(() => import("@/pages/ai-insights/assistant-widget").then((module) => ({ default: module.AssistantWidget })));
+const ForecastGuidePage = lazy(() => import("@/pages/ai-insights/guide/forecast-guide-page").then((module) => ({ default: module.ForecastGuidePage })));
 const SimulationPage = lazy(() => import("@/pages/ai-insights/simulation/simulation-page").then((module) => ({ default: module.SimulationPage })));
 const CustomerReturnsPage = lazy(() => import("@/pages/returns/customer-returns-page").then((module) => ({ default: module.CustomerReturnsPage })));
 const VendorReturnsPage = lazy(() => import("@/pages/returns/vendor-returns-page").then((module) => ({ default: module.VendorReturnsPage })));
@@ -293,6 +294,7 @@ export const router = createBrowserRouter([
       { path: "/app/product-performance", element: <LegacySalesRedirect tab="products" /> },
       { path: "/app/business-movement", element: <LegacySalesRedirect tab="why" /> },
       { path: "/app/assistant", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><AssistantPage /></Suspense></RequireBusiness> },
+      { path: "/app/forecast-guide", element: <RequireBusiness><Suspense fallback={<LoadingScreen />}><ForecastGuidePage /></Suspense></RequireBusiness> },
       { path: "/app/scenarios", element: <RequireBusiness><RequirePermission permissions={["analytics.read", "finance.read"]}><Suspense fallback={<LoadingScreen />}><SimulationPage /></Suspense></RequirePermission></RequireBusiness> },
       { path: "/app/profit-simulation", element: <LegacyScenarioRedirect /> },
       { path: "/app/inventory-outlook", element: <LegacyTodayRedirect /> },

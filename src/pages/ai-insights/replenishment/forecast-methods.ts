@@ -1,36 +1,46 @@
 import type { ComparedMethod, MethodComparison } from "@/api/ai-insights";
 
 export const METHOD_LABELS: Record<ComparedMethod, string> = {
-  SERVED: "Dự báo đang dùng (AI + yếu tố riêng của cửa hàng)",
+  SERVED: "Dự báo đang dùng",
   MODEL: "Mô hình AI",
   WEEKDAY_MEAN: "Mức bán ngày thường",
   MEAN_28: "Trung bình 28 ngày",
   SES: "Làm mượt mũ (SES)",
-  CROSTON_SBA: "Croston-SBA (cho hàng bán thưa)",
+  CROSTON_SBA: "Croston-SBA",
 };
 
 /** The model alone, once the forecast as served is listed beside it. */
-const MODEL_ALONE = "Mô hình AI gốc (chưa áp yếu tố riêng)";
+export const MODEL_ALONE = "Mô hình AI gốc";
 
-export interface MethodExplanation { what: string; use?: string; how?: string }
+export interface MethodExplanation { what: string; use?: string; how?: string; guide?: "kiem-chung" }
 
 /** What each method is, what it is compared for and how it forecasts, for the third layer of the method tables. */
-export function methodExplanation(method: ComparedMethod, alone = false): MethodExplanation {
+export function methodExplanation(method: ComparedMethod, alone = false, byModel = true): MethodExplanation {
   if (method === "MODEL" && alone) {
     return {
-      what: "Kết quả của mô hình AI trước khi điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng.",
-      use: "Đặt cạnh dự báo đang dùng để thấy các điều chỉnh riêng của cửa hàng có giúp dự báo sát hơn hay không.",
-      how: "Giống mô hình AI, chỉ khác là chưa nhân các hệ số học từ số liệu bán hàng của cửa hàng.",
+      what: "Kết quả dự báo của mô hình AI trước khi áp dụng các yếu tố tự điều chỉnh của cửa hàng.",
+      use: "So sánh với dự báo đang dùng để biết việc tự điều chỉnh có giúp dự báo sát thực tế hơn hay không.",
+      how: "Mô hình AI dự báo dựa trên lịch sử bán hàng và các thông tin liên quan, chưa áp dụng thêm những hệ số tự điều chỉnh được học từ cửa hàng.",
+      guide: "kiem-chung",
     };
   }
-  return METHOD_EXPLANATIONS[method];
+  // A product forecast with the 28-day mean: the forecast in use is that mean, not the model.
+  if (method === "SERVED" && !byModel) {
+    return {
+      what: "Kết quả dự báo cuối cùng mà cửa hàng đang sử dụng. Mặt hàng này đang dùng mức bán trung bình 28 ngày thay cho mô hình AI.",
+      use: "Dùng để tính nhu cầu dự kiến, cảnh báo hết hàng và đề xuất nhập hàng.",
+      how: "Lấy mức bán trung bình mỗi ngày trong 28 ngày gần nhất, rồi điều chỉnh mức bán nếu dự báo của các tuần trước liên tục lệch về một phía.",
+      guide: "kiem-chung",
+    };
+  }
+  return { ...METHOD_EXPLANATIONS[method], guide: "kiem-chung" };
 }
 
 const METHOD_EXPLANATIONS: Record<ComparedMethod, MethodExplanation> = {
   SERVED: {
-    what: "Con số dự báo cửa hàng đang thấy: kết quả của mô hình AI sau khi điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng và theo sai lệch của các tuần trước.",
-    use: "Là dự báo dùng để tính đề xuất nhập hàng.",
-    how: "Mô hình AI dự báo trước, rồi nhân thêm các hệ số học từ số liệu bán hàng của chính cửa hàng (khuyến mãi, dịp lễ, thứ trong tuần) và mức điều chỉnh khi dự báo liên tục lệch về một phía.",
+    what: "Kết quả dự báo cuối cùng mà cửa hàng đang sử dụng, sau khi mô hình AI được điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng.",
+    use: "Dùng để tính nhu cầu dự kiến, cảnh báo hết hàng và đề xuất nhập hàng.",
+    how: "Hệ thống tạo dự báo gốc bằng mô hình AI, sau đó áp dụng các yếu tố điều chỉnh đã đủ điều kiện sử dụng, chẳng hạn mức bán, thứ trong tuần, chu kỳ trong tháng, khuyến mãi và dịp lễ.",
   },
   MODEL: {
     what: "Mô hình học máy (LightGBM) học cách số lượng bán thay đổi theo thứ trong tuần, khuyến mãi, dịp lễ và diễn biến bán hàng gần đây.",
@@ -38,24 +48,24 @@ const METHOD_EXPLANATIONS: Record<ComparedMethod, MethodExplanation> = {
     how: "Mô hình được huấn luyện trước trên dữ liệu bán hàng của nhiều mặt hàng, rồi dùng số liệu bán gần đây của mặt hàng này để dự báo từng ngày trong 28 ngày tới.",
   },
   WEEKDAY_MEAN: {
-    what: "Dự báo mỗi ngày bằng số lượng bán trung bình của đúng thứ đó trong tuần: thứ Hai lấy trung bình các thứ Hai, thứ Bảy lấy trung bình các thứ Bảy.",
-    use: "Một phương pháp đơn giản dùng làm mốc: mô hình AI chỉ đáng dùng khi sát hơn mốc này.",
-    how: "Lấy trung bình theo từng thứ trong 8 tuần gần nhất, chỉ tính những ngày không khuyến mãi và còn hàng; thứ nào có ít ngày thì được kéo gần về mức trung bình chung.",
+    what: "Phương pháp dự báo dựa trên mức bán trung bình của từng thứ trong tuần. Ví dụ, mức bán dự kiến vào thứ Hai được tính từ các ngày thứ Hai trước đó.",
+    use: "Là một mốc so sánh đơn giản để đánh giá liệu mô hình AI và các phương pháp khác có giúp dự báo sát thực tế hơn hay không.",
+    how: "Tính mức bán trung bình của từng thứ trong 8 tuần gần nhất, chỉ sử dụng những ngày không khuyến mãi và còn hàng. Nếu một thứ có ít dữ liệu, hệ thống sẽ lấy mức bán gần hơn với mức trung bình chung.",
   },
   MEAN_28: {
-    what: "Dự báo mỗi ngày bằng số lượng bán trung bình mỗi ngày của 28 ngày gần nhất.",
-    use: "Phương pháp dự phòng khi mặt hàng chưa đủ số liệu cho mô hình AI, đồng thời là một mốc so sánh.",
-    how: "Lấy mức bán trung bình mỗi ngày trong 28 ngày gần nhất, nhân với số ngày cửa hàng mở trong kỳ. Tính cả ngày khuyến mãi, không phân biệt thứ trong tuần.",
+    what: "Dự báo dựa trên số lượng bán trung bình mỗi ngày trong 28 ngày gần nhất.",
+    use: "Là phương pháp dự phòng khi chưa đủ dữ liệu sử dụng mô hình AI, đồng thời là một mốc để so sánh chất lượng dự báo.",
+    how: "Lấy số lượng bán trung bình mỗi ngày trong 28 ngày gần nhất, rồi nhân với số ngày cửa hàng dự kiến mở cửa trong kỳ dự báo. Không phân biệt thứ trong tuần và vẫn tính các ngày có khuyến mãi.",
   },
   SES: {
-    what: "Dự báo bằng mức bán gần đây, trong đó ngày càng gần hiện tại càng được tính nặng hơn.",
-    use: "Một mốc so sánh cho mặt hàng có mức bán thay đổi dần theo thời gian.",
-    how: "Đi qua từng ngày, mức dự báo được cập nhật bằng 20% số bán của ngày đó cộng 80% mức dự báo trước đó. Mức cuối cùng được dùng cho các ngày tới.",
+    what: "Phương pháp dự báo dựa trên mức bán trước đây, trong đó những ngày gần hiện tại có ảnh hưởng nhiều hơn những ngày xa hơn.",
+    use: "Dùng làm mốc so sánh khi mặt hàng có mức bán thay đổi dần theo thời gian.",
+    how: "Mỗi ngày, hệ thống cập nhật mức bán dự kiến bằng 20% số bán của ngày đó cộng với 80% mức ước tính trước đó. Mức ước tính cuối cùng được sử dụng để dự báo các ngày tiếp theo.",
   },
   CROSTON_SBA: {
-    what: "Phương pháp dành cho hàng bán thưa, có nhiều ngày không bán được cái nào.",
-    use: "Một mốc so sánh cho mặt hàng bán không đều.",
-    how: "Ước tính riêng hai thứ: mỗi lần bán được bao nhiêu và bao lâu mới có một lần bán, rồi chia cho nhau để ra mức bán mỗi ngày, có hiệu chỉnh giảm nhẹ để không dự báo quá cao.",
+    what: "Phương pháp dự báo dành cho mặt hàng bán không đều, có nhiều ngày không phát sinh bán hàng.",
+    use: "Dùng làm mốc so sánh cho những mặt hàng bán ít hoặc không bán đều mỗi ngày.",
+    how: "Hệ thống ước tính mỗi lần bán được bao nhiêu và trung bình bao lâu mới có một lần bán. Từ đó tính mức bán trung bình mỗi ngày và điều chỉnh giảm nhẹ để hạn chế dự báo quá cao.",
   },
 };
 

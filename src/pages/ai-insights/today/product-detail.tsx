@@ -7,6 +7,7 @@ import { HideControl } from "../hide-control";
 import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide-utils";
 import { ForecastSummary, useForecast } from "./detail-parts";
 import { SeverityBadge } from "./finding-card";
+import { AdjustTab } from "./adjust-tab";
 import { ForecastTab } from "./forecast-tab";
 import { unitOf } from "./stock-summary";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
@@ -20,13 +21,14 @@ type Forecast = ReturnType<typeof useForecast>;
 
 export const DETAIL_TABS = [
   { id: "alert", label: "Cảnh báo & xử lý" },
-  { id: "forecast", label: "Dự báo & AI" },
+  { id: "forecast", label: "Dự báo bán hàng" },
+  { id: "adjust", label: "Điều chỉnh theo cửa hàng" },
 ] as const;
 type TabId = (typeof DETAIL_TABS)[number]["id"];
 
-/** Two tabs as a tablist: arrows, Home and End move between them, as the ARIA pattern has it. */
+/** The tabs as a tablist: arrows, Home and End move between them, as the ARIA pattern has it. */
 function DetailTabs({ active, onChange, idOf }: { active: TabId; onChange: (tab: TabId) => void; idOf: (tab: TabId, part: "tab" | "panel") => string }) {
-  const refs = useRef<Record<TabId, HTMLButtonElement | null>>({ alert: null, forecast: null });
+  const refs = useRef<Record<TabId, HTMLButtonElement | null>>({ alert: null, forecast: null, adjust: null });
   const move = (event: KeyboardEvent) => {
     const index = DETAIL_TABS.findIndex((tab) => tab.id === active);
     const next = event.key === "ArrowRight" ? (index + 1) % DETAIL_TABS.length
@@ -51,9 +53,9 @@ function DetailTabs({ active, onChange, idOf }: { active: TabId; onChange: (tab:
 }
 
 /**
- * What every alert shows around its evidence: who it is about, a warning when it may be out of date, the two tabs (the alert
- * and what to do; the forecast and the model behind it) and how to hide it. The forecast is read once for both tabs; the
- * forecast tab is only built the first time it is opened.
+ * What every alert shows around its evidence: who it is about, a warning when it may be out of date, the three tabs (the
+ * alert and what to do; the forecast; what the shop's own history adjusted in it) and how to hide it. The forecast is read
+ * once for all tabs; each forecast tab is only built the first time it is opened.
  */
 function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, renderEvidence }: {
   finding: Insight; canManage: boolean; busy: boolean; error: string;
@@ -64,14 +66,15 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
   const reminder = hideReminder(finding.hiddenUntil, expectedStockoutDate(finding.metrics, today), today);
   const forecast = useForecast(finding.variantId);
   const [tab, setTab] = useState<TabId>("alert");
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<TabId>>(new Set());
   const base = useId();
   const idOf = (id: TabId, part: "tab" | "panel") => `${base}-${id}-${part}`;
   const change = (next: TabId) => {
     setTab(next);
-    if (next === "forecast") setOpened(true);
+    setOpened((seen) => (seen.has(next) ? seen : new Set([...seen, next])));
   };
   const showForecast = () => change("forecast");
+  const showAdjust = () => change("adjust");
   const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (
     <div className="bd-modal-content td-detail">
@@ -90,7 +93,10 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={showForecast} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} />}
+        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} />}
+      </div>
+      <div aria-labelledby={idOf("adjust", "tab")} className="td-detail-panel" hidden={tab !== "adjust"} id={idOf("adjust", "panel")} role="tabpanel">
+        {opened.has("adjust") && <AdjustTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
       </div>
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}
