@@ -22,7 +22,6 @@ export function ItemCounter({
 }: ItemCounterProps) {
   const [countedQty, setCountedQty] = useState(initialCountedQty);
   const [countedDamagedQty, setCountedDamagedQty] = useState(initialCountedDamagedQty);
-  const totalQty = countedQty;
   const diffQty = countedQty - snapshotQty;
   const hasDiscrepancy = diffQty !== 0;
 
@@ -166,14 +165,7 @@ export function ItemCounter({
             </div>
           </div>
 
-          <div className="flex flex-col items-center gap-2">
-            <Label className="text-sm font-medium">Tổng số lượng bàn giao</Label>
-            <p className="text-lg font-semibold text-gray-900">{totalQty}</p>
-          </div>
         </div>
-        <p className="mt-2 text-xs text-gray-600">
-          Tổng số lượng = số lượng sử dụng được. Tổng được tính tự động, không cần nhập.
-        </p>
       </div>
 
       {hasDiscrepancy && (

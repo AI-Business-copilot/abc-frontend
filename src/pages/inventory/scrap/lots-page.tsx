@@ -592,7 +592,10 @@ export function LotsPage() {
       {auditLockLot && (
         <Modal onClose={() => setAuditLockLot(null)} title={auditLockLot.kind === "scrap" ? "Không thể tạo phiếu hủy hàng" : "Không thể giao việc hủy hàng"}>
           <p className="text-sm text-slate-700">
-            Không thể {auditLockLot.kind === "scrap" ? "tạo phiếu hủy hàng" : "giao việc hủy hàng"} vì lô này còn trong kiểm kê
+            Không thể {auditLockLot.kind === "scrap" ? "tạo phiếu hủy hàng" : "giao việc hủy hàng"}{" "}
+            {auditLockLot.lot.auditLock?.status === "DRAFT"
+              ? "vì lô này đang trong đợt kiểm kê nháp"
+              : "vì lô này còn trong kiểm kê"}
             {auditLockLot.lot.auditLock?.auditCode ? ` (kiểm kê: ${auditLockLot.lot.auditLock.auditCode})` : ""}.
           </p>
           <div className="mt-4 flex justify-end">

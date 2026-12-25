@@ -181,7 +181,7 @@ export interface ExpiringLot {
   quarantineDefectiveQty?: number | null;
   quarantinedAt: string | null;
   isLockedForAudit?: boolean;
-  auditLock?: { auditCode: string; auditName: null } | null;
+  auditLock?: { auditCode: string; status?: string; auditName: null } | null;
   variant: LotVariant;
   /** Where the lot physically sits, or null when it has no location yet. */
   shelfCell?: ShelfCellLocation | null;

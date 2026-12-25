@@ -67,24 +67,30 @@ function groupImages(
 export function AuditHistoryGallery({
   images,
   counts = [],
+  counterUserId,
 }: {
   images: AuditItemCountImage[];
   /** The counters of that moment, used to name the groups of photos. */
   counts?: AuditItemHistoryCount[];
+  /** When set, show only the photos uploaded by this employee. */
+  counterUserId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
 
-  if (images.length === 0) return null;
+  const visibleImages = counterUserId
+    ? images.filter((image) => image.uploadedBy === counterUserId)
+    : images;
+  if (visibleImages.length === 0) return null;
 
-  const groups = groupImages(images, counts);
+  const groups = groupImages(visibleImages, counts);
   // The viewer walks the photos in the order they are shown, so the groups stay in order.
   const flat = groups.flatMap((group) => group.images);
 
   return (
     <>
       <Button onClick={() => setOpen(true)} size="sm" type="button" variant="outline">
-        <Eye size={14} /> Xem ảnh ({images.length})
+        <Eye size={14} /> Xem ảnh ({visibleImages.length})
       </Button>
 
       <Modal onClose={() => setOpen(false)} open={open} size="wide" title="Ảnh bằng chứng">
