@@ -87,6 +87,8 @@ export interface AuditItemHistoryCount {
   countedQty: number;
   countedDamagedQty: number;
   discrepancyReason?: string | null;
+  newLotExpirationDate?: string | Date | null;
+  newLotManufacturingDate?: string | Date | null;
   submittedAt?: string | Date | null;
 }
 
@@ -106,6 +108,8 @@ export interface AuditItemHistory {
   countedQty: number;
   countedDamagedQty: number;
   discrepancyReason?: string | null;
+  lotExpirationDate?: string | Date | null;
+  lotManufacturingDate?: string | Date | null;
   actor?: UserRef | null;
   /** What each counter had found at that moment. */
   counts?: AuditItemHistoryCount[];
@@ -195,6 +199,8 @@ export interface StockAuditItem {
    * FIRST_COUNTER or SECOND_COUNTER. Null while no choice was made.
    */
   resolvedCountSource?: 'FIRST_COUNTER' | 'SECOND_COUNTER' | null;
+  /** Id of the counter whose number the owner made official on a conflicting row. */
+  resolvedCountUserId?: string | null;
   /** Manufacturing date shown for the item (the employee's value if they corrected it). */
   manufacturingDate?: string | Date | null;
   /** What the system currently has on the existing lot. Differs from `expirationDate` after a correction. */

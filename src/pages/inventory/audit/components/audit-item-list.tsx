@@ -128,9 +128,8 @@ export function AuditItemList({
         const diff = resolveAuditDiff(item);
         const hasDiscrepancy = diff !== null && diff !== 0;
         const wasRejected = item.itemStatus === 'IN_PROGRESS' && Boolean(item.rejectionReason);
-        // The broken goods are counted separately from the usable quantity; the total is derived.
+        // The broken goods are counted separately from the usable quantity.
         const brokenQty = item.countedDamagedQty ?? 0;
-        const totalQty = item.countedQty + brokenQty;
         // The row's own broken figure belongs to the first counter. Only the viewer who sees every
         // counter (the owner) needs the label saying which one it belongs to.
         const hasTwoCounters = (item.counterDetails?.length ?? 0) > 1;
@@ -251,7 +250,18 @@ export function AuditItemList({
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-1">Cần kiểm kê lại để chủ cửa hàng quyết định.</p>
+                    {item.resolvedCountUserId ? (
+                      <p className="mt-1 font-semibold text-green-800">
+                        Đã duyệt theo số của{' '}
+                        {item.counts.find((count) => count.counterUserId === item.resolvedCountUserId)?.counter?.name ??
+                          (item.resolvedCountSource === 'SECOND_COUNTER'
+                            ? item.secondCounter?.name
+                            : item.assignedTo?.name) ??
+                          'Nhân viên'}
+                      </p>
+                    ) : (
+                      <p className="mt-1">Cần kiểm kê lại để chủ cửa hàng quyết định.</p>
+                    )}
                   </div>
                 )}
 
@@ -266,7 +276,7 @@ export function AuditItemList({
               </div>
 
               <div className="flex-shrink-0">
-                <div className="grid gap-4 mb-3 grid-cols-5">
+                <div className="grid gap-4 mb-3 grid-cols-4">
                   <div>
                     <p className="text-xs text-gray-500">Số lượng hàng dùng được trong hệ thống</p>
                     <p className="text-lg font-semibold text-gray-900">{item.snapshotQty}</p>
@@ -281,10 +291,6 @@ export function AuditItemList({
                       {hasTwoCounters && ' (người 1)'}
                     </p>
                     <p className="text-lg font-semibold text-gray-900">{brokenQty}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500">Tổng số lượng bàn giao</p>
-                    <p className="text-lg font-semibold text-gray-900">{totalQty}</p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-500">Chênh lệch</p>

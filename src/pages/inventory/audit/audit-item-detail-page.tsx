@@ -7,13 +7,11 @@ import { Label } from '../../../components/ui/label';
 import { Spinner } from '../../../components/ui/spinner';
 import { PermissionGate } from '../../../components/common/permission-gate';
 import { AuditItemStatusBadge, CountAgreementBadge } from './components/audit-item-list';
-import { AuditCountGallery } from './components/audit-count-gallery';
-import { AuditHistoryGallery } from './components/audit-history-gallery';
+import { AuditEmployeeCountCard, type EmployeeCountCardData } from './components/audit-employee-count-card';
 import { formatAuditDiff, resolveAuditDiff } from './audit-diff';
 import { useAudit } from './hooks/use-audit';
 import { useStaffMembers } from './audit-rows';
 import { usePermissions } from '../../../hooks/use-permissions';
-import { useAuth } from '../../../hooks/use-auth';
 import { CatalogHeader } from '../../products/catalog-header';
 import { auditApi } from '../../../api/audit';
 import type { AuditItemHistory, StockAuditItem } from '../../../types/audit';
@@ -54,16 +52,17 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
  * receives only their own count from the server, so the other person shows without numbers —
  * which keeps the second count blind.
  */
-function counterRows(item: StockAuditItem) {
+function counterRows(item: StockAuditItem): EmployeeCountCardData[] {
   const people = [
     { id: item.assignedTo?.id, name: item.assignedTo?.name ?? '—' },
     { id: item.secondCounter?.id, name: item.secondCounter?.name ?? '—' },
-  ].filter((person) => person.id);
+  ].filter((person): person is { id: string; name: string } => Boolean(person.id));
 
   return people.map((person) => {
     const count = item.counts?.find((c) => c.counterUserId === person.id);
     return {
-      id: person.id,
+      id: count?.id ?? person.id,
+      counterUserId: person.id,
       name: person.name,
       countedQty: count?.countedQty,
       countedDamagedQty: count?.countedDamagedQty,
@@ -71,6 +70,7 @@ function counterRows(item: StockAuditItem) {
       newLotExpirationDate: count?.newLotExpirationDate,
       newLotManufacturingDate: count?.newLotManufacturingDate,
       submittedAt: count?.submittedAt,
+      images: count?.images,
     };
   });
 }
@@ -103,7 +103,6 @@ export function AuditItemDetailPage() {
 
   const { members, loading: membersLoading, error: membersError } = useStaffMembers();
   const { isOwner } = usePermissions();
-  const { profile } = useAuth();
   const [targetUserId, setTargetUserId] = useState('');
   const [secondCounterUserId, setSecondCounterUserId] = useState('');
   const [reassigning, setReassigning] = useState(false);
@@ -297,9 +296,8 @@ export function AuditItemDetailPage() {
   // instead of a difference that was never measured.
   const diff = resolveAuditDiff(item);
   const hasDiff = diff !== null && diff !== 0;
-  // The broken goods are counted separately from the usable quantity; the total is derived.
+  // The broken goods are counted separately from the usable quantity.
   const brokenQty = item.countedDamagedQty ?? 0;
-  const totalQty = item.countedQty + brokenQty;
   // A disputed row can be approved once the owner picks which count is official, even while it
   // still shows IN_PROGRESS, so the review card opens for a conflict too.
   const canReview =
@@ -308,24 +306,19 @@ export function AuditItemDetailPage() {
   const wasRejected = item.itemStatus === 'IN_PROGRESS' && Boolean(item.rejectionReason);
   // The two counters disagreed, so the owner decides whether the row is counted again.
   const canRecount = audit?.status === 'IN_PROGRESS' && item.countAgreement === 'CONFLICT';
+  const resolvedCounterName =
+    item.resolvedCountUserId
+      ? (item.counts?.find((count) => count.counterUserId === item.resolvedCountUserId)?.counter?.name ??
+        (item.resolvedCountSource === 'SECOND_COUNTER'
+          ? item.secondCounter?.name
+          : item.assignedTo?.name))
+      : null;
   const firstCount = item.counts?.[0]
     ? item.counts[0].countedQty + (item.counts[0].countedDamagedQty ?? 0)
     : 0;
   const secondCount = item.counts?.[1]
     ? item.counts[1].countedQty + (item.counts[1].countedDamagedQty ?? 0)
     : 0;
-  // The viewer's own count. A staff member only receives their own, so this is the only entry
-  // whose photos they may read again after the row was decided.
-  const ownCount =
-    item.counts?.find((count) => count.counterUserId === profile?.user.id) ?? null;
-  // The counts whose photos this viewer may read. The owner compares both counters; a staff
-  // member only ever sees their own, and keeps seeing it after the row was decided even when the
-  // photos were filed into the owner-only history and the live metadata is empty.
-  const photoCounts = isOwner
-    ? (item.counts ?? []).filter((count) => (count.images?.length ?? 0) > 0)
-    : ownCount
-      ? [ownCount]
-      : [];
   // A row still being counted can be handed to another employee; the current assignee is not an
   // option. A draft row counts too: the backend accepts DRAFT or IN_PROGRESS.
   const canReassign =
@@ -402,7 +395,7 @@ export function AuditItemDetailPage() {
           </Field>
         </div>
 
-        <div className="grid gap-4 rounded-lg bg-gray-50 p-4 text-center grid-cols-5">
+        <div className="grid gap-4 rounded-lg bg-gray-50 p-4 text-center grid-cols-4">
           <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Số lượng hàng dùng được trong hệ thống</p>
             <p className="text-2xl font-semibold text-gray-900">{item.snapshotQty}</p>
@@ -415,16 +408,18 @@ export function AuditItemDetailPage() {
             <p className="text-2xl font-semibold text-gray-900">{brokenQty}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wide">Tổng số lượng bàn giao</p>
-            <p className="text-2xl font-semibold text-gray-900">{totalQty}</p>
-          </div>
-          <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Chênh lệch</p>
             <p className={`text-2xl font-semibold ${diff === null ? 'text-gray-400' : hasDiff ? 'text-red-600' : 'text-green-600'}`}>
               {formatAuditDiff(diff)}
             </p>
           </div>
         </div>
+
+        {item.countAgreement === 'CONFLICT' && resolvedCounterName && (
+          <p className="mt-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800">
+            Đã duyệt theo số của {resolvedCounterName}
+          </p>
+        )}
 
         {item.countAgreement && item.countAgreement !== 'SINGLE' && (
           <div className="rounded-lg border-0 border-t border-gray-200 p-4 pt-4">
@@ -439,70 +434,17 @@ export function AuditItemDetailPage() {
             )}
             {counterRows(item).length > 0 ? (
               <div className="mt-3 space-y-3">
-                {isOwner && (
-                  <div className="overflow-hidden border-0 border-t border-gray-200">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-                        <tr>
-                          <th className="px-3 py-2">Người kiểm kê</th>
-                          <th className="px-3 py-2">Số dùng được</th>
-                          <th className="px-3 py-2">Hàng hỏng</th>
-                          <th className="px-3 py-2">Tổng</th>
-                          <th className="px-3 py-2">Ngày sửa (HSD / NSX)</th>
-                          <th className="px-3 py-2">Đã nộp</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {counterRows(item).map((row) => (
-                          <tr key={row.id} className="border-t border-gray-100">
-                            <td className="px-3 py-2 text-gray-900">{row.name}</td>
-                            <td className="px-3 py-2">{row.countedQty ?? '—'}</td>
-                            <td className="px-3 py-2">{row.countedDamagedQty ?? '—'}</td>
-                            <td className="px-3 py-2 font-semibold">
-                              {row.countedQty === undefined ? '—' : row.countedQty + (row.countedDamagedQty ?? 0)}
-                            </td>
-                            <td className="px-3 py-2 text-xs">
-                              {/* Both dates are always shown. The backend only stores a date when it
-                                  differs from the lot, so null means the lot's value was kept: it is
-                                  shown in the normal ink, while a corrected date stands out. */}
-                              <span className={row.newLotExpirationDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
-                                HSD {formatDate(row.newLotExpirationDate ?? item.lotExpirationDate)}
-                              </span>
-                              {' / '}
-                              <span className={row.newLotManufacturingDate ? 'font-medium text-amber-700' : 'text-gray-900'}>
-                                NSX {formatDate(row.newLotManufacturingDate ?? item.lotManufacturingDate)}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2 text-xs text-gray-600">
-                              {row.submittedAt ? formatDateTime(row.submittedAt) : 'Chưa nộp'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* The reasons are written freely, so they get their own full-width block instead
-                    of a table column that would squeeze the numbers. */}
-                {/* The photos each counter took of the broken goods, so the owner can judge the row. */}
-                {photoCounts.length > 0 && (
-                  <div className="space-y-4 border-0 border-t border-gray-200 p-3 pt-3">
-                    {photoCounts.map((count) => (
-                      <div key={count.id}>
-                        <p className="mb-2 text-xs font-semibold text-gray-700">
-                          Ảnh hàng hỏng của {count.counter?.name ?? 'người kiểm kê'}
-                        </p>
-                        <AuditCountGallery
-                          auditId={auditId ?? ''}
-                          countId={count.id}
-                          images={count.images ?? []}
-                          itemId={item.id}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {isOwner &&
+                  counterRows(item).map((row) => (
+                    <AuditEmployeeCountCard
+                      auditId={auditId ?? ''}
+                      data={row}
+                      itemId={item.id}
+                      key={row.counterUserId}
+                      lotExpirationDate={item.lotExpirationDate}
+                      lotManufacturingDate={item.lotManufacturingDate}
+                    />
+                  ))}
               </div>
             ) : (
               <p className="mt-3 text-sm text-gray-600">Chưa ai nộp số đếm.</p>
@@ -518,22 +460,24 @@ export function AuditItemDetailPage() {
 
         {/* The row's own fields carry the first counter's reason; the other counter's reason and
             broken goods come from counterDetails, so every counter is shown here. */}
-        <div className="border-0 border-t border-amber-200 bg-amber-50 p-4 pt-4">
-          <p className="text-sm font-semibold text-amber-900">
-            {hasDiff ? `Lý do chênh lệch ${formatAuditDiff(diff)}` : 'Lý do chênh lệch'}
-          </p>
-          {(item.counterDetails ?? []).map((detail) => (
-            <p
-              key={detail.counterUserId}
-              className="mt-2 whitespace-pre-wrap break-words text-sm text-amber-900"
-            >
-              <span className="font-semibold">{detail.counter?.name ?? 'Người kiểm kê'}: </span>
-              <span className="text-amber-800">
-                {detail.discrepancyReason || 'Không có lý do nào được nhập.'}
-              </span>
+        {(item.counterDetails ?? []).length > 0 && (
+          <div className="border-0 border-t border-amber-200 bg-amber-50 p-4 pt-4">
+            <p className="text-sm font-semibold text-amber-900">
+              {hasDiff ? `Lý do chênh lệch ${formatAuditDiff(diff)}` : 'Lý do chênh lệch'}
             </p>
-          ))}
-        </div>
+            {(item.counterDetails ?? []).map((detail) => (
+              <p
+                key={detail.counterUserId}
+                className="mt-2 whitespace-pre-wrap break-words text-sm text-amber-900"
+              >
+                <span className="font-semibold">{detail.counter?.name ?? 'Người kiểm kê'}: </span>
+                <span className="text-amber-800">
+                  {detail.discrepancyReason || 'Không có lý do nào được nhập.'}
+                </span>
+              </p>
+            ))}
+          </div>
+        )}
 
         {wasRejected && (
           <div className="border-0 border-t border-red-200 bg-red-50 p-4 pt-4">
@@ -588,45 +532,28 @@ export function AuditItemDetailPage() {
               </p>
 
               {(history.counts ?? []).length > 0 && (
-                <div className="mt-3 overflow-hidden border-0 border-t border-gray-200">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-                      <tr>
-                        <th className="px-3 py-2">Người kiểm kê</th>
-                        <th className="px-3 py-2">Số dùng được</th>
-                        <th className="px-3 py-2">Hàng hỏng</th>
-                        <th className="px-3 py-2">Lý do</th>
-                        <th className="px-3 py-2">Đã nộp</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(history.counts ?? []).map((count) => (
-                        <tr key={count.id} className="border-t border-gray-100">
-                          <td className="px-3 py-2 text-gray-900">
-                            {count.counter?.name ?? '—'}
-                          </td>
-                          <td className="px-3 py-2">{count.countedQty}</td>
-                          <td className="px-3 py-2">{count.countedDamagedQty}</td>
-                          <td className="px-3 py-2 whitespace-pre-wrap break-words text-gray-700">
-                            {count.discrepancyReason || '—'}
-                          </td>
-                          <td className="px-3 py-2 text-xs text-gray-600">
-                            {count.submittedAt ? formatDateTime(count.submittedAt) : 'Chưa nộp'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {/* The photos taken at that moment, behind a button so the numbers stay readable. */}
-              {(history.images ?? []).length > 0 && (
-                <div className="mt-3">
-                  <AuditHistoryGallery
-                    counts={history.counts ?? []}
-                    images={history.images ?? []}
-                  />
+                <div className="mt-3 space-y-2">
+                  {(history.counts ?? []).map((count) => (
+                    <AuditEmployeeCountCard
+                      data={{
+                        id: count.id,
+                        counterUserId: count.counterUserId,
+                        name: count.counter?.name ?? '—',
+                        countedQty: count.countedQty,
+                        countedDamagedQty: count.countedDamagedQty,
+                        discrepancyReason: count.discrepancyReason,
+                        newLotExpirationDate: count.newLotExpirationDate,
+                        newLotManufacturingDate: count.newLotManufacturingDate,
+                        submittedAt: count.submittedAt,
+                      }}
+                      historyCounts={history.counts ?? []}
+                      historyImages={history.images ?? []}
+                      key={count.id}
+                      lotExpirationDate={history.lotExpirationDate}
+                      lotManufacturingDate={history.lotManufacturingDate}
+                      mode="collapsible"
+                    />
+                  ))}
                 </div>
               )}
 
