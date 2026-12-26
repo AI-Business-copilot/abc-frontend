@@ -21,8 +21,37 @@ export function decisionLabel(scale: number, reason: Reason): string {
   }
 }
 
+/**
+ * Why the product's own level was or was not corrected, said of the level alone: it never reads as if the whole forecast
+ * were left as it was. Lệch không cùng chiều gets its plain words when the newest weeks really went both ways.
+ */
+export function levelSentence(correction: ForecastCorrection | undefined): string | null {
+  if (!correction) return null;
+  switch (correction.reason) {
+    case "APPLIED": {
+      const up = correction.scale > 1;
+      return `Các tuần gần đây liên tục bán ${up ? "nhiều" : "ít"} hơn dự báo và đã đạt đủ điều kiện điều chỉnh. Mức bán của mặt hàng được điều chỉnh ${up ? "tăng" : "giảm"} ${pct(Math.abs(correction.scale - 1))}.`;
+    }
+    case "INCONSISTENT": {
+      const recent = (correction.weeks ?? []).slice(0, correction.recent ?? 0).filter((week) => week.predicted > 0).map((week) => week.actual / week.predicted);
+      return recent.some((ratio) => ratio > 1) && recent.some((ratio) => ratio < 1)
+        ? "Các tuần gần đây có lúc bán nhiều hơn, có lúc bán ít hơn dự báo. Hệ thống chưa nhận thấy sai lệch kéo dài về một phía nên chưa điều chỉnh mức bán của mặt hàng."
+        : `Các tuần gần đây chưa có mức lệch trên ${pct(LEVEL_RULE.deviation)} kéo dài về cùng một phía, nên hệ thống chưa điều chỉnh mức bán của mặt hàng.`;
+    }
+    case "WITHIN_NOISE": return "Khi tính gộp các tuần, mức lệch vẫn nằm trong mức dao động thường gặp của số bán, nên hệ thống chưa điều chỉnh mức bán của mặt hàng.";
+    case "SMALL_DEVIATION": return `Hệ thống nhận thấy mức bán có sai lệch kéo dài, nhưng mức cần điều chỉnh dưới ${pct(LEVEL_RULE.deadband)} nên chưa áp dụng điều chỉnh này.`;
+    default: return correction.modelSince
+      ? `Mô hình AI vừa được cập nhật. Hệ thống cần ít nhất ${LEVEL_RULE.minWeeks} tuần dự báo bằng mô hình mới để đánh giá lại mức bán của mặt hàng.`
+      : "Chưa đủ tuần để đối chiếu số bán thực tế với dự báo, nên hệ thống chưa điều chỉnh mức bán của mặt hàng.";
+  }
+}
+
 export type CheckState = "PASS" | "FAIL" | "SKIPPED";
-export interface LevelCheck { key: string; title: string; state: CheckState; detail: string | null }
+export interface LevelCheck { key: string; title: string; state: CheckState;
+  /** What the condition asks, said whatever its state. */
+  need: string;
+  /** What this product's weeks showed, for a condition looked at. */
+  detail: string | null }
 
 export interface LevelCorrectionView {
   lead: string;
@@ -55,46 +84,41 @@ export function levelCorrectionView(correction: ForecastCorrection | undefined):
   };
   const checks: LevelCheck[] = [
     {
-      key: "weeks", title: `Có ít nhất ${LEVEL_RULE.minWeeks} tuần đã kết thúc để đối chiếu`, state: state(0),
+      key: "weeks", title: "Đủ dữ liệu để đối chiếu", state: state(0),
+      need: `Cần ít nhất ${LEVEL_RULE.minWeeks} tuần hợp lệ.`,
       detail: `Hiện có ${all} tuần.`,
     },
     {
-      key: "direction",
-      title: `Các tuần gần nhất đều bán lệch dự báo hơn ${pct(LEVEL_RULE.deviation)} và cùng một chiều (cùng cao hơn hoặc cùng thấp hơn)`,
-      state: state(1),
+      key: "direction", title: "Sai lệch kéo dài về cùng một phía", state: state(1),
+      need: `Các tuần gần nhất đều phải lệch hơn ${pct(LEVEL_RULE.deviation)} và cùng cao hơn hoặc cùng thấp hơn dự báo.`,
       detail: recent.length
         ? `${recent.length >= 3 ? "Xét 3 tuần gần nhất" : `Mới có ${recent.length} tuần nên xét cả ${recent.length}`}: số bán ${recent.map((week) => lean(week.ratio)).join("; ")}.`
         : null,
     },
     {
-      key: "noise", title: "Tính gộp các tuần, mức lệch lớn hơn mức dao động ngẫu nhiên", state: state(2),
+      key: "noise", title: "Mức lệch đủ lớn", state: state(2),
+      need: "Mức lệch chung vượt mức biến động thường gặp của số bán.",
       detail: noise ? `Gộp ${all} tuần: số bán bằng ${pct(noise.ratio)} dự báo; cần dưới ${pct(noise.low)} hoặc trên ${pct(noise.high)}.` : null,
     },
     {
-      key: "size", title: `Mức cần điều chỉnh từ ${pct(LEVEL_RULE.deadband)} trở lên`, state: state(3),
+      key: "size", title: "Mức điều chỉnh đủ đáng kể", state: state(3),
+      need: `Mức điều chỉnh tính được từ ${pct(LEVEL_RULE.deadband)} trở lên.`,
       detail: needed !== null && reached >= 3 ? `Tính từ ${all} tuần, cần điều chỉnh khoảng ${pct(Math.abs(needed - 1))}.` : null,
     },
   ];
-  const lead = correction.reason === "APPLIED"
-    ? `Dự báo hiện tại đã được tự điều chỉnh ${times(correction.scale)} vì đạt đủ 4 điều kiện dưới đây.`
-    : `Dự báo hiện tại chưa được tự điều chỉnh mức bán vì chưa đạt điều kiện ${reached + 1} dưới đây.`;
+  const lead = levelSentence(correction) ?? "";
   return { lead, checks, weeks };
 }
 
 export const LEVEL_EXPLANATION: Explanation = {
   what:
-    "Hệ thống so số bán thực tế với dự báo đã đưa ra cho chính mặt hàng này trong các tuần trước. Nếu dự báo liên tục thấp hơn " +
-    "(hoặc cao hơn) số bán, các dự báo tiếp theo được nâng lên (hoặc hạ xuống) theo.",
+    "Hệ thống đối chiếu số bán thực tế với dự báo của chính mặt hàng này trong các tuần trước. Nếu dự báo liên tục thấp hơn " +
+    "hoặc cao hơn thực tế, hệ thống sẽ điều chỉnh các dự báo tiếp theo theo hướng phù hợp.",
   use:
-    "Sửa những lệch kéo dài mà mô hình chưa kịp học, ví dụ mặt hàng bắt đầu bán chạy hơn hẳn trước đây, mà không chạy theo " +
-    "một tuần bán bất thường.",
+    "Giúp sửa những sai lệch kéo dài mà mô hình AI chưa xử lý tốt, thay vì thay đổi dự báo chỉ vì một tuần bán nhiều hoặc ít bất thường.",
   how:
-    `Lấy tối đa ${LEVEL_RULE.maxWeeks} tuần gần nhất đã kết thúc. Mỗi tuần chỉ tính những ngày không khuyến mãi, không dịp lễ và còn hàng ` +
-    "(tuần có dưới 3 ngày như vậy bị bỏ qua), rồi chia số bán thực tế cho dự báo gốc, tức dự báo trước khi tự điều chỉnh. " +
-    "Chỉ điều chỉnh khi đạt đủ 4 điều kiện, xét lần lượt: điều kiện 1 cần ít nhất 2 tuần; điều kiện 2 xét 3 tuần gần nhất " +
-    "(mới có 2 tuần thì xét cả 2), để một tuần bất thường không làm thay đổi dự báo; điều kiện 3 và 4 tính gộp tất cả các tuần. " +
-    "Mức điều chỉnh = 1 + (tỷ lệ ở giữa của các tuần − 1) × số tuần / (số tuần + 1): " +
-    `2 tuần thì chỉnh 2/3 khoảng lệch, càng nhiều tuần cùng chiều càng chỉnh sát, và luôn trong khoảng ${times(LEVEL_RULE.min)} đến ${times(LEVEL_RULE.max)}. ` +
-    "Vì luôn so với dự báo gốc, khi số bán trở lại như dự báo thì mức điều chỉnh tự mất. Quyết định được xét lại mỗi lần phân tích.",
+    `Hệ thống đối chiếu tối đa ${LEVEL_RULE.maxWeeks} tuần gần nhất đủ điều kiện, so sánh số bán thực tế với dự báo gốc. Dự báo chỉ được ` +
+    "điều chỉnh khi đạt cả 4 điều kiện và mức điều chỉnh được hạn chế để tránh thay đổi quá mạnh khi còn ít dữ liệu. Khi sai lệch " +
+    "không còn, hệ thống sẽ dừng điều chỉnh.",
   guide: "muc-ban",
 };

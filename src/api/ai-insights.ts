@@ -394,6 +394,8 @@ export type ForecastDetails = {
   adjustments?: ForecastAdjustments;
   /** What each of the 28 days was multiplied by for them (1 = nothing). */
   factorMultipliers?: number[];
+  /** The weekday part of those, rescaled for this product so each week keeps the model's total; absent from older services. */
+  weekdayMultipliers?: number[];
   /** The ranges as the forecast service gave them, when the shop's own calibration moved `quantiles`. */
   serviceQuantiles?: Record<"d7" | "d14" | "d28", QuantileBand>;
   intervalStrata?: Record<"d7" | "d14" | "d28", IntervalStratum>;
@@ -506,9 +508,14 @@ export type ForecastCorrection = {
   recent?: number;
   /** Total sold over total forecast, and the band chance alone explains; null with nothing to weigh. */
   noise?: { ratio: number; low: number; high: number } | null;
-  /** The decision each past scored week got (its last known day), newest first. */
-  past?: Array<{ asOf: string; scale: number; reason: ForecastCorrection["reason"] }>;
+  /**
+   * The decision each past scored week got (its last known day), newest first, with the weeks and figures it was decided on;
+   * older analyses carry only the decision.
+   */
+  past?: PastDecision[];
 };
+export type PastDecision = { asOf: string; scale: number; reason: ForecastCorrection["reason"] }
+  & Partial<Pick<ForecastCorrection, "windows" | "medianRatio" | "weeks" | "recent" | "noise">>;
 export type ForecastDetail = {
   asOf: string | null;
   stale: boolean;

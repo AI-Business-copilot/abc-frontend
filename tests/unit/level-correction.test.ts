@@ -14,12 +14,18 @@ describe("level correction", () => {
   it("names the first condition not met, keeps the ones before as met and does not judge the ones after", () => {
     const correction: ForecastCorrection = { scale: 1, reason: "INCONSISTENT", windows: 4, medianRatio: 0.75, weeks, recent: 3, noise: { ratio: 0.84, low: 0.64, high: 1.56 } };
     const view = levelCorrectionView(correction)!;
-    expect(view.lead).toBe("Dự báo hiện tại chưa được tự điều chỉnh mức bán vì chưa đạt điều kiện 2 dưới đây.");
+    expect(view.lead).toBe("Các tuần gần đây có lúc bán nhiều hơn, có lúc bán ít hơn dự báo. Hệ thống chưa nhận thấy sai lệch kéo dài về một phía nên chưa điều chỉnh mức bán của mặt hàng.");
     expect(view.checks.map((check) => [check.title, check.state])).toEqual([
-      ["Có ít nhất 2 tuần đã kết thúc để đối chiếu", "PASS"],
-      ["Các tuần gần nhất đều bán lệch dự báo hơn 10% và cùng một chiều (cùng cao hơn hoặc cùng thấp hơn)", "FAIL"],
-      ["Tính gộp các tuần, mức lệch lớn hơn mức dao động ngẫu nhiên", "SKIPPED"],
-      ["Mức cần điều chỉnh từ 5% trở lên", "SKIPPED"],
+      ["Đủ dữ liệu để đối chiếu", "PASS"],
+      ["Sai lệch kéo dài về cùng một phía", "FAIL"],
+      ["Mức lệch đủ lớn", "SKIPPED"],
+      ["Mức điều chỉnh đủ đáng kể", "SKIPPED"],
+    ]);
+    expect(view.checks.map((check) => check.need)).toEqual([
+      "Cần ít nhất 2 tuần hợp lệ.",
+      "Các tuần gần nhất đều phải lệch hơn 10% và cùng cao hơn hoặc cùng thấp hơn dự báo.",
+      "Mức lệch chung vượt mức biến động thường gặp của số bán.",
+      "Mức điều chỉnh tính được từ 5% trở lên.",
     ]);
     expect(view.checks[1].detail).toBe("Xét 3 tuần gần nhất: số bán thấp hơn 50%; thấp hơn 75%; cao hơn 50%.");
     expect(view.weeks.map((week) => week.recent)).toEqual([true, true, true, false]);
@@ -27,7 +33,7 @@ describe("level correction", () => {
 
   it("tells a correction made, with the size it needed", () => {
     const view = levelCorrectionView({ scale: 1.4, reason: "APPLIED", windows: 2, medianRatio: 1.6, recent: 2, weeks: weeks.slice(0, 2), noise: { ratio: 1.6, low: 0.8, high: 1.25 } })!;
-    expect(view.lead).toBe("Dự báo hiện tại đã được tự điều chỉnh ×1,4 vì đạt đủ 4 điều kiện dưới đây.");
+    expect(view.lead).toBe("Các tuần gần đây liên tục bán nhiều hơn dự báo và đã đạt đủ điều kiện điều chỉnh. Mức bán của mặt hàng được điều chỉnh tăng 40%.");
     expect(view.checks.every((check) => check.state === "PASS")).toBe(true);
     // With only two weeks both are judged, which is what "at least two weeks" allows.
     expect(view.checks[1].detail).toBe("Mới có 2 tuần nên xét cả 2: số bán thấp hơn 50%; thấp hơn 75%.");

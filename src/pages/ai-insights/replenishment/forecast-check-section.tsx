@@ -85,10 +85,10 @@ export function ForecastFactorsPanel({ correction, variantId, data, bare = false
   return (
     <Wrap className="fc-factors" title="Các yếu tố tự điều chỉnh">
       <p className="bd-modal-note">
-        Ngoài mức bán chung, hệ thống đo riêng từng yếu tố làm nhu cầu thay đổi, trên các sản phẩm có lịch sử bán phản ứng giống
-        nhau. Một yếu tố chỉ được dùng để chỉnh dự báo khi đủ dữ liệu và chỉnh thử trên những lần gần nhất nó xảy ra (đợt khuyến mãi,
-        dịp lễ, 2 tuần gần nhất với thứ trong tuần, hay 2 tháng gần nhất với chu kỳ trong tháng) làm dự báo sát hơn, kể cả khi tính chung
-        với các yếu tố đang dùng; các yếu tố khác vẫn được theo dõi cho đến khi đủ điều kiện.
+        Hệ thống học các đặc điểm bán hàng từ từng mặt hàng, nhóm mặt hàng có phản ứng tương đồng hoặc toàn cửa hàng. Mỗi điều
+        chỉnh chỉ được áp dụng khi đạt các điều kiện về dữ liệu và kiểm tra tương ứng. Những điều chỉnh chưa đủ điều kiện vẫn tiếp tục
+        được theo dõi và đánh giá lại. Hệ thống kiểm tra cả hiệu quả của từng điều chỉnh và kết quả khi kết hợp với các điều chỉnh
+        đang sử dụng.
       </p>
       {withBehaviour && reactions.length > 0 && (
         <div className="fc-behaviour">
@@ -99,13 +99,13 @@ export function ForecastFactorsPanel({ correction, variantId, data, bare = false
       <div className="bd-table-wrap">
         <table className="bd-table fc-factor-table">
           <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
-          <thead><tr><th>Yếu tố</th><th>Học từ</th><th>Trạng thái</th>{applied && <th>28 ngày tới</th>}<th>Chi tiết</th></tr></thead>
+          <thead><tr><th>Yếu tố điều chỉnh</th><th>Phạm vi học</th><th>Trạng thái</th>{applied && <th>Áp dụng trong 28 ngày tới</th>}<th>Chi tiết</th></tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.key}>
               <th scope="row">{row.label}</th>
               <td>{row.scope}</td>
               <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{stateLabel(row)}</span></td>
-              {applied && <td>{row.state !== "IN_USE" ? "—" : applied[row.key] ?? "Chưa áp cho mặt hàng này"}</td>}
+              {applied && <td>{row.state !== "IN_USE" ? "Không áp dụng" : applied[row.key] ?? "Chưa áp cho mặt hàng này"}</td>}
               <td>
                 {row.text}
                 {applied && <a aria-label={`Cách tính: ${row.label}`} className="fc-row-guide" href={guideHref(rowGuide(row.key))} rel="noreferrer" target="_blank">Cách tính</a>}

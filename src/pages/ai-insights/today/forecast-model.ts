@@ -61,17 +61,28 @@ export function productMethodRows(backtest: Backtest | null | undefined, selecti
 /** Fewer checked weeks than this (the check's full run) and a gap between methods is not taken as settled. */
 const FULL_WEEKS = 6;
 
-/** What the rows say, honestly: the forecast in use, the lowest error when another has it, and that only some can be chosen. */
-export function productMethodSummary(rows: MethodRow[], weeks: number): string {
+/**
+ * What the rows say: the error of the forecast in use over the weeks checked, with their span when known, and whether it is the
+ * lowest. A lower method is not named here: why the forecast keeps its own is said under it, by methodChoiceNote.
+ */
+export function productMethodSummary(rows: MethodRow[], weeks: number, span?: { from: string; to: string } | null): string {
   const used = rows.find((row) => row.inUse);
   if (!used) return `Kiểm tra trên ${weeks} tuần của mặt hàng này.`;
-  const lead = `Trong ${weeks} tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng ${percent(used.wape)}.`;
+  const period = span ? ` (${dayMonthYear(span.from)}–${dayMonthYear(span.to)})` : "";
+  const lead = `Trong ${weeks} tuần được kiểm tra${period}, dự báo đang dùng có tỷ lệ sai số khoảng ${percent(used.wape)}.`;
   const best = rows.find((row) => row.best);
   if (!best || best === used || best.wape >= used.wape) return `${lead} Đây là sai số thấp nhất trong các phương pháp được so sánh.`;
-  const settle = weeks < FULL_WEEKS ? ", nhưng cần thêm dữ liệu để đánh giá sự khác biệt giữa các phương pháp" : "";
-  // Why the forecast does not move to that method is said under it, by methodChoiceNote.
-  return `${lead} Phương pháp ${best.label} có sai số thấp nhất là ${percent(best.wape)}${settle}.`;
+  return lead;
 }
+
+/** The first and last day of the weeks checked, from their last known days. Null without weeks. */
+export function checkedSpan(weeks: ReadonlyArray<{ asOf: string }> | undefined): { from: string; to: string } | null {
+  if (!weeks?.length) return null;
+  const days = weeks.map((week) => week.asOf).sort();
+  return { from: addDays(days[0], 1), to: addDays(days[days.length - 1], 7) };
+}
+
+const dayMonthYear = (day: string) => day.split("-").reverse().join("/");
 
 /**
  * Why the forecast keeps its method when another scored lower on the checked weeks, told as the system really chooses:

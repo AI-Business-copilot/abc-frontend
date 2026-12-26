@@ -281,7 +281,7 @@ describe("the forecast tab in plain words", () => {
     } as Partial<Details>, {}, { closedRanges: [{ from: "2026-12-28", to: "2026-12-29", note: null }] });
     const view = forecastFactors(detail);
     expect(view.cards.map((card) => [card.title, card.effect])).toEqual([
-      ["Khuyến mãi", 0.4], ["Điều chỉnh theo sai lệch trước đây", 0.19999999999999996], ["Đêm Giáng sinh (24/12)", 0.12], ["Lịch nghỉ của cửa hàng", -0.05],
+      ["Khuyến mãi", 0.4], ["Tự điều chỉnh mức bán", 0.19999999999999996], ["Đêm Giáng sinh (24/12)", 0.12], ["Lịch nghỉ của cửa hàng", -0.05],
     ]);
     expect(view.cards[0]).toMatchObject({ points: ["Giảm giá đến **20%** trong 5 ngày tới."], scope: "Số lượng bán dự kiến 14 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện" });
     expect(view.cards[1].points).toEqual(["Số lượng bán thực tế cao hơn dự báo trước đây trong 2 tuần gần đây."]);
@@ -295,7 +295,7 @@ describe("the forecast tab in plain words", () => {
     // The shop's factors: the share of the 28 days they account for, from the days with and without them.
     const shop = forecastFactors(forecast({ adjustments: { weekday: [1, 1, 1, 1, 1, 1.5, 1.5] }, factorMultipliers: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 1.5 : 1)) } as Partial<Details>,
       { dailyRates: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 3 : 2)) }));
-    expect(shop.cards[0].title).toBe("Đặc điểm bán hàng của cửa hàng");
+    expect(shop.cards[0].title).toBe("Yếu tố của cửa hàng");
     expect(shop.cards[0].effect).toBeCloseTo(64 / 56 - 1);
   });
 
@@ -394,7 +394,7 @@ describe("the forecast tab in plain words", () => {
       "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Ngày chốt dữ liệu": "02/12/2026",
       "Dữ liệu huấn luyện mô hình": "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng.", "Phạm vi dự báo": "Từng mặt hàng (SKU)",
       "Lịch sử bán hàng sử dụng": "60 ngày", "Kỳ dự báo": "03/12/2026–30/12/2026 (28 ngày)", "Thời điểm tạo dự báo": "03/12/2026, 06:05",
-      "Phương pháp thay thế": "Không sử dụng", "Tự điều chỉnh dự báo": "Không sử dụng", "Mã lần dự báo": "run-1",
+      "Phương pháp thay thế": "Không sử dụng", "Điều chỉnh dự báo": "Không sử dụng", "Mã lần dự báo": "run-1",
     });
     // Trained on simulated sales, the forecast itself still reads the shop's own: said under the facts.
     expect(view.note).toBe("Mô hình được huấn luyện trước bằng dữ liệu bán hàng mô phỏng. Khi tạo dự báo cho mặt hàng này, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào.");
@@ -625,7 +625,7 @@ describe("the forecast compared with the usual days, and a large checked error",
       ["Mức bán gần đây", "Trong 28 ngày qua, những ngày còn hàng bán trung bình 0,9 cái/ngày, cao hơn mức bán ngày thường là 0,4 cái/ngày (tính trên 8 tuần)."],
       // The Tết 43 days ahead is beyond the 28 days and left out.
       ["Khuyến mãi, dịp lễ và ngày nghỉ", "Không có khuyến mãi hay ngày nghỉ trong 28 ngày tới. Tết Dương lịch (01/01) chỉ ảnh hưởng nhỏ đến dự báo (dưới 3%)."],
-      ["Tự điều chỉnh dự báo", "Câu điều chỉnh."],
+      ["Điều chỉnh dự báo", "Câu điều chỉnh."],
     ]);
     // A factor in the plan is a card already: no plan section; nothing adjusted: no adjustment section.
     expect(factorSections(rising, "cái", { planFactors: true, shopLine: null }).map((section) => section.key)).toEqual(["recent"]);

@@ -302,7 +302,7 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
   if (correction?.reason === "APPLIED" && Math.abs(correction.scale - 1) >= SMALL_EFFECT) {
     const up = correction.scale > 1;
     cards.push({
-      key: "correction", title: "Điều chỉnh theo sai lệch trước đây", effect: correction.scale - 1,
+      key: "correction", title: "Tự điều chỉnh mức bán", effect: correction.scale - 1,
       points: [`Số lượng bán thực tế ${up ? "cao" : "thấp"} hơn dự báo trước đây trong ${correction.windows} tuần gần đây.`],
       scope: null, source: "Số liệu bán hàng của mặt hàng này",
     });
@@ -323,7 +323,7 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
     const points = ["Dự báo đã được điều chỉnh theo đặc điểm bán hàng ghi nhận tại cửa hàng."];
     if (kinds.length) points.push(`Gồm: ${kinds.join(", ")}.`);
     if (effect === null) points.push("Chưa xác định được mức ảnh hưởng riêng của yếu tố này.");
-    cards.push({ key: "shop", title: "Đặc điểm bán hàng của cửa hàng", effect, points, scope: effect === null ? null : "Số lượng bán dự kiến 28 ngày tới", source: "Số liệu bán hàng của cửa hàng" });
+    cards.push({ key: "shop", title: "Yếu tố của cửa hàng", effect, points, scope: effect === null ? null : "Số lượng bán dự kiến 28 ngày tới", source: "Số liệu bán hàng của cửa hàng" });
   }
 
   cards.sort((a, b) => Number(b.key === "method") - Number(a.key === "method") || Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
@@ -385,7 +385,7 @@ export function factorSections(detail: ForecastDetail | null, unit: string, { pl
   if (recent) sections.push({ key: "recent", title: "Mức bán gần đây", text: recent });
   const plan = planFactors ? null : planText(detail);
   if (plan) sections.push({ key: "plan", title: "Khuyến mãi, dịp lễ và ngày nghỉ", text: plan });
-  if (shopLine) sections.push({ key: "adjust", title: "Tự điều chỉnh dự báo", text: shopLine });
+  if (shopLine) sections.push({ key: "adjust", title: "Điều chỉnh dự báo", text: shopLine });
   return sections;
 }
 
@@ -666,10 +666,10 @@ export function technicalView(detail: ForecastDetail | null): TechView {
     facts.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không sử dụng" });
     if (fallback) facts.push({ label: "Lý do dùng phương pháp thay thế", value: SELECTION_TEXT[details.selectionReason] });
     const steps: string[] = [];
-    if (details.correction?.reason === "APPLIED") steps.push("theo sai lệch trước đây");
-    if (details.adjustments && details.factorMultipliers?.some((value) => Math.abs(value - 1) > 0.005)) steps.push("theo đặc điểm bán hàng của cửa hàng");
+    if (details.correction?.reason === "APPLIED") steps.push("tự điều chỉnh mức bán");
+    if (details.adjustments && details.factorMultipliers?.some((value) => Math.abs(value - 1) > 0.005)) steps.push("theo yếu tố của cửa hàng");
     if ((detail.closedRanges ?? []).length) steps.push("theo lịch nghỉ");
-    facts.push({ label: "Tự điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
+    facts.push({ label: "Điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
   }
   if (detail.run?.id) facts.push({ label: "Mã lần dự báo", value: detail.run.id });
   const warnings = (details?.warnings ?? []).map((code) => WARNING_TEXT[code] ?? code);

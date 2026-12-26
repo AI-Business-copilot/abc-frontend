@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  driverBars, factorDays, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, technicalFacts,
+  driverBars, factorDays, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -53,15 +53,17 @@ describe("the methods scored on the product's own past weeks", () => {
     expect(rows.find((row) => row.inUse)?.method).toBe("MEAN_28");
     expect(rows.find((row) => row.method === "MODEL")?.label).toBe("Mô hình AI");
     expect(productMethodSummary(rows, 2)).toBe(
-      "Trong 2 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 35%. Phương pháp Mô hình AI có sai số thấp nhất là 30%, nhưng cần thêm dữ liệu để đánh giá sự khác biệt giữa các phương pháp.",
+      "Trong 2 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 35%.",
     );
   });
 
   it("says when a method the forecast does not choose between scored best", () => {
     const rows = productMethodRows(backtest({ model: { wape: 0.4, bias: 0 } }), "MODEL")!;
-    expect(productMethodSummary(rows, 6)).toBe(
-      "Trong 6 tuần được kiểm tra, dự báo đang dùng có tỷ lệ sai số khoảng 40%. Phương pháp Mức bán ngày thường có sai số thấp nhất là 32%.",
+    // The lower method is not named in the lead: the note under it says why the forecast keeps its own.
+    expect(productMethodSummary(rows, 6, checkedSpan([{ asOf: "2026-12-17" }, { asOf: "2026-11-26" }]))).toBe(
+      "Trong 6 tuần được kiểm tra (27/11/2026–24/12/2026), dự báo đang dùng có tỷ lệ sai số khoảng 40%.",
     );
+    expect(checkedSpan([])).toBeNull();
     // Why the model stays is said as the system really chooses: the weekday mean is only compared.
     expect(methodChoiceNote(rows, 6, true, null)).toEqual({
       title: "Vì sao vẫn dùng mô hình AI?",

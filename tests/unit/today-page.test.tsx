@@ -1218,8 +1218,8 @@ it("shows how past forecasts compared with sales, and the correction they led to
   expect(trust.getByText("Kết quả mới được kiểm tra trên 2 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
   // The forecast tab only points to the correction; the card is in the tab of the shop's adjustments.
   const factors = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
-  expect(factors.getByRole("region", { name: "Tự điều chỉnh dự báo" })).toHaveTextContent("Tự điều chỉnh dự báoDự báo còn được điều chỉnh −30% theo những gì hệ thống học được từ cửa hàng.Xem phần điều chỉnh →");
-  expect(factors.queryByText("Điều chỉnh theo sai lệch trước đây")).not.toBeInTheDocument();
+  expect(factors.getByRole("region", { name: "Điều chỉnh dự báo" })).toHaveTextContent("Điều chỉnh dự báoDự báo được tự điều chỉnh mức bán −30%.Xem phần điều chỉnh →");
+  expect(factors.queryByText("Tự điều chỉnh mức bán")).not.toBeInTheDocument();
   const metrics = block(dialog, "Chất lượng dự báo");
   expect(trust.getByRole("article", { name: "Tỷ lệ sai số (WAPE)" })).toHaveTextContent("41,7%");
   expect(trust.getByRole("article", { name: "Mức lệch trung bình (MAE)" })).toHaveTextContent("2,5 cái/tuần");
@@ -1248,8 +1248,8 @@ it("shows how past forecasts compared with sales, and the correction they led to
   fireEvent.click(factors.getByRole("button", { name: "Xem phần điều chỉnh →" }));
   expect(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" })).toHaveAttribute("aria-selected", "true");
   const applied = within(await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" }));
-  expect(applied.getByText(/^Dự báo 28 ngày tới đã được điều chỉnh/)).toHaveTextContent("Dự báo 28 ngày tới đã được điều chỉnh −30% theo những gì hệ thống học được từ cửa hàng.");
-  expect(applied.getByText("Điều chỉnh theo sai lệch trước đây").closest("li")).toHaveTextContent("Điều chỉnh theo sai lệch trước đây−30%Số lượng bán thực tế thấp hơn dự báo trước đây trong 2 tuần gần đây.");
+  expect(applied.getByText(/^Tổng số lượng dự kiến bán trong 28 ngày tới/)).toHaveTextContent("Tổng số lượng dự kiến bán trong 28 ngày tới được điều chỉnh giảm 30% so với dự báo gốc.");
+  expect(applied.getByText("Tự điều chỉnh mức bán").closest("li")).toHaveTextContent("Tự điều chỉnh mức bán−30%Số lượng bán thực tế thấp hơn dự báo trước đây trong 2 tuần gần đây.");
   expect(dialog.getByRole("link", { name: "Tìm hiểu cách hệ thống tự điều chỉnh" })).toHaveAttribute("href", "/app/forecast-guide#dieu-chinh");
 });
 
@@ -1264,7 +1264,11 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
       details: { quantiles: null, drivers: [], events: [], selectionReason: "MODEL", warnings: [],
         correction: { scale: 1, reason: "INCONSISTENT", windows: 2, medianRatio: 1, recent: 2, noise: { ratio: 1, low: 0.6, high: 1.6 },
           weeks: [{ from: "2026-11-20", to: "2026-11-26", days: 5, actual: 6, predicted: 4 }, { from: "2026-11-06", to: "2026-11-12", days: 7, actual: 4, predicted: 6 }],
-          past: [{ asOf: "2026-11-28", scale: 1.2, reason: "APPLIED" }, { asOf: "2026-11-21", scale: 1, reason: "NOT_ENOUGH_WINDOWS" }] },
+          past: [
+            { asOf: "2026-11-28", scale: 1.2, reason: "APPLIED", windows: 2, medianRatio: 1.3, recent: 2, noise: { ratio: 1.3, low: 0.8, high: 1.2 },
+              weeks: [{ from: "2026-11-20", to: "2026-11-26", days: 5, actual: 6, predicted: 4 }, { from: "2026-11-13", to: "2026-11-19", days: 7, actual: 5, predicted: 4 }] },
+            { asOf: "2026-11-21", scale: 1, reason: "NOT_ENOUGH_WINDOWS" },
+          ] },
         backtest: { count: 2, model: { wape: 0.2, bias: 0 }, mean28: { wape: 0.3 }, served: { wape: 0.1, bias: 0 }, weeks: [
           { asOf: "2026-11-28", days: 5, actual: 10, model: 12, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 11 },
           { asOf: "2026-11-21", actual: 10, model: 8, mean28: 9, weekday: 10, ses: 10, croston: 10, served: 9 },
@@ -1280,10 +1284,10 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   const section = within(metrics.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
   const table = within(section.getByRole("table", { name: /Số thực bán, dự báo gốc và dự báo sau điều chỉnh của từng tuần được kiểm tra/ }));
   // Six columns: what sold first, each forecast with how it stood against it under it, then the change all together.
-  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần kiểm tra", "Số ngày", "Thực bán", "Dự báo gốc", "Sau điều chỉnh", "Mức điều chỉnh"]);
+  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần kiểm tra", "Số ngày", "Thực bán", "Dự báo gốc", "Sau điều chỉnh", "Tổng mức điều chỉnh"]);
   const weekRows = [
-    ["29/11–05/12", "5/7", "10", "12Cao hơn 20%", "11Cao hơn 10%", "−8%Mức bán ×1,2 · yếu tố cửa hàng −24%"],
-    ["22–28/11Bắt đầu có điều chỉnh", "7/7", "10", "8Thấp hơn 20%", "9Thấp hơn 10%", "+13%"], // an older forecast: whole weeks
+    ["29/11–05/12Bắt đầu tự điều chỉnh mức bán", "5/7", "10", "12Cao hơn 20%", "11Cao hơn 10%", "−8%Tự điều chỉnh mức bán ×1,2Yếu tố của cửa hàng −24%Xem căn cứ"],
+    ["22–28/11Đã điều chỉnh từ trước", "7/7", "10", "8Thấp hơn 20%", "9Thấp hơn 10%", "+13%Yếu tố của cửa hàng"], // an older forecast: whole weeks
   ];
   expect(section.getByText("Đơn vị số lượng: cái. Tỷ lệ phần trăm có thể được tính từ giá trị chưa làm tròn.")).toBeInTheDocument();
   expect(await section.findByRole("img", { name: "Biểu đồ so sánh dự báo gốc, dự báo sau điều chỉnh và số thực bán của 2 tuần được kiểm tra." })).toBeInTheDocument();
@@ -1297,13 +1301,30 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   // Today's decision against its four conditions, the weeks it read and, behind the icon, how it works: in the adjustment tab.
   fireEvent.click(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" }));
   await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+  // Forecast adjustment = the level correction + the shop's factors: the tab opens on whether each is in use, said once.
+  expect(dialog.getByLabelText("Trạng thái điều chỉnh dự báo")).toHaveTextContent("Tự điều chỉnh mức bán: Chưa áp dụng·Yếu tố của cửa hàng: Chưa áp dụng");
+  expect(dialog.queryByRole("region", { name: "Mức bán của mặt hàng" })).not.toBeInTheDocument();
   // The same weeks, open in the adjustment tab, with from which week the forecast was adjusted.
   const weeksBlock = within(dialog.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
-  expect(weeksBlock.getByText(/^Ngay từ tuần đầu được kiểm chứng/)).toHaveTextContent("Ngay từ tuần đầu được kiểm chứng (22–28/11), dự báo đã được điều chỉnh.");
+  expect(weeksBlock.getByText(/^Dự báo đã được điều chỉnh từ trước tuần/)).toHaveTextContent("Dự báo đã được điều chỉnh từ trước tuần 22–28/11. Căn cứ điều chỉnh nằm ở các tuần trước đó.");
   expect(weeksBlock.getByText(/^Trên 2 tuần có điều chỉnh/)).toHaveTextContent("dự báo gốc lệch 20% so với số bán, sau điều chỉnh lệch 10%: sát thực tế hơn.");
   expect(within(weeksBlock.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual(weekRows);
+  // A week's basis opens under it: its decision, the four conditions and the earlier weeks it read.
+  fireEvent.click(weeksBlock.getByRole("button", { name: "Xem căn cứ" }));
+  const basis = within(weeksBlock.getByRole("region", { name: "Căn cứ điều chỉnh tuần 29/11–05/12" }));
+  expect(basis.getByText(/^Số bán trong các tuần trước liên tục cao hơn dự báo/)).toHaveTextContent("Dự báo tuần này được tăng thêm 20% (×1,2) theo mức bán của mặt hàng.");
+  expect(basis.getByText("Tuần này dự báo được điều chỉnh theo mức bán của mặt hàng và các yếu tố của cửa hàng.")).toBeInTheDocument();
+  expect(within(basis.getByRole("list", { name: "Điều kiện tự điều chỉnh" })).getAllByRole("listitem").map((item) => item.querySelector(".fc-check-state")?.textContent))
+    .toEqual(["Đạt", "Đạt", "Đạt", "Đạt"]);
+  expect(within(basis.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["20–26/11", "5/7", "4", "6", "150% — Cao hơn 50%"], ["13–19/11", "7/7", "4", "5", "125% — Cao hơn 25%"],
+  ]);
+  fireEvent.click(weeksBlock.getByRole("button", { name: "Thu gọn" }));
+  expect(weeksBlock.queryByRole("region", { name: /Căn cứ điều chỉnh tuần/ })).not.toBeInTheDocument();
   const level = within(openBlock(dialog, "Điều chỉnh đang áp dụng").getByRole("region", { name: "Tự điều chỉnh mức bán" }));
-  expect(level.getByText(/^Dự báo hiện tại chưa được tự điều chỉnh/)).toHaveTextContent("chưa đạt điều kiện 2 dưới đây.");
+  expect(level.queryByText(/^Trạng thái trên là quyết định/)).not.toBeInTheDocument();
+  expect(level.getByText("Xem điều kiện tự điều chỉnh mức bán")).toBeInTheDocument();
+  expect(level.getByText(/^Các tuần gần đây có lúc bán nhiều hơn, có lúc bán ít hơn dự báo/)).toHaveTextContent("chưa điều chỉnh mức bán của mặt hàng.");
   expect(within(level.getByRole("list", { name: "Điều kiện tự điều chỉnh" })).getAllByRole("listitem").map((item) => item.querySelector(".fc-check-state")?.textContent))
     .toEqual(["Đạt", "Chưa đạt", "Chưa xét", "Chưa xét"]);
   const used = within(level.getByRole("table", { name: /Các tuần dùng để quyết định/ }));
@@ -1312,7 +1333,7 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
     ["06/11/2026 – 12/11/2026xét chiều lệch", "7/7", "6", "4", "67%"],
   ]);
   fireEvent.click(level.getByRole("button", { name: "Giải thích: Tự điều chỉnh mức bán" }));
-  expect(level.getByRole("region", { name: "Giải thích: Tự điều chỉnh mức bán" })).toHaveTextContent(/2 tuần thì chỉnh 2\/3 khoảng lệch/);
+  expect(level.getByRole("region", { name: "Giải thích: Tự điều chỉnh mức bán" })).toHaveTextContent(/tránh thay đổi quá mạnh khi còn ít dữ liệu/);
 });
 
 it("goes from a related alert to its card in the list and highlights it; several related alerts are listed briefly, each with its own way", async () => {
