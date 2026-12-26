@@ -311,7 +311,7 @@ export function rowGuide(key: string): GuideSection {
   if (key.startsWith("PROMO_EVENT-")) return "khuyen-mai-dip-le";
   if (key.startsWith("EVENT-")) return "dip-le";
   if (key.startsWith("INTERVAL-")) return "khoang-du-bao";
-  return "dieu-chinh";
+  return "nguyen-tac-dieu-chinh";
 }
 
 const EVENT_NAMES: Record<EventGroup, string> = { tet: "Tết", gift: "dịp tặng quà", shopping_day: "ngày hội mua sắm", school: "mùa tựu trường" };

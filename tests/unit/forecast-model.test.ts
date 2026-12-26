@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  driverBars, factorDays, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts,
+  driverBars, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -105,10 +105,6 @@ describe("the factors and facts", () => {
       { key: "promotion", label: "Khuyến mãi sắp tới (14 ngày)", effect: 0.2 },
       { key: "closure", label: "Ngày cửa hàng nghỉ (28 ngày)", effect: -0.16 },
     ]);
-    expect(factorDays(detail({ factorMultipliers: Array(28).fill(1) }))).toEqual([]);
-    const moved = factorDays(detail({ factorMultipliers: [1.5, ...Array(27).fill(1)] }));
-    expect(moved).toHaveLength(28);
-    expect(moved[0]).toEqual({ date: "2026-12-11", value: 1.5 });
   });
 
   it("states the model, how sure it is and what it was told, and folds the codes into the technical facts", () => {

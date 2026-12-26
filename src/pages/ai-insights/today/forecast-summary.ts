@@ -496,7 +496,7 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
         what: `Trung bình mỗi tuần, số lượng dự báo lệch bao nhiêu ${unit} so với số bán thực tế, không phân biệt dự báo cao hay thấp.`,
         use: "Giúp hình dung mức lệch bằng số lượng hàng. So sánh với số bán trung bình mỗi tuần để biết mức lệch đó lớn hay nhỏ.",
         how: "Với mỗi tuần được kiểm tra, lấy chênh lệch giữa số lượng dự báo và số bán thực tế, bỏ dấu âm, rồi tính trung bình của tất cả các tuần.",
-        guide: "sai-so",
+        guide: "cach-do-sai-so",
       },
     },
     {
@@ -507,7 +507,7 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
         what: "Cho biết tổng mức lệch của các tuần kiểm tra chiếm bao nhiêu phần trăm tổng số bán thực tế. Khi so sánh trên cùng dữ liệu, tỷ lệ càng thấp thì dự báo càng sát thực tế.",
         use: "Giúp so sánh các phương pháp dự báo trên cùng mặt hàng. Với mặt hàng bán ít, tỷ lệ sai số có thể cao dù số lượng lệch không nhiều, nên cần xem thêm mức lệch trung bình mỗi tuần.",
         how: `Cộng mức lệch của tất cả các tuần được kiểm tra, không để phần dự báo cao và thấp bù trừ cho nhau, rồi chia cho tổng số bán thực tế. Ví dụ, tổng bán 100 ${unit} và tổng mức lệch 20 ${unit} thì tỷ lệ sai số là 20%. Tỷ lệ sai số có thể vượt 100%, đặc biệt khi số bán thực tế rất ít.`,
-        guide: "sai-so",
+        guide: "cach-do-sai-so",
       },
     },
     {
@@ -520,7 +520,7 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
         what: "Cho biết khi tính gộp các tuần đã kiểm tra, hệ thống dự báo nhiều hơn hay ít hơn số bán thực tế. Dấu cộng là dự báo thừa, dấu trừ là dự báo thiếu.",
         use: "Giúp nhận biết dự báo có lệch về một phía hay không. Nếu tình trạng dự báo thừa tiếp diễn, cửa hàng có thể đánh giá nhu cầu quá cao. Ngược lại, dự báo thiếu có thể khiến cửa hàng đánh giá nhu cầu quá thấp. Tỷ lệ sai số cao nhưng xu hướng sai lệch gần 0% nghĩa là các phần dự báo thừa và thiếu đang bù trừ nhau, không có nghĩa là dự báo đã chính xác.",
         how: "Cộng các phần chênh lệch giữa dự báo và số bán thực tế của từng tuần, giữ nguyên dấu cộng hoặc trừ, rồi chia cho tổng số bán thực tế. Hệ thống xem mức lệch nằm trong khoảng −5% đến +5% là không lệch rõ rệt về một phía.",
-        guide: "sai-so",
+        guide: "cach-do-sai-so",
       },
     },
   ];

@@ -1,13 +1,14 @@
 import { BookOpen } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** The guide page's articles, so a link can open the guide where it answers the question. */
+/** The guide's articles a link from the app can open, so it opens the guide where it answers the question. */
 export type GuideSection =
-  | "du-bao" | "gioi-han"
-  | "mo-hinh" | "yeu-to" | "khoang-du-bao" | "cach-don-gian"
-  | "dieu-chinh" | "muc-ban" | "thu-trong-tuan" | "chu-ky-thang" | "khuyen-mai" | "dip-le" | "khuyen-mai-dip-le" | "dac-diem"
-  | "sai-so" | "kiem-chung" | "do-tin-cay"
-  | "canh-bao" | "thuat-ngu";
+  | "tong-quan" | "du-bao-ban-hang" | "kha-nang-va-gioi-han"
+  | "du-bao" | "du-bao-goc" | "mo-hinh-ai" | "du-lieu-dau-vao" | "yeu-to-anh-huong" | "lich-su-nhom-hang" | "phuong-phap-thay-the" | "khoang-du-bao"
+  | "dieu-chinh" | "nguyen-tac-dieu-chinh" | "muc-ban" | "yeu-to-cua-hang"
+  | "thu-trong-tuan" | "chu-ky-thang" | "khuyen-mai" | "dip-le" | "khuyen-mai-dip-le"
+  | "kiem-chung" | "cach-do-sai-so" | "quy-trinh-kiem-chung" | "chat-luong-du-bao"
+  | "ung-dung" | "canh-bao-het-hang" | "thuat-ngu";
 
 export const GUIDE_PATH = "/app/forecast-guide";
 

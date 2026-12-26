@@ -291,11 +291,15 @@
 .td-swatch.raw { background: #cbd5e1; }
 .fc-behaviour ul { margin: 0.2rem 0 0.4rem; padding-left: 1.2rem; font-size: 0.8rem; line-height: 1.5; }
 .fc-factor-table td, .fc-factor-table th { font-size: 0.8rem; vertical-align: top; }
-.fc-factor-table { table-layout: fixed; min-width: 44rem; }
+.fc-factor-table { table-layout: fixed; min-width: 32rem; }
 .fc-factor-table th, .fc-factor-table td { white-space: normal; line-height: 1.45; }
-.fc-factor-table th:nth-child(1) { width: 26%; }
-.fc-factor-table th:nth-child(2) { width: 18%; }
-.fc-factor-table th:nth-child(3) { width: 15%; }
+.fc-factor-table th:nth-child(1) { width: 32%; }
+.fc-factor-table th:nth-child(2) { width: 22%; }
+.fc-factor-table th:nth-child(3) { width: 18%; }
+.fc-factor-item > tr:first-child > * { border-top: 1px solid #e2e8f0; padding-bottom: 0.2rem; }
+.fc-factor-detail > td { border-top: 0; padding-top: 0; color: #475569; }
+.fc-factor-item:hover > tr { background: #f8fbff; }
+.fc-factor-detail .fc-row-guide { display: inline; margin-top: 0; }
 .fc-method-table td, .fc-method-table th { font-size: 0.8rem; }
 
 .fc-factor-state { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 600; }
@@ -662,8 +666,8 @@
 .fc-weekday h5, .fc-level-status h5 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; }
 .fc-weekday-table { width: auto; min-width: 18rem; }
 .fc-weekday-table th { font-weight: 500; text-align: left; }
-.fc-weekday-table td.up { color: #047857; }
-.fc-weekday-table td.down { color: #b91c1c; }
+.fc-weekday-table td.up { color: #245eac; }
+.fc-weekday-table td.down { color: #7950ab; }
 .fc-level-status { margin-top: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; }
 .fc-level-status p { margin: 0; }
 
@@ -671,16 +675,19 @@
 .fc-day-calendar { display: grid; gap: 0.25rem; margin: 0.4rem 0; }
 .fc-day-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
 .fc-day-head { font-size: 0.72rem; font-weight: 650; color: #64748b; text-align: center; }
-.fc-day { display: grid; justify-items: center; gap: 0.1rem; padding: 0.3rem 0.1rem; border-radius: 0.4rem; font-size: 0.72rem; background: #f8fafc; color: #334155; }
+.fc-day { display: grid; justify-items: center; gap: 0.1rem; width: 100%; padding: 0.3rem 0.1rem; border: 1px solid transparent; border-radius: 0.4rem; font: inherit; font-size: 0.72rem; background: #f0f1f3; color: #616975; cursor: pointer; }
+.fc-day[aria-pressed="true"] { border-color: #0f172a; box-shadow: 0 0 0 1px #0f172a; }
+.fc-day:focus-visible { outline: 2px solid #245eac; outline-offset: 2px; }
+.fc-day-tag { font-size: 0.65rem; font-weight: 600; }
 .fc-day time { color: #64748b; }
 .fc-day strong { font-size: 0.78rem; font-weight: 650; }
-.fc-day.up { background: #dcfce7; color: #065f46; }
-.fc-day.down { background: #fee2e2; color: #991b1b; }
-.fc-day.empty { background: transparent; }
+.fc-day.up { background: #e8f1fc; color: #245eac; }
+.fc-day.down { background: #f1e8fc; color: #7950ab; }
+.fc-day.empty { display: block; background: transparent; cursor: default; }
 .fc-day-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; font-size: 0.75rem; color: #475569; }
-.fc-day-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; background: #f8fafc; border: 1px solid #e2e8f0; }
-.fc-day-key.up { background: #dcfce7; }
-.fc-day-key.down { background: #fee2e2; }
+.fc-day-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; background: #f0f1f3; border: 1px solid #e2e8f0; }
+.fc-day-key.up { background: #e8f1fc; }
+.fc-day-key.down { background: #f1e8fc; }
 
 /* The adjustments kept track of, counted by state; each count filters the list. */
 .fc-state-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
@@ -702,3 +709,77 @@
 /* The adjustment tab's first line: the level correction and the shop's factors, each in use or not. */
 .fc-adjust-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0; }
 .fc-adjust-status > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+/* One day of the calendar, part by part, under the calendar. */
+.fc-day-section { display: grid; gap: 0.4rem; }
+.fc-day-section > h5, .fc-day-section > p { margin: 0; }
+.fc-day-detail { display: grid; gap: 0.4rem; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; }
+.fc-day-detail h6 { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0; font-size: 0.9rem; }
+.fc-day-detail p { margin: 0; }
+.fc-day-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.fc-day-parts li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; border-bottom: 1px solid #f1f5f9; }
+.fc-day-parts li small { display: block; color: #64748b; font-size: 0.75rem; }
+.fc-day-parts li > span:last-child { text-align: right; white-space: nowrap; }
+.fc-day-parts li > span:last-child small { display: inline; }
+.fc-day-total { font-weight: 700; border-bottom: none !important; }
+.fc-day-limit { padding: 0.5rem 0.6rem; border-radius: 0.5rem; background: #fef3c7; color: #92400e; display: grid; gap: 0.2rem; }
+.fc-day-amounts { margin: 0; color: #334155; }
+.fc-day-amounts > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+.fc-day-amounts dt { color: #475569; }
+.fc-day-amounts dd { margin: 0; font-weight: 600; }
+
+/* The adjustment tab's layer 1: the 28 days before and after, then the two kinds of adjustment side by side. */
+.fc-overview-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.5rem; padding: 0.6rem 0.8rem; border-radius: 0.6rem; background: #f8fafc; }
+.fc-overview-totals > div { display: grid; gap: 0.1rem; }
+.fc-overview-totals span { font-size: 0.78rem; color: #64748b; }
+.fc-overview-totals strong { font-size: 1.1rem; color: #0f172a; }
+.fc-overview-totals p { margin: 0; font-weight: 600; color: #334155; }
+.fc-overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.6rem; }
+.fc-overview-card { display: grid; align-content: start; gap: 0.35rem; padding: 0.7rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; }
+.fc-overview-card h5, .fc-overview-card p { margin: 0; }
+.fc-overview-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.fc-overview-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.fc-overview-items small { display: block; color: #64748b; }
+.fc-day-span { font-weight: 400; color: #64748b; margin-left: 0.4rem; }
+.fc-day-marks { margin-left: 0.6rem; color: #475569; }
+p.fc-day-limit { margin: 0; }
+/* The state counts wear the colours of their states in the table. */
+.fc-state-count.in_use { background: #f0fdf4; border-color: #bbf7d0; }
+.fc-state-count.in_use strong, .fc-state-count.in_use span { color: #166534; }
+.fc-state-count.no_change { background: #f0f9ff; border-color: #bae6fd; }
+.fc-state-count.no_change strong, .fc-state-count.no_change span { color: #075985; }
+.fc-state-count.not_helpful { background: #fffbeb; border-color: #fde68a; }
+.fc-state-count.not_helpful strong, .fc-state-count.not_helpful span { color: #92400e; }
+.fc-state-count.check { background: #f5f3ff; border-color: #ddd6fe; }
+.fc-state-count.check strong, .fc-state-count.check span { color: #5b21b6; }
+.fc-state-count.waiting { background: #f8fafc; border-color: #cbd5e1; }
+.fc-state-count.waiting strong, .fc-state-count.waiting span { color: #475569; }
+.fc-overview-card .ai-details { margin-top: 0.25rem; }
+.fc-factor-state.check { background: #f5f3ff; color: #5b21b6; }
+.fc-fold-states { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.15rem; }
+
+/* The tracked factors' table, airier: larger type and line height, room around each factor and its detail. */
+.fc-factor-table { border-collapse: separate; border-spacing: 0; }
+.fc-factor-table thead th { padding: 0.6rem 0.9rem; font-size: 0.72rem; letter-spacing: 0.02em; text-transform: uppercase; }
+.fc-factor-table td, .fc-factor-table th { font-size: 0.85rem; line-height: 1.6; }
+.fc-factor-item > tr:first-child > * { padding: 0.85rem 0.9rem 0.3rem; vertical-align: middle; }
+.fc-factor-item > tr:first-child > th { background: transparent; position: static; color: #0f172a; font-size: 0.88rem; font-weight: 650; }
+.fc-factor-detail > td { padding: 0.1rem 0.9rem 0.95rem; font-size: 0.82rem; line-height: 1.65; color: #475569; }
+.fc-factor-item + .fc-factor-item > tr:first-child > * { border-top: 1px solid #e2e8f0; }
+.fc-factor-item:first-of-type > tr:first-child > * { border-top: 0; }
+.fc-factor-detail .fc-row-guide { margin-left: 0.35rem; white-space: nowrap; font-size: 0.8rem; }
+.fc-factor-state { padding: 0.2rem 0.6rem; }
+.fc-fold-body { padding: 0.25rem 0.5rem 0.5rem; }
+.fc-folds { gap: 0.75rem; }
+.fc-fold > summary { padding: 0.9rem 1rem; }
+.fc-fold-states { gap: 0.4rem; margin-top: 0.3rem; }
+
+/* Inside a fold the table is not boxed again: it lies flat in the fold's card, under one divider, edge to edge. */
+.fc-fold-body { padding: 0; border-top: 1px solid #eef2f6; }
+.fc-fold-body .bd-table-wrap { border: 0; border-radius: 0 0 0.6rem 0.6rem; }
+.fc-fold-body .fc-factor-table thead th { background: transparent; border-bottom: 1px solid #eef2f6; padding-top: 0.7rem; }
+.fc-fold-body .fc-factor-table thead th:first-child,
+.fc-fold-body .fc-factor-item > tr > :first-child { padding-left: 1rem; }
+.fc-fold-body .fc-factor-table thead th:last-child,
+.fc-fold-body .fc-factor-item > tr > :last-child { padding-right: 1rem; }
+.fc-factor-table tbody tr, .fc-factor-table tbody tr:hover, .fc-factor-item:hover > tr { background: transparent; cursor: default; }

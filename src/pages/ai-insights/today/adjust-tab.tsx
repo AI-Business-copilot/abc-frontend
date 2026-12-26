@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
-import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
 import { factorRows, rowGuide, stateLabel, type FactorRow } from "../replenishment/forecast-factors";
 import {
-  adjustTotals, adjustView, adjustWeeks, appliedDays, appliedWeekdays, factorGroups, inUseLine, rowState, stateCounts, totalsLine,
-  type AdjustStatus,
+  adjustOverview, adjustWeeks, appliedDays, appliedWeekdays, factorGroups, inUseLine, rowState, shopResultExplain, stateCounts, type AdjustOverview,
 } from "./adjust-summary";
-import { AdjustWeeks, EffectCards, FactorDays, LevelCorrection, TraitTable, WeekdayTable } from "./forecast-tab";
+import { AdjustWeeks, EffectCards, FactorDays, LevelConditions, TraitTable, WeekdayTable } from "./forecast-tab";
 import { guideHref } from "./guide-link";
 import { shopTraits } from "./forecast-summary";
 import { GuideLink } from "./guide-link";
-import { Spoken, SummaryBlock } from "./summary-block";
+import { ExplainButton, ExplainPanel, Spoken, SummaryBlock } from "./summary-block";
+import { LEVEL_EXPLANATION } from "./level-correction";
 
 const TRAITS_LEAD = "Đây là những gì lịch sử bán ghi nhận được, **chỉ để tham khảo, không cộng thẳng vào dự báo**. Dự báo chỉ thay đổi theo các điều chỉnh ở trên.";
 
@@ -26,11 +26,10 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo…</p>;
   const ready = detail?.status === "OK";
   const correction = ready ? detail.forecast.details?.correction : undefined;
-  const view = adjustView(detail, unit);
+  const overview = adjustOverview(detail, unit);
   const rows = factors.data?.factors ? factorRows(factors.data.factors, correction, variantId) : [];
   const groups = factorGroups(rows);
   const traits = shopTraits(factors.data?.factors, variantId, detail);
-  const totals = adjustTotals(detail);
   const applied = appliedDays(detail);
 
   return (
@@ -38,17 +37,13 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
       <SummaryBlock
         detail={ready ? (
           <>
-            <FactorDays detail={detail} />
-            <LevelCorrection correction={correction} unit={unit} />
+            <WeekdayTable groups={appliedWeekdays(detail)} />
+            <FactorDays detail={detail} unit={unit} />
           </>
         ) : undefined}
         title="Điều chỉnh đang áp dụng"
       >
-        {view.status && <AdjustStatusLine status={view.status} />}
-        <Spoken text={view.lead} />
-        {totals && <Spoken className="fc-adjust-totals" text={totalsLine(totals, unit)} />}
-        {view.cards.length > 0 && <EffectCards items={view.cards} label="Điều chỉnh đang áp dụng" />}
-        <WeekdayTable groups={appliedWeekdays(detail)} />
+        {overview ? <Overview correction={correction} overview={overview} unit={unit} /> : <p>Chưa có dự báo nên chưa có điều chỉnh nào.</p>}
       </SummaryBlock>
 
       {adjustWeeks(detail).length > 0 && (
@@ -116,7 +111,7 @@ function TrackedFactors({ rows, applied }: { rows: FactorRow[]; applied: Record<
           {factorGroups(rows).map((group) => (
             <details className="fc-fold" key={group.key}>
               <summary>
-                <span className="fc-fold-text"><strong>{group.title}</strong><small>{group.summary}</small></span>
+                <span className="fc-fold-text"><strong>{group.title}</strong><small aria-label={group.summary} className="fc-fold-states">{group.parts.map((part) => <span className={`fc-factor-state ${part.state.toLowerCase()}`} key={part.state}>{part.text}</span>)}</small></span>
               </summary>
               <div className="fc-fold-body"><FactorRowsTable applied={applied} rows={group.rows} /></div>
             </details>
@@ -137,32 +132,76 @@ function FactorRowsTable({ rows, applied }: { rows: FactorRow[]; applied: Record
     <div className="bd-table-wrap">
       <table className="bd-table fc-factor-table">
         <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
-        <thead><tr><th>Yếu tố điều chỉnh</th><th>Phạm vi học</th><th>Trạng thái</th><th>Áp dụng trong 28 ngày tới</th><th>Chi tiết</th></tr></thead>
-        <tbody>{rows.map((row) => (
-          <tr key={row.key}>
-            <th scope="row">{row.label}</th>
-            <td>{row.scope}</td>
-            <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{stateLabel(row)}</span></td>
-            <td>{row.state !== "IN_USE" ? "Không áp dụng" : applied?.[row.key] ?? "Chưa áp cho mặt hàng này"}</td>
-            <td>
-              {row.text}
-              <a aria-label={`Cách tính: ${row.label}`} className="fc-row-guide" href={guideHref(rowGuide(row.key))} rel="noreferrer" target="_blank">Cách tính</a>
-            </td>
-          </tr>
-        ))}</tbody>
+        <thead><tr><th>Yếu tố điều chỉnh</th><th>Phạm vi học</th><th>Trạng thái</th><th>Áp dụng trong 28 ngày tới</th></tr></thead>
+        {/* Each factor's detail runs the table's full width on its own row, under the factor. */}
+        {rows.map((row) => (
+          <tbody className="fc-factor-item" key={row.key}>
+            <tr>
+              <th scope="row">{row.label}</th>
+              <td>{row.scope}</td>
+              <td><span className={`fc-factor-state ${row.state.toLowerCase()}`}>{stateLabel(row)}</span></td>
+              <td>{row.state !== "IN_USE" ? "Không áp dụng" : applied?.[row.key] ?? "Chưa áp cho mặt hàng này"}</td>
+            </tr>
+            <tr className="fc-factor-detail">
+              <td colSpan={4}>
+                {row.text}{" "}
+                <a aria-label={`Cách tính: ${row.label}`} className="fc-row-guide" href={guideHref(rowGuide(row.key))} rel="noreferrer" target="_blank">Cách tính</a>
+              </td>
+            </tr>
+          </tbody>
+        ))}
       </table>
     </div>
   );
 }
 
-/** Forecast adjustment = the level correction + the shop's factors: whether each is in use, the factors by name. */
-function AdjustStatusLine({ status }: { status: AdjustStatus }) {
+/** Layer 1, alike for every product: the 28 days before and after, then the level correction and the shop's factors. */
+function Overview({ overview, unit, correction }: { overview: AdjustOverview; unit: string; correction?: ForecastCorrection }) {
+  const [explained, setExplained] = useState<"level" | "shop" | null>(null);
+  const levelId = useId(), shopId = useId();
+  const toggle = (which: "level" | "shop") => setExplained((value) => (value === which ? null : which));
+  const amount = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${unit}`;
   const badge = (on: boolean) => <span className={`td-badge ${on ? "good" : "limited"}`}>{on ? "Đang áp dụng" : "Chưa áp dụng"}</span>;
+  const { totals, level, shop } = overview;
+  const shopExplain = shopResultExplain(shop, unit);
   return (
-    <p aria-label="Trạng thái điều chỉnh dự báo" className="fc-adjust-status">
-      <span><strong>Tự điều chỉnh mức bán:</strong> {badge(status.level)}</span>
-      <span aria-hidden="true">·</span>
-      <span><strong>Yếu tố của cửa hàng:</strong> {badge(status.shop.length > 0)}{status.shop.length > 0 && ` (${status.shop.join(", ")})`}</span>
-    </p>
+    <>
+      {totals && (
+        <div aria-label="Dự báo 28 ngày tới trước và sau điều chỉnh" className="fc-overview-totals" role="group">
+          <div><span>Dự báo gốc — 28 ngày tới</span><strong>{amount(totals.model)}</strong></div>
+          <div><span>Sau điều chỉnh</span><strong>{amount(totals.served)}</strong></div>
+          <p>{totals.change}</p>
+        </div>
+      )}
+      <div className="fc-overview-cards">
+        <article aria-label="Tự điều chỉnh mức bán" className="fc-overview-card">
+          <h5>Tự điều chỉnh mức bán <ExplainButton controls={levelId} onToggle={() => toggle("level")} open={explained === "level"} title="Tự điều chỉnh mức bán" /></h5>
+          {explained === "level" && <ExplainPanel explain={LEVEL_EXPLANATION} id={levelId} onClose={() => setExplained(null)} title="Tự điều chỉnh mức bán" />}
+          <p className="fc-overview-status">{badge(level.on)}{level.result && <strong>{level.result}</strong>}</p>
+          {level.text && <p>{level.text}</p>}
+          <LevelConditions correction={correction} />
+        </article>
+        <article aria-label="Yếu tố của cửa hàng" className="fc-overview-card">
+          <h5>Yếu tố của cửa hàng</h5>
+          <p className="fc-overview-status">
+            {badge(shop.on)}{shop.result && <strong>{shop.result}</strong>}
+            {shopExplain && <ExplainButton controls={shopId} onToggle={() => toggle("shop")} open={explained === "shop"} title={shop.result!} />}
+          </p>
+          {shopExplain && explained === "shop" && <ExplainPanel explain={shopExplain} id={shopId} onClose={() => setExplained(null)} title={shop.result!} />}
+          {shop.text && <p>{shop.text}</p>}
+          {shop.items.length > 0 && (
+            <ul className="fc-overview-items">
+              {shop.items.map((item) => (
+                <li key={item.key}>
+                  <span>{item.label} · {item.days}</span>
+                  {item.note && <small>{item.note}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {shop.idle && <p className="bd-modal-note">{shop.idle}</p>}
+        </article>
+      </div>
+    </>
   );
 }

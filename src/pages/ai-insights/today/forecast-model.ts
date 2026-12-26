@@ -124,13 +124,6 @@ export function driverBars(details: ForecastDetails | undefined): Array<{ key: s
   return (details?.drivers ?? []).filter((driver) => DRIVER_NAMES[driver.key]).map((driver) => ({ key: driver.key, label: DRIVER_NAMES[driver.key], effect: driver.effect }));
 }
 
-/** The days the shop's own factors moved, each with its multiplier; empty when none did. */
-export function factorDays(detail: ForecastDetail | null): Array<{ date: string; value: number }> {
-  const values = detail?.forecast.details?.factorMultipliers;
-  if (!detail?.asOf || !values?.some((value) => Math.abs(value - 1) > 0.005)) return [];
-  return values.slice(0, 28).map((value, index) => ({ date: addDays(detail.asOf!, index + 1), value }));
-}
-
 const SOURCE_LABELS: Record<NonNullable<ForecastDetails["modelCategory"]>["source"], string> = {
   PRODUCT_NAME: "nhận ra từ tên sản phẩm", CATEGORY: "nhận ra từ danh mục", SECTOR_ONLY: "chỉ nhận ra ngành hàng", UNKNOWN: "chưa nhận ra",
 };

@@ -12,7 +12,7 @@ export const METHOD_LABELS: Record<ComparedMethod, string> = {
 /** The model alone, once the forecast as served is listed beside it. */
 export const MODEL_ALONE = "Mô hình AI gốc";
 
-export interface MethodExplanation { what: string; use?: string; how?: string; guide?: "kiem-chung" }
+export interface MethodExplanation { what: string; use?: string; how?: string; guide?: "quy-trinh-kiem-chung" }
 
 /** What each method is, what it is compared for and how it forecasts, for the third layer of the method tables. */
 export function methodExplanation(method: ComparedMethod, alone = false, byModel = true): MethodExplanation {
@@ -21,7 +21,7 @@ export function methodExplanation(method: ComparedMethod, alone = false, byModel
       what: "Kết quả dự báo của mô hình AI trước khi áp dụng các yếu tố tự điều chỉnh của cửa hàng.",
       use: "So sánh với dự báo đang dùng để biết việc tự điều chỉnh có giúp dự báo sát thực tế hơn hay không.",
       how: "Mô hình AI dự báo dựa trên lịch sử bán hàng và các thông tin liên quan, chưa áp dụng thêm những hệ số tự điều chỉnh được học từ cửa hàng.",
-      guide: "kiem-chung",
+      guide: "quy-trinh-kiem-chung",
     };
   }
   // A product forecast with the 28-day mean: the forecast in use is that mean, not the model.
@@ -30,10 +30,10 @@ export function methodExplanation(method: ComparedMethod, alone = false, byModel
       what: "Kết quả dự báo cuối cùng mà cửa hàng đang sử dụng. Mặt hàng này đang dùng mức bán trung bình 28 ngày thay cho mô hình AI.",
       use: "Dùng để tính nhu cầu dự kiến, cảnh báo hết hàng và đề xuất nhập hàng.",
       how: "Lấy mức bán trung bình mỗi ngày trong 28 ngày gần nhất, rồi điều chỉnh mức bán nếu dự báo của các tuần trước liên tục lệch về một phía.",
-      guide: "kiem-chung",
+      guide: "quy-trinh-kiem-chung",
     };
   }
-  return { ...METHOD_EXPLANATIONS[method], guide: "kiem-chung" };
+  return { ...METHOD_EXPLANATIONS[method], guide: "quy-trinh-kiem-chung" };
 }
 
 const METHOD_EXPLANATIONS: Record<ComparedMethod, MethodExplanation> = {
