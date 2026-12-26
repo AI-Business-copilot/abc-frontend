@@ -1,12 +1,11 @@
-import type { IncomingOrder, OrderReceipt, RecentOrder, StockProjection, StockProjectionResult, SupplyView } from "@/api/ai-insights";
+import type { IncomingOrder, OrderReceipt, RecentOrder, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
 import { shortDate } from "./describe-finding";
-import { nextOrderFromOrders, nextOrderIfOrdered, stockWithOrder } from "./next-order";
 import { qtyText } from "./stock-summary";
 
 /**
- * "Tình hình nhập hàng": every order for the product, how much was asked for, how much came in and how much is still
- * to come, what still has to be ordered, and a plan in date order with how long each delivery keeps the shelf full.
+ * "Tình hình nhập hàng": every order placed for the product, how much was asked for, how much came in, how much is still
+ * to come and how long the stock lasts once it lands. What is still to order is "Kế hoạch nhập hàng" (order-plan.ts).
  */
 
 export type OrderStatus = "WAITING" | "PARTIAL" | "OVERDUE" | "NO_DATE" | "DONE" | "CLOSED_SHORT";
@@ -29,26 +28,32 @@ export type OrderRow = {
   remaining: number;
   /** Share received, 0..1. */
   progress: number;
-  /** What happens next with this order, in a few words. */
+  /** Where the order stands: what is left and when it is expected, or how it ended. */
   when: string;
+  /** What the owner should do about it, as checking an overdue order with the supplier. */
+  advice: string | null;
+  /** The day the rest is expected (the supplier's day, or the estimate without one); null for an order that is done. */
+  arrival: string | null;
   orderDate: string | null;
   receipts: OrderReceipt[];
   /** Overdue after a partial delivery: the owner may stop waiting and close the rest short on the order page. */
   closeHint: boolean;
+  /** "Tình hình sau khi nhận hàng": how long the stock lasts once it lands, and the day the system assumes when it has to. */
+  after: string[];
 };
 
 /** One row of the plan: a day, what happens (`text`), the order it belongs to (`sub`) and what it changes (`note`). */
-export type PlanStep = { key: string; date: string; text: string; sub: string | null; note: string | null; kind: "order" | "arrival" | "next" };
-const byDate = (a: PlanStep, b: PlanStep) => a.date.localeCompare(b.date);
 
 export type OrderProgress = {
-  /** Layer-1 sentence; `**…**` marks the numbers to catch first. */
-  lead: string;
-  rows: OrderRow[];
-  /** "Lịch nhận hàng": the goods already ordered, by the day they are expected in. */
-  receiving: PlanStep[];
+  /** Layer-1 line, e.g. "2 đơn đang chờ nhận · Còn **25 cái**"; null when there is no order to show at all. */
+  lead: string | null;
+  /** Orders still to come: overdue first, then by the day they are expected. */
+  open: OrderRow[];
+  /** Orders received in full or closed short lately, kept apart from the ones still to come. */
+  done: OrderRow[];
+  /** The folded line of the done orders, e.g. "2 đơn · Đã nhận 20 cái". */
+  doneSummary: string | null;
   /** "Kế hoạch nhập hàng": what to order, today and next time. */
-  ordering: PlanStep[];
 };
 
 const partlyIn = (order: IncomingOrder) => (order.receivedQty ?? 0) > 0 || Boolean(order.partlyReceived);
@@ -60,20 +65,48 @@ export const closeShortOrder = (supply: SupplyView | null | undefined): Incoming
 const statusOf = (order: IncomingOrder): OrderStatus =>
   order.overdue ? "OVERDUE" : order.estimatedArrival ? "NO_DATE" : (order.receivedQty ?? 0) > 0 || order.partlyReceived ? "PARTIAL" : "WAITING";
 
-function openRow(order: IncomingOrder, unit: string): OrderRow {
+export const OVERDUE_ASSUMPTION = "Khi tính lượng tồn kho dự kiến, hệ thống tạm giả định đơn này có thể về sớm nhất vào ngày mai. Nhà cung cấp chưa xác nhận ngày nhận hàng này.";
+
+/**
+ * How long the stock lasts once this order lands, read from the projected stock of that day, so other orders landing the
+ * same day are in it too (and named).
+ */
+function afterLanding(order: IncomingOrder, result: StockProjectionResult | null | undefined): string[] {
+  const lines: string[] = [];
+  const projection = result?.projection ?? null;
+  const start = result?.startDate ?? null;
+  const arrivals = projection ? [...projection.arrivals].sort((a, b) => a.offset - b.offset) : [];
+  const arrival = arrivals.find((entry) => entry.poCode === order.poCode);
+  if (projection && start && arrival) {
+    const next = arrivals.find((entry) => entry.offset > arrival.offset)?.offset ?? null;
+    const cover = coverAfter(projection.stock, arrival.offset, next, start);
+    if (cover) lines.push(cover);
+    const sameDay = arrivals.filter((entry) => entry.offset === arrival.offset && entry.poCode !== order.poCode).map((entry) => entry.poCode);
+    // Only the orders the projection counted on that day.
+    if (cover && sameDay.length) lines.push(`Dự kiến trên đã tính cả hàng từ ${sameDay.length > 1 ? `${sameDay.length} đơn khác` : `đơn ${sameDay[0]}`} dự kiến nhận cùng ngày.`);
+  }
+  if (order.overdue) lines.push(OVERDUE_ASSUMPTION);
+  return lines;
+}
+
+function openRow(order: IncomingOrder, unit: string, result?: StockProjectionResult | null): OrderRow {
   const received = Math.max(0, order.receivedQty ?? 0);
   const ordered = Math.max(order.orderedQty ?? order.qty + received, received);
   const status = statusOf(order);
   const date = shortDate(order.arrivalDate);
-  const left = `Còn **${qtyText(order.qty, unit)}**`;
-  const when = status === "OVERDUE" ? `${left} chưa giao, đã quá ngày hẹn ${date}.`
-    : status === "NO_DATE" ? `${left}, chưa có ngày giao (ước tính khoảng ngày **${date}**).`
-      : `${left} dự kiến về ngày **${date}**.`;
+  const left = `**${qtyText(order.qty, unit)}**`;
+  const when = status === "OVERDUE" ? `Còn ${left} chưa nhận, đã quá ngày hẹn ${date}.`
+    : status === "NO_DATE" ? `Còn ${left} chưa nhận. Hệ thống ước tính ngày nhận khoảng **${date}**.`
+      : status === "PARTIAL" ? `Dự kiến nhận ${left} còn lại ngày **${date}**.`
+        : `Dự kiến nhận ${left} ngày **${date}**.`;
   return {
     poId: order.poId, poCode: order.poCode, supplierName: order.supplierName ?? null, status,
     ordered, received, remaining: order.qty, progress: ordered > 0 ? received / ordered : 0, when,
+    advice: status === "OVERDUE" ? "Nên xác nhận lại thời gian giao với nhà cung cấp." : null,
+    arrival: order.arrivalDate.slice(0, 10),
     orderDate: order.orderDate ?? null, receipts: order.receipts ?? [],
     closeHint: status === "OVERDUE" && partlyIn(order),
+    after: afterLanding(order, result),
   };
 }
 
@@ -85,115 +118,58 @@ function doneRow(order: RecentOrder, unit: string): OrderRow {
     ordered: order.orderedQty, received: order.receivedQty, remaining: 0,
     progress: order.orderedQty > 0 ? Math.min(1, order.receivedQty / order.orderedQty) : 1,
     when: short
-      ? `Đã đóng đơn, **${qtyText(order.orderedQty - order.receivedQty, unit)}** còn thiếu sẽ không giao.`
+      ? `Đã đóng đơn. **${qtyText(order.orderedQty - order.receivedQty, unit)}** còn thiếu sẽ không được giao.`
       : `Đã nhận đủ${last ? ` ngày **${shortDate(last)}**` : ""}.`,
-    orderDate: order.orderDate, receipts: order.receipts, closeHint: false,
+    advice: null, arrival: null,
+    orderDate: order.orderDate, receipts: order.receipts, closeHint: false, after: [],
   };
+}
+
+/**
+ * After goods land on day `from`, said as the sentence of "Tình hình sau khi nhận hàng": enough until the next delivery,
+ * the day it runs out again, enough past the projected days, or still short that very day.
+ */
+function coverAfter(stock: readonly number[], from: number, next: number | null, start: string): string | null {
+  const cover = coverOf(stock, from, next, start);
+  if (!cover) return null;
+  return cover.kind === "next" ? "Sau khi nhận hàng, dự kiến đủ bán đến đợt hàng tiếp theo."
+    // Past the projected days nothing is known: the last day projected is named, not a number of days from the delivery.
+    : cover.kind === "beyond" ? `Sau khi nhận hàng, dự kiến đủ bán đến hết ngày **${shortDate(addDays(start, stock.length - 1))}** (hết kỳ dự báo).`
+      : cover.kind === "same" ? "Lượng hàng nhận thêm vẫn chưa đủ đáp ứng nhu cầu bán trong ngày."
+        : `Sau khi nhận hàng, dự kiến hết hàng ngày **${cover.date}** nếu không nhập thêm.`;
 }
 
 /**
  * How long the shelf stays stocked after goods land on day `from`: until the next delivery, until the day it runs out
  * again ("hết hàng", kept apart from the day it falls under the reserve that dates the next order), or past the projected weeks.
- * `out` is true when the text names the day it runs out.
  */
-function coverAfter(stock: readonly number[], from: number, next: number | null, start: string): { text: string; out: boolean } | null {
+function coverOf(stock: readonly number[], from: number, next: number | null, start: string): { kind: "next" | "beyond" | "same" | "out"; date?: string } | null {
   if (from < 0 || from >= stock.length) return null;
   let empty: number | null = null;
   for (let day = from; day < stock.length; day++) if (stock[day] <= 1e-6) { empty = day; break; }
-  if (next !== null && (empty === null || next <= empty)) return { text: "đủ bán đến đợt hàng tiếp theo", out: false };
-  if (empty === null) return { text: `đủ bán hơn ${stock.length} ngày tới`, out: false };
-  return empty === from ? { text: "vẫn chưa đủ, hết ngay trong ngày", out: false } : { text: `hết hàng vào ngày **${shortDate(addDays(start, empty))}**`, out: true };
+  if (next !== null && (empty === null || next <= empty)) return { kind: "next" };
+  if (empty === null) return { kind: "beyond" };
+  return empty === from ? { kind: "same" } : { kind: "out", date: shortDate(addDays(start, empty)) };
 }
 
-function buildPlan(supply: SupplyView, unit: string, result: StockProjectionResult | null | undefined, planQty?: number): { receiving: PlanStep[]; ordering: PlanStep[] } {
-  const ordering: PlanStep[] = [];
-  const receiving: PlanStep[] = [];
-  const projection: StockProjection | null = result?.projection ?? null;
-  const start = result?.startDate ?? null;
-  const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
-  const qty = planQty ?? suggestion?.qty ?? 0;
-  const arrivals = projection ? [...projection.arrivals].sort((a, b) => a.offset - b.offset) : [];
-
-  if (suggestion) {
-    const by = suggestion.orderByDate?.slice(0, 10) ?? null;
-    const today = start ?? supply.evaluatedAt.slice(0, 10);
-    const late = by !== null && by <= today;
-    let note: string | null = null;
-    const line = stockWithOrder(result, supply, qty);
-    if (line && start) {
-      const landing = line.landing;
-      const next = arrivals.find((arrival) => arrival.offset > landing)?.offset ?? null;
-      const cover = coverAfter(line.series, landing, next, start);
-      const lands = `Nếu đặt hôm nay, dự kiến nhận hàng ngày **${shortDate(addDays(start, landing))}**`;
-      note = !cover ? `${lands}.` : cover.out ? `${lands} và ${cover.text} nếu không nhập thêm.` : `${lands}, ${cover.text}.`;
-    }
-    // A plan is what to do: the order is planned for today, with the latest day it can still wait as a side note.
-    ordering.push({
-      key: "order", kind: "order", date: today,
-      text: `Đặt ${supply.incoming.length ? "thêm " : ""}${qtyText(qty, unit)}${suggestion.supplierName ? ` từ ${suggestion.supplierName}` : ""}`,
-      sub: late || !by ? "Nên đặt ngay hôm nay" : `Nên đặt hôm nay, chậm nhất ngày ${shortDate(by)}.`,
-      note,
-    });
-  }
-
-  for (const order of [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate))) {
-    const arrival = arrivals.find((entry) => entry.poCode === order.poCode);
-    const caveat = order.overdue ? "Đơn nhập đã quá ngày giao dự kiến. Hệ thống tạm tính ngày nhận hàng sớm nhất là ngày mai. Nên liên hệ nhà cung cấp để xác nhận lại ngày giao." : order.estimatedArrival ? "Chưa có ngày giao, ngày này là ước tính." : null;
-    let cover: string | null = null;
-    if (projection && start && arrival) {
-      const next = arrivals.find((entry) => entry.offset > arrival.offset)?.offset ?? null;
-      const after = coverAfter(projection.stock, arrival.offset, next, start);
-      if (after) cover = `Sau khi nhận hàng, ${after.out ? `dự kiến ${after.text}${suggestion ? " nếu không nhập thêm" : ""}` : after.text}.`;
-    }
-    const date = order.overdue && start ? addDays(start, 1) : order.arrivalDate.slice(0, 10);
-    receiving.push({
-      key: order.poId, kind: "arrival", date,
-      text: `Dự kiến nhận ${qtyText(order.qty, unit)}`,
-      sub: order.poCode,
-      note: [caveat, cover].filter(Boolean).join(" ") || null,
-    });
-  }
-  // The next order, from the stock the deliveries above are expected to leave (after the suggested one, if any).
-  const next = suggestion ? nextOrderIfOrdered(result, supply, qty) : nextOrderFromOrders(result, supply);
-  if (next?.orderOn && next.arriveBy) {
-    const lastOrder = [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate)).at(-1);
-    ordering.push({
-      key: "next", kind: "next", date: next.orderOn,
-      text: suggestion ? "Dự kiến đặt hàng đợt sau" : "Dự kiến đặt hàng đợt tiếp theo",
-      sub: suggestion ? (qty === suggestion.qty ? "Nếu đặt đơn đề xuất hôm nay" : `Nếu đặt ${qtyText(qty, unit)} hôm nay`)
-        : lastOrder ? `Dựa trên số lượng hàng dự kiến còn nhận từ đơn ${lastOrder.poCode} và tồn kho hiện tại.`
-          : "Dựa trên tồn kho hiện tại sau lần nhận hàng gần nhất.",
-      note: `Cần nhận hàng đợt sau chậm nhất ngày **${shortDate(next.arriveBy)}** để hạn chế nguy cơ tồn kho xuống dưới mức dự phòng. Lịch đặt hàng sẽ được tính lại khi nhận hàng.`,
-    });
-  }
-  return { receiving: receiving.sort(byDate), ordering: ordering.sort(byDate) };
-}
-
-/** `planQty`: a quantity the owner is trying instead of the suggested one; the plan follows it. */
-export function orderProgress(supply: SupplyView, unit = "cái", result?: StockProjectionResult | null, planQty?: number): OrderProgress {
+/**
+ * The orders placed for the product: the ones still to come, the ones done lately, and the line above them.
+ */
+export function orderProgress(supply: SupplyView, unit = "cái", result?: StockProjectionResult | null): OrderProgress {
   const q = (value: number) => qtyText(value, unit);
-  const open = supply.incoming.map((order) => openRow(order, unit));
+  const open = supply.incoming.map((order) => openRow(order, unit, result))
+    .sort((a, b) => Number(b.status === "OVERDUE") - Number(a.status === "OVERDUE") || (a.arrival ?? "").localeCompare(b.arrival ?? ""));
   const done = (supply.recentOrders ?? []).map((order) => doneRow(order, unit));
-  const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
 
-  const parts: string[] = [];
+  let lead: string | null = null;
   if (open.length) {
-    const ordered = open.reduce((sum, row) => sum + row.ordered, 0);
-    const received = open.reduce((sum, row) => sum + row.received, 0);
     const remaining = open.reduce((sum, row) => sum + row.remaining, 0);
-    parts.push(received > 0
-      ? `Đã đặt **${q(ordered)}**${open.length > 1 ? ` qua ${open.length} đơn` : ""}, đã nhận **${q(received)}**, còn **${q(remaining)}** đang chờ về.`
-      : `Đã đặt **${q(ordered)}**${open.length > 1 ? ` qua ${open.length} đơn` : ""}, chưa nhận được hàng.`);
-  } else parts.push("Hiện chưa có hàng đang về.");
-  if (done.length) {
-    const total = done.reduce((sum, row) => sum + row.received, 0);
-    parts.push(`14 ngày qua đã nhận xong ${done.length > 1 ? `${done.length} đơn` : `đơn ${done[0].poCode}`} (${q(total)}).`);
-  }
-  if (suggestion) parts.push(open.length ? `Nên **đặt thêm ${q(suggestion.qty)}** ngoài các đơn trên.` : `Nên **đặt ${q(suggestion.qty)}**.`);
-  else if (supply.state === "ORDER_LATE" || supply.state === "ORDER_TIGHT") parts.push("Số lượng đã đặt là đủ, chỉ cần hàng về đúng hẹn.");
-  else if (supply.state === "COVERED") parts.push("**Chưa cần nhập thêm hàng.**");
+    const overdue = open.filter((row) => row.status === "OVERDUE").length;
+    lead = `${open.length} đơn đang chờ nhận · Còn **${q(remaining)}**${overdue ? `, trong đó ${overdue} đơn quá ngày giao.` : ""}`;
+  } else if (done.length) lead = "Không có đơn đang chờ nhận.";
+  const doneSummary = done.length ? `${done.length} đơn · Đã nhận ${q(done.reduce((sum, row) => sum + row.received, 0))}` : null;
 
-  return { lead: parts.join(" "), rows: [...open, ...done], ...buildPlan(supply, unit, result, planQty) };
+  return { lead, open, done, doneSummary };
 }
 
 /** The card's one line about the orders; null when nothing is on the way. */

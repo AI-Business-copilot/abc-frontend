@@ -18,6 +18,11 @@ describe("the guide's tree", () => {
     expect(flatten(tree).map((node) => node.id)).toEqual(flatten(GUIDE_TREE).map((node) => node.id));
     expect(resolveId(tree, "#mo-hinh")).toBe("mo-hinh-ai");
     expect(resolveId(tree, "#trang-thai-dieu-chinh")).toBe("trang-thai-dieu-chinh");
+    expect(resolveId(tree, "#goi-y-nhap-hang")).toBe("so-luong-de-xuat-nhap");
+    // The links of the stock alert open the articles on the quantity and the reserve.
+    expect(resolveId(tree, "#so-luong-de-xuat-nhap")).toBe("so-luong-de-xuat-nhap");
+    expect(resolveId(tree, "#ton-kho-du-phong")).toBe("ton-kho-du-phong");
+    expect(searchGuide(tree, "muc phuc vu").map((node) => node.id)).toContain("ton-kho-du-phong");
     expect(resolveId(tree, "#khong-co")).toBeNull();
     expect(resolveId(tree, "")).toBeNull();
     // Every article a link names is in the tree.

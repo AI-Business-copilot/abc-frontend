@@ -119,16 +119,12 @@
 .td-confidence { margin: 0.4rem 0 0; color: #334155; font-size: 0.92rem; line-height: 1.55; }
 /* "Căn cứ đề xuất nhập hàng": one colour per number, the same in its card and in the sum. */
 .td-why { margin: 0; color: #334155; font-size: 0.95rem; line-height: 1.55; }
-.td-calendar { display: grid; gap: 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.95rem 1.05rem; }
 .td-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; color: #334155; font-size: 0.9rem; }
 .td-qty label { font-weight: 600; color: #0f172a; }
 .td-qty input { width: 6.5rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; padding: 0.3rem 0.5rem; font-size: 0.92rem; }
 .td-qty input:focus { outline: 2px solid #93c5fd; outline-offset: 1px; }
 .td-qty-warn { flex-basis: 100%; color: #b45309; font-size: 0.84rem; }
 .td-level-note { margin-top: 0.25rem; font-size: 0.8rem; }
-.td-calendar h6 { margin: 0; color: #0f172a; font-size: 0.97rem; font-weight: 700; }
-.td-calendar-cover { margin: 0; color: #1e293b; font-size: 0.93rem; line-height: 1.55; }
-.td-calendar-note { margin: 0; color: #64748b; font-size: 0.84rem; }
 .td-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 .td-step { display: grid; align-content: start; gap: 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.95rem 1.05rem; font-size: 0.93rem; color: #1e293b; }
 .td-step h6 { margin: 0; font-size: 0.97rem; font-weight: 700; }
@@ -477,21 +473,6 @@
 .op-bar i { display: block; height: 100%; border-radius: 999px; background: #16a34a; }
 .op-overdue .op-bar i, .op-closed_short .op-bar i { background: #dc2626; }
 .op-order .op-when { margin: 0; color: #334155; }
-.op-section-title { margin: 0.25rem 0 0; color: #0f172a; font-size: 0.9rem; font-weight: 700; }
-.op-plan-wrap { display: grid; gap: 0.6rem; }
-.op-plan { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-.op-step { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: start; gap: 1rem; }
-.op-date { display: grid; justify-items: center; gap: 0.1rem; border-radius: 0.6rem; background: #f8fafc; padding: 0.55rem 0.25rem; }
-.op-date b { color: #0f172a; font-size: 1.05rem; line-height: 1.2; }
-.op-date small { color: #64748b; font-size: 0.72rem; }
-.op-step-order .op-date { background: #eff6ff; }
-.op-step-order .op-date b { color: #1d4ed8; }
-.op-step-next .op-date { background: #f5f3ff; }
-.op-step-next .op-date b { color: #6d28d9; }
-.op-step-body { display: grid; gap: 0.2rem; padding-top: 0.15rem; }
-.op-step-body strong { color: #0f172a; font-size: 0.9rem; }
-.op-step-body small { color: #64748b; font-size: 0.78rem; overflow-wrap: anywhere; }
-.op-step-note { margin: 0.1rem 0 0; color: #334155; font-size: 0.85rem; }
 .op-history { display: grid; gap: 0.9rem; }
 .op-detail { display: grid; gap: 0.6rem; }
 .op-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
@@ -504,9 +485,6 @@
 .op-receipts th { border-bottom: 1px solid #e2e8f0; padding: 0.5rem 0; color: #334155; font-weight: 650; text-align: left; }
 .op-receipts td { border-bottom: 1px solid #f1f5f9; padding: 0.6rem 0; color: #0f172a; }
 .op-receipts th:last-child, .op-receipts td:last-child { text-align: right; }
-@media (max-width: 425px) {
-  .op-step { grid-template-columns: 3.75rem minmax(0, 1fr); gap: 0.75rem; }
-}
 .td-order-line { margin: 0; color: #475569; font-size: 0.78rem; }
 .td-close-hint, .op-close-hint { margin: 0; color: #92400e; font-size: 0.78rem; }
 .td-close-hint a, .op-close-hint a { color: inherit; font-weight: 600; text-decoration: underline; }
@@ -783,3 +761,131 @@ p.fc-day-limit { margin: 0; }
 .fc-fold-body .fc-factor-table thead th:last-child,
 .fc-fold-body .fc-factor-item > tr > :last-child { padding-right: 1rem; }
 .fc-factor-table tbody tr, .fc-factor-table tbody tr:hover, .fc-factor-item:hover > tr { background: transparent; cursor: default; }
+
+/* Tab 1 opening (part 1 of the layering): the two figures, the action card and the rows leading to the next layer. */
+.ov-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0; }
+.ov-figures > div { display: grid; align-content: start; gap: 0.3rem; border: 1px solid #e2e8f0; border-radius: 0.8rem; background: #f8fafc; padding: 0.85rem 1rem; min-width: 0; }
+.ov-figures dt { color: #5f6b7a; font-size: 0.8rem; font-weight: 650; }
+.ov-figures dd { display: grid; gap: 0.2rem; margin: 0; }
+.ov-figures dd strong { color: #0f172a; font-size: 1.35rem; font-weight: 750; line-height: 1.2; }
+.ov-figures dd small { color: #5f6b7a; font-size: 0.8rem; line-height: 1.4; }
+.ov-figures.small dd strong { font-size: 1.1rem; }
+.ov-warning { display: flex; align-items: flex-start; gap: 0.45rem; border: 1px solid #fecaca; border-radius: 0.7rem; background: #fef2f2; padding: 0.6rem 0.8rem; color: #b91c1c; font-size: 0.9rem; font-weight: 650; }
+.ov-warning svg { flex: none; margin-top: 0.15rem; }
+.ov-action { display: grid; gap: 0.5rem; border: 1px solid #0f4c3a33; border-left: 4px solid #0f4c3a; border-radius: 0.8rem; background: #f6fbf9; padding: 0.95rem 1.1rem; }
+.ov-action h5 { margin: 0; color: #0f4c3a; font-size: 0.8rem; font-weight: 750; letter-spacing: 0.03em; text-transform: uppercase; }
+.ov-qty { color: #0f172a; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.ov-by { color: #0f172a; font-size: 0.95rem; font-weight: 650; }
+.ov-facts { display: grid; gap: 0.25rem; margin: 0.15rem 0 0; }
+.ov-facts > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.88rem; }
+.ov-facts dt { color: #5f6b7a; }
+.ov-facts dd { margin: 0; color: #0f172a; font-weight: 650; }
+.ov-note { color: #475569; font-size: 0.85rem; line-height: 1.5; }
+.ov-action .td-detail-actions { margin-top: 0.25rem; }
+.ov-sub { margin: 0.25rem 0 0; color: #0f172a; font-size: 0.88rem; font-weight: 700; }
+.sb-guides { display: grid; gap: 0.5rem; }
+.sb-guide { display: grid; gap: 0; border: 1px solid #e2e8f0; border-radius: 0.8rem; background: #fff; }
+.sb-guide.open { border-color: #94a3b8; }
+.sb-guide-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; border: 0; border-radius: 0.8rem; background: transparent; padding: 0.8rem 1rem; text-align: left; cursor: pointer; transition: background 0.15s; }
+.sb-guide-row:hover { background: #f8fafc; }
+.sb-guide-row:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; }
+.sb-guide-text { display: grid; gap: 0.15rem; min-width: 0; }
+.sb-guide-text strong { color: #0f172a; font-size: 0.95rem; font-weight: 700; }
+.sb-guide-text small { color: #5f6b7a; font-size: 0.82rem; }
+.sb-guide-arrow { flex: none; color: #475569; transition: transform 0.2s; }
+.sb-guide.open > .sb-guide-row .sb-guide-arrow { transform: rotate(90deg); }
+.sb-guide-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; border-top: 1px solid #e2e8f0; padding: 1rem; color: #334155; font-size: 0.88rem; }
+.sb-guide-panel p { margin: 0; }
+.sb-guide.small, .sb-guide-go { background: #f8fafc; }
+.sb-guide.small .sb-guide-text strong, .sb-guide-go .sb-guide-text strong { font-size: 0.9rem; }
+.sb-guide-go { border: 1px solid #e2e8f0; }
+@media (max-width: 425px) {
+  .ov-figures { grid-template-columns: minmax(0, 1fr); }
+  .ov-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sb-guide-arrow { transition: none; } }
+.ov-figures dd .td-badge { justify-self: start; margin-top: 0.15rem; }
+/* Quality of the forecast: a coloured label; the state of the data and the method are said otherwise. */
+.td-badge.q-good { background: #dcfce7; color: #166534; }
+.td-badge.q-watch { background: #fef3c7; color: #92400e; }
+.td-badge.q-off { background: #fee2e2; color: #b91c1c; }
+.td-badge.q-neutral { background: #e2e8f0; color: #334155; }
+.ov-status { display: flex; align-items: flex-start; gap: 0.45rem; border: 1px solid #fde68a; border-radius: 0.7rem; background: #fffbeb; padding: 0.55rem 0.8rem; color: #78350f; font-size: 0.86rem; line-height: 1.5; }
+.ov-status svg { flex: none; margin-top: 0.2rem; }
+.ov-status strong { margin-right: 0.3rem; color: #78350f; }
+
+/* "Tình hình nhập hàng": each order's own buttons and what they open. */
+.op-order .op-advice { margin: 0; color: #b91c1c; font-size: 0.85rem; }
+.op-order .op-close-hint { margin: 0; color: #475569; font-size: 0.85rem; }
+.op-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.op-toggle { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; padding: 0.25rem 0.7rem; color: #334155; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.op-toggle:hover { background: #f8fafc; }
+.op-toggle svg { transition: transform 0.15s; }
+.op-toggle.open { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+.op-toggle.open svg { transform: rotate(180deg); }
+.op-links { display: inline-flex; flex-wrap: wrap; gap: 0.75rem; margin-left: auto; }
+.op-links a, .op-chart-link { display: inline-flex; align-items: center; gap: 0.2rem; color: #2563eb; font-size: 0.82rem; font-weight: 600; }
+.op-chart-link { border: 0; background: none; padding: 0; cursor: pointer; justify-self: start; }
+.op-panel { display: grid; gap: 0.5rem; border-radius: 0.6rem; background: #f8fafc; padding: 0.7rem 0.85rem; }
+.op-panel-line { margin: 0; color: #334155; font-size: 0.85rem; }
+.op-history-date { color: #64748b; font-size: 0.78rem; }
+.op-history-total { margin: 0; color: #334155; font-size: 0.85rem; }
+.op-panel .op-history { gap: 0.5rem; }
+
+/* "Vì sao đề xuất nhập X?": the days to cover, the sheet with a detail per part, and the quantity after the supplier's rules. */
+.qb-intro { margin: 0; color: #334155; font-size: 0.9rem; }
+.qb-window { display: grid; gap: 0.3rem; }
+.qb-window > small { color: #64748b; font-size: 0.78rem; }
+.qb-window-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem; color: #0f172a; font-size: 0.82rem; font-weight: 650; }
+.qb-window-bar i { border-radius: 999px; background: #dbeafe; padding: 0.2rem 0.5rem; color: #1d4ed8; font-size: 0.76rem; font-style: normal; font-weight: 600; text-align: center; }
+.qb-window-ends { display: flex; justify-content: space-between; color: #64748b; font-size: 0.74rem; }
+.qb-sheet { display: grid; border: 1px solid #e2e8f0; border-radius: 0.75rem; overflow: hidden; }
+.qb-line + .qb-line, .qb-line + .qb-total, .qb-total + .qb-line { border-top: 1px solid #f1f5f9; }
+.qb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; width: 100%; border: 0; background: #fff; padding: 0.7rem 0.9rem; text-align: left; cursor: pointer; }
+.qb-row:hover { background: #f8fafc; }
+.qb-label { display: grid; gap: 0.1rem; }
+.qb-label strong { color: #0f172a; font-size: 0.88rem; }
+.qb-label small { color: #64748b; font-size: 0.76rem; }
+.qb-value { color: #0f172a; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.qb-chevron { color: #64748b; transition: transform 0.15s; }
+.qb-line.open .qb-chevron { transform: rotate(180deg); }
+.qb-detail { display: grid; gap: 0.5rem; background: #f8fafc; padding: 0.7rem 0.9rem; color: #334155; font-size: 0.85rem; }
+.qb-detail p { margin: 0; }
+.qb-total, .qb-need { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.9rem; color: #334155; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.qb-total { background: #f8fafc; }
+.qb-need { border-top: 2px solid #cbd5e1; color: #0f172a; font-weight: 700; }
+.qb-result { display: grid; gap: 0.45rem; border: 1px solid #bfdbfe; border-radius: 0.75rem; background: #eff6ff; padding: 0.8rem 0.95rem; }
+.qb-result p { margin: 0; color: #334155; font-size: 0.85rem; }
+.qb-result-head { display: flex; justify-content: space-between; gap: 0.75rem; color: #0f172a; }
+.qb-result-head b { color: #1d4ed8; font-size: 1.05rem; }
+.qb-result .op-toggle { justify-self: start; }
+.qb-result .qb-detail { border-radius: 0.6rem; background: #fff; }
+.qb-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.qb-table th { border-bottom: 1px solid #e2e8f0; padding: 0.35rem 0.4rem 0.35rem 0; color: #334155; font-weight: 650; text-align: left; }
+.qb-table td { border-bottom: 1px solid #f1f5f9; padding: 0.4rem 0.4rem 0.4rem 0; color: #0f172a; }
+
+/* "Kế hoạch nhập hàng": the option tried, what it leads to, and the two orders. */
+.pl-option, .pl-outcome, .pl-calendar { display: grid; gap: 0.55rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.9rem 1rem; }
+.pl-outcome h6, .pl-calendar h6 { margin: 0; color: #0f172a; font-size: 0.95rem; font-weight: 700; }
+.pl-suggested { margin: 0; color: #334155; font-size: 0.9rem; }
+.pl-suggested strong { color: #0f172a; }
+.pl-cost { margin: 0; }
+.pl-cost div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.pl-cost dt { display: grid; color: #334155; font-size: 0.88rem; }
+.pl-cost dt small { color: #64748b; font-size: 0.78rem; }
+.pl-cost dd { margin: 0; color: #0f172a; font-weight: 700; }
+.pl-warnings { display: grid; gap: 0.3rem; margin: 0; padding: 0.6rem 0.8rem 0.6rem 1.6rem; border-radius: 0.6rem; background: #fffbeb; color: #92400e; font-size: 0.85rem; }
+.pl-outcome p, .pl-calendar p { margin: 0; color: #334155; font-size: 0.88rem; line-height: 1.5; }
+.pl-outcome small { color: #64748b; font-size: 0.8rem; }
+.pl-days { color: #0f172a; font-size: 1.4rem; line-height: 1.2; }
+.pl-under { border-color: #fcd34d; background: #fffbeb; }
+.pl-batches { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem; }
+.pl-batch { display: grid; align-content: start; gap: 0.4rem; border-radius: 0.65rem; background: #f8fafc; padding: 0.7rem 0.85rem; }
+.pl-batch > strong { color: #0f172a; font-size: 0.88rem; }
+.pl-batch dl { display: grid; gap: 0.25rem; margin: 0; }
+.pl-batch dl div { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.85rem; }
+.pl-batch dt { color: #64748b; }
+.pl-batch dd { margin: 0; color: #0f172a; font-weight: 650; }
+.pl-batch p { color: #64748b; font-size: 0.8rem; }
+.pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: #b91c1c; font-size: 0.88rem; }
+.pl-error p { margin: 0; }

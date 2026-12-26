@@ -61,11 +61,12 @@ function ServiceLevelField({ screen, draft, onChange }: { screen: SettingsScreen
   return (
     <div className="st-row">
       <div className="st-label">
-        <label htmlFor="st-service-level">Mức phục vụ để tính tồn dự phòng</label>
-        <small>Mức mặc định của cửa hàng để tự tính hàng dự phòng, tránh hết hàng khi nhu cầu cao hơn dự báo trong lúc chờ hàng về. Đây là giả định tính toán, không phải cam kết.</small>
+        <label htmlFor="st-service-level">Mức đáp ứng mục tiêu</label>
+        <small>Dùng để tính tồn kho dự phòng. Mức mục tiêu càng cao, hệ thống thường đề xuất giữ nhiều hàng dự phòng hơn để hạn chế nguy cơ thiếu hàng.</small>
+        <small>Đây là mục tiêu tính toán theo dự báo, không bảo đảm cửa hàng sẽ không hết hàng.</small>
         <details className="st-help">
-          <summary>Mức phục vụ là gì?</summary>
-          <p>Khi chờ hàng về, lượng bán có thể cao hơn dự báo. Hệ thống giữ thêm một lượng hàng dự phòng để tránh hết hàng; mức phục vụ quyết định lượng này. Ví dụ 90% nghĩa là tính sao cho khoảng 9 trong 10 lần chờ hàng sẽ không bị hết.</p>
+          <summary>Mức đáp ứng mục tiêu là gì?</summary>
+          <p>Khi chờ hàng về, lượng bán có thể cao hơn dự báo. Hệ thống giữ thêm một lượng hàng dự phòng để hạn chế thiếu hàng; mức đáp ứng mục tiêu quyết định lượng này. Ví dụ với 90%, phần dự phòng do nhu cầu được tính để đủ đáp ứng số bán trong khoảng 9 trên 10 trường hợp theo mô hình dự báo.</p>
           <ul>
             <li><strong>Tự điều chỉnh theo sản phẩm:</strong> sản phẩm đem lại nhiều lợi nhuận được giữ cao hơn một mức, sản phẩm ít quan trọng thấp hơn một mức; sản phẩm mới bán dưới 4 tuần dùng đúng mức này.</li>
             <li><strong>Mức cao hơn:</strong> ít thiếu hàng hơn nhưng gợi ý nhập nhiều hơn, tốn vốn và dễ dư hàng.</li>
@@ -75,7 +76,7 @@ function ServiceLevelField({ screen, draft, onChange }: { screen: SettingsScreen
         </details>
       </div>
       <div className="st-control">
-        <select aria-label="Mức phục vụ để tính tồn dự phòng" className="st-text st-select" id="st-service-level" onChange={(event) => onChange(Number(event.target.value))} value={draft.serviceLevelPct}>
+        <select aria-label="Mức đáp ứng mục tiêu" className="st-text st-select" id="st-service-level" onChange={(event) => onChange(Number(event.target.value))} value={draft.serviceLevelPct}>
           {screen.serviceLevels.map((level) => <option key={level} value={level}>{SERVICE_LEVEL_OPTIONS[level]?.title ?? `${level}%`}</option>)}
         </select>
         <small className="st-note">{SERVICE_LEVEL_OPTIONS[draft.serviceLevelPct]?.note}</small>

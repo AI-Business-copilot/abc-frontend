@@ -38,7 +38,7 @@ export function salesPace(finding: Insight): number | null {
 }
 
 /** The numbers every sentence below reads, live from the supply first and from the analysis otherwise. */
-function facts(finding: Insight) {
+export function stockFacts(finding: Insight) {
   const m = finding.metrics;
   const { supply } = finding;
   const stock = supply?.stockAvailable ?? num(m, "stockAvailable");
@@ -73,8 +73,8 @@ export function shortageRuns(supply: SupplyView | null | undefined): { gapRun: S
 const byArrival = (supply: SupplyView) => [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
 const firstArrival = (supply: SupplyView) => byArrival(supply)[0] ?? null;
 /** The earliest order whose date can be relied on: not overdue and not guessed from the usual lead time. */
-const firstDated = (supply: SupplyView) => byArrival(supply).find((po) => !po.overdue && !po.estimatedArrival) ?? null;
-const firstOverdue = (supply: SupplyView) => byArrival(supply).find((po) => po.overdue) ?? null;
+export const firstDated = (supply: SupplyView) => byArrival(supply).find((po) => !po.overdue && !po.estimatedArrival) ?? null;
+export const firstOverdue = (supply: SupplyView) => byArrival(supply).find((po) => po.overdue) ?? null;
 
 /** "ngày 11/12", or "sau khoảng 8 ngày" when only the number of days is known. */
 const arrivalWhen = (date: string | null, inDays: number | null) => (date ? `ngày ${shortDate(date)}` : inDays !== null ? `sau khoảng ${days(inDays)}` : null);
@@ -90,7 +90,7 @@ export function stockStory(finding: Insight): string {
  * in time, the gap and what it may cost), each its own paragraph. The pace of sales is left to K2 and the forecast tab.
  */
 export function stockStoryParts(finding: Insight): string[] {
-  const { supply, stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = facts(finding);
+  const { supply, stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
 
   if (supply?.state === "COVERED") {
@@ -189,10 +189,10 @@ export function shortageFacts(finding: Insight, result: StockProjectionResult | 
   return facts;
 }
 
-type OrderBy = { kind: "date"; day: string } | { kind: "today" } | { kind: "past" };
+export type OrderBy = { kind: "date"; day: string } | { kind: "today" } | { kind: "past" };
 
 /** §5.4: the day to order by, or that it is today or already past; null when it is not known. */
-function orderBy(supply: SupplyView): OrderBy | null {
+export function orderBy(supply: SupplyView): OrderBy | null {
   const date = supply.suggestion?.orderByDate?.slice(0, 10);
   if (!date) return null;
   const today = readDay(supply);
@@ -201,7 +201,7 @@ function orderBy(supply: SupplyView): OrderBy | null {
 }
 
 /** Whether ordering today still leaves a gap: the suggestion's date has come and a shortage is expected. */
-const tooLate = (supply: SupplyView, by: OrderBy | null) => by !== null && by.kind !== "date" && supply.gapDays !== null && supply.gapDays > 0;
+export const tooLate = (supply: SupplyView, by: OrderBy | null) => by !== null && by.kind !== "date" && supply.gapDays !== null && supply.gapDays > 0;
 
 /** The one line a card gives about what to do, after the chip that names the state; null when nothing is left to do. */
 export function cardTodo(supply: SupplyView | null, unit = "cái"): string | null {
@@ -376,7 +376,7 @@ export function forecastTrust(detail: ForecastDetail | null, metrics: Record<str
 }
 
 /** The four states of a checked forecast: too little to check, a clear miss, a short or held-back check, a good one. */
-export const TRUST_LABELS = { FEW: "Chưa đủ dữ liệu", OFF: "Cần lưu ý sai lệch", WATCH: "Cần theo dõi thêm", GOOD: "Kết quả kiểm tra tốt" } as const;
+export const TRUST_LABELS = { FEW: "Chưa đủ dữ liệu kiểm chứng", OFF: "Cần lưu ý sai lệch", WATCH: "Cần theo dõi thêm", GOOD: "Kết quả kiểm tra tốt" } as const;
 /** Fewer checked weeks than this and nothing is said of the check. */
 export const MIN_CHECK_WEEKS = 2;
 /** The weeks the check re-runs each product on (abc-ml backtest); fewer and the result is only a hint. */
@@ -396,9 +396,40 @@ export function leanVerdict(check: Pick<CheckMetrics, "weeks" | "biasShare" | "s
 /** Whether a reason is the lean of leanVerdict, which the quality block says in its own line already. */
 export const isLeanReason = (reason: string) => /^Dự báo (cao|thấp) hơn số bán thực tế ở \d+\/\d+ tuần/.test(reason);
 
+/** What a label of the pace says: how far to trust the forecast, that the data is not fresh, how the pace is counted, or that there is none. */
+export type RateTrustKind = "quality" | "status" | "method" | "none";
+/** The colour of a quality label: good, worth watching, a clear miss, or not judged (yet). */
+export type QualityTone = "good" | "watch" | "off" | "neutral";
+const QUALITY_TONES: Record<string, QualityTone> = { [TRUST_LABELS.GOOD]: "good", [TRUST_LABELS.WATCH]: "watch", [TRUST_LABELS.OFF]: "off" };
+/** The reason a pace counted from the recent average gives; said as the method under the figure instead. */
+export const AVERAGE_REASON = "Hệ thống đang tính theo mức bán trung bình gần đây.";
+
+/**
+ * The label the pace of sales carries wherever it is shown, with its one reason to say beside it (`note`) and the rest
+ * (`others`). The label comes from forecastTrust; only a pace with no forecast behind it is labelled apart. `kind` tells
+ * the three natures apart so they are not shown on one scale: the quality of the forecast, the state of the data, the method.
+ */
+export function rateTrust(finding: Insight, detail: ForecastDetail | null, loading = false): {
+  trust: { label: string; tone: EvidenceTone }; note: string | null; others: string[]; kind: RateTrustKind; quality: QualityTone;
+} {
+  const rate = salesPace(finding);
+  const trust = forecastTrust(detail, finding.metrics, loading);
+  const known = rate !== null && rate > 0;
+  const label = trust.basis === "LOADING" ? trust : !known ? { label: "Chưa có dự báo", tone: "missing" as const }
+    : trust.basis === "NONE" ? { label: "Chưa cập nhật", tone: "limited" as const } : trust;
+  // One reason at most beside the label; an old forecast is already said by its label.
+  const note = trust.basis === "STALE" ? null : trust.reasons[0] ?? null;
+  const kind: RateTrustKind = trust.basis === "LOADING" || trust.basis === "FORECAST" ? (known || trust.basis === "LOADING" ? "quality" : "none")
+    : !known ? "none" : trust.basis === "AVERAGE" ? "method" : "status";
+  return {
+    trust: { label: label.label, tone: label.tone }, note, others: trust.reasons.filter((reason) => reason !== note), kind,
+    quality: QUALITY_TONES[label.label] ?? "neutral",
+  };
+}
+
 /** K2's three lines (R-1 stock, R-2 pace of sales, R-3 goods to come), each with its own status label. */
 export function reasonLines(finding: Insight, detail: ForecastDetail | null, loading = false): ReasonLine[] {
-  const { supply, stock, rate, restockDays, restockDate, unit } = facts(finding);
+  const { supply, stock, rate, restockDays, restockDate, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
   const lines: ReasonLine[] = [];
 
@@ -417,14 +448,8 @@ export function reasonLines(finding: Insight, detail: ForecastDetail | null, loa
           // The forecast could not be read now, but the alert kept the pace its analysis used.
           : trust.basis === "NONE" ? `Theo lần phân tích gần nhất, mỗi ngày có thể bán khoảng **${q(rate!)}**.`
             : `Dự kiến bán trung bình **${q(rate!)}/ngày** trong thời gian tới.`;
-  const label = trust.basis === "LOADING" ? trust : !known ? { label: "Chưa có dự báo", tone: "missing" as const }
-    : trust.basis === "NONE" ? { label: "Chưa cập nhật", tone: "limited" as const } : trust;
-  lines.push({
-    key: "rate", icon: "rate", text: rateText,
-    trust: { label: label.label, tone: label.tone },
-    // One reason at most here; F3 on the forecast tab gives them all.
-    note: trust.basis === "STALE" ? null : trust.reasons[0] ?? null,
-  });
+  const shown = rateTrust(finding, detail, loading);
+  lines.push({ key: "rate", icon: "rate", text: rateText, trust: shown.trust, note: shown.note });
 
   // R-3
   if (!supply) lines.push({ key: "incoming", icon: "incoming", text: "Chưa xác định được số hàng đang về.", trust: { label: "Chưa có dữ liệu", tone: "missing" } });

@@ -119,12 +119,12 @@ it("has no reset buttons: going back to the defaults is done by applying the “
 
 it("lets the service level be picked only from the six allowed values, with what each means", () => {
   open();
-  const select = screen.getByLabelText("Mức phục vụ để tính tồn dự phòng") as HTMLSelectElement;
+  const select = screen.getByLabelText("Mức đáp ứng mục tiêu") as HTMLSelectElement;
   expect([...select.options].map((option) => option.value)).toEqual(["80", "85", "90", "95", "97", "99"]);
   expect(screen.getByText("Phù hợp với phần lớn cửa hàng.")).toBeInTheDocument();
   fireEvent.change(select, { target: { value: "99" } });
   expect(screen.getByText(/Giữ nhiều hàng dự phòng nhất/)).toBeInTheDocument();
-  expect(screen.getByText("Mức phục vụ là gì?")).toBeInTheDocument();
+  expect(screen.getByText("Mức đáp ứng mục tiêu là gì?")).toBeInTheDocument();
 });
 
 it("applies a plan into the form without saving, and recognises which plan is in use", () => {
@@ -132,7 +132,7 @@ it("applies a plan into the form without saving, and recognises which plan is in
   expect(screen.getByText("Mặc định", { selector: "strong" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Áp dụng phương án Ít báo hơn (việc quan trọng)" }));
   expect(field("Báo mức “Trung bình” khi giảm từ").value).toBe("40");
-  expect((screen.getByLabelText("Mức phục vụ để tính tồn dự phòng") as HTMLSelectElement).value).toBe("95");
+  expect((screen.getByLabelText("Mức đáp ứng mục tiêu") as HTMLSelectElement).value).toBe("95");
   expect(screen.getByText("Ít báo hơn (việc quan trọng)", { selector: "strong" })).toBeInTheDocument();
   expect(api.saveSettings).not.toHaveBeenCalled();
   type("Báo mức “Trung bình” khi giảm từ", "41");

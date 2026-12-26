@@ -1,0 +1,159 @@
+import type { Insight, SupplyView } from "@/api/ai-insights";
+import { shortDate } from "./describe-finding";
+import { actionStory, firstDated, firstOverdue, orderBy, qtyText, reasonLines, runDates, stockFacts, tooLate } from "./stock-summary";
+
+/**
+ * The opening of a stock alert (tab 1, part 1 of the layering in `abc-backend/tmp/ABC_Tab1_Canh_bao_va_xu_ly_Phan_tang_UI_Phan_1.md`):
+ * the two figures to catch first, one line on the goods on the way and the shortage, the action, and the titles of the
+ * rows that lead to the next layer. Every value comes from the same facts the other blocks read.
+ */
+
+const days = (value: number) => `${Math.round(value).toLocaleString("vi-VN")} ngày`;
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase("vi-VN") + text.slice(1);
+
+export type OverviewFigure = { label: string; value: string; note: string | null };
+
+/** "Tồn kho hiện tại" and, beside it, the day the stock is expected to sell out (or that it is enough, or already out). */
+export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigure] {
+  const { supply, stock, rate, out, stockoutDate, unit } = stockFacts(finding);
+  const q = (value: number) => qtyText(value, unit);
+  // Read live it needs no label; otherwise it is the last analysis' figure and said so once. Stock that may not sell before
+  // its date is said under it: the quantity to order leaves it out (see "Vì sao đề xuất nhập…").
+  const value = stock === null ? "Chưa xác định" : q(stock);
+  const unsellable = supply ? supply.stockAvailable - supply.sellableStock : 0;
+  const now: OverviewFigure = !supply
+    ? { label: "Tồn kho theo lần cập nhật gần nhất", value, note: stock === null ? null : "Số lượng tồn kho có thể đã thay đổi." }
+    : { label: "Tồn kho hiện tại", value, note: unsellable > 0 ? `Có khoảng ${q(unsellable)} có thể không bán kịp trước hạn dùng.` : null };
+
+  if (supply?.state === "COVERED") {
+    // When the orders on the way are part of what covers it, the owner must not read it as the stock alone.
+    const withOrders = supply.coveredBy === "ORDER" && supply.onOrder > 0;
+    return [now, {
+      label: "Dự kiến đủ bán",
+      value: supply.coverDays ? `Trong ${days(supply.coverDays)} tới` : "Trong thời gian tới",
+      note: withOrders ? `Đã tính cả ${q(supply.onOrder)} dự kiến nhận` : null,
+    }];
+  }
+  if (stock === 0) return [now, { label: "Tình trạng", value: "Đã hết hàng", note: null }];
+  if (stock === null || rate === null || rate <= 0 || out === null) {
+    return [now, { label: "Dự kiến hết hàng", value: "Chưa xác định", note: "Chưa đủ số liệu để dự kiến ngày hết hàng" }];
+  }
+  // With goods on the way the day is only when today's stock sells out, not when the shop runs out.
+  const ordered = (supply?.onOrder ?? 0) > 0;
+  const condition = ordered ? "chưa tính hàng đang về" : "nếu không nhập thêm";
+  return [now, {
+    label: ordered ? "Dự kiến bán hết hàng hiện có" : "Dự kiến hết hàng",
+    value: stockoutDate ? shortDate(stockoutDate) : out === 0 ? "Hôm nay" : `Sau ${days(out)}`,
+    note: stockoutDate && out > 0 ? `Sau ${days(out)}, ${condition}` : capital(condition),
+  }];
+}
+
+/** The shortage to flag (null when none), then the goods on the way and what they leave uncovered. */
+export function overviewLines(finding: Insight): { warning: string | null; lines: string[] } {
+  const { supply, gap, gapRun, laterRun } = stockFacts(finding);
+  const warning = gap !== null && gap > 0 ? `Có thể thiếu hàng khoảng ${days(gap)}${gapRun ? ` (${runDates(gapRun)})` : ""}.` : null;
+  if (!supply) return { warning, lines: ["Chưa xác định được số hàng đang về."] };
+  if (supply.onOrder <= 0) return { warning, lines: ["Chưa có hàng đang về."] };
+
+  const lines: string[] = [];
+  const dated = firstDated(supply);
+  if (supply.state === "ORDER_LATE" && !firstOverdue(supply) && dated) lines.push(`Hàng đang về dự kiến nhận ngày ${shortDate(dated.arrivalDate)}, sau thời điểm hết hàng.`);
+  else lines.push(reasonLines(finding, null).find((line) => line.key === "incoming")!.text);
+
+  if (supply.state === "ORDER_TIGHT") lines.push("Hàng dự kiến về sát thời điểm hết hàng. Nếu giao trễ, cửa hàng có thể không còn hàng để bán.");
+  else if (laterRun) lines.push(warning ? `Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ ${shortDate(laterRun.from)}.` : `Nếu không đặt thêm, có thể **thiếu hàng từ ${shortDate(laterRun.from)}**.`);
+  else if (supply.state === "ORDER_PARTIAL" && !warning) lines.push("Hàng đang về vẫn đủ bán trong thời gian gần, nhưng chưa đủ cho nhu cầu dự kiến trong thời gian tiếp theo.");
+  return { warning, lines };
+}
+
+type Suggestion = NonNullable<SupplyView["suggestion"]>;
+
+/**
+ * Why the quantity is above what is needed, when the supplier's terms are the reason: the minimum, the multiple or both,
+ * as the stored calculation shows; null when the quantity is only the need rounded to a whole number.
+ */
+export function orderTermsNote(suggestion: Suggestion, unit = "cái"): string | null {
+  const rawNeed = suggestion.calculation?.rawNeed;
+  if (typeof rawNeed !== "number" || !Number.isFinite(rawNeed)) return null;
+  const need = Math.ceil(rawNeed);
+  if (suggestion.qty <= need) return null;
+  const min = suggestion.minOrderQty;
+  const multiple = suggestion.orderMultiple;
+  const byMin = min !== null && min > need;
+  const byMultiple = multiple !== null && multiple > 1 && suggestion.qty > Math.max(need, min ?? 1);
+  if (byMin && byMultiple) return `Nhà cung cấp yêu cầu đặt tối thiểu ${qtyText(min!, unit)} và số lượng đặt phải là bội số của ${qtyText(multiple!, unit)}.`;
+  if (byMin) return `Số lượng đặt tối thiểu của nhà cung cấp là ${qtyText(min!, unit)}.`;
+  if (byMultiple) return `Số lượng đặt phải là bội số của ${qtyText(multiple!, unit)}.`;
+  return null;
+}
+
+/** The action card: a quantity to order with its facts, or the sentence of what to do instead. */
+export type ActionCard =
+  | { kind: "order"; title: string; qty: string; by: string | null; supplier: string | null; cost: number | null; notes: string[] }
+  | { kind: "story"; title: string; story: string };
+
+export function actionCard(supply: SupplyView | null, unit = "cái", options: { lowConfidence?: boolean } = {}): ActionCard {
+  const suggestion = supply?.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
+  const ordering = supply?.state === "NEEDS_ORDER" || supply?.state === "ORDER_PARTIAL";
+  if (!supply || !suggestion || !ordering) {
+    const title = !supply || ordering ? "Đề xuất nhập hàng" : "Việc cần làm";
+    return { kind: "story", title, story: actionStory(supply, unit, options) };
+  }
+  const more = supply.state === "ORDER_PARTIAL";
+  const by = orderBy(supply);
+  const late = tooLate(supply, by);
+  const empty = supply.stockAvailable === 0;
+  const when = late || (by === null ? empty : by.kind !== "date") ? "Đặt ngay hôm nay." : by?.kind === "date" ? `Đặt chậm nhất ngày ${by.day}.` : null;
+  const notes: string[] = [];
+  const terms = orderTermsNote(suggestion, unit);
+  if (terms) notes.push(terms);
+  if (!suggestion.supplierName) notes.push("Hãy chọn nhà cung cấp có thể giao trước ngày hết hàng.");
+  else if (empty && !more) notes.push("Ưu tiên nhà cung cấp có thể giao sớm nhất.");
+  if (late) notes.push("Hỏi nhà cung cấp xem có thể giao sớm hơn không.");
+  if (suggestion.amount === 0) notes.push("Chưa có giá nhập để tính chi phí.");
+  if (suggestion.leadTimeDays === null) notes.push("Hãy xác nhận thời gian giao với nhà cung cấp trước khi đặt.");
+  if (options.lowConfidence) notes.push("Số lượng gợi ý dựa trên dự báo còn hạn chế. Nên kiểm tra lại nhu cầu thực tế trước khi nhập.");
+  return {
+    kind: "order", title: "Đề xuất nhập hàng",
+    qty: more ? `Nhập thêm ${qtyText(suggestion.qty, unit)}` : qtyText(suggestion.qty, unit),
+    by: when, supplier: suggestion.supplierName,
+    // A cost of null is not shown to this person; 0 means the price is not set (said in a note).
+    cost: suggestion.amount !== null && suggestion.amount > 0 ? suggestion.amount : null,
+    notes,
+  };
+}
+
+/** The first row leading on: its question follows where the product stands. */
+export function whyRow(supply: SupplyView | null): { title: string; description: string } {
+  switch (supply?.state) {
+    case "ORDER_PARTIAL": return { title: "Vì sao cần nhập thêm?", description: "Xem căn cứ dự kiến hết hàng" };
+    case "COVERED": return { title: "Vì sao chưa cần nhập thêm?", description: "Xem nhu cầu bán và lượng hàng dự kiến có" };
+    case "ORDER_LATE": return { title: "Vì sao có nguy cơ thiếu hàng?", description: "Xem căn cứ dự kiến hết hàng" };
+    case "ORDER_TIGHT": return { title: "Vì sao cần theo dõi đơn hàng?", description: "Xem căn cứ dự kiến hết hàng" };
+    default: return { title: "Vì sao cần nhập hàng?", description: "Xem căn cứ dự kiến hết hàng" };
+  }
+}
+
+const num = (record: Record<string, unknown> | undefined, key: string) => {
+  const value = record?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+
+const LEAD_SOURCE_LABELS: Record<string, string> = {
+  SUPPLIER: "Theo thông tin nhà cung cấp",
+  HISTORY: "Theo các lần nhập hàng trước",
+  VARIANT: "Theo thông tin mặt hàng",
+  DEFAULT: "Theo giá trị mặc định của hệ thống",
+};
+
+/** Where the delivery time comes from, in a few words; null when it is not known. */
+export function leadSourceOf(finding: Insight): string | null {
+  const source = finding.supply?.suggestion?.calculation?.leadTimeSource ?? finding.metrics.leadTimeSource;
+  return typeof source === "string" ? LEAD_SOURCE_LABELS[source] ?? null : null;
+}
+
+/** The delivery time the alert counts with: the supplier's for the suggestion, otherwise the one the analysis used. */
+export function leadTimeOf(finding: Insight): number | null {
+  const suggestion = finding.supply?.suggestion;
+  return suggestion?.leadTimeDays ?? num(suggestion?.calculation, "leadTimeDays") ?? num(finding.metrics, "leadTimeDays");
+}

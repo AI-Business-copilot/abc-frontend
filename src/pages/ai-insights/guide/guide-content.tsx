@@ -456,7 +456,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
         <li><strong>"Kết quả kiểm tra tốt"</strong>: đã kiểm tra đủ 6 tuần và không có điểm nào cần lưu ý.</li>
         <li><strong>"Cần theo dõi thêm"</strong>: mới kiểm tra dưới 6 tuần, hoặc còn điểm hạn chế khác (ví dụ số bán gần đây tăng giảm thất thường).</li>
         <li><strong>"Cần lưu ý sai lệch"</strong>: dự báo lệch từ 50% trở lên và cao gấp 1,5 lần trở lên mức dao động tự nhiên của số bán; hoặc dự báo lệch về cùng một phía từ 20% trở lên ở ít nhất 3/4 số tuần đã kiểm tra.</li>
-        <li><strong>"Chưa đủ dữ liệu"</strong>: có dưới 2 tuần để kiểm tra, hoặc các tuần kiểm tra cộng lại bán chưa tới 10 đơn vị.</li>
+        <li><strong>"Chưa đủ dữ liệu kiểm chứng"</strong>: có dưới 2 tuần để kiểm tra, hoặc các tuần kiểm tra cộng lại bán chưa tới 10 đơn vị.</li>
       </ul>
       <p>Mặt hàng bán ít thì số bán tự dao động nhiều giữa các tuần: bán khoảng 5 cái mỗi tuần thì riêng phần dao động đã gây sai số khoảng 36%, nên sai số cao chưa hẳn là dự báo kém.</p>
       <p>Các nhãn khác: "Theo số bán gần đây" khi dùng cách tính đơn giản, "Chưa cập nhật" khi dự báo đã cũ.</p>

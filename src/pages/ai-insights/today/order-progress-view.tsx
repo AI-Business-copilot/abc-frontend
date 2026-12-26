@@ -1,47 +1,64 @@
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
-import { ORDER_STATUS_LABELS, orderProgress, type OrderRow, type PlanStep } from "./order-progress";
+import { ORDER_STATUS_LABELS, orderProgress, type OrderRow } from "./order-progress";
 import { qtyText } from "./stock-summary";
-import { Spoken } from "./summary-block";
+import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
 
 const count = (value: number) => value.toLocaleString("vi-VN");
 
-/** Layer 1 of "Tình hình nhập hàng": the sentence, a card per order with its progress, and the plan by date. */
-export function OrderProgressSummary({ supply, unit, projection, planQty }: {
+/**
+ * "Tình hình nhập hàng": the orders already placed, and nothing about what is still to order (that is "Kế hoạch nhập
+ * hàng"). One line, a card per order still to come — its progress, when the rest is expected, and behind its own buttons
+ * how long the stock lasts after it lands and what came in so far — then the orders done lately, folded. Nothing at all
+ * when there is no order to show.
+ */
+export function OrderProgressBlock({ supply, unit, projection, onShowChart }: {
   supply: SupplyView; unit: string; projection: StockProjectionResult | null | undefined;
-  /** A quantity the owner is trying in "Đề xuất nhập hàng" instead of the suggested one. */
-  planQty?: number;
+  /** Opens the stock chart of the alert, where it already is. */
+  onShowChart?: () => void;
 }) {
-  const progress = orderProgress(supply, unit, projection, planQty);
+  const progress = orderProgress(supply, unit, projection);
+  const [doneOpen, setDoneOpen] = useState(false);
+  if (!progress.lead) return null;
   return (
-    <>
+    <SummaryBlock title="Tình hình nhập hàng">
       <Spoken className="sb-lead" text={progress.lead} />
-      {progress.rows.length > 0 && (
-        <ul aria-label="Các đơn nhập" className="op-orders">
-          {progress.rows.map((row) => <OrderLine key={row.poId} row={row} unit={unit} />)}
+      {progress.open.length > 0 && (
+        <ul aria-label="Các đơn đang chờ nhận" className="op-orders">
+          {progress.open.map((row) => <OrderCard key={row.poId} onShowChart={onShowChart} row={row} unit={unit} />)}
         </ul>
       )}
-      {/* What is already ordered and when it comes in, apart from what is still to order, so the two are not mixed up. */}
-      {progress.receiving.length > 0 && (
-        <section aria-label="Lịch nhận hàng" className="op-plan-wrap">
-          <h5 className="op-section-title">Lịch nhận hàng</h5>
-          <ol className="op-plan">{progress.receiving.map((step) => <PlanLine key={step.key} step={step} />)}</ol>
-        </section>
+      {progress.done.length > 0 && (
+        <div className="sb-guides">
+          <GuideRow description={progress.doneSummary ?? undefined} onToggle={() => setDoneOpen((value) => !value)} open={doneOpen} small title="Đơn đã hoàn tất gần đây">
+            <ul aria-label="Các đơn đã hoàn tất" className="op-orders">
+              {progress.done.map((row) => <OrderCard key={row.poId} row={row} unit={unit} />)}
+            </ul>
+            <p className="bd-modal-note">Chỉ hiển thị các đơn đã nhận đủ hoặc đã đóng có lần nhận hàng trong 14 ngày gần đây.</p>
+          </GuideRow>
+        </div>
       )}
-      {progress.ordering.length > 0 && (
-        <section aria-label="Kế hoạch đặt hàng" className="op-plan-wrap">
-          <h5 className="op-section-title">Kế hoạch đặt hàng</h5>
-          <ol className="op-plan">{progress.ordering.map((step) => <PlanLine key={step.key} step={step} />)}</ol>
-        </section>
-      )}
-    </>
+    </SummaryBlock>
   );
 }
 
-function OrderLine({ row, unit }: { row: OrderRow; unit: string }) {
+type Panel = "after" | "history";
+
+/** One order: who and which, its status, how much came in, what is left and when; the rest behind its own buttons. */
+function OrderCard({ row, unit, onShowChart }: { row: OrderRow; unit: string; onShowChart?: () => void }) {
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const id = useId();
   const percent = Math.round(row.progress * 100);
+  const toggle = (which: Panel) => setPanel((current) => (current === which ? null : which));
+  const button = (which: Panel, label: string) => (
+    <button aria-controls={`${id}-${which}`} aria-expanded={panel === which} className={`op-toggle${panel === which ? " open" : ""}`} onClick={() => toggle(which)} type="button">
+      {label} <ChevronDown aria-hidden="true" size={15} />
+    </button>
+  );
   return (
     <li className={`op-order op-${row.status.toLowerCase()}`}>
       <div className="op-order-head">
@@ -54,7 +71,6 @@ function OrderLine({ row, unit }: { row: OrderRow; unit: string }) {
       <div className="op-progress">
         <div className="op-progress-label">
           <span>Đã nhận <b>{count(row.received)}/{qtyText(row.ordered, unit)}</b></span>
-          <span>{percent}%</span>
         </div>
         <div
           aria-label={`Đã nhận ${count(row.received)} trên ${qtyText(row.ordered, unit)}`}
@@ -68,26 +84,48 @@ function OrderLine({ row, unit }: { row: OrderRow; unit: string }) {
         </div>
       </div>
       <Spoken className="op-when" text={row.when} />
-      {row.closeHint && <CloseShortHint poCode={row.poCode} poId={row.poId} />}
+      {row.advice && <p className="op-advice">{row.advice}</p>}
+      {row.closeHint && <p className="op-close-hint">Nếu nhà cung cấp không giao tiếp, hãy đóng phần giao thiếu để hệ thống tính lại nhu cầu nhập hàng.</p>}
+      <div className="op-actions">
+        {row.after.length > 0 && button("after", "Tình hình sau khi nhận hàng")}
+        {row.receipts.length > 0 && button("history", "Lịch sử nhận hàng")}
+        <span className="op-links">
+          {/* One way to the order page; for the rest to close short it says that is done there, not by this link. */}
+          <Link to={`/purchases/${row.poId}`}>{row.closeHint ? "Xem đơn để xử lý phần giao thiếu" : "Xem đơn"} <ArrowRight aria-hidden="true" size={14} /></Link>
+        </span>
+      </div>
+      {row.after.length > 0 && (
+        <div className="op-panel" hidden={panel !== "after"} id={`${id}-after`}>
+          {panel === "after" && <>
+            {row.after.map((line) => <Spoken className="op-panel-line" key={line} text={line} />)}
+            {onShowChart && <button className="op-chart-link" onClick={onShowChart} type="button">Xem tồn kho dự kiến <ArrowRight aria-hidden="true" size={14} /></button>}
+          </>}
+        </div>
+      )}
+      {row.receipts.length > 0 && (
+        <div className="op-panel" hidden={panel !== "history"} id={`${id}-history`}>
+          {panel === "history" && <ReceiptHistory row={row} unit={unit} />}
+        </div>
+      )}
     </li>
   );
 }
 
-const MONTH = (day: string) => `Tháng ${Number(day.slice(5, 7))}`;
-
-function PlanLine({ step }: { step: PlanStep }) {
+/** What came in for one order: each receipt with its day and quantity, and the total. */
+function ReceiptHistory({ row, unit }: { row: OrderRow; unit: string }) {
   return (
-    <li className={`op-step op-step-${step.kind}`}>
-      <time className="op-date" dateTime={step.date}>
-        <b>{step.date.slice(8, 10)}</b>
-        <small>{MONTH(step.date)}</small>
-      </time>
-      <div className="op-step-body">
-        <strong>{step.text}</strong>
-        {step.sub && <small>{step.sub}</small>}
-        {step.note && <Spoken className="op-step-note" text={step.note} />}
-      </div>
-    </li>
+    <section aria-label={`Lịch sử nhận hàng ${row.poCode}`} className="op-history">
+      {row.orderDate && <small className="op-history-date">Đặt ngày {shortDate(row.orderDate)}</small>}
+      <table className="op-receipts">
+        <thead><tr><th>Ngày nhận</th><th>Phiếu nhập</th><th>Số lượng đã nhận</th></tr></thead>
+        <tbody>
+          {row.receipts.map((receipt, index) => (
+            <tr key={`${receipt.code}-${index}`}><td>{shortDate(receipt.date)}</td><td>{receipt.code}</td><td>{qtyText(receipt.qty, unit)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="op-history-total">Tổng đã nhận <strong>{qtyText(row.received, unit)}</strong></p>
+    </section>
   );
 }
 
@@ -97,38 +135,5 @@ export function CloseShortHint({ poId, poCode, className = "op-close-hint" }: { 
     <p className={className}>
       Nếu nhà cung cấp không giao tiếp, <Link to={`/purchases/${poId}`}>đóng phần giao thiếu của đơn {poCode}</Link> để dự kiến thiếu hàng được tính lại cho đúng.
     </p>
-  );
-}
-
-/** Layer 2: the receipt history of each order, with the order date and a link to the order. */
-export function OrderProgressDetail({ supply, unit }: { supply: SupplyView; unit: string }) {
-  const { rows } = orderProgress(supply, unit, null);
-  if (!rows.length) return <p className="bd-modal-note">Trong 14 ngày qua chưa có đơn nhập hàng cho mặt hàng này.</p>;
-  return (
-    <section aria-label="Lịch sử nhận hàng" className="op-history">
-      <h5 className="op-section-title">Lịch sử nhận hàng</h5>
-      {rows.map((row) => (
-        <article className="op-detail" key={row.poId}>
-          <header className="op-detail-head">
-            <div>
-              <strong>{row.poCode}</strong>
-              {row.orderDate && <small>Đặt ngày {shortDate(row.orderDate)}</small>}
-            </div>
-            <Link to={`/purchases/${row.poId}`}>Xem đơn</Link>
-          </header>
-          {row.receipts.length ? (
-            <table className="op-receipts">
-              <thead><tr><th>Ngày nhận</th><th>Phiếu nhập</th><th>Số lượng đã nhận</th></tr></thead>
-              <tbody>
-                {row.receipts.map((receipt, index) => (
-                  <tr key={`${receipt.code}-${index}`}><td>{shortDate(receipt.date)}</td><td>{receipt.code}</td><td>{qtyText(receipt.qty, unit)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="bd-modal-note">Chưa nhận lần nào.</p>}
-        </article>
-      ))}
-      <p className="bd-modal-note">Các đơn đã nhận đủ được hiển thị trong 14 ngày kể từ lần nhận hàng cuối cùng.</p>
-    </section>
   );
 }

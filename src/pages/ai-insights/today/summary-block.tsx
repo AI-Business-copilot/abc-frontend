@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Package, TrendingUp, Truck, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, CircleHelp } from "lucide-react";
 import { Fragment, useId, useState, type ReactNode } from "react";
 
 import type { Explanation } from "./forecast-model";
@@ -41,6 +41,39 @@ export function SummaryBlock({ title, children, detail, className, badge }: {
   );
 }
 
+/**
+ * A row that leads the owner to the next layer of the alert: a question, what opening it shows and an arrow; the whole row
+ * opens its content right under it. Unlike the icon of a block, it says what the owner will learn next.
+ */
+export function GuideRow({ title, description, open, onToggle, children, id, small = false }: {
+  title: string; description?: string; open: boolean; onToggle: () => void; children: ReactNode;
+  /** The id of the content, for a link that opens the row from elsewhere and scrolls to it. */
+  id?: string;
+  small?: boolean;
+}) {
+  const generated = useId();
+  const panel = id ?? generated;
+  return (
+    <section aria-label={title} className={`sb-guide${open ? " open" : ""}${small ? " small" : ""}`}>
+      <button aria-controls={panel} aria-expanded={open} className="sb-guide-row" onClick={onToggle} type="button">
+        <span className="sb-guide-text"><strong>{title}</strong>{description && <small>{description}</small>}</span>
+        <ChevronRight aria-hidden="true" className="sb-guide-arrow" size={18} />
+      </button>
+      <div className="sb-guide-panel" hidden={!open} id={panel}>{open && children}</div>
+    </section>
+  );
+}
+
+/** A row like GuideRow that goes somewhere else (another tab) instead of opening under itself. */
+export function GuideLinkRow({ title, description, onClick }: { title: string; description: string; onClick: () => void }) {
+  return (
+    <button className="sb-guide-row sb-guide-go small" onClick={onClick} type="button">
+      <span className="sb-guide-text"><strong>{title}</strong><small>{description}</small></span>
+      <ArrowRight aria-hidden="true" className="sb-guide-arrow" size={18} />
+    </button>
+  );
+}
+
 /** A sentence whose `**marked**` parts are the numbers the owner should catch first. */
 export function Spoken({ text, as: Tag = "p", className }: { text: string; as?: "p" | "span" | "li"; className?: string }) {
   const parts = text.split("**");
@@ -50,27 +83,6 @@ export function Spoken({ text, as: Tag = "p", className }: { text: string; as?: 
 /** One reason an alert rests on, as a line: what it says and how far to trust it. */
 export interface ReasonLine { key: string; icon: ReasonIcon; text: string; trust: { label: string; tone: EvidenceTone }; note?: string | null }
 export type ReasonIcon = "stock" | "rate" | "incoming";
-const REASON_ICONS: Record<ReasonIcon, LucideIcon> = { stock: Package, rate: TrendingUp, incoming: Truck };
-
-export function ReasonLines({ lines, label }: { lines: ReasonLine[]; label: string }) {
-  return (
-    <ul aria-label={label} className="sb-reasons">
-      {lines.map((line) => {
-        const Icon = REASON_ICONS[line.icon];
-        return (
-        <li key={line.key}>
-          <span aria-hidden="true" className={`sb-icon sb-icon-${line.icon}`}><Icon size={16} strokeWidth={2} /></span>
-          <span className="sb-reason-text">
-            <Spoken as="span" text={line.text} />
-            {line.note && <small>{line.note}</small>}
-          </span>
-          <span className={`td-badge ${line.trust.tone}`}>{line.trust.label}</span>
-        </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 /** The third layer: a figure that cannot be read at once gets a small question icon; opening it says what the figure is,
  * what it is for and how it is worked out. */

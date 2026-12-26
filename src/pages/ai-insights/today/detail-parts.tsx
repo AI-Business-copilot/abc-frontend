@@ -190,20 +190,25 @@ export function OtherSignals({ item, skipId, heading = "Các vấn đề khác c
 }
 
 /** The stored suggestion of a product whose stock and orders could not be read live. */
-export function Replenishment({ item }: { item: InventoryOutlookItem }) {
+/** `bare`: only the sentence, for a card that has its own title. */
+export function Replenishment({ item, bare = false }: { item: InventoryOutlookItem; bare?: boolean }) {
   const suggestion = item.replenishment;
   if (!suggestion) return null;
   const ordered = suggestion.status === "ORDERED";
   const legacyDraft = ordered && suggestion.poStatus === "DRAFT";
-  return (
-    <section className="td-detail-section">
-      <h4>{ordered ? "Đã tạo đơn đặt mua" : "Gợi ý nhập hàng"}</h4>
+  const text = (
       <p>
         {ordered
           ? `${suggestion.poCode ? `Đơn ${suggestion.poCode}` : "Đơn đặt mua"} đã được tạo từ gợi ý này.${legacyDraft ? " Đây là đơn nháp cũ chưa xác nhận nên chưa tính là hàng đang về." : ""}`
           : `Hệ thống đề xuất cân nhắc nhập ${suggestion.suggestedQty.toLocaleString("vi-VN")} sản phẩm${suggestion.orderByDate ? (suggestion.orderByDate.slice(0, 10) <= shopToday() ? ", nên đặt ngay hôm nay" : `, nên đặt trước ${formatDate(suggestion.orderByDate)}`) : ""}${suggestion.supplierName ? ` từ ${suggestion.supplierName}` : ""}.`}
         {!suggestion.current && !ordered && " Gợi ý này có thể đã cũ; hãy phân tích lại trước khi đặt hàng."}
       </p>
+  );
+  if (bare) return text;
+  return (
+    <section className="td-detail-section">
+      <h4>{ordered ? "Đã tạo đơn đặt mua" : "Gợi ý nhập hàng"}</h4>
+      {text}
     </section>
   );
 }

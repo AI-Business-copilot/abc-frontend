@@ -7,7 +7,7 @@ import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import {
   doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
-import { closeShortOrder, orderProgress, orderProgressLine, type PlanStep } from "@/pages/ai-insights/today/order-progress";
+import { closeShortOrder, orderProgress, orderProgressLine } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
@@ -170,11 +170,11 @@ describe("forecastTrust and reasonLines (K2)", () => {
   it("R2: labels the pace by where it comes from, and gives the reasons it is held back", () => {
     expect(forecastTrust(checked())).toEqual({ tone: "good", label: "Kết quả kiểm tra tốt", reasons: [], basis: "FORECAST" });
     // Without a check there is nothing to rest the label on.
-    expect(forecastTrust(forecast())).toEqual({ tone: "limited", label: "Chưa đủ dữ liệu", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo."], basis: "FORECAST" });
+    expect(forecastTrust(forecast())).toEqual({ tone: "limited", label: "Chưa đủ dữ liệu kiểm chứng", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo."], basis: "FORECAST" });
     expect(forecastTrust(null)).toMatchObject({ tone: "missing", label: "Chưa có dự báo" });
     expect(forecastTrust(null, {}, true)).toMatchObject({ label: "Đang kiểm tra" });
     expect(forecastTrust(checked({}, { confidence: "LOW" }))).toMatchObject({ tone: "limited", label: "Cần theo dõi thêm", reasons: ["Số bán gần đây tăng giảm thất thường."] });
-    expect(forecastTrust(checked({}, { confidence: null })).label).toBe("Chưa đủ dữ liệu");
+    expect(forecastTrust(checked({}, { confidence: null })).label).toBe("Chưa đủ dữ liệu kiểm chứng");
     expect(forecastTrust(checked({}, {}, { history: forecast().history.slice(0, 10) })).reasons).toEqual(["Mặt hàng mới có số liệu bán của 10 ngày."]);
     const average = forecastTrust(forecast({ selectionReason: "LOW_VOLUME" }, { confidence: "LOW" }), { possibleStockoutBias: true });
     expect(average.label).toBe("Theo số bán gần đây");
@@ -332,7 +332,7 @@ describe("the forecast tab in plain words", () => {
     expect(re).toMatchObject({ kind: "BACKTEST", from: "2026-11-19", to: "2026-12-02", wape: 1 });
     const limited = trustView(backtest, re);
     // 8 units over the 2 weeks checked: too few to judge the error, nor its lean.
-    expect([limited.label, limited.period]).toEqual(["Chưa đủ dữ liệu", "Kiểm tra 2 tuần · 19/11–02/12/2026"]);
+    expect([limited.label, limited.period]).toEqual(["Chưa đủ dữ liệu kiểm chứng", "Kiểm tra 2 tuần · 19/11–02/12/2026"]);
     expect(plain(limited.lines[0])).toBe("Mặt hàng bán trung bình 4 cái mỗi tuần và dự báo lệch khoảng 4 cái mỗi tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 100%.");
     expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường.", "Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác."]);
     expect(trustView(forecast(), null).lines).toEqual(["Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo."]);
@@ -520,67 +520,70 @@ describe("Tình hình nhập hàng", () => {
   const partial = order({ poId: "po-1", poCode: "PO-1", qty: 30, orderedQty: 50, receivedQty: 20, partlyReceived: true, arrivalDate: "2026-12-08", supplierName: "NCC A",
     receipts: [{ date: "2026-12-01", code: "PN-1", qty: 20 }] });
   const done = { poId: "po-0", poCode: "PO-0", status: "COMPLETED", orderDate: "2026-11-20", expectedDate: null, orderedQty: 40, receivedQty: 40, supplierName: "NCC A", receipts: [{ date: "2026-11-25", code: "PN-0", qty: 40 }] };
+  const short = { ...done, poId: "po-9", poCode: "PO-9", status: "CLOSED_SHORT", orderedQty: 20, receivedQty: 18, receipts: [{ date: "2026-11-28", code: "PN-9", qty: 18 }] };
+  const projected = (stock: number[], arrivals: { offset: number; poCode: string; qty: number; overdue: boolean }[]) => ({
+    startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null,
+    projection: { basis: "FORECAST" as const, stock, demand: Array(stock.length).fill(3), withOrder: null, arrivals, stockoutOffset: 3, safetyStock: null, leadTimeDays: 2 },
+  });
 
-  it("says how much was ordered, received and is still to come, and what is still to order", () => {
-    const view = orderProgress(supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [partial], recentOrders: [done], suggestion: suggestion() }), "chai");
-    expect(plain(view.lead)).toBe("Đã đặt 50 chai, đã nhận 20 chai, còn 30 chai đang chờ về. 14 ngày qua đã nhận xong đơn PO-0 (40 chai). Nên đặt thêm 22 chai ngoài các đơn trên.");
-    expect(view.rows.map((row) => [row.poCode, row.status, row.received, row.ordered, plain(row.when)])).toEqual([
-      ["PO-1", "PARTIAL", 20, 50, "Còn 30 chai dự kiến về ngày 08/12."],
-      ["PO-0", "DONE", 40, 40, "Đã nhận đủ ngày 25/11."],
+  it("says the orders still to come in one line, and keeps the done ones apart, folded", () => {
+    const view = orderProgress(supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [partial], recentOrders: [done, short], suggestion: suggestion() }), "chai");
+    expect(plain(view.lead)).toBe("1 đơn đang chờ nhận · Còn 30 chai");
+    expect(view.open.map((row) => [row.poCode, row.status, row.received, row.ordered, plain(row.when)])).toEqual([["PO-1", "PARTIAL", 20, 50, "Dự kiến nhận 30 chai còn lại ngày 08/12."]]);
+    expect(view.done.map((row) => [row.poCode, row.status, plain(row.when)])).toEqual([
+      ["PO-0", "DONE", "Đã nhận đủ ngày 25/11."],
+      ["PO-9", "CLOSED_SHORT", "Đã đóng đơn. 2 chai còn thiếu sẽ không được giao."],
     ]);
+    // The goods closed short are not counted as goods to come, only what came in.
+    expect(view.doneSummary).toBe("2 đơn · Đã nhận 58 chai");
     expect(orderProgressLine(supply({ incoming: [partial] }), "chai")).toBe("Nhập hàng: đã nhận 20/50 chai, còn 30 chai chờ về");
   });
 
-  it("keeps the deliveries already ordered apart from the orders still to place, which are planned for today", () => {
-    const result = {
-      startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null,
-      projection: {
-        basis: "FORECAST" as const, stock: [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0], demand: Array(15).fill(3),
-        withOrder: { qty: 22, arrivalOffset: 2, stock: [7, 4, 23, 20, 17, 44, 41, 38, 35, 32, 29, 26, 23, 20, 17] },
-        arrivals: [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }], stockoutOffset: 3, safetyStock: null, leadTimeDays: 2,
-      },
-    };
-    const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 30, incoming: [partial], suggestion: suggestion({ orderByDate: "2026-12-03" }) }), "chai", result);
-    const rows = (steps: PlanStep[]) => steps.map((step) => [step.date, step.text, step.sub, plain(step.note ?? "")]);
-    expect(rows(view.receiving)).toEqual([
-      ["2026-12-08", "Dự kiến nhận 30 chai", "PO-1", "Sau khi nhận hàng, dự kiến hết hàng vào ngày 17/12 nếu không nhập thêm."],
-    ]);
-    expect(rows(view.ordering)).toEqual([
-      ["2026-12-03", "Đặt thêm 22 chai từ Nhà cung cấp A", "Nên đặt ngay hôm nay", "Nếu đặt hôm nay, dự kiến nhận hàng ngày 05/12, đủ bán đến đợt hàng tiếp theo."],
-    ]);
-    // An order that can still wait is planned for today all the same, with the latest day beside it.
-    const early = orderProgress(supply({ suggestion: suggestion({ orderByDate: "2026-12-06" }) }), "chai", result);
-    expect(early.ordering[0]).toMatchObject({ date: "2026-12-03", sub: "Nên đặt hôm nay, chậm nhất ngày 06/12." });
+  it("with no order to come says so only when done ones are shown, and nothing at all without any", () => {
+    expect(orderProgress(supply({ recentOrders: [done] })).lead).toBe("Không có đơn đang chờ nhận.");
+    expect(orderProgress(supply({ suggestion: suggestion() }))).toMatchObject({ lead: null, open: [], done: [], doneSummary: null });
   });
 
-  it("dates the next order after a partly received order, when nothing more is to be ordered now", () => {
-    const result = {
-      startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null,
-      projection: {
-        basis: "FORECAST" as const, stock: [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0], demand: Array(15).fill(3), withOrder: null,
-        arrivals: [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }], stockoutOffset: 3, safetyStock: 5, leadTimeDays: 2,
-      },
-    };
-    const view = orderProgress(supply({ state: "ORDER_TIGHT", onOrder: 30, incoming: [partial] }), "chai", result);
-    expect(view.receiving.map((step) => step.text)).toEqual(["Dự kiến nhận 30 chai"]);
-    // Under the reserve of 5 on day 13 (16/12): order one delivery time (2 days) earlier.
-    expect(view.ordering.map((step) => [step.date, step.text, step.sub, plain(step.note ?? "")])).toEqual([
-      ["2026-12-14", "Dự kiến đặt hàng đợt tiếp theo", "Dựa trên số lượng hàng dự kiến còn nhận từ đơn PO-1 và tồn kho hiện tại.", "Cần nhận hàng đợt sau chậm nhất ngày 16/12 để hạn chế nguy cơ tồn kho xuống dưới mức dự phòng. Lịch đặt hàng sẽ được tính lại khi nhận hàng."],
+  it("puts an overdue order first, then the others by the day they come, each said by its status", () => {
+    const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 48, incoming: [
+      order({ poId: "po-3", poCode: "PO-3", qty: 8, arrivalDate: "2026-12-20", estimatedArrival: true }),
+      order({ poId: "po-2", poCode: "PO-2", qty: 10, arrivalDate: "2026-12-10" }),
+      { ...partial, overdue: true, arrivalDate: "2026-12-01" },
+    ] }), "chai");
+    expect(plain(view.lead)).toBe("3 đơn đang chờ nhận · Còn 48 chai, trong đó 1 đơn quá ngày giao.");
+    expect(view.open.map((row) => [row.poCode, row.status, plain(row.when), row.advice])).toEqual([
+      ["PO-1", "OVERDUE", "Còn 30 chai chưa nhận, đã quá ngày hẹn 01/12.", "Nên xác nhận lại thời gian giao với nhà cung cấp."],
+      ["PO-2", "WAITING", "Dự kiến nhận 10 chai ngày 10/12.", null],
+      ["PO-3", "NO_DATE", "Còn 8 chai chưa nhận. Hệ thống ước tính ngày nhận khoảng 20/12.", null],
     ]);
   });
 
-  it("with nothing ordered says so, and an overdue order asks to check with the supplier", () => {
-    expect(plain(orderProgress(supply({ suggestion: suggestion() })).lead)).toBe("Hiện chưa có hàng đang về. Nên đặt 22 cái.");
+  it("says how long the stock lasts after each delivery, naming orders landing the same day and the day assumed for an overdue one", () => {
+    const stock = [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0];
+    const one = orderProgress(supply({ incoming: [partial] }), "chai", projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }]));
+    expect(one.open[0].after.map(plain)).toEqual(["Sau khi nhận hàng, dự kiến hết hàng ngày 17/12 nếu không nhập thêm."]);
+    const two = orderProgress(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2026-12-08" })] }), "chai",
+      projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 5, poCode: "PO-2", qty: 10, overdue: false }]));
+    expect(two.open[0].after.map(plain)).toEqual(["Sau khi nhận hàng, dự kiến hết hàng ngày 17/12 nếu không nhập thêm.", "Dự kiến trên đã tính cả hàng từ đơn PO-2 dự kiến nhận cùng ngày."]);
+    const three = orderProgress(supply({ incoming: [partial] }), "chai", projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 5, poCode: "PO-2", qty: 10, overdue: false }, { offset: 5, poCode: "PO-3", qty: 5, overdue: false }]));
+    expect(three.open[0].after[1]).toBe("Dự kiến trên đã tính cả hàng từ 2 đơn khác dự kiến nhận cùng ngày.");
+    const next = orderProgress(supply({ incoming: [partial] }), "chai", projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 9, poCode: "PO-5", qty: 5, overdue: false }]));
+    expect(next.open[0].after).toEqual(["Sau khi nhận hàng, dự kiến đủ bán đến đợt hàng tiếp theo."]);
+    const beyond = orderProgress(supply({ incoming: [partial] }), "chai", projected([7, 4, 30, 27, 24], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }]));
+    expect(beyond.open[0].after.map(plain)).toEqual(["Sau khi nhận hàng, dự kiến đủ bán đến hết ngày 07/12 (hết kỳ dự báo)."]);
+    const sameDay = orderProgress(supply({ incoming: [partial] }), "chai", projected([7, 4, 0, 0], [{ offset: 2, poCode: "PO-1", qty: 1, overdue: false }]));
+    expect(sameDay.open[0].after).toEqual(["Lượng hàng nhận thêm vẫn chưa đủ đáp ứng nhu cầu bán trong ngày."]);
+    // Overdue: the day assumed is said even before the projection is read, and never as the order's own delivery day.
     const late = orderProgress(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order({ overdue: true })] }));
-    expect(late.rows[0].status).toBe("OVERDUE");
-    expect(late.receiving[0].note).toBe("Đơn nhập đã quá ngày giao dự kiến. Hệ thống tạm tính ngày nhận hàng sớm nhất là ngày mai. Nên liên hệ nhà cung cấp để xác nhận lại ngày giao.");
-    expect(plain(late.lead)).toContain("Số lượng đã đặt là đủ, chỉ cần hàng về đúng hẹn.");
+    expect(late.open[0].after).toEqual(["Khi tính lượng tồn kho dự kiến, hệ thống tạm giả định đơn này có thể về sớm nhất vào ngày mai. Nhà cung cấp chưa xác nhận ngày nhận hàng này."]);
+    expect(late.open[0].arrival).toBe("2026-12-05");
   });
 
   it("offers closing the rest short only for an overdue order that is already partly received", () => {
     const overduePartial = { ...partial, overdue: true };
     const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 30, incoming: [overduePartial, order({ poId: "po-2", poCode: "PO-2", overdue: true })] }), "chai");
-    expect(view.rows.map((row) => [row.poCode, row.closeHint])).toEqual([["PO-1", true], ["PO-2", false]]);
+    // Both overdue: by their own day, the earlier first.
+    expect(view.open.map((row) => [row.poCode, row.closeHint])).toEqual([["PO-2", false], ["PO-1", true]]);
     expect(closeShortOrder(supply({ incoming: [overduePartial] }))?.poCode).toBe("PO-1");
     expect(closeShortOrder(supply({ incoming: [partial] }))).toBeNull();
     expect(closeShortOrder(supply({ incoming: [order({ overdue: true })] }))).toBeNull();
@@ -652,7 +655,7 @@ describe("the forecast compared with the usual days, and a large checked error",
     expect(checkVerdict(check(0.5, null))).toBe("LARGE");
     // Fewer than 10 units over the weeks checked: nothing can be said either way.
     expect(checkVerdict(check(0.2, 2))).toBe("FEW_UNITS");
-    expect(forecastTrust(forecast(), {}, false, check(0.9, 2))).toMatchObject({ label: "Chưa đủ dữ liệu", reasons: ["Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác.", "Mới kiểm tra trên 4 tuần."] });
+    expect(forecastTrust(forecast(), {}, false, check(0.9, 2))).toMatchObject({ label: "Chưa đủ dữ liệu kiểm chứng", reasons: ["Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác.", "Mới kiểm tra trên 4 tuần."] });
     // A lean of 20% or more, on the same side in 3 of 4 weeks or more, is a miss to point out; 2 of 4 is not.
     const lean = (biasShare: number, sameSide: number) => ({ kind: "BACKTEST" as const, weeks: 4, from: null, to: null, mae: 2, bias: null, wape: 0.3, soldPerWeek: 10, biasShare, sameSide });
     expect(forecastTrust(forecast(), {}, false, lean(-0.25, 3)).label).toBe("Cần lưu ý sai lệch");

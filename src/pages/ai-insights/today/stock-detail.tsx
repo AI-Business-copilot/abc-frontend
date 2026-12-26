@@ -1,25 +1,33 @@
-import { Suspense, useId, useState } from "react";
+import { AlertTriangle, ChevronDown, Clock } from "lucide-react";
+import { Suspense, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { aiInsightsApi, type ForecastDetail, type Insight, type StockProjectionResult } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastDetail, type Insight, type InventoryOutlookItem, type StockProjectionResult } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { ErrorBox, money, useLoad } from "@/pages/purchases/shared";
-import { lateOrderNote, noSuggestionNote, supplyActions, supplyStamp } from "../supply/supply-text";
-import { EvidenceCards, GoToAlert, OtherSignals, Replenishment, StockChart, fmt } from "./detail-parts";
-import { describeFinding, formatDate, valueNote } from "./describe-finding";
-import { afterOrderCheck, incomingCard, quantityExplanation, rateCard, stockCard } from "./stock-evidence";
-import { OrderProgressDetail, OrderProgressSummary } from "./order-progress-view";
-import { MilestoneStrip, type Milestone } from "../charts/milestones";
-import { shortDay } from "../charts/stock-chart-data";
-import { addDays } from "../charts/chart-utils";
-import { nextOrderIfOrdered, withPlannedOrder, type NextOrder } from "./next-order";
+import { readDay, supplyActions, supplyStamp } from "../supply/supply-text";
+import { shopToday } from "../hide-utils";
+import { GoToAlert, OtherSignals, Replenishment, StockChart, fmt } from "./detail-parts";
+import { describeFinding, formatDate, valueNote, type FindingAction } from "./describe-finding";
+import { afterOrderFigures, quantityExplanation, rateBasis } from "./stock-evidence";
+import { OrderProgressBlock } from "./order-progress-view";
+import { nextOrderIfOrdered, withPlannedOrder } from "./next-order";
+import { LOT_NOTE, countsUnsellable, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch, type Batch } from "./order-plan";
 import { StockTimeline } from "./stock-timeline";
-import { actionStory, doubtsQuantity, forecastTrust, otherProblems, reasonLines, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
-import { ReasonLines, Spoken, SummaryBlock } from "./summary-block";
+import { AVERAGE_REASON, doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, salesPace, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
+import { actionCard, leadSourceOf, leadTimeOf, overviewFigures, overviewLines, whyRow, type ActionCard } from "./stock-overview";
+import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
+import { GuideLink } from "./guide-link";
+import { demandSummary } from "../charts/chart-utils";
+import { lateOrderTiming, quantityBreakdown, reorderPointCheck, type Fact, type QuantityBreakdown } from "./quantity-breakdown";
+
+type Row = "why" | "chart" | "forecast" | "reorder" | "qty" | "plan";
+type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown; reload?: () => void };
 
 /**
- * The stock alert as four questions an owner asks, each answered in plain words first, with the full detail behind its icon:
- * what is happening, what the system rests on, what to do, and what else is wrong with the product.
+ * The stock alert, from the basics to the detail: the opening says how much is left, when it runs out and what to do, with
+ * rows that lead to why (the pace of sales, the delivery time and the stock chart), why this quantity, and the plan of the
+ * orders. The grounds, the orders placed and the related alerts follow as their own blocks.
  */
 export function StockDetail({ finding, forecast, onShowForecast }: {
   finding: Insight;
@@ -32,52 +40,70 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   const item = outlook.data?.state === "READY" ? outlook.data.items.find((entry) => entry.variantId === finding.variantId) ?? null : null;
   const view = describeFinding(finding);
   const { supply } = finding;
-  const covered = supply?.state === "COVERED";
   const detail = forecast.data ?? null;
   const actions = supply ? supplyActions(supply, finding.variantId) : [];
   const others = item ? item.signals.filter((signal) => signal.id !== finding.id) : [];
   const unit = unitOf(finding);
   const lowConfidence = doubtsQuantity(forecastTrust(detail, finding.metrics, forecast.loading));
-  // A quantity the owner tries instead of the suggested one: the plan, the dates, the cost and the check follow it.
+  // A quantity the owner tries instead of the suggested one: the plan, the dates, the cost, the check and the chart follow it.
   const [tryQty, setTryQty] = useState<number | null>(null);
-  const planQty = supply?.suggestion && supply.suggestion.qty > 0 && tryQty !== null ? tryQty : undefined;
+  const suggestion = supply?.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
+  const planQty = suggestion && tryQty !== null ? tryQty : undefined;
   const other = others.length ? otherProblems(others.map((signal) => signal.type)) : null;
+
+  const [open, setOpen] = useState<ReadonlySet<Row>>(new Set());
+  const toggle = (row: Row) => setOpen((rows) => {
+    const next = new Set(rows);
+    if (next.has(row)) next.delete(row); else next.add(row);
+    return next;
+  });
+  const chartId = useId();
+  // From the plan: open the stock chart where it lives, under "Vì sao…", and bring it into view.
+  const showChart = () => {
+    setOpen((rows) => new Set([...rows, "why", "chart"]));
+    requestAnimationFrame(() => document.getElementById(chartId)?.parentElement?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  };
+
+  const figures = overviewFigures(finding);
+  const { warning, lines } = overviewLines(finding);
+  const card = actionCard(supply, unit, { lowConfidence });
+  const why = whyRow(supply);
+  const quantity = supply ? quantityExplanation(supply, unit) : null;
+  const showPlan = Boolean(supply && (suggestion || planFromOrders(supply, projection.data)));
 
   return (
     <div className="sb-stack">
-      <SummaryBlock detail={<WhatDetail finding={finding} planQty={planQty} projection={projection} />} title="Tình hình tồn kho">
-        {stockStoryParts(finding).map((part) => <Spoken className="sb-lead" key={part} text={part} />)}
-        {!covered && view.bar && <StockTimeline bar={view.bar} finding={finding} />}
+      <SummaryBlock title="Tình hình tồn kho">
+        <dl aria-label="Tồn kho và ngày hết hàng" className="ov-figures">
+          {figures.map((figure) => (
+            <div key={figure.label}><dt>{figure.label}</dt><dd><strong>{figure.value}</strong>{figure.note && <small>{figure.note}</small>}</dd></div>
+          ))}
+        </dl>
+        {warning && <p className="ov-warning"><AlertTriangle aria-hidden="true" size={16} /> <span>{warning}</span></p>}
+        {lines.map((line) => <Spoken className="sb-lead" key={line} text={line} />)}
+        <ActionCardView actions={actions} card={card} item={supply ? null : item} primary={supply ? null : view.primary} />
+        <div className="sb-guides">
+          <GuideRow description={why.description} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
+            <WhyDetail
+              chartId={chartId} chartOpen={open.has("chart")} finding={finding} forecast={forecast} numbersOpen={open.has("forecast")}
+              onChart={() => toggle("chart")} onNumbers={() => toggle("forecast")} onReorder={() => toggle("reorder")} onShowForecast={onShowForecast}
+              planQty={planQty} projection={projection} reorderOpen={open.has("reorder")}
+            />
+          </GuideRow>
+          {quantity && suggestion && (
+            <GuideRow description="Xem số lượng cần bổ sung và cách tính" onToggle={() => toggle("qty")} open={open.has("qty")} title={`Vì sao đề xuất nhập ${qtyText(suggestion.qty, unit)}?`}>
+              <QuantityDetail finding={finding} />
+            </GuideRow>
+          )}
+          {showPlan && (
+            <GuideRow description="Xem lịch đặt và nhận hàng các đợt" onToggle={() => toggle("plan")} open={open.has("plan")} title="Kế hoạch nhập hàng">
+              <PlanDetail finding={finding} onShowChart={showChart} onTryQty={setTryQty} planQty={planQty} projection={projection} />
+            </GuideRow>
+          )}
+        </div>
       </SummaryBlock>
 
-      <SummaryBlock
-        detail={(
-          <>
-            <EvidenceCards cards={[stockCard(finding), rateCard(finding, detail, forecast.loading, false), incomingCard(finding)]} />
-            <Button className="sb-link" onClick={onShowForecast} size="sm" type="button" variant="link">Xem dự báo chi tiết →</Button>
-          </>
-        )}
-        title="Căn cứ cảnh báo"
-      >
-        <ReasonLines label="Các căn cứ" lines={reasonLines(finding, detail, forecast.loading)} />
-      </SummaryBlock>
-
-      {supply && (
-        <SummaryBlock detail={<OrderProgressDetail supply={supply} unit={unit} />} title="Tình hình nhập hàng">
-          <OrderProgressSummary planQty={planQty} projection={projection.data} supply={supply} unit={unit} />
-        </SummaryBlock>
-      )}
-
-      <SummaryBlock detail={<ActionDetail finding={finding} onTryQty={setTryQty} projection={projection} tryQty={planQty ?? null} />} title="Đề xuất nhập hàng">
-        {supply || !item?.replenishment ? <Spoken className="sb-lead" text={actionStory(supply, unit, { lowConfidence })} /> : <Replenishment item={item} />}
-        {actions.length > 0 ? (
-          <div className="td-detail-actions">
-            {actions.map((action, index) => <Button asChild key={action.to} size="sm" variant={index === 0 ? "default" : "outline"}><Link to={action.to}>{action.label}</Link></Button>)}
-          </div>
-        ) : !supply && (
-          <div className="td-detail-actions"><Button asChild size="sm"><Link to={view.primary.to}>{view.primary.label}</Link></Button></div>
-        )}
-      </SummaryBlock>
+      {supply && <OrderProgressBlock onShowChart={showChart} projection={projection.data} supply={supply} unit={unit} />}
 
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các thông tin liên quan…</p>}
       <ErrorBox error={outlook.error} />
@@ -95,22 +121,148 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   );
 }
 
-type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown };
+/**
+ * The action of the opening: the quantity with its deadline, supplier and cost, or what to do instead. Without a live read
+ * of the stock, the stored suggestion (`item`) is said, or the alert's own button (`primary`) is offered.
+ */
+function ActionCardView({ card, actions, item, primary }: { card: ActionCard; actions: FindingAction[]; item: InventoryOutlookItem | null; primary: FindingAction | null }) {
+  const buttons = actions.length ? actions : primary ? [primary] : [];
+  return (
+    <section aria-label={card.title} className="ov-action">
+      <h5>{card.title}</h5>
+      {card.kind === "order" ? (
+        <>
+          <strong className="ov-qty">{card.qty}</strong>
+          {card.by && <p className="ov-by">{card.by}</p>}
+          {(card.supplier || card.cost !== null) && (
+            <dl className="ov-facts">
+              {card.supplier && <div><dt>Nhà cung cấp</dt><dd>{card.supplier}</dd></div>}
+              {card.cost !== null && <div><dt>Chi phí dự kiến</dt><dd>{money(card.cost)}</dd></div>}
+            </dl>
+          )}
+          {card.notes.map((note) => <p className="ov-note" key={note}>{note}</p>)}
+        </>
+      ) : item?.replenishment ? <Replenishment bare item={item} /> : <Spoken className="sb-lead" text={card.story} />}
+      {buttons.length > 0 && (
+        <div className="td-detail-actions">
+          {buttons.map((action, index) => <Button asChild key={action.to} size="sm" variant={index === 0 ? "default" : "outline"}><Link to={action.to}>{action.label}</Link></Button>)}
+        </div>
+      )}
+    </section>
+  );
+}
 
-/** Behind "Tình hình tồn kho": the projected stock, what the money at risk means and when the alert was first raised. */
+/**
+ * "Vì sao cần nhập hàng?": the pace of sales with how far the forecast can be trusted, the delivery time with where it comes
+ * from, the timeline, then the stock chart and the forecast. These are the grounds of the alert, each where it is read.
+ */
+function WhyDetail({ finding, forecast, projection, planQty, chartOpen, onChart, numbersOpen, onNumbers, reorderOpen, onReorder, chartId, onShowForecast }: {
+  finding: Insight; forecast: { data: ForecastDetail | null | undefined; loading: boolean }; projection: Projection; planQty?: number;
+  chartOpen: boolean; onChart: () => void; numbersOpen: boolean; onNumbers: () => void; reorderOpen: boolean; onReorder: () => void;
+  chartId: string; onShowForecast: () => void;
+}) {
+  const detail = forecast.data ?? null;
+  const trust = rateTrust(finding, detail, forecast.loading);
+  const history = detail ? demandSummary(detail.history, null) : null;
+  const leadSource = leadSourceOf(finding);
+  // The method is said under the figure, so its reason is not repeated beside it.
+  const method = trust.kind === "method";
+  const note = method && trust.note === AVERAGE_REASON ? trust.others.find((reason) => reason !== AVERAGE_REASON) ?? null : trust.note;
+  const extra = trust.others.filter((reason) => reason !== note && !(method && reason === AVERAGE_REASON));
+  // "Chi tiết số liệu dự báo": what sold lately and the limits not said beside the label.
+  const numbers = [
+    ...(history && history.days > 0 ? [`Trong ${history.days} ngày qua đã bán được ${fmt(history.total)} ${unitOf(finding)}.`] : []),
+    ...extra,
+  ];
+  const { supply } = finding;
+  const unit = unitOf(finding);
+  const view = describeFinding(finding);
+  const rate = salesPace(finding);
+  const lead = leadTimeOf(finding);
+  const covered = supply?.state === "COVERED";
+  const ordered = (supply?.onOrder ?? 0) > 0;
+  // Why order now, said here as the grounds of the timing (not of the quantity).
+  const late = lateOrderTiming(supply);
+  const reorder = reorderPointCheck(supply, unit);
+  return (
+    <>
+      <dl aria-label="Tốc độ bán và thời gian giao hàng" className="ov-figures small">
+        <div>
+          <dt>Dự kiến bán trung bình</dt>
+          <dd>
+            <strong>{rate !== null && rate > 0 ? `${qtyText(rate, unit)}/ngày` : "Chưa có tốc độ bán"}</strong>
+            {rate !== null && rate > 0 && <small>{method ? "Dựa trên mức bán trung bình gần đây" : rateBasis(finding)}</small>}
+            {trust.kind === "none" && <small>Chưa có dự báo</small>}
+            {trust.kind === "quality" && <span className={`td-badge q-${trust.quality}`}>{trust.trust.label}</span>}
+          </dd>
+        </div>
+        <div>
+          {/* With an order on the way, the delivery time is the one a new order would take, not the days left to wait. */}
+          <dt>{ordered ? "Thời gian giao hàng nếu đặt mới" : "Thời gian giao hàng"}</dt>
+          <dd><strong>{lead === null ? "Chưa rõ" : `${fmt(lead)} ngày`}</strong>{lead !== null && leadSource && <small>{leadSource}</small>}</dd>
+        </div>
+      </dl>
+      {/* The data not being fresh is a warning about the figures, not a grade of the forecast. */}
+      {trust.kind === "status" && (
+        <p className="ov-status" role="note">
+          <Clock aria-hidden="true" size={15} />
+          <span><strong>Dữ liệu chưa cập nhật</strong> Số liệu sử dụng để dự báo có thể chưa phản ánh tình hình bán hàng mới nhất.</span>
+        </p>
+      )}
+      {note && <p className="ov-note">{note}</p>}
+      {numbers.length > 0 && (
+        <div className="sb-guides">
+          <GuideRow onToggle={onNumbers} open={numbersOpen} small title="Chi tiết số liệu dự báo">
+            <ul className="sb-points">{numbers.map((line) => <li key={line}>{line}</li>)}</ul>
+          </GuideRow>
+        </div>
+      )}
+      {covered && stockStoryParts(finding).map((part) => <Spoken className="sb-lead" key={part} text={part} />)}
+      {!covered && view.bar && (
+        <>
+          {!ordered && <h6 className="ov-sub">Nếu đặt hàng hôm nay</h6>}
+          {/* A delivery to come is an estimate, so the verdict keeps "Dự kiến" with or without an order on the way. */}
+          <StockTimeline bar={view.bar} finding={finding} options={{ okVerdict: "Dự kiến nhận hàng kịp trước khi hết hàng.", ifOrderedToday: !ordered }} />
+          {/* Beside the day it dates: the supplier has not confirmed a new day, the system only assumes tomorrow. */}
+          {supply?.hasOverdueOrder && <p className="ov-note">Đơn đã quá ngày hẹn: khi tính, hệ thống tạm giả định hàng về sớm nhất vào ngày mai.</p>}
+        </>
+      )}
+      {late && <p className="sp-late">{late}</p>}
+      {reorder && (
+        <>
+          <p className="ov-note">{reorder.text}</p>
+          <div className="sb-guides">
+            <GuideRow onToggle={onReorder} open={reorderOpen} small title="Xem mức cần đặt hàng">
+              <p>{reorder.what}</p>
+              <FactList facts={reorder.facts} label="Mức cần đặt hàng" />
+              <p className="bd-modal-note">{reorder.note}</p>
+            </GuideRow>
+          </div>
+        </>
+      )}
+      <div className="sb-guides">
+        <GuideRow description="Biểu đồ tồn kho trong 28 ngày tới" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho dự kiến">
+          <WhatDetail finding={finding} planQty={planQty} projection={projection} />
+        </GuideRow>
+        <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={onShowForecast} title="Xem chi tiết dự báo bán hàng" />
+      </div>
+    </>
+  );
+}
+
+/** Behind "Xem tồn kho dự kiến": the projected stock, the shortage in figures (even without a chart) and when the alert was first raised. */
 function WhatDetail({ finding, projection, planQty }: { finding: Insight; projection: Projection; planQty?: number }) {
   const { supply } = finding;
   const facts = shortageFacts(finding, projection.data, money);
   return (
     <>
-      <h5>Tồn kho dự kiến</h5>
       {projection.loading && <p className="bd-modal-note" role="status">Đang tính tồn kho dự kiến…</p>}
       {!projection.loading && projection.error && <p className="bd-modal-note" role="alert">Chưa tính được tồn kho dự kiến lúc này.</p>}
       {!projection.loading && !projection.error && (projection.data?.projection
         ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply?.stockAvailable ?? null} result={withPlannedOrder(projection.data, supply, planQty)!} unit={unitOf(finding)} /></Suspense>
         : <p className="bd-modal-note">Chưa vẽ được tồn kho dự kiến vì mặt hàng chưa có số liệu bán gần đây hoặc chưa có dự báo (hoặc dự báo đã cũ).</p>)}
       {facts.length > 0 && <>
-        <h5>Nguy cơ thiếu hàng</h5>
+        <h6 className="ov-sub">Nguy cơ thiếu hàng</h6>
         <dl aria-label="Nguy cơ thiếu hàng" className="fc-facts">
           {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
         </dl>
@@ -123,154 +275,320 @@ function WhatDetail({ finding, projection, planQty }: { finding: Insight; projec
   );
 }
 
-/** Behind "Đề xuất nhập hàng": how the quantity was worked out and what the stock does after it lands. */
-function ActionDetail({ finding, projection, tryQty, onTryQty }: {
-  finding: Insight; projection: Projection;
-  /** The quantity the owner is trying; null for the suggested one. */
-  tryQty: number | null; onTryQty: (qty: number | null) => void;
-}) {
-  const { supply } = finding;
-  if (!supply) return <p className="bd-modal-note">Chưa đọc được tồn kho và đơn đang về lúc này; các số liệu là của lần phân tích gần nhất.</p>;
+/** A short table of label and value, as the parts of a figure. */
+function FactList({ facts, label }: { facts: Fact[]; label: string }) {
+  return <dl aria-label={label} className="fc-facts">{facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>;
+}
+
+type Part = "demand" | "safety" | "have" | "rounding";
+
+/**
+ * "Vì sao đề xuất nhập X?": always the suggested quantity (a quantity tried in the plan changes the plan, not this): the days
+ * the order covers, the sheet demand + reserve − goods there will be = gap, each part with its own detail behind its icon,
+ * then the supplier's rules from the gap to the quantity. Without the numbers of the sheet, the older explanation.
+ */
+function QuantityDetail({ finding }: { finding: Insight }) {
+  const supply = finding.supply!;
   const unit = unitOf(finding);
-  const quantity = quantityExplanation(supply, unit);
-  const qty = tryQty ?? supply.suggestion?.qty ?? 0;
-  const check = afterOrderCheck(projection.data, supply, unit, qty);
-  const late = lateOrderNote(supply);
-  const missing = noSuggestionNote(supply);
-  if (!late && !missing && !check && !(quantity && supply.suggestion)) return <p className="bd-modal-note">Hiện chưa cần đặt thêm nên không có phép tính số lượng nhập.</p>;
-  const suggestion = supply.suggestion;
+  const breakdown = quantityBreakdown(supply, unit);
+  if (!breakdown) return <OlderQuantityDetail finding={finding} />;
+  return <QuantitySheet breakdown={breakdown} unit={unit} />;
+}
+
+function QuantitySheet({ breakdown: b, unit }: { breakdown: QuantityBreakdown; unit: string }) {
+  const [open, setOpen] = useState<ReadonlySet<Part>>(new Set());
+  const id = useId();
+  const toggle = (part: Part) => setOpen((parts) => {
+    const next = new Set(parts);
+    if (next.has(part)) next.delete(part); else next.add(part);
+    return next;
+  });
+  const q = (value: number) => `${fmt(value)} ${unit}`;
+  const line = (part: Exclude<Part, "rounding">, label: string, sub: string, value: string, body: ReactNode) => (
+    <div className={`qb-line${open.has(part) ? " open" : ""}`}>
+      <button aria-controls={`${id}-${part}`} aria-expanded={open.has(part)} className="qb-row" onClick={() => toggle(part)} type="button">
+        <span className="qb-label"><strong>{label}</strong><small>{sub}</small></span>
+        <b className="qb-value">{value}</b>
+        <ChevronDown aria-hidden="true" className="qb-chevron" size={16} />
+      </button>
+      <div className="qb-detail" hidden={!open.has(part)} id={`${id}-${part}`}>{open.has(part) && body}</div>
+    </div>
+  );
   return (
     <>
-      {late && <p className="sp-late">{late}</p>}
-      {missing && <p className="td-no-suggestion">{missing}</p>}
-      {quantity && suggestion && <>
-        <h5>Căn cứ đề xuất nhập hàng</h5>
-        {quantity.whyNow && <p className="td-why">{quantity.whyNow}</p>}
-        <OrderCalendar
-          next={nextOrderIfOrdered(projection.data, supply, qty)} onQty={onTryQty} qty={qty} supply={supply}
-          today={projection.data?.startDate ?? null} unit={unit}
-        />
-        <div className="td-steps">
-          {quantity.steps.map((step) => (
-            <article className={`td-step td-step-${step.key}`} key={step.key}>
-              <h6>{step.title}</h6>
-              <Spoken className="td-step-head" text={step.headline} />
-              {step.lines.length > 0 && <ul>{step.lines.map((line) => <Spoken as="li" key={line} text={line} />)}</ul>}
-            </article>
-          ))}
-        </div>
-        {!quantity.sum && quantity.formula && <p className="td-formula"><span>Cách tính số lượng cần nhập:</span> <code>{quantity.formula}</code> <small>{quantity.formulaNote}</small></p>}
-        {quantity.sum && (
-          <section aria-label="Cách tính số lượng cần nhập" className="td-sum">
-            <h6>Cách tính số lượng cần nhập</h6>
-            <div className="td-sum-row">
-              <SumTerm label="Nhu cầu bán dự kiến" tone="demand" value={quantity.sum.demand} />
-              <span aria-hidden className="td-sum-op">+</span>
-              <SumTerm label="Tồn kho dự phòng" tone="safety" value={quantity.sum.safety} />
-              <span aria-hidden className="td-sum-op">−</span>
-              <SumTerm label="Tồn kho khi hàng về" tone="stock" value={quantity.sum.have} />
-              <span aria-hidden className="td-sum-op">=</span>
-              <SumTerm label="Số lượng cần bổ sung" tone="need" value={quantity.sum.need} />
+      <Spoken className="qb-intro" text={b.intro} />
+      <div aria-label={b.window.label} className="qb-window" role="group">
+        <small>{b.window.label}</small>
+        <div className="qb-window-bar"><span>{b.window.from}</span><i>Nhu cầu cần đáp ứng</i><span>{b.window.next}</span></div>
+        <div className="qb-window-ends"><small>Nhận hàng</small><small>Đợt sau</small></div>
+      </div>
+      <section aria-label="Bảng tính số lượng cần bổ sung" className="qb-sheet">
+        {line("demand", "Nhu cầu bán dự kiến", `Trong ${fmt(b.window.days)} ngày sau khi nhận hàng`, q(b.demand), (
+          <>
+            <p>{b.demandDetail.text}</p>
+            <FactList facts={b.demandDetail.facts} label="Thời gian giao hàng và chu kỳ đặt hàng" />
+            <p>{b.demandDetail.cycle}</p>
+            {b.demandDetail.schedule.length > 0 && (
+              <>
+                <table className="qb-table">
+                  <thead><tr><th>Mốc</th><th>Ngày</th><th>Ý nghĩa</th></tr></thead>
+                  <tbody>{b.demandDetail.schedule.map((step) => <tr key={step.title}><td>{step.title}</td><td>{step.date}</td><td>{step.meaning}</td></tr>)}</tbody>
+                </table>
+                <p className="bd-modal-note">{b.demandDetail.scheduleNote}</p>
+              </>
+            )}
+          </>
+        ))}
+        {line("safety", "Tồn kho dự phòng", "Hàng giữ thêm để hạn chế thiếu hàng", `+${q(b.safety)}`, (
+          <>
+            <p>{b.safetyDetail.text}</p>
+            <FactList facts={b.safetyDetail.facts} label="Căn cứ tính tồn kho dự phòng" />
+            {b.safetyDetail.windowNote && <p className="bd-modal-note">{b.safetyDetail.windowNote}</p>}
+            {b.safetyDetail.notes.length > 0 && <ul className="sb-points">{b.safetyDetail.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+            <GuideLink section="ton-kho-du-phong" small>Tìm hiểu cách tính tồn kho dự phòng</GuideLink>
+          </>
+        ))}
+        <div className="qb-total"><span>Tổng nhu cầu và dự phòng</span><b>{q(b.total)}</b></div>
+        {line("have", "Hàng dự kiến có để bán", "Trước khi nhận đơn mới và trong kỳ cần đáp ứng", `−${q(b.have)}`, (
+          <>
+            <FactList facts={b.haveDetail.facts} label="Tồn kho trước khi nhận hàng" />
+            {b.haveDetail.lines.map((text) => <p key={text}>{text}</p>)}
+          </>
+        ))}
+        <div className="qb-need"><span>Số lượng cần bổ sung</span><b>{q(b.need)}</b></div>
+      </section>
+      {b.roundingDrift && <p className="bd-modal-note">Các số lượng đã được làm tròn để dễ theo dõi, nên tổng hiển thị có thể chênh lệch nhẹ.</p>}
+      <section aria-label="Số lượng đề xuất nhập" className="qb-result">
+        <div className="qb-result-head"><strong>Số lượng đề xuất nhập</strong><b>{q(b.suggested)}</b></div>
+        <p>{b.rounding.headline}</p>
+        {b.rounding.steps.length > 1 && (
+          <>
+            <button aria-controls={`${id}-rounding`} aria-expanded={open.has("rounding")} className={`op-toggle${open.has("rounding") ? " open" : ""}`} onClick={() => toggle("rounding")} type="button">
+              Xem quy cách đặt hàng <ChevronDown aria-hidden="true" size={15} />
+            </button>
+            <div className="qb-detail" hidden={!open.has("rounding")} id={`${id}-rounding`}>
+              {open.has("rounding") && <>
+                <table className="qb-table">
+                  <thead><tr><th>Bước</th><th>Số lượng</th></tr></thead>
+                  <tbody>{b.rounding.steps.map((step) => <tr key={step.label}><td>{step.label}</td><td>{step.value}</td></tr>)}</tbody>
+                </table>
+                {b.rounding.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
+              </>}
             </div>
-            <div className="td-sum-result">
-              <div>
-                <strong>Số lượng đề xuất nhập</strong>
-                <small>{suggestion.qty === Math.ceil(quantity.sum.need) ? "Làm tròn lên số nguyên gần nhất." : "Sau khi áp dụng quy định đặt hàng của nhà cung cấp."}</small>
-              </div>
-              <b>{fmt(suggestion.qty)} {unit}</b>
-            </div>
-          </section>
+          </>
         )}
-        <p className="td-cost">
-          {suggestion.amount === null ? "Chi phí chỉ chủ cửa hàng xem được"
-            : <>Chi phí nhập dự kiến{qty !== suggestion.qty ? ` cho ${fmt(qty)} ${unit}` : ""}: <strong>{money(qty === suggestion.qty || suggestion.unitCost === null ? suggestion.amount : qty * suggestion.unitCost)}</strong></>}
-          {suggestion.supplierName ? ` · ${suggestion.supplierName}` : ""}{supply.onOrder > 0 ? " · đã trừ hàng đang về" : ""}.
-        </p>
-      </>}
-      {check && <p className="td-confidence">{check}</p>}
-      {/* A side note, kept apart so the cards and the sum read as one. */}
-      {quantity?.levelNote && <p className="bd-modal-note td-level-note">{quantity.levelNote}</p>}
+      </section>
+      <GuideLink section="so-luong-de-xuat-nhap" small>Tìm hiểu cách tính số lượng nhập</GuideLink>
     </>
   );
 }
 
+/** A suggestion stored without the day it lands: its three steps and the formula, as before. */
+function OlderQuantityDetail({ finding }: { finding: Insight }) {
+  const supply = finding.supply!;
+  const unit = unitOf(finding);
+  const quantity = quantityExplanation(supply, unit);
+  const suggestion = supply.suggestion;
+  if (!quantity || !suggestion) return null;
+  return (
+    <>
+      <div className="td-steps">
+        {quantity.steps.map((step) => (
+          <article className={`td-step td-step-${step.key}`} key={step.key}>
+            <h6>{step.title}</h6>
+            <Spoken className="td-step-head" text={step.headline} />
+            {step.lines.length > 0 && <ul>{step.lines.map((line) => <Spoken as="li" key={line} text={line} />)}</ul>}
+          </article>
+        ))}
+      </div>
+      {!quantity.sum && quantity.formula && <p className="td-formula"><span>Cách tính số lượng cần nhập:</span> <code>{quantity.formula}</code> <small>{quantity.formulaNote}</small></p>}
+      {quantity.sum && (
+        <section aria-label="Cách tính số lượng cần nhập" className="td-sum">
+          <h6>Cách tính số lượng cần nhập</h6>
+          <div className="td-sum-row">
+            <SumTerm label="Nhu cầu bán dự kiến" tone="demand" value={quantity.sum.demand} />
+            <span aria-hidden className="td-sum-op">+</span>
+            <SumTerm label="Tồn kho dự phòng" tone="safety" value={quantity.sum.safety} />
+            <span aria-hidden className="td-sum-op">−</span>
+            <SumTerm label="Tồn kho khi hàng về" tone="stock" value={quantity.sum.have} />
+            <span aria-hidden className="td-sum-op">=</span>
+            <SumTerm label="Số lượng cần bổ sung" tone="need" value={quantity.sum.need} />
+          </div>
+          <div className="td-sum-result">
+            <div>
+              <strong>Số lượng đề xuất nhập</strong>
+              <small>{suggestion.qty === Math.ceil(quantity.sum.need) ? "Làm tròn lên số nguyên gần nhất." : "Sau khi áp dụng quy định đặt hàng của nhà cung cấp."}</small>
+            </div>
+            <b>{fmt(suggestion.qty)} {unit}</b>
+          </div>
+        </section>
+      )}
+      {quantity.levelNote && <p className="bd-modal-note td-level-note">{quantity.levelNote}</p>}
+    </>
+  );
+}
+
+const VERDICT = {
+  above: "Trong kỳ kiểm tra, tồn kho dự kiến luôn cao hơn mức dự phòng.",
+  notBelow: "Trong kỳ kiểm tra, tồn kho dự kiến không thấp hơn mức dự phòng.",
+  below: "Trong kỳ kiểm tra, tồn kho dự kiến có lúc thấp hơn mức dự phòng.",
+} as const;
+
+/** One order of the plan: its days and what is special about them. */
+function BatchCard({ title, batch }: { title: string; batch: Batch | null }) {
+  if (!batch) return null;
+  return (
+    <article aria-label={title} className="pl-batch">
+      <strong>{title}</strong>
+      {batch.facts.length > 0 && <dl>{batch.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
+      {batch.note && <p>{batch.note}</p>}
+    </article>
+  );
+}
+
 /**
- * "Lịch nhập hàng": order today, goods in, the next order and when it has to land. The next dates come from the stock the
- * order is expected to leave, so a quantity rounded up to the supplier's minimum or multiple pushes them later.
+ * "Kế hoạch nhập hàng": a place to try a quantity and see what it leads to. The option (the quantity, its cost, the
+ * supplier's rules and what is wrong with it), the stretch the stock stays above the reserve, this order and the next, then
+ * the check over one cycle behind its row and the way to the chart. The field stays usable while the plan is worked out;
+ * everything below it follows the quantity in it. With nothing to order, only the next order from the orders on the way.
  */
-function OrderCalendar({ next, qty, onQty, supply, today, unit }: {
-  next: NextOrder | null; qty: number; onQty: (qty: number | null) => void; supply: NonNullable<Insight["supply"]>; today: string | null; unit: string;
+function PlanDetail({ finding, projection, planQty, onTryQty, onShowChart }: {
+  finding: Insight; projection: Projection; planQty?: number; onTryQty: (qty: number | null) => void; onShowChart: () => void;
 }) {
+  const supply = finding.supply!;
+  const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
+  const today = projection.data?.startDate ?? readDay(supply) ?? shopToday();
+  const footer = (
+    <>
+      <Button className="sb-link" onClick={onShowChart} size="sm" type="button" variant="link">Xem tồn kho sau khi nhập →</Button>
+      <p className="bd-modal-note">Kế hoạch sẽ được tính lại dựa trên ngày nhận hàng và số lượng thực nhận.</p>
+    </>
+  );
+  if (!suggestion) {
+    const plan = planFromOrders(supply, projection.data);
+    return (
+      <>
+        {plan && (
+          <section aria-label="Lịch nhập hàng dự kiến" className="pl-calendar">
+            <h6>Lịch nhập hàng dự kiến</h6>
+            <div className="pl-batches"><BatchCard batch={nextBatch(plan.next, today)} title="Đợt nhập tiếp theo" /></div>
+            <p className="ov-note">{plan.basis}</p>
+          </section>
+        )}
+        {footer}
+      </>
+    );
+  }
+  return <PlanOption finding={finding} footer={footer} onTryQty={onTryQty} planQty={planQty} projection={projection} today={today} />;
+}
+
+function PlanOption({ finding, projection, planQty, onTryQty, today, footer }: {
+  finding: Insight; projection: Projection; planQty?: number; onTryQty: (qty: number | null) => void; today: string; footer: ReactNode;
+}) {
+  const supply = finding.supply!;
+  const unit = unitOf(finding);
+  const suggestion = supply.suggestion!;
+  const suggested = suggestion.qty;
+  const qty = planQty ?? suggested;
   const inputId = useId();
-  // What is typed, kept apart from the quantity so the field can be cleared and retyped; a valid number updates the plan.
+  // What is typed, kept apart from the quantity: a whole number above 0 updates the plan, anything else is only pointed out.
   const [text, setText] = useState(String(qty));
-  if (!today || !supply.suggestion) return null;
-  const suggested = supply.suggestion.qty;
+  const [checkOpen, setCheckOpen] = useState(false);
+  const typed = Number(text);
+  const valid = text.trim() !== "" && Number.isInteger(typed) && typed > 0;
   const tried = qty !== suggested;
   const q = (value: number) => `${fmt(value)} ${unit}`;
-  const calc = supply.suggestion.calculation ?? {};
-  const review = typeof calc.reviewPeriodDays === "number" ? calc.reviewPeriodDays : null;
-  const rawNeed = typeof calc.rawNeed === "number" ? calc.rawNeed : null;
-  const min = supply.suggestion.minOrderQty;
-  const multiple = supply.suggestion.orderMultiple;
-  const terms = [
-    min !== null && qty < min ? `thấp hơn mức tối thiểu ${q(min)}` : null,
-    multiple !== null && multiple > 1 && qty % multiple !== 0 ? `chưa đúng bội số ${fmt(multiple)}` : null,
-  ].filter(Boolean);
-  const qtyField = (
-    <div className="td-qty">
-      <label htmlFor={inputId}>Số lượng dự định đặt</label>
-      <input
-        id={inputId} min={1}
-        onChange={(event) => {
-          setText(event.target.value);
-          const value = Math.floor(Number(event.target.value));
-          if (event.target.value.trim() !== "" && Number.isFinite(value) && value > 0) onQty(value === suggested ? null : value);
-        }}
-        onBlur={() => setText(String(qty))}
-        step={multiple !== null && multiple > 1 ? multiple : 1} type="number" value={text}
-      />
-      <span>{unit}</span>
-      {tried && <Button className="td-related-link" onClick={() => { onQty(null); setText(String(suggested)); }} size="sm" type="button" variant="link">Dùng số lượng đề xuất ({q(suggested)})</Button>}
-      {terms.length > 0 && <small className="td-qty-warn">Số lượng này {terms.join(" và ")} theo quy định đặt hàng của nhà cung cấp.</small>}
-    </div>
-  );
-  if (!next) return <section aria-label="Lịch nhập hàng dự kiến" className="td-calendar"><h6>Lịch nhập hàng dự kiến</h6>{qtyField}</section>;
-  // The next order can be dated only up to the projection: past it, it is "after" the last day an order could still land in it.
-  const latestOrder = addDays(next.horizon, -next.leadTime);
-  const items: Milestone[] = [
-    { key: "order", day: today, title: "Đặt hàng đợt này", value: q(qty), note: tried ? "Theo số lượng bạn nhập" : "Theo đề xuất", tone: "now" },
-    { key: "land", day: next.landing, title: "Dự kiến nhận hàng", value: q(qty), note: `Thời gian giao hàng: ${fmt(next.leadTime)} ngày`, tone: "good" },
-    next.orderOn
-      ? { key: "next", day: next.orderOn, title: "Đặt hàng đợt sau", note: next.now ? "Ngay khi nhận hàng đợt này" : "Dự kiến", tone: "discount" }
-      : { key: "next", day: latestOrder, title: "Đặt hàng đợt sau", value: `Sau ${shortDay(latestOrder)}`, note: "Chưa xác định ngày đặt cụ thể", tone: "discount" },
-  ];
-  if (next.arriveBy) items.push({ key: "arrive", day: next.arriveBy, title: "Cần nhận hàng đợt sau", note: "Khi tồn kho dự kiến xuống dưới mức dự phòng", tone: "discount" });
-
-  let cover: string;
-  if (next.arriveBy && next.coverDays !== null && next.coverDays <= 0) {
-    cover = `Với **${q(qty)}**, tồn kho khi nhận hàng vẫn dưới mức dự phòng, nên cần đặt hàng đợt sau ngay.`;
-  } else if (next.arriveBy && next.coverDays !== null) {
-    const rounded = !tried && rawNeed !== null && qty > Math.ceil(rawNeed);
-    const shorter = review !== null && next.coverDays < review;
-    const longer = review !== null && next.coverDays > review;
-    // The days counted are the landing day up to the day before the stock falls under the reserve, both included.
-    const last = addDays(next.arriveBy, -1);
-    cover = `Lô hàng này dự kiến đáp ứng nhu cầu bán trong **${fmt(next.coverDays)} ngày** (${shortDay(next.landing)}–${shortDay(last)}) trước khi tồn kho xuống dưới mức dự phòng`
-      + (longer && rounded ? `, dài hơn chu kỳ đặt hàng ${fmt(review)} ngày do số lượng đặt được điều chỉnh từ ${q(rawNeed)} lên **${q(qty)}** theo quy định đặt hàng của nhà cung cấp.`
-        : longer ? `, dài hơn chu kỳ đặt hàng ${fmt(review)} ngày.`
-          : shorter ? `, ngắn hơn chu kỳ đặt hàng ${fmt(review)} ngày nên phải đặt hàng đợt sau sớm hơn.`
-            : review !== null && next.coverDays === review ? `, đúng với chu kỳ đặt hàng ${fmt(review)} ngày.` : ".");
-  } else cover = `Đến hết ngày **${shortDay(next.horizon)}**, tồn kho dự kiến vẫn không thấp hơn mức dự phòng. Chưa xác định được thời điểm cần nhận hàng tiếp theo.`;
-
+  const min = suggestion.minOrderQty;
+  const multiple = suggestion.orderMultiple;
+  const terms = [min !== null && min > 1 ? `Đặt tối thiểu ${q(min)}` : null, multiple !== null && multiple > 1 ? `Bội số ${q(multiple)}` : null].filter(Boolean);
+  const data = projection.data;
+  const next = data?.projection ? nextOrderIfOrdered(data, supply, qty) : null;
+  const outcome = planOutcome(next, supply, qty, unit);
+  const check = afterOrderFigures(data, supply, qty);
+  const warnings = planWarnings(supply, qty, data, unit);
   return (
-    <section aria-label="Lịch nhập hàng dự kiến" className="td-calendar">
-      <h6>Lịch nhập hàng dự kiến</h6>
-      {qtyField}
-      <MilestoneStrip items={items} />
-      <Spoken className="td-calendar-cover" text={cover} />
-      <p className="td-calendar-note">Lịch nhập hàng đợt sau sẽ được tính lại dựa trên ngày nhận hàng và số lượng thực nhận.</p>
-    </section>
+    <>
+      <section aria-label="Phương án nhập hàng" className="pl-option">
+        <p className="pl-suggested">Số lượng hệ thống đề xuất: <strong>{q(suggested)}</strong></p>
+        <div className="td-qty">
+          <label htmlFor={inputId}>Số lượng dự định đặt</label>
+          <input
+            id={inputId} min={1}
+            onChange={(event) => {
+              setText(event.target.value);
+              const value = Number(event.target.value);
+              if (event.target.value.trim() !== "" && Number.isInteger(value) && value > 0) onTryQty(value === suggested ? null : value);
+            }}
+            step={multiple !== null && multiple > 1 ? multiple : 1} type="number" value={text}
+          />
+          <span>{unit}</span>
+          {tried
+            ? <Button className="td-related-link" onClick={() => { onTryQty(null); setText(String(suggested)); }} size="sm" type="button" variant="link">Dùng số lượng đề xuất ({q(suggested)})</Button>
+            : valid && <small>Theo đề xuất</small>}
+        </div>
+        {!valid && <p className="td-qty-warn" role="alert">Nhập số nguyên lớn hơn 0.</p>}
+        {valid && tried && <p className="bd-modal-note pl-tried">Đây là phương án đang thử, chưa tạo đơn nhập hàng. Nút “Nhập hàng” sử dụng số lượng đề xuất {q(suggested)}. Bạn có thể sửa số lượng trước khi tạo đơn tại trang Nhập hàng.</p>}
+        {valid && (
+          <>
+            <dl className="pl-cost">
+              <div>
+                <dt>Chi phí nhập dự kiến{suggestion.supplierName ? <small>{suggestion.supplierName}</small> : null}</dt>
+                <dd>{suggestion.amount === null ? "Chỉ chủ cửa hàng xem được" : money(qty === suggested || suggestion.unitCost === null ? suggestion.amount : qty * suggestion.unitCost)}</dd>
+              </div>
+            </dl>
+            {terms.length > 0 && <p className="bd-modal-note">{terms.join(" · ")}</p>}
+            {warnings.length > 0 && <ul aria-label="Lưu ý về phương án" className="pl-warnings">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
+          </>
+        )}
+      </section>
+      {valid && (projection.loading ? <p className="bd-modal-note" role="status">Đang tính kế hoạch theo số lượng bạn chọn…</p>
+        : projection.error ? (
+          <div className="pl-error" role="alert">
+            <p>Chưa tính được kế hoạch lúc này.</p>
+            {projection.reload && <Button onClick={projection.reload} size="sm" type="button" variant="outline">Thử lại</Button>}
+          </div>
+        )
+          // The server leaves the projection out only with neither a usable forecast nor any sale in the last 30 days.
+          : !data?.projection ? <p className="bd-modal-note">{data ? "Chưa đủ số liệu bán gần đây để tính kế hoạch nhập hàng." : "Chưa đủ số liệu để tính kế hoạch nhập hàng."}</p>
+            : (
+              <>
+                {outcome && (
+                  <section aria-label="Kết quả dự kiến sau khi nhận hàng" className={`pl-outcome pl-${outcome.kind}`}>
+                    <h6>Kết quả dự kiến sau khi nhận hàng</h6>
+                    {outcome.kind === "days" ? (
+                      <>
+                        <strong className="pl-days">{fmt(outcome.days)} ngày</strong>
+                        <p>{outcome.text}</p>
+                        {outcome.compare && <small>{outcome.compare}</small>}
+                        {outcome.notes.map((line) => <p key={line}>{line}</p>)}
+                      </>
+                    ) : <p>{outcome.text}</p>}
+                    {countsUnsellable(supply) && <p className="bd-modal-note">{LOT_NOTE}</p>}
+                  </section>
+                )}
+                <section aria-label="Lịch nhập hàng dự kiến" className="pl-calendar">
+                  <h6>Lịch nhập hàng dự kiến</h6>
+                  <div className="pl-batches">
+                    <BatchCard batch={thisBatch(supply, next)} title="Đợt nhập này" />
+                    <BatchCard batch={nextBatch(next, today)} title="Đợt nhập tiếp theo" />
+                  </div>
+                </section>
+                {check && (
+                  <div className="sb-guides">
+                    <GuideRow description="Kiểm tra lượng tồn kho trong một chu kỳ đặt hàng" onToggle={() => setCheckOpen((value) => !value)} open={checkOpen} small title="Xem chi tiết kết quả sau khi nhập">
+                      <p className="bd-modal-note">Kỳ kiểm tra: {check.landsOn}–{check.lastOn} · {fmt(check.days)} ngày</p>
+                      <FactList facts={[
+                        { label: "Tồn thấp nhất", value: q(check.low) }, { label: "Tồn cao nhất", value: q(check.high) }, { label: "Mức dự phòng", value: q(check.safety) },
+                      ]} label="Kết quả kiểm tra sau khi nhận hàng" />
+                      <p>{VERDICT[check.verdict]}</p>
+                      {countsUnsellable(supply) && <p className="bd-modal-note">{LOT_NOTE}</p>}
+                    </GuideRow>
+                  </div>
+                )}
+              </>
+            ))}
+      {footer}
+    </>
   );
 }
 

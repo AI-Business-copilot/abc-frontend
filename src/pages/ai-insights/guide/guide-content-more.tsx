@@ -334,37 +334,108 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
   },
 
   // ------------------------------------------------------------------ Ứng dụng
-  "goi-y-nhap-hang": {
-    quick: <p>Hệ thống gợi ý nhập khi tồn kho cộng hàng đang về không đủ cho nhu cầu đến lúc hàng mới về cộng tồn kho an toàn. Số lượng gợi ý đủ dùng tới lần đặt hàng tiếp theo.</p>,
+  "so-luong-de-xuat-nhap": {
+    quick: <p>Hệ thống đề xuất nhập khi hàng hiện có và đang về chạm mức cần đặt hàng, hoặc khi mặt hàng có nguy cơ hết hàng. Số lượng đề xuất bằng nhu cầu bán từ ngày hàng về đến trước khi đợt hàng sau về, cộng tồn kho dự phòng, trừ lượng hàng dự kiến có, rồi làm tròn theo quy định đặt hàng của nhà cung cấp.</p>,
     body: <>
-      <h3>Khi nào có gợi ý?</h3>
-      <p>Khi tồn kho cộng hàng đang về chạm <strong>điểm đặt hàng</strong> (nhu cầu trong thời gian giao hàng cộng tồn kho an toàn), hoặc khi mặt hàng có nguy cơ hết hàng.</p>
-      <h3>Nhập bao nhiêu?</h3>
-      <ol className="fg-steps">
-        <li><strong>Mức cần có</strong> = nhu cầu dự báo trong một chu kỳ đặt hàng kể từ ngày hàng về + tồn kho an toàn.</li>
-        <li><strong>Đã có</strong> = tồn kho dự kiến vào ngày hàng về + hàng đang về trong chu kỳ đó. Lô sẽ hết hạn trước khi bán được không được tính.</li>
-        <li><strong>Gợi ý</strong> = mức cần có − đã có, làm tròn lên theo số lượng đặt tối thiểu và bội số của nhà cung cấp.</li>
-      </ol>
-      <h3>Tồn kho an toàn</h3>
-      <p>Phần dự trữ thêm để không hết hàng khi bán nhiều hơn dự báo hoặc hàng về trễ. Mức này tính từ khoảng có thể bán (hoặc độ dao động số bán) của chính mặt hàng, theo <strong>mức phục vụ</strong> cửa hàng chọn (mặc định 90%), và không thấp hơn mức tối thiểu chủ cửa hàng đặt.</p>
+      <h3>Khi nào cần đặt thêm hàng?</h3>
+      <p>Hệ thống so <strong>hàng hiện có và đang về</strong> với <strong>mức cần đặt hàng</strong>:</p>
       <ul>
-        <li>Mặt hàng nhóm A (đóng góp nhiều lợi nhuận nhất) được nâng mức phục vụ lên một bậc; nhóm C hạ một bậc.</li>
-        <li>Khi nhà cung cấp đã có từ 5 lần nhận hàng, độ dao động của thời gian giao hàng cũng được cộng vào.</li>
+        <li><strong>Hàng hiện có và đang về</strong>: tồn kho có thể bán cộng mọi đơn đã đặt chưa về. Tồn kho có thể bán không gồm hàng trong các lô dự kiến không bán kịp trước hạn dùng, lô không dùng được hoặc đang cách ly.</li>
+        <li><strong>Mức cần đặt hàng</strong>: nhu cầu bán dự kiến trong thời gian giao hàng cộng tồn kho dự phòng.</li>
       </ul>
-      <Callout kind="example" title="Ví dụ">
-        <p>Nhu cầu dự báo trong chu kỳ đặt hàng sau khi hàng về là 30 cái, tồn kho an toàn 8 cái: mức cần có 38 cái. Tồn kho dự kiến vào ngày hàng về là 10 cái, không có hàng đang về: thiếu 28 cái. Nhà cung cấp bán theo bội số 6, nên gợi ý nhập 30 cái.</p>
+      <p>Hệ thống đề xuất khi hàng hiện có và đang về chạm hoặc thấp hơn mức cần đặt hàng, hoặc khi ngày dự kiến hết hàng cách ngày sớm nhất có thể nhận hàng mới dưới 14 ngày (mức mặc định trong cài đặt cảnh báo hết hàng).</p>
+      <p>Không có đề xuất khi mặt hàng chưa có dự báo dùng được, dự báo bán bằng 0, hoặc thời gian giao hàng cộng chu kỳ đặt hàng dài hơn 28 ngày dự báo.</p>
+
+      <h3>Xác định nhu cầu bán cần đáp ứng</h3>
+      <p>Đơn đặt hôm nay dự kiến về sau thời gian giao hàng. Cửa hàng đặt hàng theo chu kỳ, nên đơn này cần đủ bán từ ngày hàng về đến trước khi đơn kế tiếp về, tức một chu kỳ đặt hàng.</p>
+      <ul>
+        <li><strong>Thời gian giao hàng</strong> lấy lần lượt theo: thời gian nhà cung cấp khai báo; trung vị số ngày từ lúc đặt đến lúc nhận của các lần nhập trong 180 ngày gần nhất (cần ít nhất 2 lần); thời gian giao hàng của mặt hàng (mặc định 3 ngày).</li>
+        <li><strong>Chu kỳ đặt hàng</strong> theo cài đặt của mặt hàng (mặc định 7 ngày).</li>
+        <li><strong>Nhu cầu</strong> là tổng dự báo từng ngày trong chu kỳ đó, đã gồm các điều chỉnh theo cửa hàng.</li>
+      </ul>
+
+      <h3>Xác định lượng hàng dự kiến có</h3>
+      <ol className="fg-steps">
+        <li>Bắt đầu từ tồn kho có thể bán hôm nay.</li>
+        <li>Mỗi ngày cộng hàng của các đơn dự kiến về ngày đó, rồi trừ số bán dự kiến. Đơn đã quá ngày hẹn được tính là về sớm nhất vào ngày mai.</li>
+        <li>Tồn kho không xuống dưới 0: những ngày hết hàng khách không mua được, nên phần bán hụt không được nhập bù.</li>
+        <li>Lấy tồn kho cuối ngày trước khi đơn mới về, cộng hàng của các đơn dự kiến về trong chu kỳ cần đáp ứng.</li>
+      </ol>
+      <p>Mỗi đơn đang về chỉ được tính một lần: đơn về trước ngày nhận đơn mới đã nằm trong tồn kho cuối ngày, đơn về trong chu kỳ được cộng riêng, đơn về sau chu kỳ không được tính.</p>
+
+      <h3>Tính tồn kho dự phòng</h3>
+      <p>Phần hàng giữ thêm để hạn chế thiếu hàng khi bán nhiều hơn dự báo hoặc hàng về trễ. Cách tính nằm ở bài <strong>Tồn kho dự phòng</strong>.</p>
+
+      <h3>Tính số lượng cần bổ sung</h3>
+      <p>Số lượng cần bổ sung = nhu cầu bán cần đáp ứng + tồn kho dự phòng − lượng hàng dự kiến có. Kết quả từ 0 trở xuống thì không có đề xuất.</p>
+
+      <h3>Áp dụng quy định đặt hàng</h3>
+      <ol className="fg-steps">
+        <li>Làm tròn lên số nguyên.</li>
+        <li>Nâng lên số lượng đặt tối thiểu nếu còn thấp hơn. Mức tối thiểu là mức lớn hơn giữa quy định của nhà cung cấp và của mặt hàng.</li>
+        <li>Làm tròn lên theo bội số đặt hàng. Bội số là bội chung nhỏ nhất của bội số nhà cung cấp và quy cách đóng gói của mặt hàng.</li>
+      </ol>
+      <p>Nhà cung cấp được dùng là nhà cung cấp chính của mặt hàng; chưa có thì dùng nhà cung cấp giá thấp nhất. Vì các quy định này, số lượng đề xuất có thể cao hơn số lượng cần bổ sung.</p>
+
+      <Callout kind="example" title="Ví dụ tính toán hoàn chỉnh">
+        <p>Giao hàng 5 ngày, chu kỳ đặt hàng 7 ngày. Dự kiến bán 6,6 cái trong 7 ngày sau khi hàng về, tồn kho dự phòng 5,1 cái. Trước khi nhận hàng dự kiến còn 10,6 cái, không có đơn nào về trong chu kỳ.</p>
+        <p>Số lượng cần bổ sung: 6,6 + 5,1 − 10,6 = 1,1 cái. Làm tròn lên 2 cái, nâng lên mức đặt tối thiểu 10 cái; 10 cái đã đúng bội số 5 nên đề xuất nhập 10 cái.</p>
       </Callout>
     </>,
     formula: <>
-      <Formula>{"điểm đặt hàng = nhu cầu trong thời gian giao hàng + tồn kho an toàn\ngợi ý = (nhu cầu chu kỳ đặt hàng sau khi hàng về + tồn kho an toàn) − (tồn kho ngày hàng về + hàng về trong chu kỳ)\ntồn kho an toàn = √(phần nhu cầu² + phần giao trễ²)\nphần giao trễ = z × độ lệch thời gian giao × nhu cầu mỗi ngày"}</Formula>
-      <Params label="Tham số gợi ý nhập hàng" rows={[
-        ["Mức phục vụ", "80, 85, 90 (mặc định), 95, 97 hoặc 99%"],
-        ["Hệ số z", "80%: 0,84 · 85%: 1,04 · 90%: 1,28 · 95%: 1,645 · 97%: 1,88 · 99%: 2,33"],
-        ["Nhóm A / B / C", "70% / 20% / 10% lợi nhuận gần đây; cần ít nhất 5 mặt hàng có lãi"],
-        ["Đo độ trễ giao hàng", "Từ 5 lần nhận hàng của nhà cung cấp"],
+      <Formula>{"mức cần đặt hàng = Σ dự báo(ngày 0 … L−1) + S\nđề xuất khi: hàng hiện có + đang về ≤ mức cần đặt hàng, hoặc có nguy cơ hết hàng\n\na = max(1, L)                                  ngày đơn mới về\nnhu cầu = Σ dự báo(ngày a … a+R−1)\ntồn(t) = max(0, tồn(t−1) + hàng về(t) − dự báo(t))\ncó = tồn(a−1) + Σ hàng về(ngày a … a+R−1)\ncần bổ sung = nhu cầu + S − có                 (≤ 0: không đề xuất)\nđề xuất = ⌈max(⌈cần bổ sung⌉, tối thiểu) ÷ bội số⌉ × bội số"}</Formula>
+      <Params label="Tham số tính số lượng đề xuất nhập" rows={[
+        ["L", "Thời gian giao hàng (ngày)"],
+        ["R", "Chu kỳ đặt hàng, mặc định 7 ngày"],
+        ["S", "Tồn kho dự phòng"],
+        ["Thời gian giao hàng theo lịch sử", "Trung vị của các lần nhập trong 180 ngày, cần ít nhất 2 lần"],
+        ["Nguy cơ hết hàng", "Ngày hết hàng trừ ngày sớm nhất có hàng mới: dưới 0 rất cao, dưới 7 cao, dưới 14 trung bình (mặc định)"],
+        ["Bội số đặt hàng", "Bội chung nhỏ nhất của bội số nhà cung cấp và quy cách đóng gói; quá 10.000 thì lấy số lớn hơn"],
       ]} />
     </>,
-    related: ["canh-bao-het-hang", "khoang-du-bao"],
+    related: ["ton-kho-du-phong", "canh-bao-het-hang", "khoang-du-bao"],
+  },
+  "ton-kho-du-phong": {
+    quick: <p>Tồn kho dự phòng là lượng hàng giữ thêm ngoài nhu cầu bán dự kiến. Hệ thống tính hai phần, phần do nhu cầu có thể cao hơn dự báo và phần do hàng có thể về trễ, rồi lấy mức lớn hơn giữa kết quả và mức dự phòng tối thiểu bạn đặt.</p>,
+    body: <>
+      <h3>Dự phòng do biến động nhu cầu</h3>
+      <p>Phần này tính cho khoảng thời gian giao hàng cộng chu kỳ đặt hàng, ví dụ 5 + 7 = 12 ngày, vì đó là quãng một đơn phải đáp ứng từ lúc đặt đến khi đơn sau về. 12 ngày chỉ dùng để tính dự phòng, không cộng thêm vào nhu cầu bán.</p>
+      <ul>
+        <li>Khi dự báo do mô hình AI đưa ra, hệ thống dùng <strong>khoảng có thể bán</strong> của mô hình: phần dự phòng là chênh lệch giữa mức số bán mà mô hình ước tính có 90% khả năng không vượt quá (theo mức đáp ứng mục tiêu) và số bán dự kiến trong khoảng đó.</li>
+        <li>Khi dùng phương pháp thay thế, không có khoảng có thể bán, phần này tính từ độ dao động của số bán hằng ngày theo hệ số của mức đáp ứng mục tiêu.</li>
+      </ul>
+
+      <h3>Dự phòng do giao hàng trễ</h3>
+      <p>Chỉ tính khi đã có ít nhất 5 lần nhận hàng trong 180 ngày gần nhất để đo độ dao động số ngày giao hàng, của nhà cung cấp đang dùng hoặc của mặt hàng khi nhà cung cấp chưa có dữ liệu. Phần này bằng độ dao động đó nhân số bán mỗi ngày và hệ số của mức đáp ứng mục tiêu. Chưa đủ dữ liệu thì phần này bằng 0.</p>
+      <p>Hệ thống kết hợp hai phần dự phòng theo căn bậc hai của tổng bình phương, thay vì cộng trực tiếp. Cách tính này giả định biến động nhu cầu và biến động thời gian giao hàng không có tương quan đáng kể với nhau.</p>
+
+      <h3>Mức đáp ứng mục tiêu</h3>
+      <p>Cửa hàng chọn một mức chung trong cài đặt (mặc định 90%). Mặt hàng nhóm A được nâng một bậc, nhóm C hạ một bậc; mức đã cao nhất hoặc thấp nhất thì giữ nguyên.</p>
+      <ul>
+        <li>Nhóm được xếp theo lợi nhuận bán tại cửa hàng trong 60 ngày gần nhất: các mặt hàng đầu tiên tạo 70% lợi nhuận là A, đến 90% là B, còn lại là C. Mặt hàng có bán nhưng không có lãi là C.</li>
+        <li>Khi cửa hàng có dưới 5 mặt hàng có lãi, các mặt hàng có lãi đều là B. Mặt hàng mới dưới 28 ngày cũng là B.</li>
+      </ul>
+      <p>Với mức 90%, phần dự phòng do nhu cầu được tính để đủ đáp ứng số bán trong khoảng 9 trên 10 trường hợp theo mô hình dự báo. Mức mục tiêu cao hơn cần giữ nhiều hàng dự phòng hơn.</p>
+      <Callout kind="note" title="Lưu ý">
+        <p>90% là mục tiêu tính toán, không bảo đảm cửa hàng không hết hàng trong một chu kỳ. Việc hết hàng thực tế còn phụ thuộc thời điểm khách mua, ngày hàng thực sự về và độ sát của dự báo.</p>
+      </Callout>
+
+      <h3>Mức dự phòng tối thiểu</h3>
+      <p>Bạn có thể đặt mức dự phòng tối thiểu cho từng mặt hàng. Khi mức này cao hơn mức hệ thống tính, hệ thống dùng mức của bạn.</p>
+    </>,
+    formula: <>
+      <Formula>{"W = L + R                                       (ít nhất 1 ngày)\nD = Q_p(nhu cầu W ngày) − dự báo W ngày          khi có khoảng có thể bán của mô hình AI\nD = z_p × độ lệch số bán mỗi ngày × √W            khi không có\nG = z_p × độ lệch số ngày giao hàng × số bán mỗi ngày   (từ 5 lần nhận hàng; nếu không, G = 0)\nS = max(S_tối thiểu, √(D² + G²))"}</Formula>
+      <Params label="Tham số tồn kho dự phòng" rows={[
+        ["p (mức đáp ứng mục tiêu)", "80, 85, 90 (mặc định), 95, 97 hoặc 99%; nhóm A lên một bậc, nhóm C xuống một bậc"],
+        ["Hệ số z_p", "80%: 0,84 · 85%: 1,04 · 90%: 1,28 · 95%: 1,645 · 97%: 1,88 · 99%: 2,33"],
+        ["Q_p theo số ngày W", "Từ khoảng có thể bán 7, 14 và 28 ngày, nội suy theo √số ngày; W dưới 7 hay trên 28 ngày thì co giãn theo √(W ÷ 7) hay √(W ÷ 28)"],
+        ["Mức trên 95%", "Khoảng có thể bán chỉ có đến 95%: lấy phần dự phòng ở 95% nhân z_p ÷ z_95"],
+        ["Đo độ trễ giao hàng", "Độ lệch chuẩn số ngày từ lúc đặt đến lúc nhận, từ 5 lần nhận hàng trong 180 ngày"],
+        ["Nhóm A / B / C", "70% / 20% / 10% lợi nhuận 60 ngày gần nhất; cần ít nhất 5 mặt hàng có lãi"],
+        ["Làm tròn", "S làm tròn đến 1 chữ số thập phân"],
+      ]} />
+    </>,
+    related: ["so-luong-de-xuat-nhap", "khoang-du-bao"],
   },
   "su-dung-du-bao": {
     quick: <p>Dự báo là ước lượng nhu cầu, không phải con số chắc chắn. Dùng nó cùng khoảng có thể bán và nhãn chất lượng sẽ giúp quyết định nhập hàng tốt hơn.</p>,
@@ -385,6 +456,6 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         <p>Hệ thống không biết những gì chưa được nhập vào: đối thủ giảm giá, thời tiết, hay một bài đăng bất ngờ trên mạng xã hội. Khi biết trước những việc này, nên điều chỉnh số nhập theo hiểu biết của mình.</p>
       </Callout>
     </>,
-    related: ["chat-luong-du-bao", "khoang-du-bao", "goi-y-nhap-hang"],
+    related: ["chat-luong-du-bao", "khoang-du-bao", "so-luong-de-xuat-nhap"],
   },
 };

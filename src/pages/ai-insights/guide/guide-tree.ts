@@ -67,7 +67,9 @@ export const GUIDE_TREE: GuideNode[] = [
   ] },
   { id: "ung-dung", title: "Ứng dụng", children: [
     { id: "canh-bao-het-hang", title: "Cảnh báo hết hàng", keywords: ["nhập hàng", "tồn kho"] },
-    { id: "goi-y-nhap-hang", title: "Gợi ý nhập hàng" },
+    { id: "so-luong-de-xuat-nhap", title: "Cách tính số lượng đề xuất nhập", keywords: ["gợi ý nhập hàng", "nhập bao nhiêu", "mức cần đặt hàng", "số lượng tối thiểu", "bội số"], children: [
+      { id: "ton-kho-du-phong", title: "Tồn kho dự phòng", keywords: ["mức đáp ứng", "mức phục vụ", "tồn kho an toàn", "90%"] },
+    ] },
     { id: "su-dung-du-bao", title: "Sử dụng dự báo trong kinh doanh" },
   ] },
   { id: "thuat-ngu", title: "Thuật ngữ" },
@@ -79,6 +81,7 @@ export const GUIDE_ROOT = "Cách hệ thống dự báo";
 export const GUIDE_ALIASES: Record<string, string> = {
   "gioi-han": "kha-nang-va-gioi-han", "mo-hinh": "mo-hinh-ai", "yeu-to": "yeu-to-anh-huong", "cach-don-gian": "phuong-phap-thay-the",
   "dac-diem": "lich-su-nhom-hang", "sai-so": "cach-do-sai-so", "do-tin-cay": "chat-luong-du-bao", "canh-bao": "canh-bao-het-hang",
+  "goi-y-nhap-hang": "so-luong-de-xuat-nhap",
 };
 
 /** The tree with only the nodes that show: those with content, and parents of a node that shows. */

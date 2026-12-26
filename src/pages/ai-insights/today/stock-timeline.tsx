@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 import type { Insight } from "@/api/ai-insights";
+import { shopToday } from "../hide-utils";
 import { shortDate, type CompareBar } from "./describe-finding";
 import { runDates, shortageRuns } from "./stock-summary";
 
@@ -35,12 +36,25 @@ function arrivalMark(label: string, days: number): Pick<TimelineMark, "title" | 
   return { title, date: date ?? `sau ${dayCount(days)}`, note: null };
 }
 
+/** Under "Nếu đặt hàng hôm nay" the guessed arrival is simply the day the goods are expected. */
+function todayArrival(mark: Pick<TimelineMark, "title" | "date" | "note">, ifOrderedToday: boolean): Pick<TimelineMark, "title" | "date" | "note"> {
+  return ifOrderedToday && mark.note === "nếu đặt hôm nay" ? { ...mark, title: "Dự kiến nhận hàng", note: null } : mark;
+}
+
 /**
  * The stock-risk card's compact timeline: from today, the days the stock lasts, the days the shelf would be empty
  * (from the day-by-day walk when the server sends it, otherwise between the stock-out and the arrival) and the day the
  * goods come. A later shortage the goods on the way do not cover is drawn lighter. Each label sits under its own point.
  */
-export function stockTimeline(finding: Insight, bar: CompareBar): StockTimelineModel {
+/**
+ * `okVerdict`: the sentence said instead of the usual one when the goods come in time. `ifOrderedToday`: the timeline sits
+ * under "Nếu đặt hàng hôm nay", so today carries its date, the arrival is the one expected and the stock-out is said to
+ * hold only without a new order.
+ */
+export type TimelineOptions = { okVerdict?: string; ifOrderedToday?: boolean };
+
+export function stockTimeline(finding: Insight, bar: CompareBar, options: TimelineOptions = {}): StockTimelineModel {
+  const { okVerdict, ifOrderedToday = false } = options;
   const { gapRun, laterRun } = shortageRuns(finding.supply);
   const out = Math.max(0, bar.a.days);
   const arrival = Math.max(0, bar.b.days);
@@ -57,14 +71,14 @@ export function stockTimeline(finding: Insight, bar: CompareBar): StockTimelineM
   const [outTitle, outDate] = split(bar.a.label);
   const outLower = outTitle.toLocaleLowerCase("vi-VN");
   const points: Array<Omit<TimelineMark, "row">> = [
-    { at: 0, kind: "now", title: "Hôm nay", date: null, note: null },
+    { at: 0, kind: "now", title: "Hôm nay", date: ifOrderedToday ? shortDate(shopToday()) : null, note: null },
     {
       at: out, kind: "out",
       title: outLower.includes("hết hàng") ? "Hết hàng" : outTitle,
       date: out === 0 ? "hôm nay" : outDate ?? `sau ${dayCount(out)}`,
-      note: outLower.includes("dự kiến") ? "dự kiến" : null,
+      note: ifOrderedToday ? "nếu không nhập thêm" : outLower.includes("dự kiến") ? "dự kiến" : null,
     },
-    { at: arrival, kind: "arrival", ...arrivalMark(bar.b.label, arrival) },
+    { at: arrival, kind: "arrival", ...todayArrival(arrivalMark(bar.b.label, arrival), ifOrderedToday) },
   ];
   // Left to right; a label too close to the one before it on the same row moves down a row.
   const lastOnRow: number[] = [];
@@ -76,7 +90,8 @@ export function stockTimeline(finding: Insight, bar: CompareBar): StockTimelineM
   });
 
   const days = gapRun ? gapRun.toOffset - gapRun.fromOffset + 1 : null;
-  const verdict = gapRun && days !== null ? `Có thể thiếu hàng khoảng ${dayCount(days)} (${runDates(gapRun)})` : bar.verdict;
+  const fine = !gap && !bar.short && !laterRun;
+  const verdict = gapRun && days !== null ? `Có thể thiếu hàng khoảng ${dayCount(days)} (${runDates(gapRun)})` : fine && okVerdict ? okVerdict : bar.verdict;
   return {
     span, segments, marks, rows: Math.max(...marks.map((mark) => mark.row)) + 1,
     short: Boolean(gap) || bar.short || Boolean(laterRun),
@@ -90,8 +105,8 @@ const pct = (value: number, span: number) => `${share(value, span)}%`;
 const anchor = (at: number, span: number) => (share(at, span) < 12 ? "start" : share(at, span) > 88 ? "end" : "middle");
 const ROW_REM = 2.35;
 
-export function StockTimeline({ finding, bar }: { finding: Insight; bar: CompareBar }) {
-  const model = stockTimeline(finding, bar);
+export function StockTimeline({ finding, bar, options }: { finding: Insight; bar: CompareBar; options?: TimelineOptions }) {
+  const model = stockTimeline(finding, bar, options);
   const Icon = model.short ? AlertTriangle : CheckCircle2;
   return (
     <div className="td-compare td-timeline" role="group" aria-label="Diễn biến tồn kho từ hôm nay">
