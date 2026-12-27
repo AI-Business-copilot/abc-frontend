@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adjustmentSentence, behaviourLines, factorDetail, factorRows, factorText, intervalText, segmentLabel } from "@/pages/ai-insights/replenishment/forecast-factors";
+import { adjustmentSentence, behaviourLines, factorDetail, factorRows, factorText, intervalText, segmentLabel, rowGuide } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 describe("the shop's own factors in the forecast explanation", () => {
   it("names the factors that moved the next 28 days", () => {
@@ -240,5 +240,7 @@ describe("one tracked adjustment's detail, part by part (Tab 3)", () => {
     expect(range.notes[1]).toBe("Hệ thống hướng tới việc khoảng 8 trên 10 kỳ dự báo có lượng bán thực tế nằm trong khoảng dự kiến. Đây là mức mục tiêu, không bảo đảm số bán của từng kỳ sẽ nằm trong khoảng.");
     expect(range.checks[0].hint).toBe("Chỉ số này dùng để đánh giá mức độ phù hợp của giới hạn dưới và giới hạn trên của khoảng dự báo, không phải tỷ lệ số bán nằm trong khoảng.");
     expect(factorDetail({ key: "LEVEL", label: "", scope: "", state: "IN_USE", text: "" }, true)).toBeNull();
+    // The range calibration has its own article, apart from the one on what the range is.
+    expect([rowGuide("INTERVAL-ORDINARY"), rowGuide("INTERVAL-SPECIAL")]).toEqual(["dieu-chinh-khoang-du-bao", "dieu-chinh-khoang-du-bao"]);
   });
 });

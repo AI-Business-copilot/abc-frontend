@@ -386,6 +386,10 @@ describe("block D: the adjustments of a trait's days", () => {
     const used = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], applied)[0];
     expect([used.period, used.compare]).toEqual(["2 ngày (03–04/12)",
       "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là điều chỉnh bổ sung được áp dụng vào dự báo. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
+    // The recent average: in use, yet not applied by the method; said so beside the eligible figure.
+    const average = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], forecast({ selectionReason: "LOW_VOLUME", adjustments: { promotion: 0.85 } }))[0];
+    expect([average.period, average.compare]).toEqual([OTHER_METHOD_TEXT,
+      "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
     const worked = traitAdjustments({ key: "PROMOTION", change: 1 }, [row("PROMOTION", "NO_CHANGE", 0.966)], null)[0];
     expect(worked.compare).toBe("Mức tăng 100% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 3,4% là mức điều chỉnh hệ thống tính được, nhưng không được áp dụng vì chưa đạt ngưỡng điều chỉnh. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.");
     const same = traitAdjustments({ key: "shopping_day", change: 0.84 }, [row("EVENT-shopping_day-BUILDUP", "NOT_HELPFUL", 1.378), row("EVENT-shopping_day-AFTER", "NO_CHANGE", 0.953)], null);

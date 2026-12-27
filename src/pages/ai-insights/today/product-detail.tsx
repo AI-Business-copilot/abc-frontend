@@ -73,11 +73,14 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
     setTab(next);
     setOpened((seen) => (seen.has(next) ? seen : new Set([...seen, next])));
   };
-  const showForecast = () => change("forecast");
-  const showAdjust = () => change("adjust");
+  const top = useRef<HTMLDivElement>(null);
+  // A link to another tab opens it from its start, as choosing the tab does, not at the depth the link was read at.
+  const goTo = (next: TabId) => { change(next); top.current?.scrollIntoView?.({ block: "start" }); };
+  const showForecast = () => goTo("forecast");
+  const showAdjust = () => goTo("adjust");
   const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (
-    <div className="bd-modal-content td-detail">
+    <div className="bd-modal-content td-detail" ref={top}>
       <div className="bd-modal-intro">
         <div>
           <h3>{finding.productName}</h3>

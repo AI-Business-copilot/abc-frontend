@@ -1444,8 +1444,13 @@ it("shows how past forecasts compared with sales, and the correction they led to
   ]);
   expect(mocks.api.forecastHistory).toHaveBeenCalled();
 
+  // A link to another tab opens it from the start of the dialog, not at the depth the link was read at.
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
   fireEvent.click(factors.getByRole("button", { name: "Xem phần điều chỉnh →" }));
   expect(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" })).toHaveAttribute("aria-selected", "true");
+  expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+  expect(scrolled.mock.contexts[0]).toHaveClass("td-detail");
   const applied = within(await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" }));
   // Layer 1: the two kinds of adjustment, always both, each with its status, what it did and why.
   expect(applied.getByRole("article", { name: "Tự điều chỉnh mức bán" })).toHaveTextContent("Tự điều chỉnh mức bán Đang áp dụngGiảm 30%Trong 2 tuần đối chiếu gần nhất, số bán ở những ngày thường đều thấp hơn dự báo gốc, nên hệ thống giảm mức dự báo của mặt hàng.");

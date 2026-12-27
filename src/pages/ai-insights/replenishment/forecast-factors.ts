@@ -320,7 +320,7 @@ export function rowGuide(key: string): GuideSection {
   if (key === "PROMOTION") return "khuyen-mai";
   if (key.startsWith("PROMO_EVENT-")) return "khuyen-mai-dip-le";
   if (key.startsWith("EVENT-")) return "dip-le";
-  if (key.startsWith("INTERVAL-")) return "khoang-du-bao";
+  if (key.startsWith("INTERVAL-")) return "dieu-chinh-khoang-du-bao";
   return "nguyen-tac-dieu-chinh";
 }
 
