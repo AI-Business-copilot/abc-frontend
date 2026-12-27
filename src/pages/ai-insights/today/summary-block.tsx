@@ -4,6 +4,7 @@ import { Fragment, useId, useState, type ReactNode } from "react";
 import type { Explanation } from "./forecast-model";
 import { GuideLink } from "./guide-link";
 import type { EvidenceTone } from "./stock-evidence";
+import type { QualityTone } from "./stock-summary";
 
 /**
  * One question an owner asks about an alert, answered in a sentence or two (the first layer), with the full detail behind an
@@ -13,8 +14,8 @@ import type { EvidenceTone } from "./stock-evidence";
 export function SummaryBlock({ title, children, detail, className, badge }: {
   title: string;
   children: ReactNode;
-  /** A status label beside the title, as the trust of a forecast. */
-  badge?: { label: string; tone: EvidenceTone };
+  /** A status label beside the title, as the trust of a forecast: an evidence tone, or a quality one (`q-…`). */
+  badge?: { label: string; tone: EvidenceTone | `q-${QualityTone}` };
   /** The second layer; without it the block has no icon. */
   detail?: ReactNode;
   className?: string;

@@ -453,13 +453,13 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
     quick: <p>Nhãn dựa trên kết quả kiểm tra dự báo trên các tuần đã qua: số tuần đã kiểm tra, sai số và xu hướng sai lệch.</p>,
     body: <>
       <ul>
-        <li><strong>"Kết quả kiểm tra tốt"</strong>: đã kiểm tra đủ 6 tuần và không có điểm nào cần lưu ý.</li>
+        <li><strong>"Chưa có cảnh báo sai lệch"</strong>: Đã có đủ dữ liệu kiểm chứng theo điều kiện của hệ thống và chưa phát hiện trường hợp nào đạt ngưỡng cảnh báo sai lệch. Nhãn này không có nghĩa dự báo luôn chính xác. Vẫn nên xem mức lệch mỗi tuần và xu hướng sai lệch.</li>
         <li><strong>"Cần theo dõi thêm"</strong>: mới kiểm tra dưới 6 tuần, hoặc còn điểm hạn chế khác (ví dụ số bán gần đây tăng giảm thất thường).</li>
         <li><strong>"Cần lưu ý sai lệch"</strong>: dự báo lệch từ 50% trở lên và cao gấp 1,5 lần trở lên mức dao động tự nhiên của số bán; hoặc dự báo lệch về cùng một phía từ 20% trở lên ở ít nhất 3/4 số tuần đã kiểm tra.</li>
         <li><strong>"Chưa đủ dữ liệu kiểm chứng"</strong>: có dưới 2 tuần để kiểm tra, hoặc các tuần kiểm tra cộng lại bán chưa tới 10 đơn vị.</li>
       </ul>
       <p>Mặt hàng bán ít thì số bán tự dao động nhiều giữa các tuần: bán khoảng 5 cái mỗi tuần thì riêng phần dao động đã gây sai số khoảng 36%, nên sai số cao chưa hẳn là dự báo kém.</p>
-      <p>Các nhãn khác: "Theo số bán gần đây" khi dùng cách tính đơn giản, "Chưa cập nhật" khi dự báo đã cũ.</p>
+      <p>Khi mặt hàng dùng mức bán trung bình gần đây, hệ thống chỉ hiển thị số liệu kiểm tra và ghi rõ phương pháp đang dùng, không gán nhãn chất lượng riêng (trừ khi chưa đủ dữ liệu kiểm chứng). Dự báo đã cũ được cảnh báo riêng.</p>
     </>,
   },
 

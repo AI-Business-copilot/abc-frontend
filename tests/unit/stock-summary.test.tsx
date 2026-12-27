@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { adjustView, checkMetrics, fewSalesNote, forecastFactors, forecastRemark, planText, recentLevel, metricCards, replayMetrics, replayWeeks, rangeExplain, salesOutlook, versusExplain, shopTraits, technicalView, trustView } from "@/pages/ai-insights/today/forecast-summary";
+import { adjustView, checkMetrics, fewSalesNote, forecastFactors, forecastRemark, planText, recentLevel, metricCards, replayMetrics, replayWeeks, rangeExplain, salesOutlook, versusExplain, shopTraits, technicalView, trustView, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import {
   doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
@@ -168,7 +168,7 @@ describe("cardTodo and actionStory (K3)", () => {
 
 describe("forecastTrust and reasonLines (K2)", () => {
   it("R2: labels the pace by where it comes from, and gives the reasons it is held back", () => {
-    expect(forecastTrust(checked())).toEqual({ tone: "good", label: "Kết quả kiểm tra tốt", reasons: [], basis: "FORECAST" });
+    expect(forecastTrust(checked())).toEqual({ tone: "good", label: "Chưa có cảnh báo sai lệch", reasons: [], basis: "FORECAST" });
     // Without a check there is nothing to rest the label on.
     expect(forecastTrust(forecast())).toEqual({ tone: "limited", label: "Chưa đủ dữ liệu kiểm chứng", reasons: ["Chưa có đủ số liệu để đánh giá độ chính xác của dự báo."], basis: "FORECAST" });
     expect(forecastTrust(null)).toMatchObject({ tone: "missing", label: "Chưa có dự báo" });
@@ -189,7 +189,7 @@ describe("forecastTrust and reasonLines (K2)", () => {
     const lines = reasonLines(finding({ supply: supply({ onOrder: 10, incoming: [order()] }) }), checked());
     expect(lines.map((line) => [line.icon, plain(line.text), line.trust.label])).toEqual([
       ["stock", "Hiện còn 10 cái có thể bán.", "Đã cập nhật"],
-      ["rate", "Dự kiến bán trung bình 3 cái/ngày trong thời gian tới.", "Kết quả kiểm tra tốt"],
+      ["rate", "Dự kiến bán trung bình 3 cái/ngày trong thời gian tới.", "Chưa có cảnh báo sai lệch"],
       ["incoming", "Có 10 cái đang về, dự kiến nhận ngày 05/12.", "Đã đặt"],
     ]);
     const incoming = (s: Partial<SupplyView>) => { const line = reasonLines(finding({ supply: supply(s) }), forecast())[2]; return [plain(line.text), line.trust.label]; };
@@ -323,11 +323,11 @@ describe("the forecast tab in plain words", () => {
     expect(metrics).toMatchObject({ kind: "PUBLISHED", weeks: 3, mae: 1, wape: 0.1, bias: -1 });
     const view = trustView(forecast(), metrics);
     // Three weeks of six: worth watching, and said to be only a hint; the short check is not repeated among the notes.
-    expect([view.label, view.period, view.notes]).toEqual(["Cần theo dõi thêm", "Kiểm tra 3 tuần", []]);
-    expect(view.lines.map(plain)).toEqual([
-      "Mặt hàng bán trung bình 10 cái mỗi tuần và dự báo lệch khoảng 1 cái mỗi tuần. Tổng lượng dự báo thấp hơn số bán thực tế khoảng 10%.",
-      "Kết quả mới được kiểm tra trên 3 tuần nên chỉ mang tính tham khảo.",
-    ]);
+    expect([view.label, view.tone, view.period, view.notes]).toEqual(["Cần theo dõi thêm", "watch", "Kiểm tra dự báo 7 ngày trên 3 tuần", []]);
+    // The two figures in units first; the lean in words, under the 20% of a warning; then the short check.
+    expect(view.figures).toEqual({ sold: "10 cái", miss: "1 cái" });
+    expect([view.lean?.title, view.lean?.lines.map(plain)]).toEqual([null, ["Tổng lượng dự báo thấp hơn số bán thực tế khoảng 10% trong các tuần được kiểm tra."]]);
+    expect(view.lines).toEqual(["Kết quả mới được kiểm tra trên 3 tuần nên chỉ mang tính tham khảo."]);
     expect(metricCards(metrics).map((card) => card.value)).toEqual(["1 cái/tuần", "10%", "−10%"]);
     // Each card says what its figure means for ordering: MAE beside the weekly sales, WAPE per 100 sold, the lean in %.
     expect(metricCards(metrics).map((card) => card.note)).toEqual([
@@ -347,13 +347,51 @@ describe("the forecast tab in plain words", () => {
     expect(re).toMatchObject({ kind: "BACKTEST", from: "2026-11-19", to: "2026-12-02", wape: 1 });
     const limited = trustView(backtest, re);
     // 8 units over the 2 weeks checked: too few to judge the error, nor its lean.
-    expect([limited.label, limited.period]).toEqual(["Chưa đủ dữ liệu kiểm chứng", "Kiểm tra 2 tuần · 19/11–02/12/2026"]);
-    expect(plain(limited.lines[0])).toBe("Mặt hàng bán trung bình 4 cái mỗi tuần và dự báo lệch khoảng 4 cái mỗi tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 100%.");
-    expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường.", "Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác."]);
+    expect([limited.label, limited.tone, limited.period]).toEqual(["Chưa đủ dữ liệu kiểm chứng", "neutral", "Kiểm tra dự báo 7 ngày trên 2 tuần · 19/11–02/12/2026"]);
+    expect(limited.figures).toEqual({ sold: "4 cái", miss: "4 cái" });
+    // Too few units for the rule: the total lean is said plainly, with no warning heading and no "falls short" of the rule.
+    expect([limited.lean?.title, limited.lean?.lines.map(plain)]).toEqual([null, ["Tổng lượng dự báo cao hơn số bán thực tế khoảng 100% trong các tuần được kiểm tra."]]);
+    expect(limited.lines).toEqual(["Số bán trong các tuần kiểm chứng còn quá ít để đánh giá độ chính xác.", "Kết quả mới được kiểm tra trên 2 tuần nên chỉ mang tính tham khảo."]);
+    expect(limited.notes).toEqual(["Số bán gần đây tăng giảm thất thường."]);
     expect(trustView(forecast(), null).lines).toEqual(["Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo."]);
     expect(trustView(forecast(null, {}, { stale: true }), null).stale).toBe("Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng.");
     expect(trustView(null, null)).toMatchObject({ label: "Chưa có dự báo", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."] });
     expect(metricCards(null).map((card) => card.value)).toEqual(["Chưa xác định", "Chưa xác định", "Chưa xác định"]);
+  });
+
+  it("F3 cases: a lean short of the rule said with its weeks, nothing sold, and the recent average without a verdict of its own", () => {
+    const check = (over: Partial<CheckMetrics>): CheckMetrics => ({ kind: "BACKTEST", weeks: 6, from: "2026-11-15", to: "2026-12-26", mae: 2.1, wape: 0.63, bias: 1.85, biasShare: 0.56, soldPerWeek: 3.3, sameSide: 4, ...over });
+    // 63% under the 66% chance allows at 3,3 a week, and 4/6 weeks above: no warning, but nothing hidden either.
+    const short = trustView(forecast(), check({}));
+    expect([short.label, short.tone, short.period]).toEqual(["Chưa có cảnh báo sai lệch", "clear", "Kiểm tra dự báo 7 ngày trên 6 tuần · 15/11–26/12/2026"]);
+    expect([short.lean?.title, short.lean?.lines.map(plain)]).toEqual([null, ["Tổng lượng dự báo cao hơn số bán thực tế khoảng 56%. Dự báo cao hơn thực tế ở 4 trong 6 tuần, chưa đạt điều kiện cảnh báo sai lệch kéo dài."]]);
+    expect(short.lines).toEqual(["Tỷ lệ sai số là 63%. Do mặt hàng bán ít, chênh lệch vài cái cũng có thể tạo ra tỷ lệ sai số cao. Nên xem thêm mức lệch mỗi tuần và xu hướng sai lệch."]);
+    // Below what sold in 5 of 6 weeks by 48%: the warning, headed.
+    const off = trustView(forecast(), check({ mae: 5.8, wape: 0.62, biasShare: -0.48, soldPerWeek: 9.3, sameSide: 5 }));
+    // The few sales behind its 62% (9,3 a week) are left for the detail, not the first layer.
+    expect([off.lines.some((line) => line.startsWith("Tỷ lệ sai số là")), off.detailNote?.slice(0, 20)]).toEqual([false, "Tỷ lệ sai số là 62%."]);
+    expect(trustView(forecast(), check({ mae: 2.3, wape: 0.54, biasShare: -0.46, soldPerWeek: 4.2, sameSide: 4, weeks: 5 })).detailNote).toBe(
+      "Tỷ lệ sai số là 54%. Do mặt hàng bán ít, chênh lệch vài cái cũng có thể tạo ra tỷ lệ sai số cao. Nên xem thêm mức lệch mỗi tuần và xu hướng sai lệch.",
+    );
+    expect([off.label, off.tone, off.lean?.title, off.lean?.lines.map(plain)]).toEqual(["Cần lưu ý sai lệch", "off", "Có xu hướng dự báo thấp hơn thực tế", [
+      "Dự báo thấp hơn thực tế ở 5 trong 6 tuần. Tổng lượng dự báo thấp hơn số bán thực tế khoảng 48%.", "Cần lưu ý nguy cơ đánh giá nhu cầu quá thấp nếu tình trạng này tiếp diễn.",
+    ]]);
+    // The recent average, nothing sold over the weeks: not enough to judge, no "0 cái" figure, the method said as such.
+    const average = forecast({ selectionReason: "LOW_VOLUME" } as Partial<Details>);
+    const none = trustView(average, check({ mae: 0, wape: null, bias: null, biasShare: null, soldPerWeek: 0, sameSide: null }));
+    expect([none.label, none.tone, none.period, none.figures, none.lean]).toEqual(["Chưa đủ dữ liệu kiểm chứng", "neutral", null, null, null]);
+    expect(none.lines).toEqual(["Mặt hàng không phát sinh số bán trong các tuần được kiểm tra, nên chưa đủ căn cứ để đánh giá độ chính xác của dự báo."]);
+    expect(none.method).toBe("Phương pháp đang dùng: Mức bán trung bình gần đây.");
+    expect(metricCards(check({ mae: 0, wape: null, biasShare: null, soldPerWeek: 0 })).map((card) => card.note).slice(1)).toEqual([
+      "Không xác định được vì các tuần kiểm tra không có số bán thực tế.", "Không xác định được vì các tuần kiểm tra không có số bán thực tế.",
+    ]);
+    // The recent average with a check that counts: its figures, no verdict, and its lean only as a plain total.
+    const plainAverage = trustView(average, check({ sameSide: 5, biasShare: 0.3 }));
+    expect([plainAverage.label, plainAverage.figures, plainAverage.lean?.title, plainAverage.lean?.lines.map(plain)]).toEqual([
+      null, { sold: "3,3 cái", miss: "2,1 cái" }, null, ["Tổng lượng dự báo cao hơn số bán thực tế khoảng 30% trong các tuần được kiểm tra."],
+    ]);
+    // An old forecast keeps the verdict of its check and is warned apart.
+    expect(trustView(forecast(null, {}, { stale: true }), check({ wape: 0.2, biasShare: 0.02, soldPerWeek: 20, mae: 4 }))).toMatchObject({ label: "Chưa có cảnh báo sai lệch", stale: "Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng." });
   });
 
   it("F3: the summary and the cards read the same weeks and forecast as the method table", () => {
@@ -624,7 +662,7 @@ describe("the forecast compared with the usual days, and a large checked error",
       "Mới kiểm tra trên 3 tuần.",
     ] });
     const check = (wape: number, soldPerWeek: number | null, weeks = 4) => ({ kind: "BACKTEST" as const, weeks, from: null, to: null, mae: null, bias: null, biasShare: null, wape, soldPerWeek });
-    expect(forecastTrust(forecast(), {}, false, check(0.49, null, 6)).label).toBe("Kết quả kiểm tra tốt");
+    expect(forecastTrust(forecast(), {}, false, check(0.49, null, 6)).label).toBe("Chưa có cảnh báo sai lệch");
     // The forecast tab says the error and the short check in its lines already, so they are not repeated among the notes.
     const view = trustView(off, replayMetrics(off, 2));
     // Nor is the lean: the check line says by how much the total was off already.
@@ -680,7 +718,7 @@ describe("the forecast compared with the usual days, and a large checked error",
     expect(checkVerdict(check(0.747, 13 / 3, 3))).toBe("LARGE");
     // At 3 a week chance gives about 46%, so 60% is not clearly beyond it.
     expect(checkVerdict(check(0.6, 3))).toBeNull();
-    expect(forecastTrust(forecast(), {}, false, check(0.6, 3, 6))).toMatchObject({ label: "Kết quả kiểm tra tốt", reasons: [] });
+    expect(forecastTrust(forecast(), {}, false, check(0.6, 3, 6))).toMatchObject({ label: "Chưa có cảnh báo sai lệch", reasons: [] });
     // At 200 a week the 50% line decides, as before.
     expect(checkVerdict(check(0.5, 200))).toBe("LARGE");
     expect(checkVerdict(check(0.45, 200))).toBeNull();
@@ -706,7 +744,7 @@ describe("the forecast compared with the usual days, and a large checked error",
   it("explains, in the forecast's footnote, that a high error comes from a handful of units sold a week", () => {
     const base = { kind: "BACKTEST" as const, weeks: 4, from: null, to: null, bias: null, biasShare: null };
     expect(fewSalesNote({ ...base, mae: 2.3, wape: 0.487, soldPerWeek: 4.75 })).toBe(
-      "Do số bán ít, chênh lệch vài cái cũng có thể tạo ra tỷ lệ sai số cao, chưa hẳn do dự báo kém. Nên xem thêm mức lệch mỗi tuần thay vì chỉ nhìn vào phần trăm.",
+      "Tỷ lệ sai số là 49%. Do mặt hàng bán ít, chênh lệch vài cái cũng có thể tạo ra tỷ lệ sai số cao. Nên xem thêm mức lệch mỗi tuần và xu hướng sai lệch.",
     );
     expect(fewSalesNote({ ...base, mae: 1, wape: 0.2, soldPerWeek: 5 })).toBeNull();
     expect(fewSalesNote({ ...base, mae: 12, wape: 0.4, soldPerWeek: 30 })).toBeNull();

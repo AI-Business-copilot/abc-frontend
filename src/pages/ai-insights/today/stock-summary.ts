@@ -407,15 +407,18 @@ export function forecastTrust(detail: ForecastDetail | null, metrics: Record<str
   return { tone: "good", label: TRUST_LABELS.GOOD, reasons, basis: "FORECAST" };
 }
 
-/** The four states of a checked forecast: too little to check, a clear miss, a short or held-back check, a good one. */
-export const TRUST_LABELS = { FEW: "Chưa đủ dữ liệu kiểm chứng", OFF: "Cần lưu ý sai lệch", WATCH: "Cần theo dõi thêm", GOOD: "Kết quả kiểm tra tốt" } as const;
+/**
+ * The four states of a checked forecast: too little to check, a clear miss, a short or held-back check, and none of these.
+ * The last says only that no warning applies, not that the forecast is accurate.
+ */
+export const TRUST_LABELS = { FEW: "Chưa đủ dữ liệu kiểm chứng", OFF: "Cần lưu ý sai lệch", WATCH: "Cần theo dõi thêm", GOOD: "Chưa có cảnh báo sai lệch" } as const;
 /** Fewer checked weeks than this and nothing is said of the check. */
 export const MIN_CHECK_WEEKS = 2;
 /** The weeks the check re-runs each product on (abc-ml backtest); fewer and the result is only a hint. */
 export const FULL_CHECK_WEEKS = 6;
 export const SHORT_CHECK_REASON = "Mới kiểm tra trên";
 /** A lean this large, on the same side in this share of the weeks or more, is a miss to point out. */
-const LEAN_LARGE = 0.2;
+export const LEAN_LARGE = 0.2;
 const LEAN_WEEKS = 0.75;
 
 /** The forecasts ran clearly above or below what sold, week after week: said with the weeks and the total share; null otherwise. */
@@ -430,9 +433,11 @@ export const isLeanReason = (reason: string) => /^Dự báo (cao|thấp) hơn s�
 
 /** What a label of the pace says: how far to trust the forecast, that the data is not fresh, how the pace is counted, or that there is none. */
 export type RateTrustKind = "quality" | "status" | "method" | "none";
-/** The colour of a quality label: good, worth watching, a clear miss, or not judged (yet). */
-export type QualityTone = "good" | "watch" | "off" | "neutral";
-const QUALITY_TONES: Record<string, QualityTone> = { [TRUST_LABELS.GOOD]: "good", [TRUST_LABELS.WATCH]: "watch", [TRUST_LABELS.OFF]: "off" };
+/** The colour of a quality label: no warning (plain), worth watching, a clear miss, or not judged (yet, gray). */
+export type QualityTone = "clear" | "watch" | "off" | "neutral";
+const QUALITY_TONES: Record<string, QualityTone> = { [TRUST_LABELS.GOOD]: "clear", [TRUST_LABELS.WATCH]: "watch", [TRUST_LABELS.OFF]: "off" };
+/** The colour of a label; gray for any other (not checked enough, loading, no forecast). */
+export const qualityTone = (label: string | null): QualityTone => (label && QUALITY_TONES[label]) || "neutral";
 /** The reason a pace counted from the recent average gives; said as the method under the figure instead. */
 export const AVERAGE_REASON = "Hệ thống đang tính theo mức bán trung bình gần đây.";
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  driverBars, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts,
+  driverBars, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts, bestMethodLine,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -75,7 +75,7 @@ describe("the methods scored on the product's own past weeks", () => {
     // The hoodie: SES 31% against 48.7% as served, on 4 weeks of 4.8 sold: chance alone swings about 36%.
     const hoodie = productMethodRows(backtest({ served: { wape: 0.487, bias: -0.487 }, model: { wape: 0.536, bias: -0.52 }, simple: { ses: { wape: 0.31, bias: -0.2 } } }), "MODEL")!;
     expect(methodChoiceNote(hoodie, 4, true, 4.8)?.text).toBe(
-      "Làm mượt mũ (SES) có sai số thấp hơn trong 4 tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo. Số bán trong các tuần kiểm tra còn ít nên khoảng cách này có thể chỉ do ngẫu nhiên. Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.",
+      "Làm mượt mũ (SES) có sai số thấp hơn trong 4 tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo. Chênh lệch sai số trong các tuần kiểm tra còn nằm trong mức dao động mà hệ thống ước tính, nên chưa đủ căn cứ để kết luận phương pháp có sai số thấp hơn sẽ tiếp tục tốt hơn. Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.",
     );
     // Many sold: the gap is no chance, but four weeks are still too few to settle it.
     expect(methodChoiceNote(hoodie, 4, true, 100)?.text).toContain("Mới kiểm tra 4 tuần nên chưa đủ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn.");
@@ -128,5 +128,16 @@ describe("the factors and facts", () => {
       { label: "Lưu ý của dịch vụ", value: "Mức giảm giá dự kiến sâu hơn mức mô hình từng học; dự báo tính ở mức sâu nhất đã học." },
       { label: "Lưu ý của dịch vụ", value: "SOMETHING_NEW" },
     ]);
+  });
+});
+
+describe("the lowest error of the methods, ties as shown", () => {
+  const row = (label: string, wape: number, inUse = false, best = false) => ({ method: label, label, sub: null, wape, bias: 0, inUse, best, explain: { what: "", use: "", how: "" } }) as never;
+  it("says the forecast in use is among the lowest when it ties, names tied others together, and gives the caution only once", () => {
+    expect(bestMethodLine([row("A", 0.292, true, true), row("B", 0.291)])).toBe("Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này. Kết quả chỉ phản ánh các tuần đã kiểm tra.");
+    expect(bestMethodLine([row("A", 0.28, true, true), row("B", 0.3)])).toBe("Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này. Kết quả chỉ phản ánh các tuần đã kiểm tra.");
+    expect(bestMethodLine([row("Croston-SBA", 0.481, false, true), row("Trung bình 28 ngày", 0.484), row("AI", 0.62, true)]))
+      .toBe("Croston-SBA và Trung bình 28 ngày có tỷ lệ sai số thấp nhất trong kỳ này. Tuy nhiên, kết quả chưa đủ để khẳng định các phương pháp này sẽ tiếp tục dự báo tốt hơn trong tương lai.");
+    expect(bestMethodLine([row("Croston-SBA", 0.48, false, true), row("AI", 0.62, true)], false)).toBe("Croston-SBA có tỷ lệ sai số thấp nhất trong kỳ này.");
   });
 });

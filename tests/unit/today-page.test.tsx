@@ -756,8 +756,10 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Cần theo dõi thêm")).toHaveClass("td-badge");
   // Four weeks of six: worth watching, and said to be only a hint, though the error is small.
-  expect(trust.getByText(/^Kiểm tra 4 tuần/)).toHaveClass("fc-check-period");
-  expect(trust.getByText(/^Tỷ lệ sai số khoảng/)).toHaveTextContent("Tỷ lệ sai số khoảng 9% so với số bán thực tế. Tổng lượng dự báo cao hơn số bán thực tế khoảng 9%.");
+  expect(trust.getByText(/^Kiểm tra dự báo 7 ngày trên 4 tuần/)).toHaveClass("fc-check-period");
+  // Only the share is known (no weekly figures): said in one line, the lean in its own.
+  expect(trust.getByText(/^Tỷ lệ sai số khoảng/)).toHaveTextContent("Tỷ lệ sai số khoảng 9% so với số bán thực tế.");
+  expect(trust.getByRole("region", { name: "Xu hướng sai lệch" })).toHaveTextContent("Tổng lượng dự báo cao hơn số bán thực tế khoảng 9% trong các tuần được kiểm tra.");
   expect(trust.getByText("Kết quả mới được kiểm tra trên 4 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
   expect(trust.getByRole("article", { name: "Xu hướng sai lệch (Bias)" })).toHaveTextContent("Tổng lượng dự báo cao hơn tổng số bán thực tế khoảng 9%. Cần lưu ý nguy cơ dự báo thừa nếu tình trạng này tiếp diễn.");
 
@@ -1402,10 +1404,17 @@ it("shows how past forecasts compared with sales, and the correction they led to
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
   // The first layer gives the verdict from the weeks already compared; the table is behind the block's icon.
   const trust = within(await dialog.findByRole("region", { name: "Chất lượng dự báo" }));
-  expect(await trust.findByText("Kiểm tra 2 tuần · 16/11–29/11/2026")).toHaveClass("fc-check-period");
-  expect(trust.getByText(/^Mặt hàng bán trung bình/)).toHaveTextContent("Mặt hàng bán trung bình 6 cái mỗi tuần và dự báo lệch khoảng 2,5 cái mỗi tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 42%.");
-  // Six sold a week: the high rate is said to come from few sales, not only from a poor forecast.
-  expect(trust.getByText(/^Do số bán ít/)).toHaveTextContent("chưa hẳn do dự báo kém");
+  expect(await trust.findByText("Kiểm tra dự báo 7 ngày trên 2 tuần · 16/11–29/11/2026")).toHaveClass("fc-check-period");
+  // The two figures in units, then the lean in words.
+  expect(trust.getByLabelText("Kết quả kiểm tra dự báo")).toHaveTextContent("Bán trung bình mỗi tuần6 cáiDự báo lệch trung bình mỗi tuần2,5 cái");
+  // Above what sold in both weeks, by 42%: the warning of the label, headed, with the weeks it rests on.
+  expect(trust.getByText("Cần lưu ý sai lệch")).toHaveClass("td-badge", "q-off");
+  expect(trust.getByRole("region", { name: "Có xu hướng dự báo cao hơn thực tế" })).toHaveTextContent(
+    "Có xu hướng dự báo cao hơn thực tếDự báo cao hơn thực tế ở 2 trong 2 tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 42%.Cần lưu ý nguy cơ đánh giá nhu cầu quá cao nếu tình trạng này tiếp diễn.",
+  );
+  // The few-sales note does not soften the warning on the first layer: it is said under the measures instead.
+  expect(trust.getByText(/^Tỷ lệ sai số là/)).toHaveClass("fc-note");
+  expect(trust.getByText(/^Tỷ lệ sai số là/).closest("details")).not.toBeNull();
   expect(trust.getByText("Kết quả mới được kiểm tra trên 2 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
   // The forecast tab only points to the correction; the card is in the tab of the shop's adjustments.
   const factors = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
@@ -1472,7 +1481,7 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
   await dialog.findByRole("region", { name: "Chất lượng dự báo" });
   const metrics = block(dialog, "Chất lượng dự báo");
-  const section = within(metrics.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
+  const section = within(metrics.getByRole("region", { name: "Kiểm tra lại dự báo từng tuần" }));
   const table = within(section.getByRole("table", { name: /Số thực bán, dự báo gốc và dự báo sau điều chỉnh của từng tuần được kiểm tra/ }));
   // Six columns: what sold first, each forecast with how it stood against it under it, then the change all together.
   expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần kiểm tra", "Số ngày", "Thực bán", "Dự báo gốc", "Sau điều chỉnh", "Tổng mức điều chỉnh"]);

@@ -611,6 +611,18 @@
 .fc-fold-icon { flex: none; color: #64748b; transition: transform 0.15s ease; }
 .fc-fold[open] > summary .fc-fold-icon { transform: rotate(180deg); }
 .fc-fold-body { padding: 0 0.9rem 0.85rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem; }
+/* F3's first layer: the two figures of the check, then the lean under its own small title when it is the warning. */
+.fc-check-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin: 0.5rem 0 0.6rem; }
+.fc-check-figures > div { display: grid; gap: 0.15rem; padding: 0.6rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; }
+.fc-check-figures dt { font-size: 0.8rem; color: #64748b; }
+.fc-check-figures dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a; }
+.fc-lean { display: grid; gap: 0.2rem; margin-bottom: 0.4rem; }
+.fc-lean h5 { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.fc-lean p { margin: 0; }
+.fc-method-remark { display: grid; gap: 0.2rem; margin-top: 0.6rem; }
+.fc-method-remark h5 { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.fc-method-remark p { margin: 0; }
+.fc-fold .fc-fold { margin-top: 0.6rem; }
 .fc-check-note { margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: #f8fafc; color: #475569; font-size: 0.85rem; }
 .fc-check-note > * { display: inline; margin: 0; }
 .fc-check-note > * + *::before { content: " "; }
@@ -807,7 +819,7 @@ p.fc-day-limit { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .sb-guide-arrow { transition: none; } }
 .ov-figures dd .td-badge { justify-self: start; margin-top: 0.15rem; }
 /* Quality of the forecast: a coloured label; the state of the data and the method are said otherwise. */
-.td-badge.q-good { background: #dcfce7; color: #166534; }
+.td-badge.q-clear { background: #fff; color: #334155; box-shadow: inset 0 0 0 1px #cbd5e1; }
 .td-badge.q-watch { background: #fef3c7; color: #92400e; }
 .td-badge.q-off { background: #fee2e2; color: #b91c1c; }
 .td-badge.q-neutral { background: #e2e8f0; color: #334155; }

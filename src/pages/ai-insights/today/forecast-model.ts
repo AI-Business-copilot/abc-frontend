@@ -75,6 +75,29 @@ export function productMethodSummary(rows: MethodRow[], weeks: number, span?: { 
   return lead;
 }
 
+/** Over the method table: how many weeks, when, and that they are weeks of 7-day forecasts. */
+export function methodPeriod(weeks: number, span?: { from: string; to: string } | null): string {
+  return `${weeks} tuần kiểm tra${span ? ` · ${dayMonth(span.from)}–${dayMonthYear(span.to)}` : ""} · Kỳ dự báo 7 ngày`;
+}
+
+/**
+ * Which method scored lowest on these weeks, and that this does not say it will keep doing so. Null without a lowest one.
+ */
+export function bestMethodLine(rows: MethodRow[], caution = true): string | null {
+  const best = rows.find((row) => row.best);
+  if (!best) return null;
+  // Ties as shown (whole percents): no one method is said to beat the others it equals.
+  const shown = (row: MethodRow) => Math.round(row.wape * 100);
+  const top = rows.filter((row) => shown(row) === shown(best));
+  if (top.some((row) => row.inUse)) {
+    return `${top.length > 1 ? "Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này." : "Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này."} Kết quả chỉ phản ánh các tuần đã kiểm tra.`;
+  }
+  const names = top.map((row) => row.label);
+  const lead = `${names.length > 1 ? `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]}` : names[0]} có tỷ lệ sai số thấp nhất trong kỳ này.`;
+  // Said once: when "Vì sao vẫn dùng…" follows, the caution is its own.
+  return caution ? `${lead} Tuy nhiên, kết quả chưa đủ để khẳng định ${names.length > 1 ? "các phương pháp" : "phương pháp"} này sẽ tiếp tục dự báo tốt hơn trong tương lai.` : lead;
+}
+
 /** The first and last day of the weeks checked, from their last known days. Null without weeks. */
 export function checkedSpan(weeks: ReadonlyArray<{ asOf: string }> | undefined): { from: string; to: string } | null {
   if (!weeks?.length) return null;
@@ -83,6 +106,7 @@ export function checkedSpan(weeks: ReadonlyArray<{ asOf: string }> | undefined):
 }
 
 const dayMonthYear = (day: string) => day.split("-").reverse().join("/");
+const dayMonth = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /**
  * Why the forecast keeps its method when another scored lower on the checked weeks, told as the system really chooses:
@@ -99,7 +123,7 @@ export function methodChoiceNote(rows: MethodRow[], weeks: number, byModel: bool
   const parts = [best.method === "MEAN_28"
     ? `Trung bình 28 ngày có sai số thấp hơn trong ${weeks} tuần được kiểm tra, nhưng hệ thống chỉ chuyển sang trung bình 28 ngày khi mặt hàng thiếu dữ liệu hoặc bán quá ít, không chuyển chỉ vì sai số của các tuần kiểm tra.`
     : `${best.label} có sai số thấp hơn trong ${weeks} tuần được kiểm tra, nhưng hệ thống chỉ dùng phương pháp này để đối chiếu, chưa dùng để dự báo.`];
-  if (soldPerWeek && soldPerWeek > 0 && used.wape - best.wape < chanceError(soldPerWeek)) parts.push("Số bán trong các tuần kiểm tra còn ít nên khoảng cách này có thể chỉ do ngẫu nhiên.");
+  if (soldPerWeek && soldPerWeek > 0 && used.wape - best.wape < chanceError(soldPerWeek)) parts.push("Chênh lệch sai số trong các tuần kiểm tra còn nằm trong mức dao động mà hệ thống ước tính, nên chưa đủ căn cứ để kết luận phương pháp có sai số thấp hơn sẽ tiếp tục tốt hơn.");
   else if (weeks < FULL_WEEKS) parts.push(`Mới kiểm tra ${weeks} tuần nên chưa đủ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn.`);
   if (byModel) parts.push("Mô hình AI còn tính được khuyến mãi, dịp lễ, ngày nghỉ, thay đổi giá bán và các điều chỉnh riêng của cửa hàng; phương pháp này không xét các yếu tố đó.");
   return { title: byModel ? "Vì sao vẫn dùng mô hình AI?" : `Vì sao không dùng ${best.label}?`, text: parts.join(" ") };
@@ -111,10 +135,8 @@ export function adjustmentComment(rows: MethodRow[]): string | null {
   const model = rows.find((row) => row.method === "MODEL");
   if (!served || !model) return null;
   const [before, after] = [Math.round(model.wape * 100), Math.round(served.wape * 100)];
-  if (before === after) return `Tự điều chỉnh gần như không làm thay đổi sai số của AI (khoảng ${after}%).`;
-  return before > after
-    ? `Tự điều chỉnh đã giúp giảm sai số của AI từ ${before}% xuống ${after}%.`
-    : `Tự điều chỉnh làm sai số của AI tăng từ ${before}% lên ${after}%.`;
+  if (before === after) return `Trong các tuần được kiểm tra, dự báo sau điều chỉnh có tỷ lệ sai số gần bằng mô hình AI gốc (khoảng ${after}%).`;
+  return `Trong các tuần được kiểm tra, dự báo sau điều chỉnh có tỷ lệ sai số ${before > after ? "thấp" : "cao"} hơn mô hình AI gốc, từ ${before}% ${before > after ? "xuống" : "lên"} ${after}%.`;
 }
 
 const DRIVER_NAMES: Record<string, string> = { promotion: "Khuyến mãi sắp tới (14 ngày)", events: "Ngày lễ, sự kiện (28 ngày)", closure: "Ngày cửa hàng nghỉ (28 ngày)", price: "Đổi giá bán (14 ngày)" };

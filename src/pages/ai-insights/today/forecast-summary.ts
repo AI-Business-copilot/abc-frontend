@@ -6,11 +6,10 @@ import { checkWeeks, comparable } from "../replenishment/forecast-check";
 import { LEAN_SHARE } from "../replenishment/forecast-methods";
 import { buildDemandPlan, periodText, versusReference } from "./demand-table";
 import type { Explanation, Fact } from "./forecast-model";
-import { forecastTrust, FULL_CHECK_WEEKS, isLeanReason, LARGE_ERROR_REASON, SHORT_CHECK_REASON } from "./stock-summary";
+import { AVERAGE_REASON, checkVerdict, FEW_CHECKED_REASON, forecastTrust, FULL_CHECK_WEEKS, isLeanReason, LARGE_ERROR_REASON, LEAN_LARGE, leanVerdict, MIN_CHECK_WEEKS, qualityTone, SHORT_CHECK_REASON, TRUST_LABELS, type QualityTone } from "./stock-summary";
 import { fromPairs, replayMetrics, type CheckMetrics } from "./check-metrics";
 
 export { replayMetrics, replayWeeks, type CheckMetrics, type ReplayWeek } from "./check-metrics";
-import type { EvidenceTone } from "./stock-evidence";
 
 /**
  * The "Dự báo & AI" tab, block by block (F1 sales forecast, F2 what moves it, F3 how far to trust it, F4 what the shop's
@@ -427,65 +426,105 @@ export function checkMetrics(detail: ForecastDetail | null, history: ForecastHis
 
 
 export interface TrustView {
-  label: string;
-  tone: EvidenceTone;
-  /** What was checked: "Kiểm tra 4 tuần · 27/11–24/12/2026"; null without a check. */
+  /** The verdict of the check; null when the method in use has no verdict of its own (the recent average, judged by nothing). */
+  label: string | null;
+  tone: QualityTone;
+  /** What was checked: "Kiểm tra dự báo 7 ngày trên 6 tuần · 15/11–26/12/2026"; null without a check that sold something. */
   period: string | null;
-  /** The result of the check in units first, then the lean, why a high share may come from few sales, and how short it is. */
+  /** Units sold a week and missed by a week, the two figures of the first layer; null when not both known or nothing sold. */
+  figures: { sold: string; miss: string } | null;
+  /** The lean: a heading only when it is the warning of the label, then its lines. Null without one. */
+  lean: { title: string | null; lines: string[] } | null;
+  /** Under the lean: the large error, few sales, too few units, a short check, or why there is nothing to judge. */
   lines: string[];
-  /** The forecast is old (F3-08). */
+  /** The method, when it is the recent average: said as such, never as a verdict. */
+  method: string | null;
+  /** The forecast is old (F3-08): a warning apart from the verdict. */
   stale: string | null;
   /** At most two things that hold it back; the rest are in `more`. */
   notes: string[];
   more: string[];
+  /** The few-sales note when a warning leaves it out of the first layer: said under the measures instead. */
+  detailNote: string | null;
 }
 
 const NO_CHECK_REASON = "Chưa có đủ số liệu để đánh giá độ chính xác của dự báo.";
 const STALE_REASON = "Dự báo chưa được cập nhật gần đây.";
+const NOTHING_SOLD = "Mặt hàng không phát sinh số bán trong các tuần được kiểm tra, nên chưa đủ căn cứ để đánh giá độ chính xác của dự báo.";
 
 /** A product selling up to this many units a week swings by chance alone by about a third of that, so a large error there says little about the forecast. */
 const FEW_SOLD_PER_WEEK = 10;
 const NOTABLE_ERROR = 0.3;
 
-/** When the error is high only because the checked weeks sold a handful of units: said right under the three cards. Null otherwise. */
+/** When the error share is high on a product that sells little: the share said, and that a few units make it. Null otherwise. */
 export function fewSalesNote(metrics: CheckMetrics | null, unit = "cái"): string | null {
   if (!metrics || metrics.wape === null || metrics.mae === null || !metrics.soldPerWeek) return null;
   if (metrics.wape < NOTABLE_ERROR || metrics.soldPerWeek > FEW_SOLD_PER_WEEK) return null;
-  return `Do số bán ít, chênh lệch vài ${unit} cũng có thể tạo ra tỷ lệ sai số cao, chưa hẳn do dự báo kém. Nên xem thêm mức lệch mỗi tuần thay vì chỉ nhìn vào phần trăm.`;
+  return `Tỷ lệ sai số là ${pct(metrics.wape)}. Do mặt hàng bán ít, chênh lệch vài ${unit} cũng có thể tạo ra tỷ lệ sai số cao. Nên xem thêm mức lệch mỗi tuần và xu hướng sai lệch.`;
 }
 
-/** The total lean in words: above or below what sold, or about even. */
-function leanLine(share: number): string {
-  return Math.abs(share) < LEAN_SHARE
-    ? "Tổng lượng dự báo gần bằng tổng số bán thực tế (lệch dưới 5%)."
-    : `Tổng lượng dự báo ${share > 0 ? "cao" : "thấp"} hơn số bán thực tế khoảng **${pct(share)}**.`;
+/**
+ * The lean of the checked weeks in words. `judged`: the label's rule applies (the model, enough units). A lean that meets the
+ * rule (from 20%, on the same side in 3/4 of the weeks) is the warning, headed; one from 20% that does not is said with its
+ * weeks and that it falls short; the recent average gets the plain total only.
+ */
+function leanOf(metrics: CheckMetrics, judged: boolean): TrustView["lean"] {
+  const share = metrics.biasShare;
+  if (share === null) return null;
+  if (Math.abs(share) < LEAN_SHARE) return { title: null, lines: ["Tổng lượng dự báo gần bằng tổng số bán thực tế (lệch dưới 5%) trong các tuần được kiểm tra."] };
+  const side = share > 0 ? "cao" : "thấp";
+  const total = `Tổng lượng dự báo ${side} hơn số bán thực tế khoảng **${pct(share)}**`;
+  const weeks = metrics.sameSide != null ? `Dự báo ${side} hơn thực tế ở ${metrics.sameSide} trong ${metrics.weeks} tuần` : null;
+  if (judged && weeks && leanVerdict(metrics)) {
+    return { title: `Có xu hướng dự báo ${side} hơn thực tế`, lines: [`${weeks}. ${total}.`, `Cần lưu ý nguy cơ đánh giá nhu cầu quá ${side} nếu tình trạng này tiếp diễn.`] };
+  }
+  if (judged && weeks && Math.abs(share) >= LEAN_LARGE) return { title: null, lines: [`${total}. ${weeks}, chưa đạt điều kiện cảnh báo sai lệch kéo dài.`] };
+  return { title: null, lines: [`${total} trong các tuần được kiểm tra.`] };
 }
 
-/** F3: the label (the same rule and words as the alert tab), what the check found and what holds the forecast back. */
+/**
+ * F3: the verdict (the alert tab's rule and words; an old forecast is warned apart, and the recent average gets none of its
+ * own), the two figures of the check in units, the lean, and what holds the forecast back. Nothing unknown is said as 0.
+ */
 export function trustView(detail: ForecastDetail | null, metrics: CheckMetrics | null, loading = false, unit = "cái"): TrustView {
-  const trust = forecastTrust(detail, {}, loading, metrics);
-  if (loading) return { label: trust.label, tone: trust.tone, period: null, lines: ["Đang kiểm tra dự báo…"], stale: null, notes: [], more: [] };
-  if (trust.tone === "missing") return { label: trust.label, tone: "missing", period: null, lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."], stale: null, notes: [], more: [] };
+  const empty = { period: null, figures: null, lean: null, method: null, stale: null, notes: [], more: [], detailNote: null };
+  if (loading) return { ...empty, label: "Đang kiểm tra", tone: "neutral", lines: ["Đang kiểm tra dự báo…"] };
+  // The check is of past weeks, so an old forecast still has one: its age is warned apart.
+  const trust = forecastTrust(detail?.stale ? { ...detail, stale: false } : detail, {}, false, metrics);
+  if (trust.tone === "missing") return { ...empty, label: trust.label, tone: "neutral", lines: ["Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá."] };
+  const average = trust.basis === "AVERAGE";
+  const verdict = checkVerdict(metrics);
+  const sold = metrics !== null && metrics.wape !== null;
+  const counted = sold && metrics!.weeks >= MIN_CHECK_WEEKS && verdict !== "FEW_UNITS";
+  const label = average ? (counted ? null : TRUST_LABELS.FEW) : trust.label;
   const lines: string[] = [];
   let period: string | null = null;
-  if (metrics && (metrics.wape !== null || metrics.mae !== null)) {
-    period = `Kiểm tra ${metrics.weeks} tuần${metrics.from && metrics.to ? ` · ${dm(metrics.from)}–${dmy(metrics.to)}` : ""}`;
-    const lean = metrics.biasShare !== null ? ` ${leanLine(metrics.biasShare)}` : "";
-    if (metrics.mae !== null && metrics.soldPerWeek) {
-      lines.push(`Mặt hàng bán trung bình **${qty(metrics.soldPerWeek, unit)}** mỗi tuần và dự báo lệch khoảng **${qty(metrics.mae, unit)}** mỗi tuần.${lean}`);
-    } else if (metrics.wape !== null) {
-      lines.push(`Tỷ lệ sai số khoảng **${pct(metrics.wape)}** so với số bán thực tế.${lean}`);
-    } else lines.push(`Mỗi tuần, dự báo lệch trung bình khoảng **${qty(metrics.mae!, unit)}** so với số bán thực tế.`);
-    const few = fewSalesNote(metrics, unit);
-    if (few) lines.push(few);
+  let figures: TrustView["figures"] = null;
+  let lean: TrustView["lean"] = null;
+  let detailNote: string | null = null;
+  if (metrics && sold) {
+    period = `Kiểm tra dự báo 7 ngày trên ${metrics.weeks} tuần${metrics.from && metrics.to ? ` · ${dm(metrics.from)}–${dmy(metrics.to)}` : ""}`;
+    if (metrics.mae !== null && metrics.soldPerWeek) figures = { sold: qty(metrics.soldPerWeek, unit), miss: qty(metrics.mae, unit) };
+    else lines.push(`Tỷ lệ sai số khoảng **${pct(metrics.wape!)}** so với số bán thực tế.`);
+    lean = leanOf(metrics, !average && counted);
+    if (!average && verdict === "LARGE") lines.push(`${LARGE_ERROR_REASON} (khoảng ${pct(metrics.wape!)}).`);
+    if (verdict === "FEW_UNITS") lines.push(FEW_CHECKED_REASON);
+    else {
+      // A warning comes first on the first layer; the few sales behind a high share are still said, under the measures.
+      const few = fewSalesNote(metrics, unit);
+      if (few && label === TRUST_LABELS.OFF) detailNote = few;
+      else if (few) lines.push(few);
+    }
     if (metrics.weeks < FULL_CHECK_WEEKS) lines.push(`Kết quả mới được kiểm tra trên ${metrics.weeks} tuần nên chỉ mang tính tham khảo.`);
-  }
-  if (!lines.length) lines.push("Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo.");
-  const stale = trust.basis === "STALE" ? "Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng." : null;
-  // What the lines above say already (the large error, the lean, the short check) is not said twice among the notes.
-  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && !(reason === NO_CHECK_REASON && !metrics)
+  } else lines.push(metrics ? NOTHING_SOLD : "Chưa có đủ số bán thực tế để đánh giá độ chính xác của dự báo.");
+  const stale = detail?.stale ? "Dự báo chưa được cập nhật gần đây. Nên phân tích lại trước khi quyết định nhập hàng." : null;
+  // What the lines above say already (the large error, the lean, the short check, the method) is not said twice among the notes.
+  const reasons = trust.reasons.filter((reason) => reason !== STALE_REASON && reason !== NO_CHECK_REASON && reason !== AVERAGE_REASON && reason !== FEW_CHECKED_REASON
     && !reason.startsWith(LARGE_ERROR_REASON) && !reason.startsWith(SHORT_CHECK_REASON) && !isLeanReason(reason));
-  return { label: trust.label, tone: trust.tone, period, lines, stale, notes: reasons.slice(0, 2), more: reasons.slice(2) };
+  return {
+    label, tone: qualityTone(label), period, figures, lean, lines, stale, notes: reasons.slice(0, 2), more: reasons.slice(2), detailNote,
+    method: average ? "Phương pháp đang dùng: Mức bán trung bình gần đây." : null,
+  };
 }
 
 export interface MetricCard {
@@ -504,11 +543,15 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
   const mae = metrics?.mae ?? null;
   const wape = metrics?.wape ?? null;
   const lean = metrics?.biasShare ?? null;
+  // Nothing sold over the weeks: the shares have nothing to be a share of, and the miss is only what was forecast.
+  const nothingSold = metrics !== null && metrics.wape === null && metrics.mae !== null;
+  const noShare = "Không xác định được vì các tuần kiểm tra không có số bán thực tế.";
   return [
     {
       key: "mae", title: "Mức lệch trung bình", term: "Mức lệch trung bình (MAE)",
       value: mae === null ? unknown : `${qty(mae, unit)}/tuần`,
       note: mae === null ? "Chưa có số liệu từng tuần để tính."
+        : nothingSold ? "Các tuần kiểm tra không phát sinh số bán. Mức lệch này phản ánh chênh lệch giữa lượng dự báo và số bán bằng 0, nhưng chưa đủ căn cứ để đánh giá độ chính xác của dự báo."
         : metrics?.soldPerWeek ? `Mỗi tuần bán trung bình ${qty(metrics.soldPerWeek, unit)}, dự báo thường lệch khoảng ${qty(mae, unit)}.`
           : `Mỗi tuần dự báo thường lệch khoảng ${qty(mae, unit)}.`,
       explain: {
@@ -521,7 +564,7 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
     {
       key: "wape", title: "Tỷ lệ sai số", term: "Tỷ lệ sai số (WAPE)",
       value: wape === null ? unknown : pct(wape, 1),
-      note: wape === null ? "Chưa có số lượng bán thực tế để so sánh." : `Tổng mức lệch của các tuần kiểm tra bằng khoảng ${pct(wape)} tổng số bán thực tế.`,
+      note: wape === null ? (nothingSold ? noShare : "Chưa có số lượng bán thực tế để so sánh.") : `Tổng mức lệch của các tuần kiểm tra bằng khoảng ${pct(wape)} tổng số bán thực tế.`,
       explain: {
         what: "Cho biết tổng mức lệch của các tuần kiểm tra chiếm bao nhiêu phần trăm tổng số bán thực tế. Khi so sánh trên cùng dữ liệu, tỷ lệ càng thấp thì dự báo càng sát thực tế.",
         use: "Giúp so sánh các phương pháp dự báo trên cùng mặt hàng. Với mặt hàng bán ít, tỷ lệ sai số có thể cao dù số lượng lệch không nhiều, nên cần xem thêm mức lệch trung bình mỗi tuần.",
@@ -532,7 +575,7 @@ export function metricCards(metrics: CheckMetrics | null, unit = "cái"): Metric
     {
       key: "bias", title: "Xu hướng sai lệch", term: "Xu hướng sai lệch (Bias)",
       value: lean === null ? unknown : signedPct(lean),
-      note: lean === null ? "Chưa có số liệu để tính."
+      note: lean === null ? (nothingSold ? noShare : "Chưa có số liệu để tính.")
         : Math.abs(lean) < LEAN_SHARE ? "Dưới 5%: dự báo không lệch hẳn về phía cao hay thấp."
           : `Tổng lượng dự báo ${lean > 0 ? "cao" : "thấp"} hơn tổng số bán thực tế khoảng ${pct(lean)}. Cần lưu ý nguy cơ dự báo ${lean > 0 ? "thừa" : "thiếu"} nếu tình trạng này tiếp diễn.`,
       explain: {

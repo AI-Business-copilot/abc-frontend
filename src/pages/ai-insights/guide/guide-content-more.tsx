@@ -444,7 +444,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
     body: <>
       <h3>Đọc dự báo thế nào?</h3>
       <ul>
-        <li><strong>Xem nhãn chất lượng trước.</strong> "Kết quả kiểm tra tốt" thì có thể dựa vào số dự báo; "Cần lưu ý sai lệch" thì nên xem kỹ các tuần đã kiểm tra.</li>
+        <li><strong>Xem nhãn chất lượng trước.</strong> "Chưa có cảnh báo sai lệch" nghĩa là các tuần đã kiểm tra chưa có dấu hiệu cần cảnh báo, vẫn nên so mức lệch mỗi tuần với số bán; "Cần lưu ý sai lệch" thì nên xem kỹ các tuần đã kiểm tra.</li>
         <li><strong>Xem khoảng có thể bán.</strong> Muốn hạn chế hết hàng thì nhập gần cận trên; muốn hạn chế tồn kho thì nhập gần cận dưới.</li>
         <li><strong>Xem điều chỉnh đang áp dụng.</strong> Tab Điều chỉnh theo cửa hàng cho biết dự báo đã được nâng hoặc hạ vì những yếu tố nào.</li>
       </ul>
