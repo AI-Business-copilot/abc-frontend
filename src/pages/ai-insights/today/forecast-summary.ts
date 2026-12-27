@@ -173,6 +173,8 @@ export interface FactorView {
   method: string | null;
   byModel: boolean;
   reason: string | null;
+  /** What the model could not read in full, said next to the promotion: a planned discount deeper than it learned. */
+  limits: string[];
 }
 
 /** Effects this small are not called a factor, as on the forecast's earlier explanation (and abc-ml's own floor). */
@@ -228,11 +230,11 @@ function closedPeriods(detail: ForecastDetail): string[] {
  * price change over the next 14 days, events and closed days over 28). The shop's adjustments and the method are said apart.
  */
 export function forecastFactors(detail: ForecastDetail | null): FactorView {
-  if (!detail || detail.status !== "OK" || !detail.asOf) return { cards: [], rows: [], note: "Chưa có dự báo để giải thích.", method: null, byModel: false, reason: null };
+  if (!detail || detail.status !== "OK" || !detail.asOf) return { cards: [], rows: [], note: "Chưa có dự báo để giải thích.", method: null, byModel: false, reason: null, limits: [] };
   const details = detail.forecast.details;
   const method = methodName(detail);
   const byModel = method.startsWith("Mô hình AI");
-  if (!details) return { cards: [], rows: [], note: "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.", method, byModel, reason: null };
+  if (!details) return { cards: [], rows: [], note: "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.", method, byModel, reason: null, limits: [] };
   const reason = byModel ? SELECTION_TEXT.MODEL : FALLBACK_TEXT[details.selectionReason] ?? SELECTION_TEXT[details.selectionReason] ?? null;
   const rows: FactorCard[] = [];
 
@@ -270,7 +272,8 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
   }
   rows.sort((a, b) => Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
   const cards = rows.filter((row) => row.effect !== null && Math.abs(row.effect) >= SMALL_EFFECT);
-  return { cards, rows, note: null, method, byModel, reason };
+  const limits = (details.warnings ?? []).includes("PROMOTION_DEPTH_CLIPPED") ? [DEPTH_CLIPPED_TEXT] : [];
+  return { cards, rows, note: null, method, byModel, reason, limits };
 }
 
 /** The base words the remark names: when both go the same way they are named together, short. */
@@ -692,54 +695,85 @@ export function shopClock(iso: string): { time: string; date: string } {
   return { time: `${get("hour")}:${get("minute")}`, date: `${get("day")}/${get("month")}/${get("year")}` };
 }
 
-const WARNING_TEXT: Record<string, string> = {
-  PROMOTION_DEPTH_CLIPPED: "Mức giảm giá dự kiến sâu hơn mức mô hình từng học; dự báo tính ở mức sâu nhất đã học.",
-  FALLBACK_INTERVALS_APPROXIMATE: "Khoảng dự báo của phương pháp trung bình chỉ là ước lượng gần đúng.",
-};
+/** Service warnings said elsewhere: the promotion depth next to the promotion (F2), the average's range in its explanation (F1). */
+export const DEPTH_CLIPPED_TEXT = "Mức giảm giá dự kiến vượt quá mức mô hình từng học. Dự báo chỉ tính đến mức giảm giá sâu nhất mà mô hình đã học.";
+const SAID_ELSEWHERE = new Set(["PROMOTION_DEPTH_CLIPPED", "FALLBACK_INTERVALS_APPROXIMATE"]);
 const CATEGORY_NAMES: Record<string, string> = {
   ao_thun: "Áo thun", ao_khoac: "Áo khoác", quan_jean: "Quần jean", vay_dam: "Váy, đầm", phu_kien: "Phụ kiện",
   cham_soc_da: "Chăm sóc da", trang_diem: "Trang điểm", nuoc_hoa_qua_tang: "Nước hoa, quà tặng",
 };
 
-export interface TechView { line: string; facts: Fact[]; warnings: string[]; note: string | null }
+export interface TechView {
+  /** "02:03 ngày 25/12/2026"; null when the run's time is not known. */
+  made: string | null;
+  /** The last sales day the forecast read, as the forecast gives it (never worked out from `made`); null when not known. */
+  cutoff: string | null;
+  /** What the forecast was made with: the model trained on simulated sales from the shop's own, or the recent average. */
+  note: string | null;
+  /** Said instead of everything when the product has no forecast. */
+  empty: string | null;
+  /** The detail, in three groups: method and model, data and scope, this run. */
+  groups: Array<{ title: string; facts: Fact[] }>;
+  runId: string | null;
+  /** Warnings of the service not said in another block (unknown codes, as they come). */
+  warnings: string[];
+}
 
-/** F5: when the forecast in use was made and from which sales, then how. Every fact comes from that same forecast. */
+/**
+ * F5: when the forecast in use was made and from which sales first, then how, grouped. Every fact comes from that same forecast.
+ * The model's version and training data come with every run of the service, so for a product on the recent average they are
+ * said as the system's model, not the one that made this forecast.
+ */
 export function technicalView(detail: ForecastDetail | null): TechView {
-  if (!detail) return { line: "Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.", facts: [], warnings: [], note: null };
-  const made = detail.run?.madeAt ? shopClock(detail.run.madeAt) : null;
+  if (!detail) return { made: null, cutoff: null, note: null, empty: "Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.", groups: [], runId: null, warnings: [] };
+  const clock = detail.run?.madeAt ? shopClock(detail.run.madeAt) : null;
   const cutoff = detail.asOf ? dmy(detail.asOf) : null;
-  const line = detail.stale && made ? `Cập nhật dự báo ngày **${made.date}**. Dự báo chưa sử dụng số liệu bán hàng mới nhất.`
-    : made && cutoff ? `Cập nhật dự báo lúc **${made.time} ngày ${made.date}**. Sử dụng số liệu bán hàng đến hết ngày **${cutoff}**.`
-      : cutoff ? `Sử dụng số liệu bán hàng đến hết ngày **${cutoff}**.`
-        : "Chưa xác định ngày chốt dữ liệu.";
   const { forecast } = detail;
   const details = forecast.details;
   const ready = detail.status === "OK";
-  const facts: Fact[] = [];
-  if (ready) facts.push({ label: "Phương pháp dự báo", value: methodName(detail) });
-  if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
+  const byModel = ready && methodName(detail).startsWith("Mô hình AI");
   const synthetic = !!forecast.datasetKind?.startsWith("synthetic");
-  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: synthetic ? "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng." : forecast.datasetKind });
-  const match = details?.modelCategory;
-  if (match?.category) facts.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[match.category] ?? match.category });
-  facts.push({ label: "Phạm vi dự báo", value: "Từng mặt hàng (SKU)" });
-  facts.push({ label: "Lịch sử bán hàng sử dụng", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
-  if (cutoff) facts.push({ label: "Ngày chốt dữ liệu", value: cutoff });
-  if (ready && detail.asOf) facts.push({ label: "Kỳ dự báo", value: span(addDays(detail.asOf, 1), addDays(detail.asOf, 28), 28) });
-  if (made) facts.push({ label: "Thời điểm tạo dự báo", value: `${made.date}, ${made.time}` });
+  const training = forecast.datasetKind ? (synthetic ? "Dữ liệu bán hàng mô phỏng" : forecast.datasetKind) : null;
+  const unused = " (không dùng cho dự báo này)";
+
+  const model: Fact[] = [];
+  if (ready) model.push({ label: "Phương pháp dự báo", value: methodName(detail) });
+  if (byModel) {
+    model.push({ label: "Phiên bản mô hình", value: forecast.modelVersion ?? "Chưa xác định" });
+    if (training) model.push({ label: "Dữ liệu huấn luyện mô hình", value: training });
+    const match = details?.modelCategory;
+    if (match?.category) model.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[match.category] ?? match.category });
+  } else {
+    model.push({ label: "Phiên bản mô hình AI của hệ thống", value: forecast.modelVersion ? `${forecast.modelVersion}${unused}` : "Không sử dụng" });
+    if (training) model.push({ label: "Dữ liệu huấn luyện của mô hình AI", value: `${training}${unused}` });
+  }
   if (details) {
     const fallback = details.selectionReason !== "MODEL";
-    facts.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không sử dụng" });
-    if (fallback) facts.push({ label: "Lý do dùng phương pháp thay thế", value: SELECTION_TEXT[details.selectionReason] });
+    model.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không sử dụng" });
+    if (fallback) model.push({ label: "Lý do dùng phương pháp thay thế", value: SELECTION_TEXT[details.selectionReason] });
+  }
+
+  const data: Fact[] = [{ label: "Phạm vi dự báo", value: "Từng mặt hàng (SKU)" }];
+  // abc-ml reports the days of history it was sent; its features read at most a fixed window of them.
+  data.push({ label: "Lịch sử bán hàng được cung cấp", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
+  if (ready && detail.asOf) data.push({ label: "Kỳ dự báo", value: span(addDays(detail.asOf, 1), addDays(detail.asOf, 28), 28) });
+
+  const run: Fact[] = [];
+  if (details) {
     const steps: string[] = [];
     if (details.correction?.reason === "APPLIED") steps.push("tự điều chỉnh mức bán");
     if (details.adjustments && details.factorMultipliers?.some((value) => Math.abs(value - 1) > 0.005)) steps.push("theo yếu tố của cửa hàng");
     if ((detail.closedRanges ?? []).length) steps.push("theo lịch nghỉ");
-    facts.push({ label: "Điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
+    run.push({ label: "Điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
   }
-  if (detail.run?.id) facts.push({ label: "Mã lần dự báo", value: detail.run.id });
-  const warnings = (details?.warnings ?? []).map((code) => WARNING_TEXT[code] ?? code);
-  // Trained on simulated sales, yet forecasting from the shop's own: said so the owner does not read the forecast as made up.
-  const note = synthetic ? "Mô hình được huấn luyện trước bằng dữ liệu bán hàng mô phỏng. Khi tạo dự báo cho mặt hàng này, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào." : null;
-  return { line, facts, warnings, note };
+
+  const note = !ready ? null
+    : !byModel ? "Dự báo hiện tại được tính từ mức bán gần đây của mặt hàng, không sử dụng mô hình AI."
+      : synthetic ? "Mô hình AI được huấn luyện bằng dữ liệu bán hàng mô phỏng. Khi dự báo, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào." : null;
+  return {
+    made: clock ? `${clock.time} ngày ${clock.date}` : null, cutoff, note, empty: null,
+    groups: [{ title: "Phương pháp và mô hình", facts: model }, { title: "Dữ liệu và phạm vi dự báo", facts: data }, { title: "Thông tin lần dự báo", facts: run }],
+    runId: detail.run?.id ?? null,
+    warnings: (details?.warnings ?? []).filter((code) => !SAID_ELSEWHERE.has(code)),
+  };
 }

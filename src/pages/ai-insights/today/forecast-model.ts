@@ -83,20 +83,22 @@ export function methodPeriod(weeks: number, span?: { from: string; to: string } 
 /**
  * Which method scored lowest on these weeks, and that this does not say it will keep doing so. Null without a lowest one.
  */
-export function bestMethodLine(rows: MethodRow[], caution = true): string | null {
+export function bestMethodLine(rows: MethodRow[]): string | null {
   const best = rows.find((row) => row.best);
   if (!best) return null;
-  // Ties as shown (whole percents): no one method is said to beat the others it equals.
+  // Ties as shown (whole percents): no one method is said to beat the others it equals. The rows keep their own order.
   const shown = (row: MethodRow) => Math.round(row.wape * 100);
   const top = rows.filter((row) => shown(row) === shown(best));
   if (top.some((row) => row.inUse)) {
-    return `${top.length > 1 ? "Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này." : "Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này."} Kết quả chỉ phản ánh các tuần đã kiểm tra.`;
+    return top.length > 1 ? "Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này." : "Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này.";
   }
+  if (top.length === 1) return `${best.label} có tỷ lệ sai số thấp nhất trong kỳ này.`;
   const names = top.map((row) => row.label);
-  const lead = `${names.length > 1 ? `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]}` : names[0]} có tỷ lệ sai số thấp nhất trong kỳ này.`;
-  // Said once: when "Vì sao vẫn dùng…" follows, the caution is its own.
-  return caution ? `${lead} Tuy nhiên, kết quả chưa đủ để khẳng định ${names.length > 1 ? "các phương pháp" : "phương pháp"} này sẽ tiếp tục dự báo tốt hơn trong tương lai.` : lead;
+  return `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]} cùng có tỷ lệ sai số hiển thị thấp nhất trong kỳ này (${shown(best)}%).`;
 }
+
+/** Said once, at the end of the comparison: whatever the gap, the weeks checked are all it rests on. */
+export const METHOD_CAUTION = "Kết quả chỉ phản ánh các tuần đã kiểm tra, không bảo đảm phương pháp có sai số thấp nhất sẽ tiếp tục dự báo tốt hơn.";
 
 /** The first and last day of the weeks checked, from their last known days. Null without weeks. */
 export function checkedSpan(weeks: ReadonlyArray<{ asOf: string }> | undefined): { from: string; to: string } | null {

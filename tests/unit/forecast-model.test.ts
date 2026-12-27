@@ -133,11 +133,11 @@ describe("the factors and facts", () => {
 
 describe("the lowest error of the methods, ties as shown", () => {
   const row = (label: string, wape: number, inUse = false, best = false) => ({ method: label, label, sub: null, wape, bias: 0, inUse, best, explain: { what: "", use: "", how: "" } }) as never;
-  it("says the forecast in use is among the lowest when it ties, names tied others together, and gives the caution only once", () => {
-    expect(bestMethodLine([row("A", 0.292, true, true), row("B", 0.291)])).toBe("Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này. Kết quả chỉ phản ánh các tuần đã kiểm tra.");
-    expect(bestMethodLine([row("A", 0.28, true, true), row("B", 0.3)])).toBe("Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này. Kết quả chỉ phản ánh các tuần đã kiểm tra.");
+  it("says the forecast in use is among the lowest when it ties, and names tied others together with the shown share", () => {
+    expect(bestMethodLine([row("A", 0.292, true, true), row("B", 0.291)])).toBe("Dự báo đang dùng nằm trong nhóm có tỷ lệ sai số thấp nhất trong kỳ này.");
+    expect(bestMethodLine([row("A", 0.28, true, true), row("B", 0.3)])).toBe("Dự báo đang dùng có tỷ lệ sai số thấp nhất trong kỳ này.");
     expect(bestMethodLine([row("Croston-SBA", 0.481, false, true), row("Trung bình 28 ngày", 0.484), row("AI", 0.62, true)]))
-      .toBe("Croston-SBA và Trung bình 28 ngày có tỷ lệ sai số thấp nhất trong kỳ này. Tuy nhiên, kết quả chưa đủ để khẳng định các phương pháp này sẽ tiếp tục dự báo tốt hơn trong tương lai.");
-    expect(bestMethodLine([row("Croston-SBA", 0.48, false, true), row("AI", 0.62, true)], false)).toBe("Croston-SBA có tỷ lệ sai số thấp nhất trong kỳ này.");
+      .toBe("Croston-SBA và Trung bình 28 ngày cùng có tỷ lệ sai số hiển thị thấp nhất trong kỳ này (48%).");
+    expect(bestMethodLine([row("Croston-SBA", 0.48, false, true), row("AI", 0.62, true)])).toBe("Croston-SBA có tỷ lệ sai số thấp nhất trong kỳ này.");
   });
 });

@@ -11,11 +11,11 @@ import { decisionLabel, levelCorrectionView } from "./level-correction";
 import { addDays } from "../charts/chart-utils";
 import { leanText } from "../replenishment/forecast-methods";
 import { buildDemandPlan, periodText } from "./demand-table";
-import { adjustmentComment, bestMethodLine, checkedSpan, methodChoiceNote, methodPeriod, productMethodRows, type Explanation, type Fact } from "./forecast-model";
+import { adjustmentComment, bestMethodLine, checkedSpan, METHOD_CAUTION, methodChoiceNote, methodPeriod, productMethodRows, type Explanation, type Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
   CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastRemark, planText, RECENT_NOTE, recentLevel, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
-  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TraitCard,
+  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TechView, type TraitCard,
 } from "./forecast-summary";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksInOneYear, type AdjustWeek } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
@@ -534,6 +534,7 @@ function FactorTable({ cards }: { cards: FactorCard[] }) {
           </tr>
         ))}</tbody>
       </table>
+      {cards.some((card) => card.unmeasured) && <p className="bd-modal-note">Dấu “—” nghĩa là chưa có thông tin về phép đo tương ứng.</p>}
     </div>
   );
 }
@@ -608,12 +609,14 @@ function FactorOverview({ detail, outlook, unit, onShowAdjust }: { detail: Forec
           <h5>Các yếu tố ảnh hưởng đáng kể</h5>
           <EffectCards items={view.cards.slice(0, 3).map((card) => ({ ...card, points: [...card.points, ...(card.days ? [`Mức ảnh hưởng ước tính trong ${card.days} ngày tới.`] : [])] }))} label="Yếu tố ảnh hưởng chính" />
           <p className="bd-modal-note">Các mức ảnh hưởng được ước tính riêng, không cộng trực tiếp với nhau.</p>
+          {view.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
         </section>
       )}
       {plan && (
         <section aria-label="Khuyến mãi, dịp lễ và ngày nghỉ" className="fc-factor-section">
           <h5>Khuyến mãi, dịp lễ và ngày nghỉ</h5>
           <p>{plan}</p>
+          {!view.cards.length && view.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
         </section>
       )}
       {adjust && (
@@ -658,7 +661,7 @@ function MethodScores({ detail }: { detail: ForecastDetail }) {
   const base = useId();
   if (!rows || !backtest) return null;
   const choice = methodChoiceNote(rows, backtest.count, details!.selectionReason === "MODEL", replayMetrics(detail, 2)?.soldPerWeek ?? null);
-  const remark = [adjustmentComment(rows), bestMethodLine(rows, !choice)].filter((line): line is string => !!line);
+  const remark = [adjustmentComment(rows), bestMethodLine(rows)].filter((line): line is string => !!line);
   return (
     <>
       <p className="fc-check-period">{methodPeriod(backtest.count, checkedSpan(backtest.weeks))}</p>
@@ -685,6 +688,7 @@ function MethodScores({ detail }: { detail: ForecastDetail }) {
       </div>
       {remark.length > 0 && <section aria-label="Nhận xét" className="fc-method-remark"><h5>Nhận xét</h5>{remark.map((line) => <p key={line}>{line}</p>)}</section>}
       {choice && <section aria-label={choice.title} className="fc-method-choice"><h5>{choice.title}</h5><p>{choice.text}</p></section>}
+      <p>{METHOD_CAUTION}</p>
       <p className="bd-modal-note">
         Các phương pháp được kiểm tra trên cùng những tuần và cùng dữ liệu bán hàng. Khi dự báo lại một tuần, mỗi phương pháp chỉ được sử
         dụng những thông tin đã có trước tuần đó.
@@ -755,6 +759,51 @@ export function TraitTable({ cards }: { cards: TraitCard[] }) {
         ))}</tbody>
       </table>
     </div>
+  );
+}
+
+/** The run's id, whole, with a button to copy it for a report. */
+export function RunId({ id }: { id: string }) {
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const copy = () => {
+    if (!navigator.clipboard) { setCopied("failed"); return; }
+    void navigator.clipboard.writeText(id).then(() => setCopied("done"), () => setCopied("failed"));
+  };
+  return (
+    <dl aria-label="Mã lần dự báo" className="fc-facts">
+      <div>
+        <dt>Mã lần dự báo</dt>
+        <dd className="fc-run-id"><code>{id}</code><Button className="sb-link" onClick={copy} size="sm" type="button" variant="link">{copied === "done" ? "Đã sao chép" : "Sao chép"}</Button>
+          {copied === "failed" && <small role="status">Không sao chép được. Hãy chọn và sao chép mã thủ công.</small>}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** F5: when the forecast was made and from which sales, what it was made with, and the rest in one row that opens in three groups. */
+function TechnicalOverview({ tech }: { tech: TechView }) {
+  const [open, setOpen] = useState(false);
+  if (tech.empty) return <p>{tech.empty}</p>;
+  return (
+    <>
+      <dl aria-label="Thời điểm dự báo" className="fc-facts">
+        <div><dt>Thời điểm tạo dự báo</dt><dd>{tech.made ?? "Chưa xác định"}</dd></div>
+        <div><dt>Dữ liệu bán hàng đến hết ngày</dt><dd>{tech.cutoff ?? "Chưa xác định"}</dd></div>
+      </dl>
+      {tech.note && <p>{tech.note}</p>}
+      <div className="sb-guides">
+        <GuideRow description="Phương pháp, phiên bản mô hình và thông tin lần dự báo" onToggle={() => setOpen((value) => !value)} open={open} title="Xem chi tiết mô hình và dữ liệu">
+          {tech.groups.filter((group) => group.facts.length || (group.title === "Thông tin lần dự báo" && tech.runId)).map((group) => (
+            <Fragment key={group.title}>
+              <h5>{group.title}</h5>
+              <Facts facts={group.facts} label={group.title} />
+              {group.title === "Thông tin lần dự báo" && tech.runId && <RunId id={tech.runId} />}
+            </Fragment>
+          ))}
+          {tech.warnings.length > 0 && <><h5>Lưu ý kỹ thuật</h5><ul className="fc-notes">{tech.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></>}
+        </GuideRow>
+      </div>
+    </>
   );
 }
 
@@ -838,17 +887,8 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
         </div>}
       </SummaryBlock>
 
-      <SummaryBlock
-        detail={tech.facts.length ? (
-          <>
-            <Facts facts={tech.facts} label="Thông tin kỹ thuật" />
-            {tech.note && <p className="bd-modal-note">{tech.note}</p>}
-            {tech.warnings.length > 0 && <><h5>Lưu ý</h5><ul className="fc-notes">{tech.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></>}
-          </>
-        ) : undefined}
-        title="Thông tin kỹ thuật"
-      >
-        <Spoken text={tech.line} />
+      <SummaryBlock title="Thông tin kỹ thuật">
+        <TechnicalOverview tech={tech} />
       </SummaryBlock>
       <GuideLink section="du-bao-ban-hang">Tìm hiểu cách hệ thống dự báo</GuideLink>
     </div>
