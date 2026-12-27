@@ -75,9 +75,13 @@ export function stockWithOrder(result: StockProjectionResult | null | undefined,
   const landing = withOrder?.arrivalOffset ?? Math.max(1, suggestion.leadTimeDays ?? projection.leadTimeDays);
   if (withOrder && qty === withOrder.qty) return { series: withOrder.stock, landing };
   const arrivals = [...projection.arrivals.map((arrival) => ({ offset: arrival.offset, qty: arrival.qty })), { offset: landing, qty: Math.max(0, qty) }];
-  let level = Math.max(0, supply.stockAvailable);
+  // The server's start and the lots it takes out at their handling mark: goods ordered now have no known date and sell
+  // after the lots, so what is taken out is the same whatever the quantity (an older server sends neither).
+  let level = Math.max(0, projection.sellableStart ?? supply.stockAvailable);
+  const writeOff = projection.writeOff ?? [];
   const series = projection.demand.map((rate, day) => {
     for (const arrival of arrivals) if (arrival.offset === day) level += arrival.qty;
+    level = Math.max(0, level - (writeOff[day] ?? 0));
     level = Math.max(0, level - rate);
     return level;
   });

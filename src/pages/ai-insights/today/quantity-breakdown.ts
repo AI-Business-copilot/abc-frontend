@@ -143,6 +143,8 @@ export function quantityBreakdown(supply: SupplyView | null | undefined, unit = 
   const q = (value: number) => `${fmt(value)} ${unit}`;
   const lead = num(d, "leadTimeDays") ?? lands;
   const landing = num(d, "landingInPeriod") ?? 0;
+  // Lots still on hand when the order lands but reaching their handling mark before the next one do not meet that demand.
+  const have = whenLands - (num(d, "lotWriteOffInPeriod") ?? 0) + landing;
   const today = readDay(supply) ?? shopToday();
   const landsOn = addDays(today, lands);
   const next = addDays(landsOn, review);
@@ -170,14 +172,14 @@ export function quantityBreakdown(supply: SupplyView | null | undefined, unit = 
   if (before) haveLines.push(`Số lượng ${q(whenLands)} đã tính cả hàng từ các đơn dự kiến nhận trước ngày ${day(landsOn)}.`);
   if (landing > 0) {
     haveLines.push(`Có thêm ${q(landing)} từ các đơn dự kiến nhận trong giai đoạn ${day(landsOn)}–${day(last)}.`);
-    haveLines.push(`Tổng lượng hàng dự kiến có để đáp ứng nhu cầu trong kỳ: ${q(whenLands + landing)}.`);
+    haveLines.push(`Tổng lượng hàng dự kiến có để đáp ứng nhu cầu trong kỳ: ${q(have)}.`);
   } else haveLines.push("Không có đơn đang về trong kỳ cần đáp ứng.");
 
   return {
     intro: `Đợt nhập này cần giúp cửa hàng đủ bán từ khi nhận hàng ngày **${day(landsOn)}** đến trước khi đợt hàng tiếp theo dự kiến về ngày **${day(next)}**.`,
     window: { from: day(landsOn), to: day(last), next: day(next), days: review, label: `Ngày ${day(landsOn)}–${day(last)} · ${fmt(review)} ngày bán hàng` },
-    demand, safety, total, have: whenLands + landing, need: rawNeed, suggested: suggestion.qty,
-    roundingDrift: Math.abs(tenth(demand) + tenth(safety) - tenth(total)) > 1e-6 || Math.abs(tenth(total) - tenth(whenLands + landing) - tenth(rawNeed)) > 1e-6,
+    demand, safety, total, have, need: rawNeed, suggested: suggestion.qty,
+    roundingDrift: Math.abs(tenth(demand) + tenth(safety) - tenth(total)) > 1e-6 || Math.abs(tenth(total) - tenth(have) - tenth(rawNeed)) > 1e-6,
     demandDetail: {
       text: `Dự kiến bán ${q(demand)} từ ${day(landsOn)} đến ${day(last)}. Đây là khoảng thời gian cần đủ hàng trước khi đợt nhập tiếp theo dự kiến về.`,
       facts: [{ label: "Thời gian giao hàng", value: `${fmt(lead)} ngày` }, { label: "Chu kỳ đặt hàng", value: `${fmt(review)} ngày` }],

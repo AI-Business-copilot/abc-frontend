@@ -49,4 +49,19 @@ describe("stockWithOrder", () => {
     expect(stockWithOrder(result, supply, 4)).toEqual({ series: [7, 4, 5, 2, 0, 0], landing: 2 });
     expect(stockWithOrder(result, { ...supply, suggestion: null }, 4)).toBeNull();
   });
+
+  it("starts from what can be sold and takes out the lots the server takes out at their mark, whatever the quantity", () => {
+    // 33 in stock, 17 of them in lots at their mark: 16 can be sold; 7 more reach their mark on day 5.
+    const lots = {
+      ...result,
+      projection: {
+        ...result.projection!, stock: [15, 14, 13, 12, 11, 3], demand: [1, 1, 1, 1, 1, 1], sellableStart: 16, writeOff: [0, 0, 0, 0, 0, 7],
+        withOrder: { qty: 10, arrivalOffset: 2, stock: [15, 14, 23, 22, 21, 13] },
+      },
+    } as StockProjectionResult;
+    const many = { ...supply, stockAvailable: 33 } as SupplyView;
+    expect(stockWithOrder(lots, many, 5)).toEqual({ series: [15, 14, 18, 17, 16, 8], landing: 2 });
+    // Another quantity redone here meets the server's own line for the suggested one.
+    expect(stockWithOrder({ ...lots, projection: { ...lots.projection!, withOrder: null } }, many, 10)?.series).toEqual([15, 14, 23, 22, 21, 13]);
+  });
 });

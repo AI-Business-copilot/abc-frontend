@@ -136,7 +136,8 @@ function explainFromLanding(item: Pick<ReplenishmentItem, "details" | "suggested
   if (rawNeed !== null && !rounded) needLines.push(`**Số lượng cần bổ sung: ${q(rawNeed)}**${item.suggestedQty !== rawNeed ? `, làm tròn lên **${q(item.suggestedQty)}**` : ""}.`);
   if (rounded) needLines.push(`**Số lượng cần bổ sung: ${q(rawNeed ?? 0)}**. Điều chỉnh lên **${q(item.suggestedQty)}** theo quy định đặt hàng của nhà cung cấp${minOrder !== null ? ` (tối thiểu ${fmt(minOrder)}${multiple !== null && multiple > 1 ? `, đặt theo bội số ${fmt(multiple)}` : ""})` : ""}.`);
 
-  const have = whenLands + landing;
+  // Lots still on hand when the order lands but reaching their handling mark before the next one do not meet that demand.
+  const have = whenLands - (num(d, "lotWriteOffInPeriod") ?? 0) + landing;
   const sum = demand !== null && safety !== null && rawNeed !== null ? { demand, safety, have, need: rawNeed } : null;
   const formula = sum ? `${fmt(sum.demand)} + ${fmt(sum.safety)} − ${fmt(sum.have)} = ${fmt(sum.need)}` : null;
   let whyNow: string | null = null;

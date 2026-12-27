@@ -48,7 +48,12 @@ export type SupplyView = {
   /** The last sales day the forecast knew about. */
   forecastAsOf: string | null;
   stockAvailable: number;
+  /** What can be sold less what is expected to reach its handling mark unsold (the stock the order position counts). */
   sellableStock: number;
+  /** What can be sold today; absent from older servers. */
+  sellableNow?: number;
+  /** Units of lots already at or past their handling mark, left out of what can be sold; absent from older servers. */
+  atMarkUnits?: number;
   onOrder: number;
   hasOverdueOrder: boolean;
   incoming: IncomingOrder[];
@@ -143,8 +148,12 @@ export type InventoryOutlook = {
 /** The stock over the next days behind a stock-risk alert; day 0 is `startDate`. */
 export type StockProjection = {
   basis: "FORECAST" | "AVERAGE";
-  /** Stock at the end of each day, if sales follow the forecast and the orders arrive on their dates. */
+  /** Stock that can be sold at the end of each day, if sales follow the forecast and the orders arrive on their dates. */
   stock: number[];
+  /** What can be sold today, the walk's start (lots at or past their handling mark left out). Absent from older servers. */
+  sellableStart?: number;
+  /** Units taken out at the start of each day as their lot reaches its handling mark. Absent from older servers. */
+  writeOff?: number[];
   demand: number[];
   /** The same days if the suggested quantity were ordered today. */
   withOrder: { qty: number; arrivalOffset: number; stock: number[]; shortage?: ShortageSummary } | null;
