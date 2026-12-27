@@ -105,3 +105,79 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
     expect(cells[2].textContent).toBe("Chưa có dự báo để xác định");
   });
 });
+
+describe("Tab 3 block D, the sales history's traits", () => {
+  const withTraits = () => api.forecastFactors.mockResolvedValue({ measuredBy: "2026-11-30T00:00:00.000Z", factors: {
+    measuredAt: "2026-11-29", days: 900, products: 30,
+    factors: [
+      factor({ key: "PROMOTION", status: "READY", waitingFor: undefined, value: 0.85, evidence: { days: 300, occasions: 5, weeks: 10 }, check: { before: 0.43, after: 0.384, days: 60 } }),
+      factor({ group: "gift", phase: "BUILDUP", evidence: { days: 472, occasions: 1, weeks: 1 } }),
+      factor({ group: "gift", phase: "AFTER", status: "NO_CHANGE", waitingFor: undefined, value: 0.97, evidence: { days: 472, occasions: 4, weeks: 4 } }),
+    ],
+    behaviour: { v: {
+      PROMOTION: { segment: null, source: "CATEGORY", reaction: "UP", lift: 1.27, occasions: 0 },
+      gift: { segment: null, source: "OWN_HISTORY", reaction: "DOWN", lift: 0.82, occasions: 3 },
+      tet: { segment: null, source: "CATEGORY", reaction: "FLAT", lift: 1.02, occasions: 0 },
+    } },
+  } });
+
+  it("shows the figure and its source first, then each trait's reading and the adjustments of its days", async () => {
+    withTraits();
+    const model = detail("MODEL");
+    // Like MIMI's MASCARADAI: the promotion's adjustment in use, no promotion day in the next 28 days.
+    model.forecast.details!.adjustments = { promotion: 0.85 };
+    model.forecast.details!.factorMultipliers = Array(28).fill(1);
+    render(<AdjustTab detail={model} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Đặc điểm bán hàng trong lịch sử" });
+    expect(within(block).getByText("Cho biết mặt hàng hoặc các mặt hàng cùng loại từng bán nhiều hơn hay ít hơn ngày thường trong những dịp nhất định.")).toBeInTheDocument();
+    const cards = within(block).getByRole("list", { name: "Đặc điểm bán hàng đã ghi nhận" });
+    expect(cards).toHaveTextContent("Khuyến mãi+27%Bán nhiều hơn ngày thườngDữ liệu các mặt hàng cùng loại");
+    expect(cards).toHaveTextContent("Dịp tặng quà−18%Bán ít hơn ngày thườngDữ liệu của mặt hàng này");
+    expect(cards).toHaveTextContent("Dịp TếtGần như không đổiDữ liệu các mặt hàng cùng loại");
+    // Nothing on layer 1 says an adjustment is in use, and no colour judges the figure.
+    expect(within(block).queryByText(/Có điều chỉnh tương ứng|Chỉ để tham khảo/)).toBeNull();
+    expect(within(cards).getByText("+27%")).toHaveClass("neutral");
+    expect(within(block).getByText("Đây là đặc điểm được ước tính từ lịch sử bán hàng, không phải mức điều chỉnh dự báo.")).toBeInTheDocument();
+
+    fireEvent.click(within(block).getByRole("button", { name: /Xem chi tiết đặc điểm bán hàng/ }));
+    const list = within(block).getByRole("list", { name: "Chi tiết đặc điểm bán hàng" });
+    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết: Khuyến mãi" }));
+    expect(within(list).getByText("Ước tính mức bán của các mặt hàng cùng loại khi có khuyến mãi cao hơn ngày thường khoảng 27%.")).toBeInTheDocument();
+    expect(within(list).getByText("Ngày khuyến mãi không trùng dịp lễ, còn hàng và mở cửa")).toBeInTheDocument();
+    const promo = within(list).getByRole("region", { name: "Điều chỉnh liên quan" });
+    expect(within(promo).getByText("Đang dùng")).toBeInTheDocument();
+    expect(within(promo).getByText("Giảm 15% · ×0,85")).toBeInTheDocument();
+    expect(within(promo).getByText("Không có ngày phù hợp")).toBeInTheDocument();
+    expect(within(promo).getByText("Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng, nhưng chưa áp dụng trong kỳ này. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.")).toBeInTheDocument();
+
+    // The trait was measured before and during the occasion: the phase after is said apart, never under one label.
+    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết: Dịp tặng quà" }));
+    const gift = within(list).getAllByRole("region", { name: "Điều chỉnh liên quan" })[1];
+    expect(within(gift).getByText("Đang chờ dữ liệu")).toBeInTheDocument();
+    expect(within(gift).getByText("Không cần chỉnh")).toBeInTheDocument();
+    expect(within(gift).getByText("Đặc điểm lịch sử ở trên chỉ phản ánh giai đoạn trước và trong dịp. Điều chỉnh sau dịp được đánh giá riêng.")).toBeInTheDocument();
+    expect(within(gift).queryByText(/so sánh số bán trong lịch sử/)).toBeNull();
+
+    // The link opens block C's list at the promotion's row, its detail open.
+    fireEvent.click(within(promo).getByRole("button", { name: "Xem căn cứ điều chỉnh khuyến mãi →" }));
+    const tracked = screen.getByRole("region", { name: "Xem tất cả các điều chỉnh" });
+    expect(within(tracked).getByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps the traits without a forecast, and says what is not known", async () => {
+    withTraits();
+    render(<AdjustTab detail={null} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Đặc điểm bán hàng trong lịch sử" });
+    fireEvent.click(within(block).getByRole("button", { name: /Xem chi tiết đặc điểm bán hàng/ }));
+    fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Dịp Tết" }));
+    expect(within(block).getByText("Chưa ghi nhận sự thay đổi đáng kể của mức bán so với ngày thường.")).toBeInTheDocument();
+    expect(within(block).getByText("Chưa có thông tin điều chỉnh tương ứng")).toBeInTheDocument();
+    fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Khuyến mãi" }));
+    expect(within(block).getByText("Chưa có dự báo để xác định")).toBeInTheDocument();
+  });
+
+  it("says why there is no trait", async () => {
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    expect(await screen.findByText("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng trong lịch sử.")).toBeInTheDocument();
+  });
+});

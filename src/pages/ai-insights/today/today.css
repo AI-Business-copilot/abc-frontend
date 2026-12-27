@@ -980,3 +980,16 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fc-progress-bar { display: block; height: 0.35rem; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .fc-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: #64748b; }
 .fc-progress small { font-size: 0.78rem; color: #64748b; }
+
+/* Tab 3 block D: the sales history's traits, neutral in colour, each opening to the adjustments of the same days. */
+.fc-effect-head b.neutral { color: #0f172a; }
+.fc-traits { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.fc-trait { border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.6rem 0.9rem; }
+.fc-trait-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.fc-trait-head b { color: #0f172a; font-size: 0.97rem; white-space: nowrap; }
+.fc-trait .fc-row-detail { margin-top: 0.6rem; }
+.fc-trait-scope { margin: 0; color: #64748b; font-size: 0.85rem; }
+.fc-trait-adjust { display: grid; gap: 0.35rem; padding-top: 0.5rem; }
+.fc-trait-adjust + .fc-trait-adjust { border-top: 1px dashed #e2e8f0; margin-top: 0.4rem; }
+.fc-trait-adjust-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
+.fc-factor-state.none { background: #f1f5f9; color: #475569; }

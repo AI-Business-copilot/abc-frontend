@@ -1,5 +1,6 @@
 import type { EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, IntervalStratum, PastDecision } from "@/api/ai-insights";
-import type { FactorRow, FactorState } from "../replenishment/forecast-factors";
+import { factorDetail, stateLabel, type FactorRow, type FactorState } from "../replenishment/forecast-factors";
+import type { TraitCard } from "./forecast-summary";
 import { addDays } from "../charts/chart-utils";
 import { periodText } from "./demand-table";
 import { LEVEL_RULE } from "./level-correction";
@@ -545,13 +546,86 @@ export function appliedText(row: FactorRow, detail: ForecastDetail | null): stri
     if (!windows.length) return "Không áp dụng trong kỳ này";
     const sides = ["p05", "p10", "p25", "p75", "p90", "p95"] as const;
     const moved = windows.some((key) => quantiles[key] && serviceQuantiles[key] && sides.some((side) => quantiles[key][side] !== serviceQuantiles[key][side]));
-    return moved ? "Đã điều chỉnh khoảng có thể bán" : "Không áp dụng trong kỳ này";
+    // Same range: skipped or applied without a change, the forecast cannot tell which.
+    return moved ? "Đã điều chỉnh khoảng có thể bán" : "Khoảng không thay đổi trong kỳ này";
   }
   const days = appliedDays(detail)?.[row.key];
   if (days === undefined) return "Chưa xác định";
   if (days === NO_DAYS) return NO_DAYS_SHORT;
   if (days === UNKNOWN_DAYS) return "Chưa xác định ngày áp dụng";
   return days.startsWith("Cả ") ? days : shopItemDays(days);
+}
+
+/** One tracked adjustment of the same days as a trait of the sales history, as block D shows it under the trait. */
+export interface TraitAdjustment {
+  /** The tracked row's key, for the link to its place in block C; null when no such adjustment is tracked. */
+  key: string | null;
+  label: string;
+  /** The state as block C names it ("Đang dùng", "Đang chờ kiểm chứng"…), or "Chưa có thông tin điều chỉnh tương ứng". */
+  state: string;
+  stateClass: string;
+  value: { label: string; main: string } | null;
+  /** Whether it moves this forecast, as block C's column says it; null when not in use and the forecast is there. */
+  period: string | null;
+  /** Why the history's figure and the adjustment's may differ, even in direction; only beside the phase the trait measured. */
+  compare: string | null;
+  note: string | null;
+  link: string | null;
+}
+
+/**
+ * What the adjustment's figure is, by its state, so a figure worked out but not used never reads as applied: applied to this
+ * forecast, eligible without a day in it, under the 5% worth adjusting, or not good enough on its check.
+ */
+function adjustmentRole(row: FactorRow, figure: string, applies: boolean, period: string): string {
+  if (row.state === "IN_USE") {
+    if (applies) return `${figure} là điều chỉnh bổ sung được áp dụng vào dự báo.`;
+    if (period === NO_DAYS_SHORT) return `${figure} là mức điều chỉnh đã đủ điều kiện sử dụng, nhưng chưa áp dụng trong kỳ này.`;
+    return `${figure} là mức điều chỉnh đã đủ điều kiện sử dụng.`;
+  }
+  if (row.state === "NO_CHANGE") return `${figure} là mức điều chỉnh hệ thống tính được, nhưng không được áp dụng vì chưa đạt ngưỡng điều chỉnh.`;
+  return "Mức điều chỉnh này đã được tính nhưng chưa đạt yêu cầu sử dụng.";
+}
+
+export const NO_ADJUSTMENT_TEXT = "Chưa có thông tin điều chỉnh tương ứng";
+export const AFTER_NOTE = "Đặc điểm lịch sử ở trên chỉ phản ánh giai đoạn trước và trong dịp. Điều chỉnh sau dịp được đánh giá riêng.";
+
+/**
+ * The adjustments of a trait's days, read from block C's own rows and its "Áp dụng trong kỳ" text, nothing guessed: a
+ * promotion's, or an event's phase before and during it (the days the trait was measured on) then its phase after, said
+ * apart. A promotion on an event's days is adjusted on its own and is not a trait's.
+ */
+export function traitAdjustments(card: Pick<TraitCard, "key" | "change">, rows: FactorRow[], detail: ForecastDetail | null): TraitAdjustment[] {
+  const promotion = card.key === "PROMOTION";
+  const wanted = promotion
+    ? [{ key: "PROMOTION", measured: true, link: "Xem căn cứ điều chỉnh khuyến mãi →" }]
+    : [{ key: `EVENT-${card.key}-BUILDUP`, measured: true, link: "Xem căn cứ điều chỉnh trước và trong dịp →" },
+      { key: `EVENT-${card.key}-AFTER`, measured: false, link: "Xem căn cứ điều chỉnh sau dịp →" }];
+  const ready = detail?.status === "OK";
+  const out: TraitAdjustment[] = [];
+  for (const want of wanted) {
+    const row = rows.find((entry) => entry.key === want.key);
+    if (!row) continue;
+    const period = appliedText(row, detail);
+    const applies = row.state === "IN_USE" && (period.startsWith("Cả ") || /^\d+ ngày/.test(period));
+    const value = factorDetail(row, applies)?.value ?? null;
+    const shown = value && value.main !== "Không đổi" ? { label: value.label, main: value.sub ? `${value.main} · ${value.sub}` : value.main } : null;
+    const compare = want.measured && card.change !== null && value && value.main !== "Không đổi"
+      ? [
+        `Mức ${card.change >= 0 ? "tăng" : "giảm"} ${Math.round(Math.abs(card.change) * 100)}% là ước tính số bán trong lịch sử so với ngày thường.`,
+        adjustmentRole(row, `Mức ${value.main.charAt(0).toLowerCase()}${value.main.slice(1)}`, applies, period),
+        (card.change >= 0) === value.main.startsWith("Tăng")
+          ? "Hai mức này có mốc so sánh khác nhau nên không so sánh trực tiếp với nhau."
+          : "Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.",
+      ].join(" ")
+      : null;
+    out.push({
+      key: row.key, label: row.label, state: stateLabel(row), stateClass: rowState(row).toLowerCase(), value: shown,
+      period: row.state === "IN_USE" || !ready ? period : null, compare, note: want.measured ? null : AFTER_NOTE, link: want.link,
+    });
+  }
+  if (!out.length) out.push({ key: null, label: promotion ? "Khuyến mãi" : "Điều chỉnh của dịp này", state: NO_ADJUSTMENT_TEXT, stateClass: "none", value: null, period: null, compare: null, note: null, link: null });
+  return out;
 }
 
 /** The level's row in Tab 3, short: its value when applied and why; its basis is in the first block. */

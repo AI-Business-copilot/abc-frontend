@@ -18,7 +18,7 @@ export const GUIDE_TREE: GuideNode[] = [
       { id: "mo-hinh-ai", title: "Mô hình AI", keywords: ["LightGBM", "cây quyết định"] },
       { id: "du-lieu-dau-vao", title: "Dữ liệu đầu vào", keywords: ["giảm giá", "khuyến mãi", "giá bán", "ngày nghỉ"] },
       { id: "yeu-to-anh-huong", title: "Các yếu tố ảnh hưởng đến dự báo", keywords: ["khuyến mãi", "đổi giá"] },
-      { id: "lich-su-nhom-hang", title: "Lịch sử bán của nhóm hàng", keywords: ["nhóm hàng", "phản ứng"] },
+      { id: "lich-su-nhom-hang", title: "Đặc điểm bán hàng trong lịch sử", keywords: ["lịch sử bán", "nhóm hàng", "phản ứng", "danh mục"] },
     ] },
     { id: "phuong-phap-thay-the", title: "Phương pháp thay thế", keywords: ["cách tính đơn giản", "trung bình 28 ngày", "bán ít", "Croston", "SES"], children: [
       { id: "trung-binh-28-ngay", title: "Trung bình 28 ngày" },

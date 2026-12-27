@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, appliedText, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { AFTER_NOTE, NO_ADJUSTMENT_TEXT, traitAdjustments, adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, appliedText, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
@@ -315,11 +315,11 @@ describe("the checked weeks, short", () => {
     const ranged = forecast({ quantiles: { d7: wider, d14: wider, d28: wider }, serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "ORDINARY" } });
     expect(appliedText(row("INTERVAL-ORDINARY"), ranged)).toBe("Đã điều chỉnh khoảng có thể bán");
     expect(appliedText(row("INTERVAL-SPECIAL"), ranged)).toBe("Không áp dụng trong kỳ này");
-    // Both kinds of week in one forecast, only the ordinary weeks calibrated: the 28 days are of the special kind,
-    // yet their range is the service's own, so the special row did not move anything.
+    // Both kinds of week in one forecast, only the ordinary weeks calibrated: the 28 days are of the special kind, yet their
+    // range is the service's own; skipped or applied without a change, the forecast cannot say which.
     const mixed = forecast({ quantiles: { d7: wider, d14: wider, d28: band }, serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "SPECIAL" } });
     expect(appliedText(row("INTERVAL-ORDINARY"), mixed)).toBe("Đã điều chỉnh khoảng có thể bán");
-    expect(appliedText(row("INTERVAL-SPECIAL"), mixed)).toBe("Không áp dụng trong kỳ này");
+    expect(appliedText(row("INTERVAL-SPECIAL"), mixed)).toBe("Khoảng không thay đổi trong kỳ này");
     // The kinds of week recorded, but no range to compare with.
     expect(appliedText(row("INTERVAL-ORDINARY"), forecast({ serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "ORDINARY" } }))).toBe("Chưa xác định");
   });
@@ -370,5 +370,28 @@ describe("the checked weeks, short", () => {
     expect(dayNote({ ...sunday, parts: [], total: 1 })).toBe("Không có yếu tố nào của cửa hàng làm thay đổi dự báo ngày này.");
     expect(dayNote({ ...sunday, total: 1.002 })).toBe("Các yếu tố của cửa hàng làm tăng và giảm dự báo, nhưng khi tính chung, dự báo ngày này không thay đổi.");
     expect(dayBreakdowns(forecast({ factorMultipliers: Array(28).fill(1) }))).toEqual([]);
+  });
+});
+
+describe("block D: the adjustments of a trait's days", () => {
+  const row = (key: string, state: FactorRow["state"], value: number): FactorRow =>
+    ({ key, label: key, scope: "", state, text: "", factor: { key: key.startsWith("EVENT") ? "EVENT" : key, status: state === "IN_USE" ? "READY" : state, value, check: null } as never });
+  it("says the two figures are read against different things, and in which direction they go", () => {
+    const opposite = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], null)[0];
+    // No forecast: eligible, nothing said about this period beyond that.
+    expect(opposite.compare).toBe("Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.");
+    expect(opposite.period).toBe("Chưa có dự báo để xác định");
+    // In use and on some days of this forecast: applied.
+    const applied = forecast({ adjustments: { promotion: 0.85 }, factorMultipliers: [0.85, 0.85, ...Array(26).fill(1)] });
+    const used = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], applied)[0];
+    expect([used.period, used.compare]).toEqual(["2 ngày (03–04/12)",
+      "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là điều chỉnh bổ sung được áp dụng vào dự báo. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
+    const worked = traitAdjustments({ key: "PROMOTION", change: 1 }, [row("PROMOTION", "NO_CHANGE", 0.966)], null)[0];
+    expect(worked.compare).toBe("Mức tăng 100% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 3,4% là mức điều chỉnh hệ thống tính được, nhưng không được áp dụng vì chưa đạt ngưỡng điều chỉnh. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.");
+    const same = traitAdjustments({ key: "shopping_day", change: 0.84 }, [row("EVENT-shopping_day-BUILDUP", "NOT_HELPFUL", 1.378), row("EVENT-shopping_day-AFTER", "NO_CHANGE", 0.953)], null);
+    expect(same[0].compare).toBe("Mức tăng 84% là ước tính số bán trong lịch sử so với ngày thường. Mức điều chỉnh này đã được tính nhưng chưa đạt yêu cầu sử dụng. Hai mức này có mốc so sánh khác nhau nên không so sánh trực tiếp với nhau.");
+    // The phase after the occasion was not what the trait measured: no comparison, said apart.
+    expect([same[1].compare, same[1].note, same[1].state]).toEqual([null, AFTER_NOTE, "Không cần chỉnh"]);
+    expect(traitAdjustments({ key: "tet", change: null }, [], null)).toMatchObject([{ key: null, state: NO_ADJUSTMENT_TEXT }]);
   });
 });

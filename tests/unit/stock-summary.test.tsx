@@ -425,20 +425,21 @@ describe("the forecast tab in plain words", () => {
       tet: { segment: "s", source: "OWN_HISTORY", reaction: "FLAT", lift: 1.02, occasions: 2 },
       shopping_day: { segment: null, source: "NONE", reaction: null, lift: null, occasions: 0 },
     } } } as unknown as ForecastFactors;
-    const view = shopTraits(factors, "v1", forecast({ adjustments: { promotion: 1.2 } } as Partial<Details>));
-    expect(plain(view.intro)).toBe("Đã ghi nhận 3 đặc điểm bán hàng từ dữ liệu của cửa hàng.");
-    expect(view.cards.map((card) => [card.title, card.change === null ? null : Math.round(card.change * 100), card.source, card.applied])).toEqual([
-      ["Khuyến mãi", 60, "Dữ liệu của mặt hàng này", true],
-      ["Dịp tặng quà", 10, "Dữ liệu các mặt hàng cùng loại tại cửa hàng", false],
-      ["Dịp Tết", null, "Dữ liệu của mặt hàng này", false],
+    const view = shopTraits(factors, "v1");
+    expect(view.intro).toBe("");
+    expect(view.cards.map((card) => [card.title, card.change === null ? null : Math.round(card.change * 100), card.direction, card.source, card.scope, card.observations])).toEqual([
+      ["Khuyến mãi", 60, "Bán nhiều hơn ngày thường", "Dữ liệu của mặt hàng này", "Mặt hàng", "5 đợt khuyến mãi"],
+      ["Dịp tặng quà", 10, "Bán nhiều hơn ngày thường", "Dữ liệu các mặt hàng cùng loại", "Danh mục", "Chưa xác định"],
+      ["Dịp Tết", null, null, "Dữ liệu của mặt hàng này", "Mặt hàng", "2 dịp"],
     ]);
-    expect(view.cards.map((card) => plain(card.text))).toEqual([
-      "Khi có khuyến mãi, mặt hàng này thường bán nhiều hơn khoảng 60%.",
-      "Vào các dịp tặng quà, các mặt hàng cùng loại tại cửa hàng thường bán nhiều hơn khoảng 10%.",
-      "Vào dịp Tết, số bán của mặt hàng này thường không thay đổi nhiều.",
+    // Said as an estimate: the figure is pulled towards "no change" and read against an estimated ordinary level.
+    expect(view.cards.map((card) => card.estimate)).toEqual([
+      "Ước tính mức bán của mặt hàng này khi có khuyến mãi cao hơn ngày thường khoảng 60%.",
+      "Ước tính mức bán của các mặt hàng cùng loại vào các dịp tặng quà cao hơn ngày thường khoảng 10%.",
+      "Chưa ghi nhận sự thay đổi đáng kể của mức bán so với ngày thường.",
     ]);
-    expect(shopTraits({ ...factors, behaviour: {} }, "v1", null).intro).toBe("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng của cửa hàng.");
-    expect(shopTraits(null, "v1", null).intro).toBe("Chưa có thông tin về đặc điểm bán hàng được ghi nhận từ cửa hàng.");
+    expect(shopTraits({ ...factors, behaviour: {} }, "v1").intro).toBe("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng trong lịch sử.");
+    expect(shopTraits(null, "v1").intro).toBe("Chưa có thông tin về đặc điểm bán hàng.");
   });
 
   it("F5: when the forecast was made and from which sales first, then the facts of that same forecast in three groups", () => {

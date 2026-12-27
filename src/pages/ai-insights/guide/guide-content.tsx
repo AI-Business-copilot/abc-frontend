@@ -124,15 +124,38 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
     </>,
   },
   "lich-su-nhom-hang": {
-    quick: <p>Mô tả mỗi nhóm hàng thường bán thế nào vào ngày khuyến mãi hay dịp lễ so với ngày thường. <strong>Chỉ để tham khảo, không cộng vào dự báo.</strong></p>,
-    formula: <Params label="Tham số phân loại phản ứng" rows={[
-      ["So với", "Ngày thường trong 28 ngày trước và sau mỗi dịp (cần ít nhất 7 ngày)"],
-      ["Cần tối thiểu", "2 dịp và đủ lượng bán dự kiến (6 sản phẩm)"],
-      ["Co rút", "Cộng 4 sản phẩm \"không đổi\" vào cả hai phía"],
-      ["Tăng mạnh / tăng / giảm", "Từ ×1,4 / từ ×1,12 / từ ×0,88 trở xuống"],
-      ["Độ chắc", "Chỉ kết luận khi cách ×1 ít nhất 2 sai số chuẩn"],
+    quick: <p>Hệ thống so sánh số bán trong những ngày có khuyến mãi hoặc dịp lễ với mức bán ước tính của ngày thường xung quanh thời điểm đó. Khi dữ liệu của riêng mặt hàng chưa đủ, hệ thống có thể tham khảo các mặt hàng cùng loại trong cửa hàng. <strong>Các mức thay đổi này không được cộng trực tiếp vào dự báo.</strong></p>,
+    body: <>
+      <ol>
+        <li><strong>Chọn ngày có yếu tố:</strong> xác định ngày khuyến mãi hoặc ngày trước và trong dịp lễ.</li>
+        <li><strong>Chọn ngày thường:</strong> lấy những ngày hợp lệ trong khoảng 28 ngày trước và 28 ngày sau mỗi dịp.</li>
+        <li><strong>Ước tính mức bán ngày thường:</strong> tính đến thói quen mua theo từng thứ của mặt hàng.</li>
+        <li><strong>So sánh mức bán:</strong> tính tỷ lệ tăng hoặc giảm giữa hai nhóm ngày.</li>
+        <li><strong>Kiểm tra dữ liệu:</strong> chỉ kết luận đặc điểm khi đủ số lần quan sát, mức bán và điều kiện về độ chắc chắn.</li>
+        <li><strong>Tham khảo danh mục:</strong> nếu riêng mặt hàng chưa đủ căn cứ, sử dụng lịch sử danh mục phù hợp theo điều kiện hiện tại.</li>
+      </ol>
+      <Formula>{"r = (Số bán thực tế trong các ngày có yếu tố + 4) ÷ (Số bán ước tính theo ngày thường + 4)\nMức thay đổi ước tính = (r − 1) × 100%"}</Formula>
+      <Callout kind="example" title="Ví dụ minh họa">
+        <p>Mức bán ngày thường ước tính là 6 cái, số bán trong dịp là 10 cái: r = (10 + 4) ÷ (6 + 4) = 1,4. Hệ thống ước tính mức bán tăng 40%.</p>
+      </Callout>
+      <p>Phần cộng thêm 4 giúp hạn chế việc kết luận mức tăng hoặc giảm quá lớn khi số bán còn ít.</p>
+      <p>Hệ thống chỉ kết luận đặc điểm bán hàng khi có đủ dữ liệu và mức thay đổi được xác định với đủ căn cứ.</p>
+      <Callout kind="note" title="Khác với điều chỉnh dự báo">
+        <p>Đặc điểm bán hàng so sánh số bán trong lịch sử với ngày thường. Điều chỉnh của cửa hàng là mức bổ sung đối với dự báo, trong khi mô hình có thể đã tính đến khuyến mãi hoặc dịp lễ trong dự báo gốc. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều. Đặc điểm bán hàng còn được dùng để xếp các mặt hàng có phản ứng tương đồng vào cùng một nhóm khi học các điều chỉnh khuyến mãi và dịp lễ.</p>
+      </Callout>
+    </>,
+    formula: <Params label="Điều kiện xác định đặc điểm bán hàng" rows={[
+      ["Ngày khuyến mãi", "Giảm giá từ 5%, không trùng dịp lễ, còn hàng và mở cửa"],
+      ["Ngày của dịp lễ", "Trước và trong dịp, không có khuyến mãi, còn hàng và mở cửa; không tính các ngày sau dịp"],
+      ["Ngày thường", "Trong 28 ngày trước và sau mỗi dịp, không có khuyến mãi hay dịp lễ; cần ít nhất 7 ngày"],
+      ["Cần tối thiểu", "Có ít nhất 2 dịp được ghi nhận. Tổng số bán ước tính theo ngày thường trong các ngày có yếu tố được xét phải đạt ít nhất 6 đơn vị hàng"],
+      ["Tăng mạnh / tăng / giảm", "r từ 1,4 / từ 1,12 / từ 0,88 trở xuống; còn lại là gần như không đổi"],
+      ["Độ chắc chắn", "Tăng hoặc giảm: r cách 1 ít nhất 2 sai số chuẩn. Gần như không đổi: sai số chuẩn không quá 0,15"],
+      ["Tham khảo danh mục", "Danh mục gần nhất có ít nhất 2 mặt hàng có dữ liệu, cùng kết luận được đặc điểm"],
+      ["Mức đồng thuận", "Những mặt hàng có phản ứng tương đồng phải chiếm ít nhất 70% tổng số bán ước tính của danh mục (tính theo số bán, không theo số mặt hàng)"],
+      ["Phù hợp với mặt hàng", "Số bán riêng của mặt hàng không lệch rõ sang hướng khác (trong phạm vi 1 sai số chuẩn)"],
     ]} />,
-    body: <p>Ví dụ "Khuyến mãi +118%" nghĩa là những ngày khuyến mãi trước đây, hàng cùng loại bán gấp khoảng 2,2 lần ngày thường xung quanh. Con số này dùng để xếp mã hàng vào nhóm khi đo các điều chỉnh khuyến mãi và dịp lễ. Phần thật sự thay đổi dự báo là các điều chỉnh đang dùng.</p>,
+    related: ["yeu-to-cua-hang", "pham-vi-du-lieu"],
   },
   "phuong-phap-thay-the": {
     quick: <p>Khi số liệu của một mã hàng chưa đủ cho mô hình AI, hệ thống dùng <strong>mức bán trung bình 28 ngày gần nhất</strong> và ghi rõ lý do trong tab dự báo.</p>,

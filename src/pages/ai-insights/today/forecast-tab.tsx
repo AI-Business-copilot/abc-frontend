@@ -15,7 +15,7 @@ import { adjustmentComment, bestMethodLine, checkedSpan, METHOD_CAUTION, methodC
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
   CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastRemark, planText, RECENT_NOTE, recentLevel, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
-  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TechView, type TraitCard,
+  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
@@ -491,7 +491,11 @@ function PeriodTable({ detail, unit }: { detail: ForecastDetail; unit: string })
 }
 
 /** A factor (F2) or a trait (F4): its name, its signed share on the right, and a few points below. */
-export function EffectCards({ items, label }: { items: Array<{ key: string; title: string; effect: number | null; flat?: boolean; points: string[] }>; label: string }) {
+export function EffectCards({ items, label, neutral = false }: {
+  items: Array<{ key: string; title: string; effect: number | null; flat?: boolean; points: string[] }>; label: string;
+  /** No green or red: the figure describes how sales behaved, not whether that is good. */
+  neutral?: boolean;
+}) {
   return (
     <ul aria-label={label} className="fc-effects">
       {items.map((item) => (
@@ -499,7 +503,7 @@ export function EffectCards({ items, label }: { items: Array<{ key: string; titl
           <div className="fc-effect-head">
             <strong>{item.title}</strong>
             {item.effect !== null
-              ? <b className={item.effect >= 0 ? "up" : "down"}>{effectText(item.effect)}</b>
+              ? <b className={neutral ? "neutral" : item.effect >= 0 ? "up" : "down"}>{effectText(item.effect)}</b>
               : item.flat ? <b className="flat">Gần như không đổi</b> : null}
           </div>
           {item.points.length > 0 && <ul>{item.points.map((point) => <Spoken as="li" key={point} text={point} />)}</ul>}
@@ -847,26 +851,6 @@ function MetricCards({ cards }: { cards: MetricCard[] }) {
       </div>
       {shown && <ExplainPanel explain={shown.explain} id={id} onClose={() => setOpen(null)} title={shown.term} />}
     </>
-  );
-}
-
-export function TraitTable({ cards }: { cards: TraitCard[] }) {
-  return (
-    <div className="bd-table-wrap">
-      <table className="bd-table fc-trait-table">
-        <caption className="sr-only">Chi tiết đặc điểm bán hàng</caption>
-        <thead><tr><th>Đặc điểm</th><th>Phạm vi</th><th>Số lần quan sát</th><th>Thay đổi so với ngày thường</th><th>Trạng thái</th></tr></thead>
-        <tbody>{cards.map((card) => (
-          <tr key={card.key}>
-            <th scope="row">{card.title}<small><Spoken as="span" text={card.text} /></small></th>
-            <td>{card.scope}</td>
-            <td>{card.observations}</td>
-            <td>{card.change === null ? "Gần như không đổi" : <b className={`fc-effect-num ${card.change >= 0 ? "up" : "down"}`}>{effectText(card.change)}</b>}</td>
-            <td>{card.applied ? "Đang áp dụng trong dự báo" : "Chưa áp dụng trong dự báo này"}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
   );
 }
 

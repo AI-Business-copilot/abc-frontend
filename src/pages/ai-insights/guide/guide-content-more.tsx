@@ -171,7 +171,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         ["Khuyến mãi trùng dịp lễ", "Cả cửa hàng", "Số lần khuyến mãi rơi vào dịp lễ ít, cần gộp để đủ bằng chứng"],
         ["Khoảng có thể bán", "Cả cửa hàng, tách tuần thường và tuần có khuyến mãi hoặc dịp lễ", "Tuần đặc biệt dễ bán vượt khoảng hơn tuần thường"],
       ]} />
-      <p>Nhóm mặt hàng được xếp theo <strong>Lịch sử bán của nhóm hàng</strong>: những mặt hàng thường bán tăng mạnh, tăng, không đổi hay giảm vào ngày khuyến mãi hoặc dịp lễ. Khi một nhóm còn ít bằng chứng, hệ số của nhóm được kéo về hệ số của cả cửa hàng. Mặt hàng mới vẫn được hưởng hệ số của nhóm mình.</p>
+      <p>Nhóm mặt hàng được xếp theo <strong>Đặc điểm bán hàng trong lịch sử</strong>: những mặt hàng thường bán tăng mạnh, tăng, không đổi hay giảm vào ngày khuyến mãi hoặc dịp lễ. Khi một nhóm còn ít bằng chứng, hệ số của nhóm được kéo về hệ số của cả cửa hàng. Mặt hàng mới vẫn được hưởng hệ số của nhóm mình.</p>
       <Callout kind="note" title="Lưu ý">
         <p>Bằng chứng được đếm theo số tuần, số tháng hoặc số đợt, không theo số mã hàng. Các mã hàng bán cùng ngày chịu chung một hoàn cảnh (thời tiết, lượng khách), nên cửa hàng có 50 mã hàng không phải đã thấy một đợt khuyến mãi 50 lần.</p>
       </Callout>
