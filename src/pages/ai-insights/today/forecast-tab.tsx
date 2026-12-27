@@ -14,13 +14,13 @@ import { buildDemandPlan, periodText } from "./demand-table";
 import { adjustmentComment, checkedSpan, methodChoiceNote, productMethodRows, productMethodSummary, type Explanation, type Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
-  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, effectText, factorSections, forecastFactors, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, salesDetail, salesOutlook, technicalView, trustView,
-  type FactorCard, type MetricCard, type ReplayWeek, type SalesCompare, type SalesOutlook, type TraitCard,
+  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, effectText, factorSections, forecastFactors, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
+  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TraitCard,
 } from "./forecast-summary";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, splitFactorCards, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksInOneYear, type AdjustWeek } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
-import { ExplainButton, ExplainPanel, ExplainRow, Spoken, SummaryBlock } from "./summary-block";
+import { ExplainButton, ExplainPanel, ExplainRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 
 const CheckWeeksChart = lazy(() => import("../charts/check-weeks-chart").then((module) => ({ default: module.CheckWeeksChart })));
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
@@ -277,74 +277,91 @@ export function LevelConditions({ correction }: { correction?: ForecastCorrectio
   );
 }
 
-/** The period sold and the period ahead side by side, each column named with its dates. */
-function SalesCompareTable({ compare }: { compare: SalesCompare }) {
+/** A base the forecast is held against: its figure, a line under it, and how the forecast stands against it (neutral tones). */
+function BaseFigure({ title, value, sub, compare, help, versusHelp }: { title: string; value: string; sub: string; compare: SalesComparison | null; help?: ReactNode; versusHelp?: ReactNode }) {
   return (
-    <div className="bd-table-wrap">
-      <table className="bd-table fc-compare-table">
-        <caption className="sr-only">So sánh số lượng đã bán và dự kiến bán</caption>
-        <thead><tr>
-          <td />
-          {compare.columns.map((column) => (
-            <th key={column.key} className={column.key} scope="col">
-              <span className="fc-col-head">{column.title}</span>
-              <small>({column.period})</small>
-            </th>
-          ))}
-        </tr></thead>
-        <tbody>{compare.rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row">{row.label}</th>
-            {row.values.map((value, index) => <td className={compare.columns[index].key} key={compare.columns[index].key}>{value}</td>)}
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
-  );
-}
-
-/** F1's two cards: what sold over the last days and what is expected over the next ones. */
-function SalesCards({ outlook, unit }: { outlook: SalesOutlook; unit: string }) {
-  const { past, next } = outlook;
-  if (!past && !next) return null;
-  return (
-    <div className="fc-pair">
-      {past && (
-        <article aria-label={`Đã bán trong ${past.days} ngày qua`} className="fc-num-card actual">
-          <h5>Đã bán trong {past.days} ngày qua</h5>
-          <strong>{num(past.total)} {unit}</strong>
-          <span>Trung bình: {num(past.perDay)} {unit}/ngày</span>
-        </article>
-      )}
-      {next && (
-        <article aria-label={`Dự kiến bán trong ${next.days} ngày tới`} className="fc-num-card forecast">
-          <h5>Dự kiến bán trong {next.days} ngày tới</h5>
-          <strong>Khoảng {num(next.total)} {unit}</strong>
-          <span>Trung bình: {num(next.perDay)} {unit}/ngày</span>
-        </article>
-      )}
+    <div className="fc-base">
+      <dt>{title}{help}</dt>
+      <dd><strong>{value}</strong><small>{sub}</small></dd>
+      {compare && <dd className="fc-versus">{compare.text}{versusHelp}</dd>}
     </div>
   );
 }
 
 /**
- * F1's comparison sentence; the first time it names the usual level, a "?" right after the words opens what that level is,
- * since a first-time reader meets it here before the facts below explain it.
+ * The opening of the sales forecast: the 28 days ahead stand out with their range beside them, then each base on its own line
+ * (what sold, the usual sales) with how the forecast stands against it, the notes that change how they read, and the rows to
+ * the periods table and the daily chart, both folded until asked for.
  */
-function ChangeLine({ text, className }: { text: string; className: string }) {
-  const [open, setOpen] = useState(false);
+function SalesOverview({ detail, outlook, unit }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string }) {
+  type Help = "range" | "usual" | "past-versus" | "usual-versus";
+  const [help, setHelp] = useState<Help | null>(null);
+  const [open, setOpen] = useState<Set<"periods" | "chart">>(new Set());
   const id = useId();
-  const at = text.indexOf(USUAL_TERM);
-  if (at < 0) return <Spoken className={className} text={text} />;
-  const cut = at + USUAL_TERM.length;
+  const { past, next, range, usual } = outlook;
+  const ready = detail?.status === "OK";
+  const mainTitle = outlook.pastStart ? "Dự kiến bán trong kỳ dự báo" : "Dự kiến bán trong 28 ngày tới";
+  const toggle = (row: "periods" | "chart") => setOpen((rows) => {
+    const nextRows = new Set(rows);
+    if (nextRows.has(row)) nextRows.delete(row); else nextRows.add(row);
+    return nextRows;
+  });
+  const explains: Record<Help, Explanation> = {
+    range: rangeExplain(outlook.approximate), usual: USUAL_EXPLAIN,
+    "past-versus": versusExplain(`số đã bán trong ${past?.days ?? 28} ngày qua`, unit), "usual-versus": versusExplain("mức bán ngày thường", unit),
+  };
+  const titles: Record<Help, string> = { range: "Khoảng có thể bán", usual: USUAL_TERM, "past-versus": "So với số đã bán", "usual-versus": "So với mức bán ngày thường" };
+  const helpButton = (key: Help) => <ExplainButton controls={`${id}-${key}`} onToggle={() => setHelp((value) => value === key ? null : key)} open={help === key} title={titles[key]} />;
+  const panel = (keys: Help[]) => help !== null && keys.includes(help) && (
+    <ExplainPanel explain={explains[help]} id={`${id}-${help}`} onClose={() => setHelp(null)} title={titles[help]} />
+  );
   return (
     <>
-      <p className={className}>
-        <Spoken as="span" text={text.slice(0, cut)} />
-        <ExplainButton controls={id} onToggle={() => setOpen((value) => !value)} open={open} title="Mức bán ngày thường" />
-        <Spoken as="span" text={text.slice(cut)} />
-      </p>
-      {open && <ExplainPanel explain={USUAL_EXPLAIN} id={id} onClose={() => setOpen(false)} title="Mức bán ngày thường" />}
+      {next && (
+        <article aria-label={mainTitle} className="fc-main">
+          <div className="fc-main-figure">
+            <h5>{mainTitle}</h5>
+            <strong>Khoảng {num(next.total)} {unit}</strong>
+            <span>{daySpan(next.from, next.to)} · Trung bình {num(next.perDay)} {unit}/ngày</span>
+          </div>
+          {range && (
+            <div className="fc-main-range">
+              <h5>Khoảng có thể bán{helpButton("range")}</h5>
+              <strong>{num(range.low)}–{num(range.high)} {unit}</strong>
+            </div>
+          )}
+          <p className="fc-main-note">Dự báo phản ánh nhu cầu nếu có đủ hàng để bán.</p>
+        </article>
+      )}
+      {panel(["range"])}
+      {outlook.stale && <p className="fc-stale" role="status"><strong>{outlook.stale.title}</strong> <span>{outlook.stale.text}</span></p>}
+      {(past || usual) && (
+        <dl aria-label="Các mốc so sánh dự báo" className="fc-bases">
+          {past && <BaseFigure compare={outlook.pastCompare} versusHelp={helpButton("past-versus")} sub={`Trung bình ${num(past.perDay)} ${unit}/ngày`} title={`Đã bán trong ${past.days} ngày qua`} value={`${num(past.total)} ${unit}`} />}
+          {usual && <BaseFigure compare={usual.compare} help={helpButton("usual")} versusHelp={helpButton("usual-versus")} sub="Ước tính cho 28 ngày" title={USUAL_TERM} value={`${num(usual.total)} ${unit}`} />}
+        </dl>
+      )}
+      {panel(["usual", "past-versus", "usual-versus"])}
+      {outlook.message && <p className="bd-modal-note">{outlook.message}</p>}
+      {outlook.stockout && <p className="fc-note">{outlook.stockout}</p>}
+      {outlook.closed && <p className="fc-note">{outlook.closed.text}</p>}
+      {(ready || (detail && detail.history.length > 0)) && (
+        <div className="sb-guides">
+          {ready && (
+            <GuideRow description="Số lượng dự kiến bán và khoảng có thể bán" onToggle={() => toggle("periods")} open={open.has("periods")} title="Xem dự báo theo từng kỳ">
+              <PeriodTable detail={detail} unit={unit} />
+              <p className="bd-modal-note">Số lượng dự kiến là nhu cầu nếu có đủ hàng để bán. Khoảng dự báo là ước tính, không bảo đảm số lượng bán thực tế nằm trong khoảng này.</p>
+            </GuideRow>
+          )}
+          {detail && detail.history.length > 0 && (
+            <GuideRow description="Diễn biến số bán thực tế và dự báo từng ngày" onToggle={() => toggle("chart")} open={open.has("chart")} title="Xem biểu đồ bán hàng">
+              <Suspense fallback={loadingChart}>
+                <SalesForecastChart asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={ready ? detail.forecast.dailyRates : null} history={detail.history} today={shopToday()} unit={unit} />
+              </Suspense>
+            </GuideRow>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -646,8 +663,7 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
   if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo…</p>;
   const ready = detail?.status === "OK";
   const correction = detail?.forecast.details?.correction;
-  const outlook = salesOutlook(detail, unit);
-  const sales = salesDetail(detail, outlook, unit);
+  const outlook = salesOutlook(detail);
   const factorView = forecastFactors(detail);
   const split = splitFactorCards(factorView.cards);
   const sections = factorSections(detail, unit, { planFactors: split.model.length > 0, shopLine: split.shopLine });
@@ -663,27 +679,8 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
 
   return (
     <div className="sb-stack fc-tab">
-      <SummaryBlock
-        detail={detail ? (
-          <>
-            {sales.compare && <SalesCompareTable compare={sales.compare} />}
-            <Facts facts={sales.facts} label="Chi tiết dự báo bán hàng" />
-            {ready && <><h5>Dự kiến bán theo từng kỳ</h5><PeriodTable detail={detail} unit={unit} /></>}
-            {outlook.next && <p className="bd-modal-note">Số lượng dự kiến là nhu cầu nếu có đủ hàng để bán. Khoảng dự báo là ước tính, không bảo đảm số lượng bán thực tế nằm trong khoảng này.</p>}
-          </>
-        ) : undefined}
-        title="Dự báo bán hàng"
-      >
-        <SalesCards outlook={outlook} unit={unit} />
-        {outlook.message && <p className="bd-modal-note">{outlook.message}</p>}
-        {outlook.change && <ChangeLine className={`fc-change ${outlook.change.kind.toLowerCase()}`} text={outlook.change.text} />}
-        {outlook.range && <Spoken text={outlook.range.text} />}
-        {outlook.closed && <p>{outlook.closed.text}</p>}
-        {detail && detail.history.length > 0 && (
-          <Suspense fallback={loadingChart}>
-            <SalesForecastChart asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={ready ? detail.forecast.dailyRates : null} history={detail.history} today={shopToday()} unit={unit} />
-          </Suspense>
-        )}
+      <SummaryBlock title="Dự báo bán hàng">
+        <SalesOverview detail={detail} outlook={outlook} unit={unit} />
       </SummaryBlock>
 
       <SummaryBlock

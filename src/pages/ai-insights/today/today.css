@@ -502,17 +502,22 @@
 /* Forecast tab (F1–F5): what sold is neutral, what is expected is blue, up green, down red. */
 .sb-head .td-badge { margin-right: auto; }
 .fc-tab .sb-body > p, .fc-tab .sb-body li { font-size: 0.95rem; line-height: 1.6; color: #1e293b; }
-.fc-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-.fc-num-card { display: grid; gap: 0.3rem; border: 1px solid #e2e8f0; border-left-width: 4px; border-radius: 0.75rem; background: #fff; padding: 0.85rem 1rem; }
-.fc-num-card.actual { border-left-color: #94a3b8; }
-.fc-num-card.forecast { border-left-color: #2563eb; }
-.fc-num-card h5 { margin: 0; color: #475569; font-size: 0.88rem; font-weight: 700; }
-.fc-num-card strong { color: #0f172a; font-size: 1.45rem; font-weight: 700; line-height: 1.25; }
-.fc-num-card.forecast strong { color: #1d4ed8; }
-.fc-num-card span { color: #475569; font-size: 0.9rem; }
-.fc-change strong { font-weight: 700; }
-.fc-change.up strong { color: #16a34a; }
-.fc-change.down strong { color: #dc2626; }
+.fc-main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0.4rem 1rem; align-items: end; border: 1px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 0.75rem; background: #fff; padding: 0.9rem 1rem; }
+.fc-main h5 { display: flex; align-items: center; gap: 0.25rem; margin: 0; color: #475569; font-size: 0.88rem; font-weight: 700; }
+.fc-main-figure, .fc-main-range { display: grid; gap: 0.25rem; }
+.fc-main-figure strong { color: #1d4ed8; font-size: 1.6rem; font-weight: 750; line-height: 1.2; }
+.fc-main-figure span { color: #475569; font-size: 0.88rem; }
+.fc-main-range strong { color: #0f172a; font-size: 1.2rem; font-weight: 700; }
+.fc-main-note { grid-column: 1 / -1; margin: 0.2rem 0 0; color: #64748b; font-size: 0.82rem; }
+.fc-stale { margin: 0; padding: 0.55rem 0.8rem; border-radius: 0.6rem; background: #fff7ed; color: #7c2d12; font-size: 0.88rem; }
+.fc-bases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin: 0; }
+.fc-base { display: grid; gap: 0.2rem; align-content: start; border: 1px solid #e2e8f0; border-radius: 0.7rem; background: #f8fafc; padding: 0.7rem 0.9rem; }
+.fc-base dt { display: flex; align-items: center; gap: 0.25rem; color: #475569; font-size: 0.85rem; font-weight: 650; }
+.fc-base dd { margin: 0; }
+.fc-base dd strong { color: #0f172a; font-size: 1.1rem; font-weight: 700; margin-right: 0.4rem; }
+.fc-base dd small { color: #64748b; font-size: 0.8rem; }
+.fc-base .fc-versus { color: #334155; font-size: 0.88rem; font-weight: 650; }
+.fc-note { margin: 0; color: #475569; font-size: 0.88rem; }
 .fc-chart-title { margin: 0 0 0.25rem; color: #334155; font-size: 0.88rem; font-weight: 700; }
 .fc-swatch { display: inline-block; width: 0.8rem; height: 0.55rem; margin-right: 0.25rem; border-radius: 2px; vertical-align: middle; }
 .fc-swatch.actual { background: #94a3b8; }
@@ -535,7 +540,7 @@
 .fc-metric span { color: #475569; font-size: 0.86rem; line-height: 1.45; }
 .fc-period-table th small, .fc-trait-table th small { display: block; color: #64748b; font-size: 0.8rem; font-weight: 400; }
 @media (max-width: 640px) {
-  .fc-pair, .fc-metrics { grid-template-columns: minmax(0, 1fr); }
+  .fc-main, .fc-bases, .fc-metrics { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Third layer: a question icon beside a hard figure opens what it is, what it is for and how it is worked out. */
@@ -556,14 +561,6 @@
 .fc-facts > div > .xp-panel dd { font-weight: 400; }
 
 /* F1's second layer: the period sold beside the period ahead. */
-.fc-compare-table th[scope="col"] { vertical-align: bottom; }
-.fc-compare-table .fc-col-head { display: inline-flex; align-items: center; font-weight: 700; }
-.fc-compare-table th[scope="col"] small { display: block; color: #64748b; font-weight: 500; font-size: 0.75rem; }
-.fc-compare-table th.past .fc-col-head { color: #475569; }
-.fc-compare-table th.next .fc-col-head { color: #1d4ed8; }
-.fc-compare-table td.next { color: #1d4ed8; font-weight: 650; }
-.fc-compare-table td.past { color: #0f172a; font-weight: 600; }
-.fc-compare-table tbody th { color: #64748b; font-weight: 500; white-space: nowrap; }
 @media (max-width: 640px) {
   .xp-panel dl > div { grid-template-columns: 1fr; gap: 0.1rem; }
 }

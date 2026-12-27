@@ -23,7 +23,6 @@ const num = (value: number, digits = 1) => value.toLocaleString("vi-VN", { maxim
 const qty = (value: number, unit: string) => `${num(value)} ${unit}`;
 /** A figure as it is shown (one decimal), so a gap or a share worked from it matches the figures on screen. */
 const shown = (value: number) => Math.round(value * 10) / 10;
-const whole = (value: number, unit: string) => `${Math.round(value).toLocaleString("vi-VN")} ${unit}`;
 /** A share as a percentage without sign: 0.119 → "12%" (or "11,9%" with one digit). */
 const pct = (share: number, digits = 0) => `${num(Math.abs(share) * 100, digits)}%`;
 const signedPct = (share: number, digits = 0) => `${share >= 0 ? "+" : "−"}${pct(share, digits)}`;
@@ -35,37 +34,77 @@ const span = (from: string, to: string, days: number) => `${dmy(from)}–${dmy(t
 
 export interface SalesPeriod { days: number; from: string; to: string; total: number; perDay: number }
 
+/** The forecast against one base: more, less or about the same; null when no share can be worked out (a base of 0). */
+export interface SalesComparison { kind: "MORE" | "LESS" | "EQUAL"; share: number | null; text: string }
+
 export interface SalesOutlook {
   /** NONE: no forecast at all; NOT_ENOUGH: the service could not forecast for lack of sales; READY: a forecast. */
   state: "NONE" | "NOT_ENOUGH" | "READY";
-  /** The sentence for a missing forecast or a missing history (F1-07, F1-08, F1-10). */
+  /** The sentence for a missing forecast or a missing history. */
   message: string | null;
   past: SalesPeriod | null;
   next: SalesPeriod | null;
-  /** What the forecast is compared with, over a period as long as the forecast. */
-  base: { total: number; label: string; how: string } | null;
-  /** The forecast against the base: signed share (null when about the same). Null when the base is missing or 0. */
-  change: { kind: "UP" | "DOWN" | "FLAT"; share: number | null; text: string } | null;
-  range: { low: number; high: number; text: string } | null;
-  /** The closed days the forecast counts no sales on (F1-06). */
+  /** The forecast against what sold, only over as many days as it covers (28); null for a shorter history. */
+  pastCompare: SalesComparison | null;
+  /** The usual sales over the 28 days (each weekday's plain-day mean), when the forecast sends them. */
+  usual: { total: number; compare: SalesComparison | null } | null;
+  range: { low: number; high: number } | null;
+  /** The range is only roughly worked out (the 28-day mean's). */
+  approximate: boolean;
+  /** The forecast is old and its period started before today: its figure is named for the period, not "the next 28 days". */
+  pastStart: boolean;
+  /** Notes that change how the figures read, said right under them. */
+  stale: { title: string; text: string } | null;
+  stockout: string | null;
+  /** The closed days the forecast counts no sales on. */
   closed: { periods: string[]; text: string } | null;
 }
 
-/** The usual level as F1's sentence names it; the view puts its explanation right after these words. */
-export const USUAL_TERM = "mức bán ngày thường";
+/** The usual level as the overview names it, with what it is behind its question icon. */
+export const USUAL_TERM = "Mức bán ngày thường";
 export const USUAL_EXPLAIN: Explanation = {
-  what: "Số lượng ước tính bán được trong 28 ngày tới dựa trên mức bán quen thuộc của mặt hàng, khi không có khuyến mãi và có đủ hàng.",
-  use: "Làm mốc để thấy dự báo đang cao hơn hay thấp hơn mức bán quen thuộc. Dự báo cao hơn mốc này thường do có khuyến mãi hay dịp lễ sắp tới; thấp hơn thường do có ngày nghỉ hoặc mặt hàng đang bán chậm lại.",
-  how: "Hệ thống tính mức bán trung bình của từng thứ trong tuần dựa trên 8 tuần gần nhất, chỉ sử dụng những ngày không khuyến mãi và còn hàng. Sau đó cộng mức bán tương ứng với từng ngày trong 28 ngày tới. Những ngày cửa hàng dự kiến nghỉ được tính là không bán.",
+  what: "Số lượng ước tính bán được theo mức bán quen thuộc của mặt hàng, nếu không khuyến mãi và có đủ hàng.",
+  use: "Giúp so sánh dự báo với mức bán quen thuộc để biết nhu cầu sắp tới dự kiến cao hơn hay thấp hơn.",
+  how: "Hệ thống tính số bán trung bình của từng thứ trong 8 tuần gần nhất, chỉ sử dụng những ngày không khuyến mãi và còn hàng. Sau đó cộng theo các ngày trong kỳ dự báo. Ngày cửa hàng nghỉ được tính là không bán.",
 };
 
+/** What the range of the 28 days is, behind its question icon; the 28-day mean's range is said to be rough. */
+export function rangeExplain(approximate: boolean): Explanation {
+  return {
+    what: "Khoảng ước tính tổng số lượng có thể bán trong kỳ dự báo nếu có đủ hàng.",
+    use: "Giúp hình dung nhu cầu có thể thấp hơn hoặc cao hơn số lượng dự kiến, thay vì chỉ dựa vào một con số. Số lượng cần nhập còn phụ thuộc vào lượng hàng hiện có và thời gian nhận hàng.",
+    how: `Hệ thống ước tính mức dưới và mức trên với mục tiêu khoảng 8 trên 10 trường hợp, số bán thực tế nằm trong khoảng này. Số bán vẫn có thể nằm ngoài khoảng dự báo.${approximate ? " Với cách tính theo mức bán trung bình, khoảng này chỉ là ước lượng gần đúng." : ""}`,
+    guide: "khoang-du-bao",
+  };
+}
+
+/** How a comparison line is worked out, behind its question icon; `base` names what the forecast is held against. */
+export function versusExplain(base: string, unit = "cái"): Explanation {
+  return {
+    what: `Cho biết số lượng dự kiến bán trong 28 ngày tới nhiều hơn hay ít hơn ${base}.`,
+    how: `Lấy số lượng dự kiến bán trừ ${base}, rồi chia cho mức đó để tính phần trăm. Nếu chênh lệch không quá 10% hoặc không quá 1 ${unit}, hệ thống hiển thị là gần bằng.`,
+  };
+}
+
+/** The forecast against a base, by the same rule as everywhere (within 10% or 1 unit is about the same). */
+function compareWith(next: number, base: number): SalesComparison | null {
+  const versus = versusReference(shown(next), shown(base));
+  if (versus.kind === "EQUAL") return { kind: "EQUAL", share: null, text: "Dự kiến gần bằng" };
+  if (versus.share === null) return null;
+  const more = versus.kind === "HIGHER";
+  return { kind: more ? "MORE" : "LESS", share: more ? versus.share : -versus.share, text: `Dự kiến ${more ? "nhiều" : "ít"} hơn ${pct(versus.share)}` };
+}
+
 /**
- * F1: what sold over the last 28 days, what is expected over the next 28 and whether that is more or less than the usual
- * sales over as many days. The usual sales are the forecast's own reference (each weekday's mean of plain days) when it
- * sends one, else the last 28 days when there are 28 of them; without either there is no comparison.
+ * The overview of the sales forecast: the 28 days ahead with their range first, then each base it is held against on its own
+ * (what sold over the last 28 days, the usual sales over 28 days), and what changes how they read. Only what the forecast
+ * gives is said: a base it lacks is left out, a share that cannot be worked out is not made up.
  */
-export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): SalesOutlook {
-  const empty: SalesOutlook = { state: "NONE", message: "Chưa có dự báo bán hàng cho mặt hàng này.", past: null, next: null, base: null, change: null, range: null, closed: null };
+export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
+  const empty: SalesOutlook = {
+    state: "NONE", message: "Chưa có dự báo bán hàng cho mặt hàng này.", past: null, next: null, pastCompare: null, usual: null, range: null,
+    approximate: false, pastStart: false, stale: null, stockout: null, closed: null,
+  };
   if (!detail) return empty;
   const recent = detail.history.slice(-HISTORY_DAYS);
   const sold = recent.reduce((sum, point) => sum + point.units, 0);
@@ -76,132 +115,37 @@ export function salesOutlook(detail: ForecastDetail | null, unit = "cái"): Sale
     return { ...empty, state: "NOT_ENOUGH", message: "Chưa đủ số liệu bán hàng để dự báo cho mặt hàng này.", past };
   }
 
+  const details = detail.forecast.details;
   const total = detail.forecast.totals.d28;
   const next: SalesPeriod = { days: 28, from: addDays(detail.asOf, 1), to: addDays(detail.asOf, 28), total, perDay: total / 28 };
-  const reference = detail.forecast.details?.reference?.totals.d28;
-  const base = typeof reference === "number"
-    ? { total: reference, label: "mức bán ngày thường trong 28 ngày", how: "trung bình theo từng thứ trong tuần của những ngày không khuyến mãi và còn hàng, cộng cho 28 ngày tới." }
-    : past && past.days >= 28
-      ? { total: past.total, label: "số lượng bán trong 28 ngày qua", how: "tổng số lượng đã bán trong 28 ngày qua." }
-      : null;
+  // A shorter history is shown as it is, never set against 28 days ahead.
+  const pastCompare = past && past.days >= 28 ? compareWith(total, past.total) : null;
+  const reference = details?.reference?.totals.d28;
+  const usual = typeof reference === "number" ? { total: reference, compare: compareWith(total, reference) } : null;
 
-  let change: SalesOutlook["change"] = null;
-  if (base) {
-    const versus = versusReference(shown(total), shown(base.total));
-    const usual = typeof reference === "number";
-    if (versus.kind === "EQUAL") change = { kind: "FLAT", share: null, text: `Gần bằng ${base.label}.` };
-    else if (versus.share !== null && usual) {
-      // The usual days are named with their total, and when fewer were sold than that because the product ran out, so a
-      // forecast above what was sold is not read as a fall.
-      const up = versus.kind === "HIGHER";
-      const out = detail.forecast.details?.stockoutDays28 ?? 0;
-      const why = out > 0 && past && past.total < base.total
-        ? ` Số đã bán ${whole(past.total, unit)} thấp hơn mức này vì có **${out} ngày hết hàng**.` : "";
-      // The last 28 days the other way (sold 22, 13,2 ahead, yet above the usual 10,9): both are said, so the share is
-      // not read against what was just sold.
-      const pastVersus = past && past.days >= 28 && past.total > 0 ? versusReference(shown(total), past.total) : null;
-      const against = pastVersus && pastVersus.kind !== "EQUAL" && pastVersus.share !== null && (pastVersus.kind === "HIGHER") !== up ? pastVersus : null;
-      change = {
-        kind: up ? "UP" : "DOWN", share: up ? versus.share : -versus.share,
-        text: against
-          ? `Dự kiến bán **${up ? "ít" : "nhiều"} hơn ${pct(against.share!)}** so với 28 ngày qua, nhưng vẫn **${up ? "cao" : "thấp"} hơn ${pct(versus.share)}** so với ${USUAL_TERM} (khoảng **${qty(base.total, unit)}**).${why}`
-          : `Dự kiến bán **${up ? "cao" : "thấp"} hơn ${pct(versus.share)}** so với ${USUAL_TERM} (khoảng **${qty(base.total, unit)}** cho 28 ngày, nếu không khuyến mãi và luôn có hàng).${why}`,
-      };
-    } else if (versus.share !== null) {
-      const up = versus.kind === "HIGHER";
-      change = { kind: up ? "UP" : "DOWN", share: up ? versus.share : -versus.share, text: `${up ? "Tăng" : "Giảm"} **${pct(versus.share)}** so với ${base.label}.` };
-    }
-  }
-
-  const band = detail.forecast.details?.quantiles?.d28;
+  const band = details?.quantiles?.d28;
   const low = band ? Math.round(band.p10) : null;
   const high = band ? Math.round(band.p90) : null;
-  const range = low !== null && high !== null && high > low
-    ? { low, high, text: `Số lượng bán có thể dao động trong khoảng **${low.toLocaleString("vi-VN")}–${whole(high, unit)}**, nếu có đủ hàng để bán.` }
-    : null;
+  const range = low !== null && high !== null && high > low ? { low, high } : null;
 
+  const out = details?.stockoutDays28 ?? 0;
+  const stockout = out > 0 && past
+    ? `Trong ${Math.min(28, past.days)} ngày qua có ${out} ngày hết hàng, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.` : null;
   const plan = buildDemandPlan(detail);
   const periods = (plan?.closed ?? []).map((period) => periodText(period.from, period.to));
   const closed = periods.length ? { periods, text: `Dự báo đã tính đến lịch nghỉ của cửa hàng: ${periods.join(", ")}.` } : null;
 
-  return { state: "READY", message: past ? null : "Chưa đủ số liệu bán hàng thực tế để so sánh.", past, next, base, change, range, closed };
+  return {
+    state: "READY", message: past ? null : "Chưa đủ số liệu bán hàng thực tế để so sánh.", past, next, pastCompare, usual, range,
+    approximate: !!details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE"),
+    pastStart: !!detail.stale && next.from < shopToday(),
+    stale: detail.stale ? { title: "Dự báo chưa cập nhật", text: "Nên phân tích lại trước khi quyết định nhập hàng." } : null,
+    stockout, closed,
+  };
 }
 
-/** Two days as a period, the year said once when both fall in it. */
-const shortSpan = (from: string, to: string) => from.slice(0, 4) === to.slice(0, 4) ? `${dm(from)}–${dmy(to)}` : `${dmy(from)}–${dmy(to)}`;
-
-const withMean = (period: SalesPeriod, unit: string) => `${qty(period.total, unit)} (trung bình ${qty(period.perDay, unit)}/ngày)`;
-
-export interface SalesColumn { key: "past" | "next"; title: string; period: string }
-export interface SalesCompare {
-  columns: SalesColumn[];
-  /** One value per column, in the columns' order. */
-  rows: Array<{ label: string; values: string[] }>;
-}
-export interface SalesDetail { compare: SalesCompare | null; facts: Fact[] }
-
-/**
- * F1's second layer: the period sold and the period ahead side by side, then the figures that need a word on what they are
- * (the usual sales the forecast is held against, how far it is from them, the range), each with its explanation folded
- * behind it, and the closed days.
- */
-export function salesDetail(detail: ForecastDetail | null, outlook: SalesOutlook, unit = "cái"): SalesDetail {
-  const { past, next, base, range, closed } = outlook;
-  const columns: SalesColumn[] = [];
-  if (past) columns.push({ key: "past", title: `Đã bán ${past.days} ngày qua`, period: shortSpan(past.from, past.to) });
-  if (next && detail) columns.push({ key: "next", title: `Dự kiến bán ${next.days} ngày tới`, period: shortSpan(next.from, next.to) });
-  const pick = (pastValue: string, nextValue: string) => columns.map((column) => column.key === "past" ? pastValue : nextValue);
-  const compare: SalesCompare | null = columns.length ? {
-    columns,
-    rows: [
-      { label: "Tổng số lượng", values: pick(past ? withMean(past, unit) : "", next ? withMean(next, unit) : "") },
-    ],
-  } : null;
-
-  const facts: Fact[] = [];
-  if (next && base) {
-    const usual = base.label.startsWith("mức bán ngày thường");
-    if (usual) {
-      facts.push({
-        label: "Mức bán ngày thường",
-        value: `Khoảng ${qty(base.total, unit)} trong 28 ngày, nếu không khuyến mãi và có đủ hàng.`,
-        explain: USUAL_EXPLAIN,
-      });
-    }
-    const gap = shown(next.total) - shown(base.total);
-    const share = base.total > 0 ? gap / shown(base.total) : null;
-    const versus = versusReference(shown(next.total), shown(base.total));
-    const amount = `${qty(Math.abs(gap), unit)}${share === null ? "" : ` (${pct(share)})`}`;
-    const against = usual ? "mức bán ngày thường" : "28 ngày qua";
-    facts.push({
-      label: `So với ${against}`,
-      value: versus.kind === "EQUAL"
-        ? `Gần bằng: dự kiến ${gap >= 0 ? "cao" : "thấp"} hơn ${amount}`
-        : `Dự kiến ${versus.kind === "HIGHER" ? "cao" : "thấp"} hơn ${amount}`,
-      explain: {
-        what: `Số lượng dự kiến bán (${qty(next.total, unit)}) chênh bao nhiêu so với ${usual ? "mức bán ngày thường" : "số lượng đã bán trong 28 ngày qua"} (${qty(base.total, unit)}).`,
-        use: "Cho biết 28 ngày tới nhiều khả năng bán chạy hơn hay chậm hơn bình thường, để nhập nhiều hơn hay ít hơn mọi khi.",
-        how: `Lấy số lượng dự kiến bán trừ ${usual ? "mức bán ngày thường" : "số lượng đã bán"} để biết chênh lệch bao nhiêu ${unit}, sau đó chia cho ${usual ? "mức bán ngày thường" : "số lượng đã bán"} để tính phần trăm. Nếu chênh lệch không quá 10% hoặc không quá 1 ${unit}, hệ thống xem hai mức bán là gần bằng nhau vì nằm trong mức dao động thường gặp của dự báo.`,
-      },
-    });
-  }
-  if (next) {
-    const approximate = detail?.forecast.details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE")
-      ? " Với cách tính theo mức bán trung bình, khoảng này chỉ là ước lượng gần đúng." : "";
-    facts.push(range ? {
-      label: "Khoảng có thể bán",
-      value: `${range.low.toLocaleString("vi-VN")}–${whole(range.high, unit)}`,
-      explain: {
-        what: `Mức dự kiến ${qty(next.total, unit)} là một giá trị ước tính. Khoảng ${range.low.toLocaleString("vi-VN")}–${whole(range.high, unit)} cho biết số lượng có thể bán được trong 28 ngày tới nếu có đủ hàng.`,
-        use: `Giúp hình dung những mức bán có thể xảy ra, thay vì chỉ dựa vào một con số dự kiến. Muốn hạn chế hết hàng thì nhập gần mức trên (${whole(range.high, unit)}); muốn hạn chế tồn kho thì nhập gần mức dưới (${whole(range.low, unit)}).`,
-        how: `Hệ thống ước tính mức dưới và mức trên với mục tiêu khoảng 8 trong 10 lần dự báo, số bán thực tế sẽ nằm trong khoảng đó. Số bán vẫn có thể thấp hơn ${whole(range.low, unit)} hoặc cao hơn ${whole(range.high, unit)}.${approximate}`,
-        guide: "khoang-du-bao",
-      },
-    } : { label: "Khoảng có thể bán", value: "Chưa có" });
-    facts.push({ label: "Ngày nghỉ trong kỳ dự báo", value: closed ? `${closed.periods.join(", ")}, không tính số lượng bán những ngày này` : "Không có" });
-  }
-  return { compare, facts };
-}
+/** The days of a period, short: "25/12–21/01". */
+export const daySpan = (from: string, to: string) => `${dm(from)}–${dm(to)}`;
 
 /* ------------------------------------------------------------------ F2 */
 
@@ -342,7 +286,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** The last 28 days on the days in stock against the usual level, when they are at least 10% apart; null otherwise. */
 export function recentLevelText(detail: ForecastDetail | null, unit = "cái"): string | null {
   const usualTotal = detail?.forecast.details?.reference?.totals.d28;
-  const past = salesOutlook(detail, unit).past;
+  const past = salesOutlook(detail).past;
   if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28) return null;
   const inStock = past.days - (detail?.forecast.details?.stockoutDays28 ?? 0);
   if (inStock <= 0) return null;
