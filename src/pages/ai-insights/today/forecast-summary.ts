@@ -8,6 +8,7 @@ import { buildDemandPlan, periodText, versusReference } from "./demand-table";
 import type { Explanation, Fact } from "./forecast-model";
 import { AVERAGE_REASON, checkVerdict, FEW_CHECKED_REASON, forecastTrust, FULL_CHECK_WEEKS, isLeanReason, LARGE_ERROR_REASON, LEAN_LARGE, leanVerdict, MIN_CHECK_WEEKS, qualityTone, SHORT_CHECK_REASON, TRUST_LABELS, type QualityTone } from "./stock-summary";
 import { fromPairs, replayMetrics, type CheckMetrics } from "./check-metrics";
+import { totalChangeWord } from "./adjust-summary";
 
 export { replayMetrics, replayWeeks, type CheckMetrics, type ReplayWeek } from "./check-metrics";
 
@@ -395,15 +396,13 @@ export function adjustView(detail: ForecastDetail | null): AdjustView | null {
   const total = shopApplied && shop === null ? null : (scale ?? 1) * (1 + (shop ?? 0)) - 1;
   let badge: string | null = null;
   if (total !== null) {
-    // Only a total that is kept (the weekday factor keeps each week's): a share that merely rounds to 0% is "dưới 1%".
-    if (Math.abs(total) < 1e-6 && shopApplied) {
-      badge = "Tổng không đổi";
+    // The same words, on the same limits, as the adjustment tab's: "Tổng không đổi", "Thay đổi dưới 1%", "Tăng 12%".
+    badge = totalChangeWord(total);
+    if (badge === "Tổng không đổi") {
       lines.push("Dự báo được điều chỉnh theo từng ngày, nhưng tổng số lượng dự kiến bán trong 28 ngày không đổi.");
-    } else if (Math.abs(total) < 0.01) {
-      badge = "Thay đổi dưới 1%";
+    } else if (badge === "Thay đổi dưới 1%") {
       lines.push("Tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%).");
     } else {
-      badge = changeWord(total);
       lines.push(`Sau điều chỉnh, lượng bán dự kiến trong 28 ngày ${total > 0 ? "tăng" : "giảm"} ${pct(total)} so với dự báo gốc.`);
     }
   }

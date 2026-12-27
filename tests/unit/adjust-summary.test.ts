@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, factorCountLine, factorGroups, inUseLine, NO_DAYS, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, factorCountLine, factorGroups, inUseLine, NO_DAYS, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
@@ -28,15 +28,18 @@ describe("the tab of the shop's own adjustments", () => {
     const level = adjustOverview(forecast({ correction: { scale: 0.7, reason: "APPLIED", windows: 4, medianRatio: 0.6, recent: 3 } }, Array(28).fill(2.1)), "cái")!;
     expect(level.totals).toMatchObject({ change: "Giảm 25,2 cái (30%)" });
     expect(level.totals!.model).toBeCloseTo(84);
-    expect(level.level).toEqual({ on: true, result: "Giảm 30%", text: "Số bán thực tế liên tục thấp hơn dự báo trong 3 tuần gần đây, nên hệ thống giảm dự báo của mặt hàng." });
-    expect(level.shop).toMatchObject({ on: false, items: [], text: "Không có yếu tố nào của cửa hàng được áp dụng trong 28 ngày tới." });
+    expect(level.level).toEqual({ on: true, result: "Giảm 30%", text: "Trong 3 tuần đối chiếu gần nhất, số bán ở những ngày thường đều thấp hơn dự báo gốc, nên hệ thống giảm mức dự báo của mặt hàng." });
+    expect(level.totals).toMatchObject({ period: "03–30/12", afterLevel: null });
+    expect(level.shop).toMatchObject({ on: false, items: [], text: "Không có yếu tố nào của cửa hàng được áp dụng trong kỳ dự báo này." });
     // Each reason the level is not corrected, short: the status already says it is not.
     const reason = (correction: Partial<NonNullable<Details["correction"]>>) => adjustOverview(forecast({ correction: { scale: 1, windows: 1, medianRatio: 1, ...correction } as NonNullable<Details["correction"]> }), "cái")!.level;
-    expect(reason({ reason: "INCONSISTENT" })).toEqual({ on: false, result: null, text: "Các tuần gần đây chưa có mức lệch trên 10% kéo dài về cùng một phía." });
-    expect(reason({ reason: "NOT_ENOUGH_WINDOWS" }).text).toBe("Chưa có đủ 2 tuần hợp lệ để đối chiếu số bán thực tế với dự báo.");
-    expect(reason({ reason: "NOT_ENOUGH_WINDOWS", modelSince: "2026-11-20" }).text).toBe("Mô hình dự báo vừa được cập nhật, cần ít nhất 2 tuần đối chiếu theo phiên bản mới.");
-    expect(reason({ reason: "WITHIN_NOISE" }).text).toBe("Chênh lệch giữa số bán thực tế và dự báo vẫn nằm trong mức dao động thường gặp.");
-    expect(reason({ reason: "SMALL_DEVIATION" }).text).toBe("Mức cần điều chỉnh dưới 5%, nên chưa cần thay đổi mức bán.");
+    expect(reason({ reason: "INCONSISTENT" })).toEqual({ on: false, result: null, text: "Các tuần đối chiếu gần nhất chưa cùng bán cao hơn hoặc cùng bán thấp hơn dự báo trên 10%." });
+    expect(reason({ reason: "NOT_ENOUGH_WINDOWS" }).text).toBe("Chưa có đủ 2 tuần hợp lệ để đối chiếu số bán với dự báo.");
+    expect(reason({ reason: "NOT_ENOUGH_WINDOWS", modelSince: "2026-11-20" }).text).toBe("Mô hình dự báo vừa được cập nhật. Cần ít nhất 2 tuần đối chiếu theo phiên bản mới.");
+    expect(reason({ reason: "WITHIN_NOISE" }).text).toBe("Mức lệch chung vẫn nằm trong mức dao động thường gặp của số bán.");
+    expect(reason({ reason: "SMALL_DEVIATION" }).text).toBe("Mức cần điều chỉnh dưới 5%, nên hệ thống chưa thay đổi mức dự báo.");
+    // No comparison at all: said, not left blank.
+    expect(adjustOverview(forecast({}), "cái")!.level).toEqual({ on: false, result: null, text: "Chưa có số liệu đối chiếu để xác định mức điều chỉnh phù hợp." });
     // Nothing adjusted at all: the forecast is kept as the model gave it.
     expect(adjustOverview(forecast({}), "cái")!.totals?.change).toBe("Giữ nguyên dự báo gốc");
     // Weekdays that only share the weeks out: the total does not change, the weekday is listed with its days.
@@ -48,17 +51,27 @@ describe("the tab of the shop's own adjustments", () => {
       what: "Khi chỉ tính các yếu tố của cửa hàng, tổng dự báo 28 ngày tới là 84 cái trước và 84 cái sau điều chỉnh.",
       use: "Tổng không đổi: ngày được tăng bù đúng ngày được giảm, các yếu tố chỉ chia lại số bán giữa các ngày.",
     });
-    const nearly = { ...flat.shop, result: "Gần như không đổi", sums: { with: 13.12, without: 13.1 } };
+    const nearly = { ...flat.shop, result: "Thay đổi dưới 1%", sums: { with: 13.12, without: 13.1 } };
     expect(shopResultExplain(nearly, "cái")?.what).toBe("Khi chỉ tính các yếu tố của cửa hàng, tổng dự báo 28 ngày tới là 13,1 cái trước và 13,12 cái sau điều chỉnh (chênh lệch +0,02 cái, +0,2%).");
-    expect(shopResultExplain(nearly, "cái")?.use).toMatch(/^Gần như không đổi: các yếu tố làm tổng thay đổi dưới 1%/);
-    expect(flat.shop).toMatchObject({ on: true, result: "Tổng không đổi", text: null, idle: null, items: [
+    expect(shopResultExplain(nearly, "cái")?.use).toMatch(/^Thay đổi dưới 1%: các yếu tố làm tổng thay đổi dưới 1%/);
+    expect(flat.shop).toMatchObject({ on: true, result: "Tổng không đổi", text: null, idle: [], unknown: [], items: [
       // Only the weekdays it moves are counted: Saturdays and Sundays here.
-      { key: "WEEKDAY", label: "Thứ trong tuần", days: "8 ngày (06–07/12, 13–14/12, 20–21/12, 27–28/12)", note: "Phân bổ lại số bán giữa các thứ trong tuần." },
+      { key: "WEEKDAY", label: "Thứ trong tuần", days: "8 ngày (06–07/12, 13–14/12, 20–21/12, 27–28/12)", note: "Phân bổ lại số bán giữa các thứ, không làm thay đổi tổng dự báo của mỗi tuần." },
     ] });
     // A factor in use with no day in the window is said apart; with none in use, the card says so.
     const waiting = adjustOverview(forecast({ adjustments: { events: { shopping_day: { buildup: 1.6 } } }, factorMultipliers: Array(28).fill(1) }), "cái")!;
-    expect(waiting.shop).toMatchObject({ on: false, text: "Có điều chỉnh đã đủ điều kiện sử dụng, nhưng không có ngày phù hợp trong 28 ngày tới." });
-    expect(adjustOverview(forecast({ selectionReason: "LOW_VOLUME" }), "cái")!.shop.text).toBe("Mặt hàng đang được dự báo theo số bán gần đây, chưa áp dụng điều chỉnh theo các yếu tố của cửa hàng.");
+    expect(waiting.shop).toMatchObject({ on: false, items: [], unknown: [], text: "Không có ngày phù hợp để áp dụng các điều chỉnh của cửa hàng trong kỳ dự báo này.",
+      idle: [{ key: "EVENT-shopping_day-BUILDUP", label: "Ngày hội mua sắm — trước và trong dịp", days: "Không có ngày phù hợp", note: null }] });
+    // Days that cannot be told are not "no day": without the daily multipliers a promotion factor is unknown.
+    const unknown = adjustOverview(forecast({ adjustments: { promotion: 0.85 } }), "cái")!;
+    expect(unknown.shop).toMatchObject({ on: false, idle: [], text: "Chưa xác định được ngày áp dụng của điều chỉnh này trong kỳ dự báo.", unknown: [{ key: "PROMOTION", label: "Khuyến mãi", days: "Chưa xác định" }] });
+    // Both kinds: the steps between are told, each exact.
+    const both = adjustOverview(forecast({ adjustments: { weekday }, factorMultipliers: shared, correction: { scale: 0.7, reason: "APPLIED", windows: 4, medianRatio: 0.6, recent: 3 } }, shared.map((value) => 3 * 0.7 * value)), "cái")!;
+    expect(both.totals!.change).toBe("Giảm 25,2 cái (30%)");
+    expect(both.totals!.afterLevel).toBeCloseTo(58.8);
+    // A base of nothing: no share, the units alone.
+    expect(adjustOverview(forecast({ correction: { scale: 0.7, reason: "APPLIED", windows: 4, medianRatio: 0.6 } }, Array(28).fill(0)), "cái")!.totals!.change).toBe("Tổng không đổi");
+    expect(adjustOverview(forecast({ selectionReason: "LOW_VOLUME" }), "cái")!.shop.text).toBe("Mặt hàng đang được dự báo theo mức bán gần đây, chưa áp dụng điều chỉnh theo các yếu tố của cửa hàng.");
     expect(adjustOverview(null, "cái")).toBeNull();
   });
 
@@ -140,6 +153,15 @@ describe("the tab of the shop's own adjustments", () => {
 });
 
 describe("the checked weeks, short", () => {
+  it("notes in layer 1 when the checked weeks say the adjustments took the forecast further from what sold", () => {
+    const week = (served: number, base: number, actual: number) => ({ from: "2026-12-20", to: "2026-12-26", days: 7, actual, base, served, scale: 0.7, shop: 0, adjusted: served !== base, decision: null });
+    expect(adjustCaution([week(5.5, 7.9, 16), week(3.6, 5.2, 11)])).toBe("Trong 2 tuần được kiểm tra, tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
+    expect(adjustCaution([week(5.5, 7.9, 16), week(5.2, 5.2, 11)])).toBe("Tính chung 1 tuần có điều chỉnh (trong số 2 tuần được kiểm tra), tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
+    // Closer after adjusting, or the same once rounded: no note.
+    expect(adjustCaution([week(9, 7.9, 10)])).toBeNull();
+    expect(adjustCaution([])).toBeNull();
+  });
+
   it("drops the year when the weeks share one, and the month when a week does", () => {
     expect(weekSpan("2026-12-18", "2026-12-24")).toBe("18–24/12");
     expect(weekSpan("2026-11-27", "2026-12-03")).toBe("27/11–03/12");
@@ -246,6 +268,9 @@ describe("the checked weeks, short", () => {
     ]);
     expect(sunday.tag).toBe("Lễ");
     expect(dayChange(sunday.total)).toBe("−18%");
+    // The day's forecast step by step ends on the forecast as served, as sent, never worked back from rounded parts.
+    expect(sunday).toMatchObject({ scale: 1, served: 2 * multipliers[1] });
+    expect(sunday.base).toBeCloseTo(2);
     // The factors on their own lines say why: no line above them unless nothing moved the day or it cancels out.
     expect(dayNote(sunday)).toBeNull();
     // The quantities leave the level correction out: 2 a day before the shop's factors.

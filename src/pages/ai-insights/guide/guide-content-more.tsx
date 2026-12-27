@@ -126,9 +126,9 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         <li><strong>Mức điều chỉnh đủ đáng kể.</strong> Mức điều chỉnh tính được từ 5% trở lên.</li>
       </ol>
       <Callout kind="example" title="Ví dụ">
-        <p>3 tuần gần nhất số bán lần lượt cao hơn dự báo 25%, 18% và 30%: điều kiện 2 đạt. Nếu một trong ba tuần chỉ cao hơn 6%, hoặc thấp hơn dự báo, điều kiện 2 chưa đạt và dự báo giữ nguyên mức bán.</p>
+        <p>3 tuần đối chiếu gần nhất số bán lần lượt cao hơn dự báo 25%, 18% và 30%: điều kiện 2 đạt. Nếu một trong ba tuần chỉ cao hơn 6%, hoặc thấp hơn dự báo, điều kiện 2 chưa đạt và dự báo giữ nguyên mức bán.</p>
       </Callout>
-      <p>Kết quả kiểm tra từng điều kiện của mặt hàng đang xem nằm trong thẻ <strong>Tự điều chỉnh mức bán</strong> ở tab Điều chỉnh theo cửa hàng, mục <em>Xem điều kiện tự điều chỉnh mức bán</em>.</p>
+      <p>Kết quả kiểm tra từng điều kiện của mặt hàng đang xem nằm trong thẻ <strong>Tự điều chỉnh mức bán</strong> ở tab Điều chỉnh theo cửa hàng, mục <em>Xem căn cứ tự điều chỉnh mức bán</em>.</p>
     </>,
     formula: <Formula>{"điều kiện 3: |ln(Σ bán ÷ Σ dự báo)| ≥ 2 × √(1,5 ÷ Σ dự báo)\nđiều kiện 4: |1 + (trung vị rᵢ − 1) × n ÷ (n + 1) − 1| ≥ 5%"}</Formula>,
     related: ["muc-ban", "tuan-doi-chieu"],

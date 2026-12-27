@@ -307,7 +307,7 @@ describe("the forecast tab in plain words", () => {
     const flat = { adjustments: { weekday: [1.2, 0.8, 1, 1, 1, 1, 1] }, factorMultipliers: Array.from({ length: 28 }, (_, i) => [1.2, 0.8, 1, 1, 1, 1, 1][i % 7]) } as Partial<Details>;
     const flatRates = { dailyRates: Array.from({ length: 28 }, (_, i) => 2 * [1.2, 0.8, 1, 1, 1, 1, 1][i % 7]) };
     expect(adjustView(forecast(flat, flatRates))!.lines[1]).toBe("Dự báo được điều chỉnh theo từng ngày, nhưng tổng số lượng dự kiến bán trong 28 ngày không đổi.");
-    // A total that only rounds to 0% is not "kept".
+    // A total that only rounds to 0% is not "kept": the same limit as the adjustment tab's.
     const nearRates = { dailyRates: flatRates.dailyRates.map((value, i) => (i === 0 ? value * 1.01 : value)) };
     expect(adjustView(forecast(flat, nearRates))!.badge).toBe("Thay đổi dưới 1%");
     expect(both.lines).toContain("Tổng mức điều chỉnh là kết quả kết hợp hai nhóm, không cộng trực tiếp hai tỷ lệ.");

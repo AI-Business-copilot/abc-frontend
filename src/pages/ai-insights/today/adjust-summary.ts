@@ -301,6 +301,20 @@ export function adjustWeeksLead(weeks: AdjustWeek[]): string[] {
   return lines;
 }
 
+/**
+ * The note in layer 1 when the checked weeks say the adjustments took the forecast further from what sold: "Trong 6 tuần được
+ * kiểm tra, tỷ lệ sai số tăng từ 51% lên 62% sau điều chỉnh." Null when they did not, or the shares read the same rounded.
+ */
+export function adjustCaution(weeks: AdjustWeek[]): string | null {
+  const scored = weeks.filter((week) => week.adjusted);
+  const before = offShare(scored, (week) => week.base), after = offShare(scored, (week) => week.served);
+  if (before === null || after === null) return null;
+  const from = Math.round(before * 100), to = Math.round(after * 100);
+  if (to <= from) return null;
+  const span = scored.length === weeks.length ? `Trong ${weeks.length} tuần được kiểm tra` : `Tính chung ${scored.length} tuần có điều chỉnh (trong số ${weeks.length} tuần được kiểm tra)`;
+  return `${span}, tỷ lệ sai số tăng từ ${from}% lên ${to}% sau điều chỉnh.`;
+}
+
 /** A checked week, short: "18–24/12" or "27/11–03/12"; the year is added only when the weeks span more than one. */
 export function weekSpan(from: string, to: string, withYear = false): string {
   const [fy, fm, fd] = from.split("-");
@@ -445,9 +459,12 @@ export interface DayBreakdown {
   tag: string | null;
   /** The factors together before the limits (×0,5–×2), when they went past one. */
   limited: number | null;
-  /** The day's forecast before and after the shop's factors, the level correction left out; null without the days. */
+  /** The day's forecast before any adjustment (the model's, or the recent average); null without the days. */
   base: number | null;
-  adjusted: number | null;
+  /** The day's forecast as served, after every adjustment, as the system sent it; null without the days. */
+  served: number | null;
+  /** The level correction the day got, 1 when none. */
+  scale: number;
 }
 
 const LIMITS = { min: 0.5, max: 2 } as const;
@@ -515,8 +532,8 @@ export function dayBreakdowns(detail: ForecastDetail | null, eventNames: Record<
       promoted && overlapParts.some((part) => moved(part.value)) ? "Trùng" : null,
     ].filter((mark): mark is string => mark !== null);
     const tag = marks.length ? marks.join(" · ") : null;
-    const adjusted = daily && daily.length === DAYS ? daily[index] / scale : null;
-    return { date, total, parts, tag, limited, adjusted, base: adjusted !== null && total > 0 ? adjusted / total : null };
+    const served = daily && daily.length === DAYS ? daily[index] : null;
+    return { date, total, parts, tag, limited, served, scale, base: served !== null && total > 0 ? served / scale / total : null };
   });
 }
 
@@ -569,13 +586,25 @@ export function dayNote(day: DayBreakdown): string | null {
 export interface LevelCard { on: boolean; result: string | null; text: string | null }
 export interface ShopItem { key: string; label: string; days: string; note: string | null }
 export interface ShopCard {
-  on: boolean; result: string | null; text: string | null; items: ShopItem[]; idle: string | null;
+  on: boolean; result: string | null; text: string | null;
+  /** The factors that move at least one of the next 28 days. */
+  items: ShopItem[];
+  /** Eligible, but no day of the window fits them. */
+  idle: ShopItem[];
+  /** Sent with the forecast, but their days cannot be told (no daily multipliers). */
+  unknown: ShopItem[];
   /** The 28 days' total before and after the shop's factors alone, the level correction left out. */
   sums: { with: number; without: number } | null;
 }
 export interface AdjustOverview {
   /** The next 28 days before and after every adjustment, and the change in words; null without the days. */
-  totals: { model: number; served: number; change: string } | null;
+  totals: {
+    model: number; served: number; change: string;
+    /** The 28 days, "27/12–23/01". */
+    period: string;
+    /** The total after the level correction alone, for the steps; only when both kinds of adjustment apply. */
+    afterLevel: number | null;
+  } | null;
   level: LevelCard;
   shop: ShopCard;
 }
@@ -588,41 +617,46 @@ function factorSums(detail: ForecastDetail): { with: number; without: number } |
   return { with: daily.reduce((sum, value) => sum + value, 0), without: daily.reduce((sum, value, index) => sum + value / multipliers[index], 0) };
 }
 
-/** Below this share two totals are the same; below SMALL_SHARE they are nearly the same. Both read off unrounded totals. */
-const SAME_SHARE = 1e-4;
+/** Below this share two totals are the same; below SMALL_SHARE they changed under 1%. Both read off unrounded totals. */
+const SAME_SHARE = 1e-6;
 const SMALL_SHARE = 0.01;
 
-/** What a kind of adjustment did to the 28 days' total: "Tổng không đổi", "Gần như không đổi", "Tăng 12%". */
-function resultOf(ratio: number): string {
+/**
+ * What adjustments did to a total, in the words both forecast tabs use: "Tổng không đổi", "Thay đổi dưới 1%", "Tăng 12%".
+ * Only for a total that was adjusted: one left alone is "Giữ nguyên dự báo gốc", said by the caller.
+ */
+export function totalChangeWord(ratio: number): string {
   if (Math.abs(ratio) < SAME_SHARE) return "Tổng không đổi";
-  if (Math.abs(ratio) < SMALL_SHARE) return "Gần như không đổi";
+  if (Math.abs(ratio) < SMALL_SHARE) return "Thay đổi dưới 1%";
   return `${ratio > 0 ? "Tăng" : "Giảm"} ${Math.round(Math.abs(ratio) * 100)}%`;
 }
+const resultOf = totalChangeWord;
 
 /** Why the forecast's level was or was not corrected, short: the status beside it already says whether. */
 function levelCard(correction: ForecastCorrection | undefined): LevelCard {
-  if (!correction) return { on: false, result: null, text: null };
+  if (!correction) return { on: false, result: null, text: "Chưa có số liệu đối chiếu để xác định mức điều chỉnh phù hợp." };
   if (correction.reason === "APPLIED") {
     const up = correction.scale > 1;
+    // The weeks the direction was judged on are the newest valid ones, not the last weeks of the calendar.
     const weeks = correction.recent ?? correction.windows;
     return {
       on: true, result: `${up ? "Tăng" : "Giảm"} ${Math.round(Math.abs(correction.scale - 1) * 100)}%`,
-      text: `Số bán thực tế liên tục ${up ? "cao" : "thấp"} hơn dự báo trong ${weeks} tuần gần đây, nên hệ thống ${up ? "tăng" : "giảm"} dự báo của mặt hàng.`,
+      text: `Trong ${weeks} tuần đối chiếu gần nhất, số bán ở những ngày thường đều ${up ? "cao" : "thấp"} hơn dự báo gốc, nên hệ thống ${up ? "tăng" : "giảm"} mức dự báo của mặt hàng.`,
     };
   }
   const text = {
     NOT_ENOUGH_WINDOWS: correction.modelSince
-      ? `Mô hình dự báo vừa được cập nhật, cần ít nhất ${LEVEL_RULE.minWeeks} tuần đối chiếu theo phiên bản mới.`
-      : `Chưa có đủ ${LEVEL_RULE.minWeeks} tuần hợp lệ để đối chiếu số bán thực tế với dự báo.`,
-    INCONSISTENT: `Các tuần gần đây chưa có mức lệch trên ${Math.round(LEVEL_RULE.deviation * 100)}% kéo dài về cùng một phía.`,
-    WITHIN_NOISE: "Chênh lệch giữa số bán thực tế và dự báo vẫn nằm trong mức dao động thường gặp.",
-    SMALL_DEVIATION: `Mức cần điều chỉnh dưới ${Math.round(LEVEL_RULE.deadband * 100)}%, nên chưa cần thay đổi mức bán.`,
+      ? `Mô hình dự báo vừa được cập nhật. Cần ít nhất ${LEVEL_RULE.minWeeks} tuần đối chiếu theo phiên bản mới.`
+      : `Chưa có đủ ${LEVEL_RULE.minWeeks} tuần hợp lệ để đối chiếu số bán với dự báo.`,
+    INCONSISTENT: `Các tuần đối chiếu gần nhất chưa cùng bán cao hơn hoặc cùng bán thấp hơn dự báo trên ${Math.round(LEVEL_RULE.deviation * 100)}%.`,
+    WITHIN_NOISE: "Mức lệch chung vẫn nằm trong mức dao động thường gặp của số bán.",
+    SMALL_DEVIATION: `Mức cần điều chỉnh dưới ${Math.round(LEVEL_RULE.deadband * 100)}%, nên hệ thống chưa thay đổi mức dự báo.`,
   }[correction.reason];
   return { on: false, result: null, text };
 }
 
 /** The shop's factor a row key of `appliedDays` stands for, by name. */
-function shopItemLabel(key: string, keys: string[]): string | null {
+function shopItemLabel(key: string, keys: string[], withPhase = false): string | null {
   if (key === "WEEKDAY") return "Thứ trong tuần";
   if (key === "MONTH_CYCLE") return "Chu kỳ tháng";
   if (key === "PROMOTION") return "Khuyến mãi";
@@ -632,40 +666,45 @@ function shopItemLabel(key: string, keys: string[]): string | null {
   if (event[1] === "PROMO_EVENT") return `Khuyến mãi trùng ${group}`;
   // A group with both phases in the window names the phase; with one, the group is enough.
   const both = keys.includes(`EVENT-${event[2]}-BUILDUP`) && keys.includes(`EVENT-${event[2]}-AFTER`);
-  return both ? `${capital(group)} — ${event[3] === "BUILDUP" ? "Trước và trong dịp" : "Sau dịp"}` : capital(group);
+  return both || withPhase ? `${capital(group)} — ${event[3] === "BUILDUP" ? "trước và trong dịp" : "sau dịp"}` : capital(group);
 }
 
 /** "Cả 28 ngày" → "28 ngày"; "2 ngày: 05–06/12" → "2 ngày (05–06/12)". */
 const shopItemDays = (text: string) => {
   if (text.startsWith("Cả ")) return text.slice(3);
   const [count, days] = text.split(": ");
-  return days ? `${count} (${days})` : text === "Chưa xác định" ? "Chưa rõ ngày" : text;
+  return days ? `${count} (${days})` : text;
 };
+
+const NO_DAYS_SHORT = "Không có ngày phù hợp";
+const UNKNOWN_DAYS = "Chưa xác định";
+export const UNKNOWN_TEXT = "Chưa xác định được ngày áp dụng của điều chỉnh này trong kỳ dự báo.";
 
 /** The shop's factors in layer 1: the ones that move one of the next 28 days, with their days, and what they did together. */
 function shopCard(detail: ForecastDetail): ShopCard {
   const details = detail.forecast.details;
+  const none = { result: null, items: [], idle: [], unknown: [], sums: null };
   if (details && details.selectionReason !== "MODEL") {
-    return { on: false, result: null, items: [], idle: null, sums: null, text: "Mặt hàng đang được dự báo theo số bán gần đây, chưa áp dụng điều chỉnh theo các yếu tố của cửa hàng." };
+    return { ...none, on: false, text: "Mặt hàng đang được dự báo theo mức bán gần đây, chưa áp dụng điều chỉnh theo các yếu tố của cửa hàng." };
   }
   const applied = appliedDays(detail) ?? {};
   const keys = Object.keys(applied).filter((key) => key !== "LEVEL" && !key.startsWith("INTERVAL-"));
   const label = (key: string) => shopItemLabel(key, keys);
-  const items = keys.filter((key) => applied[key] !== NO_DAYS && label(key)).map((key) => ({
-    key, label: label(key)!, days: shopItemDays(applied[key]), note: key === "WEEKDAY" ? "Phân bổ lại số bán giữa các thứ trong tuần." : null,
+  const named = keys.filter((key) => label(key));
+  // Eligible with no day in the window, and days that cannot be told (no daily multipliers): two different states.
+  const idle = named.filter((key) => applied[key] === NO_DAYS).map((key) => ({ key, label: shopItemLabel(key, keys, true)!, days: NO_DAYS_SHORT, note: null }));
+  const unknown = named.filter((key) => applied[key] === UNKNOWN_DAYS).map((key) => ({ key, label: shopItemLabel(key, keys, true)!, days: UNKNOWN_DAYS, note: null }));
+  const items = named.filter((key) => applied[key] !== NO_DAYS && applied[key] !== UNKNOWN_DAYS).map((key) => ({
+    key, label: label(key)!, days: shopItemDays(applied[key]), note: key === "WEEKDAY" ? "Phân bổ lại số bán giữa các thứ, không làm thay đổi tổng dự báo của mỗi tuần." : null,
   }));
-  const idleKeys = keys.filter((key) => applied[key] === NO_DAYS && label(key));
   if (!items.length) {
-    return {
-      on: false, result: null, items: [], idle: null, sums: null,
-      text: idleKeys.length ? "Có điều chỉnh đã đủ điều kiện sử dụng, nhưng không có ngày phù hợp trong 28 ngày tới." : "Không có yếu tố nào của cửa hàng được áp dụng trong 28 ngày tới.",
-    };
+    const text = unknown.length ? UNKNOWN_TEXT
+      : idle.length ? "Không có ngày phù hợp để áp dụng các điều chỉnh của cửa hàng trong kỳ dự báo này."
+        : "Không có yếu tố nào của cửa hàng được áp dụng trong kỳ dự báo này.";
+    return { ...none, on: false, idle, unknown, text };
   }
   const sums = factorSums(detail);
-  const idle = !idleKeys.length ? null : idleKeys.length === 1
-    ? `${label(idleKeys[0])} đã đủ điều kiện điều chỉnh nhưng không có ngày phù hợp trong kỳ này.`
-    : `${idleKeys.length} yếu tố khác đã đủ điều kiện điều chỉnh nhưng không có ngày phù hợp trong kỳ này.`;
-  return { on: true, result: sums && sums.without > 0 ? resultOf(sums.with / sums.without - 1) : null, text: null, items, idle, sums: sums && sums.without > 0 ? sums : null };
+  return { on: true, result: sums && sums.without > 0 ? resultOf(sums.with / sums.without - 1) : null, text: null, items, idle, unknown, sums: sums && sums.without > 0 ? sums : null };
 }
 
 /**
@@ -679,22 +718,26 @@ export function adjustOverview(detail: ForecastDetail | null, unit: string): Adj
   const usable = multipliers && multipliers.length === DAYS && multipliers.every((value) => value > 0) ? multipliers : null;
   const scale = levelScale(detail);
   let totals: AdjustOverview["totals"] = null;
-  if (daily && daily.length === DAYS) {
+  if (detail.asOf && daily && daily.length === DAYS) {
     const served = daily.reduce((sum, value) => sum + value, 0);
     const model = daily.reduce((sum, value, index) => sum + value / scale / (usable?.[index] ?? 1), 0);
     const amount = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${unit}`;
-    const ratio = model > 0 ? served / model - 1 : 0;
-    const change = scale === 1 && !usable?.some(moved) ? "Giữ nguyên dự báo gốc"
-      : Math.abs(ratio) < SAME_SHARE ? "Tổng không đổi"
-        : Math.abs(ratio) < SMALL_SHARE ? "Gần như không đổi (chênh lệch dưới 1%)"
-          : `${ratio > 0 ? "Tăng" : "Giảm"} ${amount(Math.abs(served - model))} (${Math.round(Math.abs(ratio) * 100)}%)`;
-    totals = { model, served, change };
+    const shopMoves = !!usable?.some(moved);
+    const gap = served - model;
+    const way = gap > 0 ? "Tăng" : "Giảm";
+    const change = scale === 1 && !shopMoves ? "Giữ nguyên dự báo gốc"
+      // Without a base the share cannot be told: the units alone.
+      : model <= 0 ? (Math.abs(gap) < 0.05 ? "Tổng không đổi" : `${way} ${amount(Math.abs(gap))}`)
+        : Math.abs(gap / model) < SMALL_SHARE ? totalChangeWord(gap / model)
+          : `${way} ${amount(Math.abs(gap))} (${Math.round(Math.abs(gap / model) * 100)}%)`;
+    const afterLevel = scale !== 1 && shopMoves ? daily.reduce((sum, value, index) => sum + value / usable![index], 0) : null;
+    totals = { model, served, change, period: weekSpan(addDays(detail.asOf, 1), addDays(detail.asOf, DAYS)), afterLevel };
   }
   return { totals, level: levelCard(detail.forecast.details?.correction), shop: shopCard(detail) };
 }
 
 /**
- * What "Tổng không đổi", "Gần như không đổi" or "Tăng 12%" of the shop's factors stands for, with the 28 days' totals before
+ * What "Tổng không đổi", "Thay đổi dưới 1%" or "Tăng 12%" of the shop's factors stands for, with the 28 days' totals before
  * and after them, for the explanation beside the result.
  */
 export function shopResultExplain(card: ShopCard, unit: string): Explanation | null {
@@ -708,7 +751,7 @@ export function shopResultExplain(card: ShopCard, unit: string): Explanation | n
   const use = Math.abs(ratio) < SAME_SHARE
     ? "Tổng không đổi: ngày được tăng bù đúng ngày được giảm, các yếu tố chỉ chia lại số bán giữa các ngày."
     : Math.abs(ratio) < SMALL_SHARE
-      ? "Gần như không đổi: các yếu tố làm tổng thay đổi dưới 1%. Thứ trong tuần chỉ chia lại số bán trong mỗi tuần; phần chênh nhỏ đến từ các yếu tố khác như chu kỳ tháng, khuyến mãi hoặc dịp lễ."
+      ? "Thay đổi dưới 1%: các yếu tố làm tổng thay đổi dưới 1%. Thứ trong tuần chỉ chia lại số bán trong mỗi tuần; phần chênh nhỏ đến từ các yếu tố khác như chu kỳ tháng, khuyến mãi hoặc dịp lễ."
       : `${card.result}: mức thay đổi của tổng 28 ngày khi tính chung các yếu tố đang áp dụng.`;
   return { what, use, how: "Không gồm phần Tự điều chỉnh mức bán.", guide: "yeu-to-cua-hang" };
 }

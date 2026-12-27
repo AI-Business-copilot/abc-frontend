@@ -58,6 +58,10 @@ export interface LevelCorrectionView {
   checks: LevelCheck[];
   /** The weeks read, newest first; `recent` marks the ones the direction is judged on. */
   weeks: Array<{ from: string; to: string; days: number; actual: number; predicted: number; ratio: number | null; recent: boolean }>;
+  /** The correction worked out from the weeks before the limits (×0,7–×1,5); null when not reached. */
+  needed: number | null;
+  /** Whether the correction applied was cut to the limits: what was worked out lies beyond them. */
+  limited: boolean;
 }
 
 /**
@@ -82,32 +86,40 @@ export function levelCorrectionView(correction: ForecastCorrection | undefined):
     const gap = Math.round(Math.abs(ratio - 1) * 100);
     return gap === 0 ? "bằng dự báo" : `${ratio > 1 ? "cao" : "thấp"} hơn ${gap}%`;
   };
+  const gaps = recent.map((week) => (week.ratio === null ? null : Math.round(Math.abs(week.ratio - 1) * 100)));
+  const listed = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}` : items[0] ?? "");
+  // One side for every week: "thấp hơn dự báo lần lượt 50%, 57% và 56%"; both sides: each week with its own.
+  const sameSide = recent.every((week) => week.ratio !== null && week.ratio < 1) || recent.every((week) => week.ratio !== null && week.ratio > 1);
+  const direction = !recent.length ? null
+    : sameSide
+      ? `${recent.length} tuần đối chiếu gần nhất có số bán ${recent[0].ratio! > 1 ? "cao" : "thấp"} hơn dự báo gốc${recent.length > 1 ? " lần lượt" : ""} ${listed(gaps.map((gap) => `${gap}%`))}.`
+      : `${recent.length} tuần đối chiếu gần nhất có số bán lần lượt ${listed(recent.map((week) => lean(week.ratio)))} so với dự báo gốc.`;
   const checks: LevelCheck[] = [
     {
       key: "weeks", title: "Đủ dữ liệu để đối chiếu", state: state(0),
       need: `Cần ít nhất ${LEVEL_RULE.minWeeks} tuần hợp lệ.`,
-      detail: `Hiện có ${all} tuần.`,
+      detail: `Hiện có ${all} tuần hợp lệ.`,
     },
     {
       key: "direction", title: "Sai lệch kéo dài về cùng một phía", state: state(1),
-      need: `Các tuần gần nhất đều phải lệch hơn ${pct(LEVEL_RULE.deviation)} và cùng cao hơn hoặc cùng thấp hơn dự báo.`,
-      detail: recent.length
-        ? `${recent.length >= 3 ? "Xét 3 tuần gần nhất" : `Mới có ${recent.length} tuần nên xét cả ${recent.length}`}: số bán ${recent.map((week) => lean(week.ratio)).join("; ")}.`
-        : null,
+      need: `Các tuần được xét phải lệch trên ${pct(LEVEL_RULE.deviation)} và cùng một phía.`,
+      detail: direction,
     },
     {
       key: "noise", title: "Mức lệch đủ lớn", state: state(2),
-      need: "Mức lệch chung vượt mức biến động thường gặp của số bán.",
-      detail: noise ? `Gộp ${all} tuần: số bán bằng ${pct(noise.ratio)} dự báo; cần dưới ${pct(noise.low)} hoặc trên ${pct(noise.high)}.` : null,
+      need: "Mức lệch chung phải vượt mức dao động thường gặp.",
+      detail: noise ? `Tính chung ${all} tuần, số bán bằng ${pct(noise.ratio)} dự báo. Điều kiện cần là dưới ${pct(noise.low)} hoặc trên ${pct(noise.high)}.` : null,
     },
     {
       key: "size", title: "Mức điều chỉnh đủ đáng kể", state: state(3),
-      need: `Mức điều chỉnh tính được từ ${pct(LEVEL_RULE.deadband)} trở lên.`,
-      detail: needed !== null && reached >= 3 ? `Tính từ ${all} tuần, cần điều chỉnh khoảng ${pct(Math.abs(needed - 1))}.` : null,
+      need: `Mức cần điều chỉnh phải từ ${pct(LEVEL_RULE.deadband)} trở lên.`,
+      detail: needed !== null && reached >= 3 ? `Mức cần điều chỉnh tính được: ${needed >= 1 ? "tăng" : "giảm"} khoảng ${pct(Math.abs(needed - 1))}.` : null,
     },
   ];
   const lead = levelSentence(correction) ?? "";
-  return { lead, checks, weeks };
+  const worked = needed !== null && reached >= 3 ? needed : null;
+  const limited = correction.reason === "APPLIED" && worked !== null && (worked < LEVEL_RULE.min - 1e-9 || worked > LEVEL_RULE.max + 1e-9);
+  return { lead, checks, weeks, needed: worked, limited };
 }
 
 export const LEVEL_EXPLANATION: Explanation = {

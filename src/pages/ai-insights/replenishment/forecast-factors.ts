@@ -187,7 +187,7 @@ export function factorText(factor: ForecastFactorEstimate): string {
 }
 
 function levelRow(correction: ForecastCorrection | undefined): FactorRow {
-  const base = { key: "LEVEL", label: "Mức bán chung", scope: "Riêng sản phẩm này" };
+  const base = { key: "LEVEL", label: "Tự điều chỉnh mức bán", scope: "Riêng sản phẩm này" };
   if (!correction) return { ...base, state: "WAITING", text: "Chưa có đối chiếu cho sản phẩm này." };
   const text = levelSentence(correction) ?? "";
   switch (correction.reason) {

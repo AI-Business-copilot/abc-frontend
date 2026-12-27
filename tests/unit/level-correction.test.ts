@@ -23,11 +23,11 @@ describe("level correction", () => {
     ]);
     expect(view.checks.map((check) => check.need)).toEqual([
       "Cần ít nhất 2 tuần hợp lệ.",
-      "Các tuần gần nhất đều phải lệch hơn 10% và cùng cao hơn hoặc cùng thấp hơn dự báo.",
-      "Mức lệch chung vượt mức biến động thường gặp của số bán.",
-      "Mức điều chỉnh tính được từ 5% trở lên.",
+      "Các tuần được xét phải lệch trên 10% và cùng một phía.",
+      "Mức lệch chung phải vượt mức dao động thường gặp.",
+      "Mức cần điều chỉnh phải từ 5% trở lên.",
     ]);
-    expect(view.checks[1].detail).toBe("Xét 3 tuần gần nhất: số bán thấp hơn 50%; thấp hơn 75%; cao hơn 50%.");
+    expect(view.checks[1].detail).toBe("3 tuần đối chiếu gần nhất có số bán lần lượt thấp hơn 50%, thấp hơn 75% và cao hơn 50% so với dự báo gốc.");
     expect(view.weeks.map((week) => week.recent)).toEqual([true, true, true, false]);
   });
 
@@ -36,14 +36,21 @@ describe("level correction", () => {
     expect(view.lead).toBe("Các tuần gần đây liên tục bán nhiều hơn dự báo và đã đạt đủ điều kiện điều chỉnh. Mức bán của mặt hàng được điều chỉnh tăng 40%.");
     expect(view.checks.every((check) => check.state === "PASS")).toBe(true);
     // With only two weeks both are judged, which is what "at least two weeks" allows.
-    expect(view.checks[1].detail).toBe("Mới có 2 tuần nên xét cả 2: số bán thấp hơn 50%; thấp hơn 75%.");
-    expect(view.checks[2].detail).toBe("Gộp 2 tuần: số bán bằng 160% dự báo; cần dưới 80% hoặc trên 125%.");
-    expect(view.checks[3].detail).toBe("Tính từ 2 tuần, cần điều chỉnh khoảng 40%.");
+    expect(view.checks[1].detail).toBe("2 tuần đối chiếu gần nhất có số bán thấp hơn dự báo gốc lần lượt 50% và 75%.");
+    expect(view.checks[2].detail).toBe("Tính chung 2 tuần, số bán bằng 160% dự báo. Điều kiện cần là dưới 80% hoặc trên 125%.");
+    expect(view.checks[3].detail).toBe("Mức cần điều chỉnh tính được: tăng khoảng 40%.");
+    // 1 + 0,6 × 2/3 = 1,4: inside the limits, nothing was cut.
+    expect(view).toMatchObject({ limited: false });
+    expect(view.needed).toBeCloseTo(1.4);
+    // Worked out at −36%, applied at the floor of ×0,7: cut to the limits.
+    const cut = levelCorrectionView({ scale: 0.7, reason: "APPLIED", windows: 6, medianRatio: 0.58 })!;
+    expect(cut.limited).toBe(true);
+    expect(cut.checks[3].detail).toBe("Mức cần điều chỉnh tính được: giảm khoảng 36%.");
   });
 
   it("still reads an older analysis that kept only the decision", () => {
     const view = levelCorrectionView({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: 1.1 })!;
-    expect(view.checks[0]).toMatchObject({ state: "FAIL", detail: "Hiện có 1 tuần." });
+    expect(view.checks[0]).toMatchObject({ state: "FAIL", detail: "Hiện có 1 tuần hợp lệ." });
     expect(view.weeks).toEqual([]);
     expect(levelCorrectionView(undefined)).toBeNull();
   });

@@ -263,17 +263,64 @@ function LevelChecks({ checks }: { checks: LevelCorrectionChecks }) {
 }
 type LevelCorrectionChecks = NonNullable<ReturnType<typeof levelCorrectionView>>["checks"];
 
-/** Whether today's forecast was moved by how this product's own past forecasts compared with sales, and why or why not. */
-/** The level correction's conditions, folded: shown in layer 1's card, under its result. */
-export function LevelConditions({ correction }: { correction?: ForecastCorrection }) {
+const levelTimes = (value: number) => `×${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
+
+/**
+ * What today's level decision rests on, opened from layer 1's card: which days are compared, the four conditions in the order
+ * they are checked, the correction applied (and whether it was cut to the limits), then the weeks read. Today's own decision,
+ * never the basis of a checked week, even when the two read the same.
+ */
+export function LevelBasis({ correction, unit }: { correction?: ForecastCorrection; unit: string }) {
   const view = levelCorrectionView(correction);
-  if (!view) return null;
+  if (!view || !correction) return null;
+  const passed = view.checks.filter((check) => check.state === "PASS").length;
+  // The weeks judged on the direction are marked only when that condition was looked at.
+  const judged = view.checks[1]?.state !== "SKIPPED";
+  const applied = correction.reason === "APPLIED";
   return (
-    <details className="ai-details">
-      <summary>Xem điều kiện tự điều chỉnh mức bán</summary>
-      <LevelChecks checks={view.checks} />
-      <p className="bd-modal-note">Hệ thống kiểm tra các điều kiện lần lượt. Khi một điều kiện chưa đạt, những điều kiện tiếp theo chưa được xét.</p>
-    </details>
+    <>
+      <div className="fc-basis-part">
+        <strong>Phạm vi đối chiếu</strong>
+        <p>Hệ thống chỉ đối chiếu những ngày không khuyến mãi, không thuộc dịp lễ và còn hàng để bán. Các tuần không đủ điều kiện sẽ được bỏ qua.</p>
+      </div>
+      <div className="fc-basis-part">
+        <strong>Điều kiện tự điều chỉnh mức bán <span className="fc-basis-count">Đạt {passed}/{view.checks.length} điều kiện</span></strong>
+        <LevelChecks checks={view.checks} />
+        <p className="bd-modal-note">Hệ thống kiểm tra các điều kiện lần lượt. Khi một điều kiện chưa đạt, những điều kiện tiếp theo chưa được xét.</p>
+      </div>
+      {applied && (
+        <div className="fc-basis-part">
+          <dl className="fc-facts" aria-label="Mức điều chỉnh thực tế">
+            <div><dt>Mức điều chỉnh thực tế</dt><dd>{correction.scale > 1 ? "Tăng" : "Giảm"} {percent(correction.scale - 1)} <small>{levelTimes(correction.scale)}</small></dd></div>
+          </dl>
+          {view.limited && <p className="bd-modal-note">Mức điều chỉnh được giới hạn để tránh thay đổi dự báo quá mạnh.</p>}
+        </div>
+      )}
+      {view.weeks.length > 0 && (
+        <details className="fc-fold">
+          <summary><span className="fc-fold-text"><strong>Xem các tuần dùng để đối chiếu</strong></span></summary>
+          <div className="fc-fold-body">
+            <div className="bd-table-wrap td-demand-wrap">
+              <table className="bd-table td-demand-table">
+                <caption className="sr-only">Các tuần dùng để quyết định tự điều chỉnh mức bán của dự báo hiện tại</caption>
+                <thead><tr><th>Tuần đối chiếu</th><th>Số ngày được tính</th><th>Dự báo gốc ({unit})</th><th>Thực bán ({unit})</th><th>So với dự báo gốc</th></tr></thead>
+                <tbody>{view.weeks.map((entry) => (
+                  <tr className={judged && entry.recent ? "fc-recent-week" : undefined} key={entry.from}>
+                    <th scope="row">{weekSpan(entry.from, entry.to, !weeksInOneYear(view.weeks))}</th>
+                    <td data-label="Số ngày được tính">{entry.days}/7</td>
+                    <td data-label="Dự báo gốc">{num(entry.predicted)}</td>
+                    <td data-label="Thực bán">{num(entry.actual)}</td>
+                    <td data-label="So với dự báo gốc">{entry.ratio === null ? "—" : soldAgainstText(entry.ratio).split(" — ")[1]}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            {judged && view.weeks.some((entry) => entry.recent) && <p className="bd-modal-note">Các tuần in đậm là những tuần được xét ở điều kiện “Sai lệch kéo dài về cùng một phía”.</p>}
+          </div>
+        </details>
+      )}
+      <GuideLink section="muc-ban" small>Tìm hiểu cách tính mức điều chỉnh</GuideLink>
+    </>
   );
 }
 
@@ -453,7 +500,7 @@ export function FactorDays({ detail, unit = "cái" }: { detail: ForecastDetail; 
       </p>
       {chosen && <DayDetail day={chosen} unit={unit} />}
       <p className="bd-modal-note">
-        Chọn một ngày để xem chi tiết. Không bao gồm Tự điều chỉnh mức bán.
+        Chọn một ngày để xem chi tiết. Mức phần trăm trên lịch chỉ thể hiện Yếu tố của cửa hàng, không bao gồm Tự điều chỉnh mức bán.
         {sources.combined && " Tổng mức điều chỉnh được tính kết hợp, không cộng trực tiếp các tỷ lệ phần trăm."}
       </p>
     </section>
@@ -464,18 +511,20 @@ const times = (value: number) => `×${value.toLocaleString("vi-VN", { maximumFra
 const partChange = (value: number) => (Math.round((value - 1) * 100) === 0 ? "0%" : dayChange(value));
 
 /**
- * One day of the calendar, short: the day and its total in the heading, then its factor (one line with its multiplier) or
- * its factors (each with its share and multiplier), the limit when reached, and the day's forecast before and after.
+ * One day of the calendar, short: the day and the shop's share in the heading, then its factor (one line with its multiplier)
+ * or its factors (each with its share and multiplier), the limit when reached, and the day's forecast step by step, ending on
+ * the forecast as served, as the system sent it.
  */
 function DayDetail({ day, unit }: { day: DayBreakdown; unit: string }) {
   const date = new Date(`${day.date}T00:00:00Z`);
   const name = `${["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][date.getUTCDay()]}, ${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
-  const amount = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+  const amount = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${unit}`;
   const note = dayNote(day);
   const single = day.parts.length === 1 ? day.parts[0] : null;
+  const unexplained = day.parts.some((part) => part.key === "other");
   return (
     <section aria-label={`Chi tiết ngày ${name}`} className="fc-day-detail">
-      <h6>{name} <strong>{dayChange(day.total)}</strong></h6>
+      <h6>{name} <strong>{dayChange(day.total)} theo yếu tố cửa hàng</strong></h6>
       {note && <p>{note}</p>}
       {single && <p>{single.label}{single.key !== "weekday" && single.sub ? ` (${single.sub})` : ""} · {times(single.value)}</p>}
       {day.parts.length > 1 && (
@@ -488,8 +537,16 @@ function DayDetail({ day, unit }: { day: DayBreakdown; unit: string }) {
           ))}
         </ul>
       )}
+      {unexplained && <p className="bd-modal-note">Chưa xác định đầy đủ các yếu tố tạo nên mức điều chỉnh ngày này.</p>}
       {day.limited !== null && <p className="fc-day-limit">{day.total >= 1 ? "Mức tăng được giới hạn ở 100%." : "Mức giảm được giới hạn ở 50%."}</p>}
-      {day.base !== null && day.adjusted !== null && <p className="fc-day-amounts">Dự báo ngày này: {amount(day.base)} → {amount(day.adjusted)} {unit}</p>}
+      {day.base !== null && day.served !== null && (
+        <dl aria-label="Dự báo ngày này" className="fc-facts fc-day-steps">
+          <div><dt>Dự báo gốc</dt><dd>{amount(day.base)}</dd></div>
+          {day.scale !== 1 && <div><dt>Tự điều chỉnh mức bán</dt><dd>{dayChange(day.scale)}</dd></div>}
+          <div><dt>Yếu tố của cửa hàng</dt><dd>{dayChange(day.total)}</dd></div>
+          <div className="fc-day-final"><dt>Dự báo sau tất cả điều chỉnh</dt><dd>{amount(day.served)}</dd></div>
+        </dl>
+      )}
     </section>
   );
 }
@@ -499,7 +556,6 @@ export function WeekdayTable({ groups }: { groups: WeekdayGroup[] }) {
   if (!groups.length) return null;
   return (
     <section aria-label="Điều chỉnh theo thứ trong tuần" className="fc-weekday">
-      <h5>Điều chỉnh theo thứ trong tuần</h5>
       <table className="bd-table fc-weekday-table">
         <caption className="sr-only">Hệ số điều chỉnh theo thứ trong tuần</caption>
         <thead><tr><th>Thứ</th><th>Hệ số</th><th>So với dự báo gốc của ngày đó</th></tr></thead>
@@ -513,7 +569,7 @@ export function WeekdayTable({ groups }: { groups: WeekdayGroup[] }) {
       </table>
       <p className="bd-modal-note">
         Hệ số lớn hơn 1 làm tăng dự báo, hệ số nhỏ hơn 1 làm giảm dự báo của ngày tương ứng. Các hệ số này chỉ phân bổ lại số bán
-        giữa các thứ, tổng dự báo của mỗi tuần không thay đổi. Lịch bên dưới còn tính đến các yếu tố khác của cửa hàng.
+        giữa các thứ, tổng dự báo của mỗi tuần không thay đổi. Lịch ở trên còn tính đến các yếu tố khác của cửa hàng, nếu có.
       </p>
     </section>
   );
