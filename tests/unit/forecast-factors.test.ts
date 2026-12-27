@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adjustmentSentence, behaviourLines, factorRows, factorText, intervalText, segmentLabel } from "@/pages/ai-insights/replenishment/forecast-factors";
+import { adjustmentSentence, behaviourLines, factorDetail, factorRows, factorText, intervalText, segmentLabel } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 describe("the shop's own factors in the forecast explanation", () => {
   it("names the factors that moved the next 28 days", () => {
@@ -169,11 +169,76 @@ describe("the product's own level, said of the level alone", () => {
 
 describe("the expected range, decided on its quantile loss", () => {
   it("gives the loss as the reason and the share inside the range only for reference", () => {
-    const text = intervalText({ status: "NOT_HELPFUL", weeks: 200, requiredWeeks: 60, scales: { p10: 1, p90: 1.1 }, coverage80: 0.85,
+    const text = intervalText({ status: "NOT_HELPFUL", weeks: 200, requiredWeeks: 60, scales: { p05: 1, p10: 1, p25: 1, p75: 1, p90: 1.1, p95: 1.1 }, coverage80: 0.85,
       check: { weeks: 47, before: 0.4, after: 0.399, coverageBefore: 0.81, coverageAfter: 0.79 } });
     expect(text).toBe(
       "Việc điều chỉnh chưa giúp giảm sai số của khoảng dự báo đủ 1% theo yêu cầu nên hệ thống giữ nguyên khoảng dự báo. Sai số của khoảng dự báo trên 47 tuần kiểm chứng: 0,4 → 0,399, giảm khoảng 0,3% (yêu cầu giảm ít nhất 1%). Tỷ lệ số bán nằm trong khoảng (tham khảo, mục tiêu khoảng 80%): 81% → 79%.",
     );
     expect(text).not.toContain("cam kết");
+  });
+});
+
+describe("one tracked adjustment's detail, part by part (Tab 3)", () => {
+  const shop = { scope: "SHOP" as const, segment: null, evidence: { days: 472, occasions: 1, weeks: 20 }, required: { days: 20, occasions: 2, weeks: 0 } };
+  const detailOf = (factor: object, applies = false) =>
+    factorDetail({ key: "PROMOTION", label: "Khuyến mãi", scope: "Cả cửa hàng", state: "IN_USE", text: "", factor: factor as never }, applies)!;
+
+  it("gives a factor in use its value, labelled by whether it moves this forecast, and its check from the exact errors", () => {
+    const used = detailOf({ ...shop, key: "PROMOTION", status: "READY", value: 0.85, check: { before: 0.43, after: 0.384, days: 60 } }, true);
+    expect(used.lead).toBe("Điều chỉnh đã đạt yêu cầu về dữ liệu và kết quả kiểm chứng.");
+    expect(used.value).toEqual({ label: "Mức điều chỉnh đang áp dụng", main: "Giảm 15%", sub: "×0,85" });
+    expect(used.checks).toEqual([{
+      title: "Kết quả kiểm chứng", scope: "Kiểm chứng trên các đợt khuyến mãi gần nhất", before: "43%", after: "38%",
+      labels: ["Sai số trước điều chỉnh", "Sai số sau điều chỉnh"], passed: true, note: "Sai số giảm tương đối khoảng 10,7%, đạt yêu cầu giảm ít nhất 5%.", hint: null,
+    }]);
+    expect(detailOf({ ...shop, key: "PROMOTION", status: "READY", value: 0.85, check: null }).value?.label).toBe("Mức điều chỉnh đã được chấp nhận");
+  });
+
+  it("keeps both checks when a factor passed alone but not with the ones in use", () => {
+    const both = detailOf({ ...shop, key: "PROMOTION", status: "NOT_HELPFUL", rejectedBy: "SYSTEM", value: 1.2,
+      check: { before: 0.3, after: 0.2, days: 48 }, systemCheck: { before: 0.12, after: 0.14, groups: 16 } });
+    expect(both.lead).toBe("Điều chỉnh đạt yêu cầu khi thử riêng, nhưng chưa đạt khi kết hợp với các điều chỉnh đang dùng.");
+    expect(both.checks.map((check) => [check.title, check.passed])).toEqual([["Kiểm chứng riêng", true], ["Kiểm chứng kết hợp", false]]);
+    expect(both.checks[1].note).toBe("Sai số tăng tương đối khoảng 16,7%, trong khi yêu cầu là giảm ít nhất 5%.");
+  });
+
+  it("tells a worse, an unchanged and a too small improvement apart", () => {
+    const lead = (before: number, after: number) => detailOf({ ...shop, key: "PROMOTION", status: "NOT_HELPFUL", value: 0.9, check: { before, after, days: 50 } }).lead;
+    expect(lead(0.33, 0.34)).toBe("Điều chỉnh đã được kiểm chứng nhưng làm dự báo lệch nhiều hơn, nên chưa được sử dụng.");
+    expect(lead(0.64, 0.64)).toBe("Điều chỉnh chưa tạo ra sự cải thiện đáng kể khi kiểm chứng.");
+    expect(lead(0.67, 0.66)).toBe("Điều chỉnh giúp giảm sai số, nhưng chưa đạt mức cải thiện tối thiểu để sử dụng.");
+  });
+
+  it("never rounds a figure onto the other side of the threshold it is read against", () => {
+    const value = (factor: number) => detailOf({ ...shop, key: "PROMOTION", status: "NO_CHANGE", value: factor, check: null }).value?.main;
+    expect([value(0.953), value(0.9504), value(0.95), value(0.7), value(1.378), value(1.0003)]).toEqual(["Giảm 4,7%", "Giảm dưới 5%", "Giảm 5%", "Giảm 30%", "Tăng 37,8%", "Không đổi"]);
+    const note = (before: number, after: number) => detailOf({ ...shop, key: "PROMOTION", status: "NOT_HELPFUL", value: 0.9, check: { before, after, days: 50 } }).checks[0].note;
+    expect(note(1, 0.9504)).toBe("Sai số giảm tương đối dưới 5%, chưa đạt yêu cầu giảm ít nhất 5%.");
+    expect(note(0.5, 0.5)).toBe("Sai số gần như không đổi, chưa đạt yêu cầu giảm ít nhất 5%.");
+    expect(note(0, 0.1)).toBe("Sai số trước điều chỉnh bằng 0 nên không tính được mức thay đổi tương đối.");
+  });
+
+  it("lays out the data a factor still waits for, each condition with what it has and needs", () => {
+    const waiting = detailOf({ ...shop, key: "PROMOTION", status: "WAITING", waitingFor: "DATA", value: null, check: null });
+    expect(waiting.progress?.title).toBe("Dữ liệu dùng để học điều chỉnh");
+    expect(waiting.progress?.rows.map((row) => [row.label, row.value, row.met, row.hint])).toEqual([
+      ["Số đợt khuyến mãi được ghi nhận", "1/2 đợt", false, "Cần ghi nhận thêm ít nhất 1 đợt."],
+      ["Lượt mặt hàng-ngày", "472 lượt", true, "Yêu cầu tối thiểu: 20 lượt."],
+    ]);
+    expect(waiting.progress?.note).toBe("Một mặt hàng được ghi nhận trong một ngày đủ điều kiện được tính là một lượt mặt hàng-ngày.");
+    const check = detailOf({ ...shop, key: "PROMOTION", status: "WAITING", waitingFor: "CHECK", value: 1.1, check: null });
+    expect(check.lead).toBe("Đã đủ dữ liệu để học mức điều chỉnh. Hệ thống đang chờ thêm dữ liệu phù hợp để kiểm chứng trước khi sử dụng.");
+    expect(check.notes).toEqual(["Hệ thống giữ riêng dữ liệu của các đợt khuyến mãi gần nhất để kiểm chứng."]);
+  });
+
+  it("gives the range its loss as the check and the share inside for reference only", () => {
+    const range = factorDetail({ key: "INTERVAL-ORDINARY", label: "", scope: "", state: "NOT_HELPFUL", text: "",
+      calibration: { status: "NOT_HELPFUL", weeks: 200, requiredWeeks: 60, scales: { p10: 1, p90: 1.1 } as never, coverage80: 0.85,
+        check: { weeks: 47, before: 0.4, after: 0.399, coverageBefore: 0.81, coverageAfter: 0.79 } } }, false)!;
+    expect(range.facts).toEqual([{ label: "Loại tuần được học", value: "Tuần thường" }, { label: "Tỷ lệ số bán nằm trong khoảng (tham khảo)", value: "81% → 79%" }]);
+    expect(range.checks[0]).toMatchObject({ before: "0,4", after: "0,399", passed: false, note: "Sai số giảm tương đối khoảng 0,3%, chưa đạt yêu cầu giảm ít nhất 1%." });
+    expect(range.notes[1]).toBe("Hệ thống hướng tới việc khoảng 8 trên 10 kỳ dự báo có lượng bán thực tế nằm trong khoảng dự kiến. Đây là mức mục tiêu, không bảo đảm số bán của từng kỳ sẽ nằm trong khoảng.");
+    expect(range.checks[0].hint).toBe("Chỉ số này dùng để đánh giá mức độ phù hợp của giới hạn dưới và giới hạn trên của khoảng dự báo, không phải tỷ lệ số bán nằm trong khoảng.");
+    expect(factorDetail({ key: "LEVEL", label: "", scope: "", state: "IN_USE", text: "" }, true)).toBeNull();
   });
 });

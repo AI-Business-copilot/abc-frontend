@@ -1,4 +1,4 @@
-import type { EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, PastDecision } from "@/api/ai-insights";
+import type { EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, IntervalStratum, PastDecision } from "@/api/ai-insights";
 import type { FactorRow, FactorState } from "../replenishment/forecast-factors";
 import { addDays } from "../charts/chart-utils";
 import { periodText } from "./demand-table";
@@ -513,16 +513,60 @@ export function factorGroups(rows: FactorRow[]): FactorGroup[] {
   });
 }
 
-/** Of the factors in use, the ones that move a day of this forecast's next 28: "Trong 2 điều chỉnh đang dùng, …". */
-export function inUseLine(rows: FactorRow[], applied: Record<string, string> | null): string | null {
-  const inUse = rows.filter((row) => row.state === "IN_USE" && !row.key.startsWith("INTERVAL-"));
-  if (!inUse.length || !applied) return null;
-  const moving = inUse.filter((row) => applied[row.key] !== undefined && applied[row.key] !== NO_DAYS);
-  if (!moving.length) return `Trong ${inUse.length} điều chỉnh đang dùng, không có điều chỉnh nào áp dụng vào kỳ dự báo 28 ngày tới.`;
-  const names = moving.map((row) => row.label.charAt(0).toLowerCase() + row.label.slice(1)).join(", ");
-  return moving.length === inUse.length
-    ? `Cả ${inUse.length} điều chỉnh đang dùng đều áp dụng vào kỳ dự báo 28 ngày tới: ${names}.`
-    : `Trong ${inUse.length} điều chỉnh đang dùng, chỉ có ${moving.length} điều chỉnh áp dụng vào kỳ dự báo 28 ngày tới: ${names}.`;
+/** The two purposes the tracked adjustments serve: the forecast's quantity, or only the range around it. */
+export const isRangeRow = (row: Pick<FactorRow, "key">) => row.key.startsWith("INTERVAL-");
+
+/** The groups of one purpose, in the order of `factorGroups`. */
+export const purposeGroups = (rows: FactorRow[], range: boolean) => factorGroups(rows.filter((row) => isRangeRow(row) === range));
+
+/** A tracked adjustment's name in Tab 3, the same as layer 1 names it: "Thứ trong tuần", "Chu kỳ tháng". */
+export function trackedLabel(row: Pick<FactorRow, "key" | "label">): string {
+  if (row.key === "WEEKDAY") return "Thứ trong tuần";
+  if (row.key === "MONTH_CYCLE") return "Chu kỳ tháng";
+  return row.label;
+}
+
+/** A tracked adjustment's scope in Tab 3: the level is learned from this product alone. */
+export const trackedScope = (row: Pick<FactorRow, "key" | "scope">) => (row.key === "LEVEL" ? "Riêng mặt hàng này" : row.scope);
+
+export const NO_FORECAST_TEXT = "Chưa có dự báo để xác định";
+export const OTHER_METHOD_TEXT = "Không áp dụng với phương pháp đang dùng";
+
+/**
+ * Whether a tracked adjustment moves this forecast, read off the forecast alone: its days ("Cả 28 ngày", "2 ngày (05–06/01)"),
+ * none in this period, unknown days, or not at all. The range calibration has no days: it is said to apply only when the
+ * forecast keeps the range as the service gave it, which it does only when the calibration moved it.
+ */
+export function appliedText(row: FactorRow, detail: ForecastDetail | null): string {
+  if (!detail || detail.status !== "OK") return NO_FORECAST_TEXT;
+  if (row.state !== "IN_USE") return "Không áp dụng";
+  const details = detail.forecast.details;
+  // The level is multiplied onto every day, whichever way the forecast was made.
+  if (row.key === "LEVEL") return levelScale(detail) !== 1 ? `Cả ${DAYS} ngày` : "Chưa xác định";
+  if (!details) return "Chưa xác định";
+  if (details.selectionReason !== "MODEL") return OTHER_METHOD_TEXT;
+  if (isRangeRow(row)) {
+    const { quantiles, serviceQuantiles, intervalStrata } = details;
+    if (!quantiles || !serviceQuantiles || !intervalStrata) return "Chưa xác định";
+    const stratum = row.key.slice("INTERVAL-".length) as IntervalStratum;
+    // The windows of this kind of week, and among them one whose range the calibration really moved.
+    const windows = (Object.keys(intervalStrata) as Array<keyof typeof intervalStrata>).filter((key) => intervalStrata[key] === stratum);
+    if (!windows.length) return "Không áp dụng trong kỳ này";
+    const sides = ["p05", "p10", "p25", "p75", "p90", "p95"] as const;
+    const moved = windows.some((key) => quantiles[key] && serviceQuantiles[key] && sides.some((side) => quantiles[key][side] !== serviceQuantiles[key][side]));
+    return moved ? "Đã điều chỉnh khoảng có thể bán" : "Không áp dụng trong kỳ này";
+  }
+  const days = appliedDays(detail)?.[row.key];
+  if (days === undefined) return "Chưa xác định";
+  if (days === NO_DAYS) return NO_DAYS_SHORT;
+  if (days === UNKNOWN_DAYS) return "Chưa xác định ngày áp dụng";
+  return days.startsWith("Cả ") ? days : shopItemDays(days);
+}
+
+/** The level's row in Tab 3, short: its value when applied and why; its basis is in the first block. */
+export function levelDetail(correction: ForecastCorrection | undefined): { value: string | null; text: string } {
+  const card = levelCard(correction);
+  return { value: card.result && correction ? `${card.result} · ×${correction.scale.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}` : null, text: card.text ?? "" };
 }
 
 /* ------------------------------------------------------------------ one day of the calendar, part by part */

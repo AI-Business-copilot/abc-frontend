@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, factorCountLine, factorGroups, inUseLine, NO_DAYS, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, appliedText, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, trackedLabel, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
@@ -165,7 +165,7 @@ describe("the tab of the shop's own adjustments", () => {
 
 describe("the checked weeks, short", () => {
   it("notes in layer 1 when the checked weeks say the adjustments took the forecast further from what sold", () => {
-    const week = (served: number, base: number, actual: number) => ({ from: "2026-12-20", to: "2026-12-26", days: 7, actual, base, served, scale: 0.7, shop: 0, adjusted: served !== base, decision: null });
+    const week = (served: number, base: number, actual: number) => ({ from: "2026-12-20", to: "2026-12-26", days: 7, actual, base, served, scale: 0.7, shop: 0, adjusted: served !== base, byModel: false, decision: null });
     expect(adjustCaution([week(5.5, 7.9, 16), week(3.6, 5.2, 11)])).toBe("Trong 2 tuần được kiểm tra, tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
     expect(adjustCaution([week(5.5, 7.9, 16), week(5.2, 5.2, 11)])).toBe("Tính chung 1 tuần có điều chỉnh (trong số 2 tuần được kiểm tra), tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
     // Closer after adjusting, or the same once rounded: no note.
@@ -215,7 +215,7 @@ describe("the checked weeks, short", () => {
 
   it("says how each forecast stood against what sold, and what the adjustments changed all together", () => {
     expect([weekGapText(2.1, 2), weekGapText(2.9, 7), weekGapText(2, 2), weekGapText(3, 0)]).toEqual(["Cao hơn 5%", "Thấp hơn 59%", "Sát thực tế", "—"]);
-    const week = { from: "2026-12-11", to: "2026-12-17", days: 7, actual: 7, base: 2.9, served: 3.5, scale: 1.2, shop: 0.01, adjusted: true, decision: null };
+    const week = { from: "2026-12-11", to: "2026-12-17", days: 7, actual: 7, base: 2.9, served: 3.5, scale: 1.2, shop: 0.01, adjusted: true, byModel: false, decision: null };
     expect([weekChangeText(week), weekSources(week)]).toEqual(["+21%", ["Tự điều chỉnh mức bán ×1,2", "Yếu tố của cửa hàng +1%"]]);
     expect([weekChangeText({ ...week, shop: 0 }), weekSources({ ...week, shop: 0 })]).toEqual(["+21%", ["Tự điều chỉnh mức bán ×1,2"]]);
     expect(weekSources({ ...week, scale: null, shop: null })).toEqual(["Chưa rõ nguồn điều chỉnh"]);
@@ -223,7 +223,7 @@ describe("the checked weeks, short", () => {
   });
 
   it("marks where the adjusting started or stopped, never calling the first week checked its start", () => {
-    const base = { from: "", to: "", days: 7, actual: 5, base: 3, served: 3, scale: 1, shop: 0, adjusted: false, decision: null };
+    const base = { from: "", to: "", days: 7, actual: 5, base: 3, served: 3, scale: 1, shop: 0, adjusted: false, byModel: false, decision: null };
     const level = { ...base, served: 2.1, scale: 0.7, adjusted: true };
     expect(weekMark([level, level], 0)).toBe("Đã điều chỉnh từ trước");
     expect(weekMark([level, base], 1)).toBe("Dừng tự điều chỉnh mức bán");
@@ -237,7 +237,7 @@ describe("the checked weeks, short", () => {
   it("tells a week's basis: its level decision, where the rest came from, and the earlier weeks it read", () => {
     const decision = { asOf: "2026-11-26", scale: 0.7, reason: "APPLIED" as const, windows: 2, medianRatio: 0.6, recent: 2, noise: null,
       weeks: [{ from: "2026-11-20", to: "2026-11-26", days: 5, actual: 3, predicted: 5 }, { from: "2026-11-13", to: "2026-11-19", days: 6, actual: 3, predicted: 5 }] };
-    const week = { from: "2026-11-27", to: "2026-12-03", days: 7, actual: 2, base: 3, served: 2.1, scale: 0.7, shop: 0, adjusted: true, decision };
+    const week = { from: "2026-11-27", to: "2026-12-03", days: 7, actual: 2, base: 3, served: 2.1, scale: 0.7, shop: 0, adjusted: true, byModel: false, decision };
     expect(weekBasisLines(week)).toEqual(["Số bán trong các tuần trước liên tục thấp hơn dự báo và đạt đủ điều kiện để điều chỉnh. Dự báo tuần này được giảm 30% (×0,7) theo mức bán của mặt hàng."]);
     const notYet = { ...decision, scale: 1, reason: "INCONSISTENT" as const };
     expect(weekBasisLines({ ...week, scale: 1, shop: 0.09, served: 3.3, decision: notYet })).toEqual([
@@ -271,7 +271,7 @@ describe("the checked weeks, short", () => {
     expect([dayTone(1.05), dayTone(1.04), dayTone(0.96), dayTone(0.95)]).toEqual(["up", "flat", "flat", "down"]);
   });
 
-  it("counts and groups the factors kept track of, and names the ones in use that move a day", () => {
+  it("counts and groups the factors kept track of, by purpose", () => {
     const row = (key: string, state: FactorRow["state"], label = key): FactorRow => ({ key, label, scope: "", state, text: "" });
     const rows = [
       row("LEVEL", "NOT_HELPFUL"), row("WEEKDAY", "IN_USE", "Thứ trong tuần"), row("MONTH_CYCLE", "WAITING"),
@@ -285,12 +285,44 @@ describe("the checked weeks, short", () => {
       ["Dịp lễ", "Đang chờ kiểm chứng"],
       ["Khoảng dự báo", "Đang dùng"],
     ]);
-    expect(inUseLine(rows, { WEEKDAY: "28 ngày", PROMOTION: NO_DAYS }))
-      .toBe("Trong 2 điều chỉnh đang dùng, chỉ có 1 điều chỉnh áp dụng vào kỳ dự báo 28 ngày tới: thứ trong tuần.");
-    expect(inUseLine(rows, { WEEKDAY: "28 ngày", PROMOTION: "05/12" }))
-      .toBe("Cả 2 điều chỉnh đang dùng đều áp dụng vào kỳ dự báo 28 ngày tới: thứ trong tuần, khuyến mãi.");
-    expect(inUseLine(rows, {})).toBe("Trong 2 điều chỉnh đang dùng, không có điều chỉnh nào áp dụng vào kỳ dự báo 28 ngày tới.");
-    expect(inUseLine(rows, null)).toBeNull();
+    // The two purposes: the forecast's quantity, and only the range around it.
+    expect(purposeGroups(rows, true).map((group) => group.title)).toEqual(["Khoảng dự báo"]);
+    expect(purposeGroups(rows, false).map((group) => group.title)).not.toContain("Khoảng dự báo");
+    expect([trackedLabel({ key: "WEEKDAY", label: "Thói quen mua theo thứ" }), trackedLabel({ key: "MONTH_CYCLE", label: "Chu kỳ trong tháng" })]).toEqual(["Thứ trong tuần", "Chu kỳ tháng"]);
+  });
+
+  it("says whether each tracked adjustment applies in this forecast, from the forecast alone", () => {
+    const row = (key: string, state: FactorRow["state"] = "IN_USE"): FactorRow => ({ key, label: key, scope: "", state, text: "" });
+    const model = forecast({ adjustments: { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6], promotion: 0.9 }, correction: { scale: 0.8, reason: "APPLIED", windows: 3, medianRatio: 0.8 } });
+    expect(appliedText(row("WEEKDAY"), null)).toBe(NO_FORECAST_TEXT);
+    expect(appliedText(row("WEEKDAY", "NOT_HELPFUL"), model)).toBe("Không áp dụng");
+    expect(appliedText(row("LEVEL"), model)).toBe("Cả 28 ngày");
+    expect(appliedText(row("WEEKDAY"), model)).toBe("Cả 28 ngày");
+    // No daily multipliers: the promotion days cannot be told apart.
+    expect(appliedText(row("PROMOTION"), model)).toBe("Chưa xác định ngày áp dụng");
+    // In use, but nothing in this forecast says it was sent.
+    expect(appliedText(row("EVENT-tet-BUILDUP"), model)).toBe("Chưa xác định");
+    // Weekend only, the other days left alone.
+    expect(appliedText(row("WEEKDAY"), forecast({ adjustments: { weekday: [1, 1, 1, 1, 1, 1.2, 1] } }))).toBe("4 ngày (05/12, 12/12, 19/12, 26/12)");
+    // The recent average: the level still applies, the shop's factors do not.
+    const average = forecast({ selectionReason: "LOW_VOLUME", correction: { scale: 0.8, reason: "APPLIED", windows: 3, medianRatio: 0.8 } });
+    expect(appliedText(row("LEVEL"), average)).toBe("Cả 28 ngày");
+    expect(appliedText(row("WEEKDAY"), average)).toBe(OTHER_METHOD_TEXT);
+    expect(appliedText(row("INTERVAL-ORDINARY"), average)).toBe(OTHER_METHOD_TEXT);
+    // The range: applied only when the forecast kept the service's range, for the kind of week it was calibrated for.
+    expect(appliedText(row("INTERVAL-ORDINARY"), model)).toBe("Chưa xác định");
+    const band = { p05: 0, p10: 1, p25: 1.5, p50: 2, p75: 2.5, p90: 3, p95: 4 };
+    const wider = { ...band, p10: 0.8, p90: 3.3 };
+    const ranged = forecast({ quantiles: { d7: wider, d14: wider, d28: wider }, serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "ORDINARY" } });
+    expect(appliedText(row("INTERVAL-ORDINARY"), ranged)).toBe("Đã điều chỉnh khoảng có thể bán");
+    expect(appliedText(row("INTERVAL-SPECIAL"), ranged)).toBe("Không áp dụng trong kỳ này");
+    // Both kinds of week in one forecast, only the ordinary weeks calibrated: the 28 days are of the special kind,
+    // yet their range is the service's own, so the special row did not move anything.
+    const mixed = forecast({ quantiles: { d7: wider, d14: wider, d28: band }, serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "SPECIAL" } });
+    expect(appliedText(row("INTERVAL-ORDINARY"), mixed)).toBe("Đã điều chỉnh khoảng có thể bán");
+    expect(appliedText(row("INTERVAL-SPECIAL"), mixed)).toBe("Không áp dụng trong kỳ này");
+    // The kinds of week recorded, but no range to compare with.
+    expect(appliedText(row("INTERVAL-ORDINARY"), forecast({ serviceQuantiles: { d7: band, d14: band, d28: band }, intervalStrata: { d7: "ORDINARY", d14: "ORDINARY", d28: "ORDINARY" } }))).toBe("Chưa xác định");
   });
 
   it("takes each day of the calendar apart, factor by factor, so the parts meet the day's total", () => {
