@@ -197,7 +197,7 @@ export function factorText(factor: ForecastFactorEstimate): string {
 }
 
 function levelRow(correction: ForecastCorrection | undefined): FactorRow {
-  const base = { key: "LEVEL", label: "Tự điều chỉnh mức bán", scope: "Riêng sản phẩm này", ...(correction ? { correction } : {}) };
+  const base = { key: "LEVEL", label: "Tự điều chỉnh mức bán", scope: "Riêng mặt hàng này", ...(correction ? { correction } : {}) };
   if (!correction) return { ...base, state: "WAITING", text: "Chưa có đối chiếu cho sản phẩm này." };
   const text = levelSentence(correction) ?? "";
   switch (correction.reason) {
@@ -272,10 +272,10 @@ export function factorRows(factors: ForecastFactors | null | undefined, correcti
       ...(factor.status === "WAITING" && factor.waitingFor ? { waitingFor: factor.waitingFor } : {}),
     });
   };
-  add("WEEKDAY", "Thói quen mua theo thứ", list.find((factor) => factor.key === "WEEKDAY"));
+  add("WEEKDAY", "Thứ trong tuần", list.find((factor) => factor.key === "WEEKDAY"));
   // Older analyses have no month cycle yet; the row appears once the shop's factors are measured again.
   const month = list.find((factor) => factor.key === "MONTH_CYCLE");
-  if (month) add("MONTH_CYCLE", "Chu kỳ trong tháng", month);
+  if (month) add("MONTH_CYCLE", "Chu kỳ tháng", month);
   add("PROMOTION", "Khuyến mãi", pick(list, behaviour?.PROMOTION?.segment ?? null, (factor) => factor.key === "PROMOTION"));
   for (const group of ["tet", "gift", "shopping_day", "school"] as const) {
     for (const phase of ["BUILDUP", "AFTER"] as const) {

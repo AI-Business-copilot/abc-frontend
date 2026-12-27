@@ -40,7 +40,7 @@ const METHOD_EXPLANATIONS: Record<ComparedMethod, MethodExplanation> = {
   SERVED: {
     what: "Kết quả dự báo cuối cùng mà cửa hàng đang sử dụng, sau khi mô hình AI được điều chỉnh theo đặc điểm bán hàng riêng của cửa hàng.",
     use: "Dùng để tính nhu cầu dự kiến, cảnh báo hết hàng và đề xuất nhập hàng.",
-    how: "Hệ thống tạo dự báo gốc bằng mô hình AI, sau đó áp dụng các yếu tố điều chỉnh đã đủ điều kiện sử dụng, chẳng hạn mức bán, thứ trong tuần, chu kỳ trong tháng, khuyến mãi và dịp lễ.",
+    how: "Hệ thống tạo dự báo gốc bằng mô hình AI, sau đó áp dụng các yếu tố điều chỉnh đã đủ điều kiện sử dụng, chẳng hạn mức bán, thứ trong tuần, chu kỳ tháng, khuyến mãi và dịp lễ.",
   },
   MODEL: {
     what: "Mô hình học máy (LightGBM) học cách số lượng bán thay đổi theo thứ trong tuần, khuyến mãi, dịp lễ và diễn biến bán hàng gần đây.",

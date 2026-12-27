@@ -8,7 +8,7 @@ import { useLoad } from "@/pages/purchases/shared";
 import { factorDetail, factorRows, rowGuide, rowGuideLabel, stateLabel, type FactorDetail, type FactorRow } from "../replenishment/forecast-factors";
 import {
   adjustCaution, adjustOverview, adjustWeeks, appliedText, appliedWeekdays, dayBreakdowns, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState,
-  shopResultExplain, stateCounts, trackedLabel, trackedScope, type AdjustOverview,
+  shopResultExplain, stateCounts, type AdjustOverview,
 } from "./adjust-summary";
 import { AdjustWeeks, EffectCards, FactorDays, LevelBasis, TraitTable, WeekdayTable } from "./forecast-tab";
 import { EVENT_NAMES } from "../charts/forecast-explain";
@@ -180,7 +180,7 @@ function FactorRowsTable({ rows, detail, onLevelBasis }: Shared & { rows: Factor
         <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
         <thead><tr><th>Yếu tố điều chỉnh</th><th>Phạm vi học</th><th>Trạng thái</th><th>Áp dụng trong kỳ</th></tr></thead>
         {rows.map((row) => {
-          const label = trackedLabel(row);
+          const label = row.label;
           const period = appliedText(row, detail);
           const shown = open.has(row.key);
           const panel = `${id}-${row.key}`;
@@ -196,7 +196,7 @@ function FactorRowsTable({ rows, detail, onLevelBasis }: Shared & { rows: Factor
                     <span>{label}</span>
                   </span>
                 </th>
-                <td>{trackedScope(row)}</td>
+                <td>{row.scope}</td>
                 <td><span className={`fc-factor-state ${rowState(row).toLowerCase()}`}>{stateLabel(row)}</span></td>
                 <td>{period}</td>
               </tr>

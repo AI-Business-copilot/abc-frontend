@@ -455,8 +455,8 @@ it("lists the factors that can move a forecast, measured on the products whose s
     "Ngày hội mua sắm: bán tăng mạnh (+62% qua 4 dịp).",
   ]);
   expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
-    ["Tự điều chỉnh mức bán", "Riêng sản phẩm này", "Đang chờ dữ liệu", "Chưa đủ tuần để đối chiếu số bán thực tế với dự báo, nên hệ thống chưa điều chỉnh mức bán của mặt hàng. Số tuần đối chiếu: 1/2."],
-    ["Thói quen mua theo thứ", "Cả cửa hàng", "Đang chờ dữ liệu", "Hệ thống cần thêm dữ liệu bán hàng qua nhiều tuần để nhận biết thói quen mua hàng theo từng thứ. Số tuần: 3/8 tuần — chưa đủ. Số lượt mặt hàng-tuần: 31/40 lượt — chưa đủ."],
+    ["Tự điều chỉnh mức bán", "Riêng mặt hàng này", "Đang chờ dữ liệu", "Chưa đủ tuần để đối chiếu số bán thực tế với dự báo, nên hệ thống chưa điều chỉnh mức bán của mặt hàng. Số tuần đối chiếu: 1/2."],
+    ["Thứ trong tuần", "Cả cửa hàng", "Đang chờ dữ liệu", "Hệ thống cần thêm dữ liệu bán hàng qua nhiều tuần để nhận biết thói quen mua hàng theo từng thứ. Số tuần: 3/8 tuần — chưa đủ. Số lượt mặt hàng-tuần: 31/40 lượt — chưa đủ."],
     ["Khuyến mãi", "Cả cửa hàng", "Đang chờ dữ liệu", "Hệ thống cần thêm cả số đợt khuyến mãi và dữ liệu bán hàng để xác định mức điều chỉnh. Số đợt khuyến mãi: 2/3 đợt — chưa đủ. Lượt mặt hàng-ngày: 8/30 lượt — chưa đủ."],
     ["Dịp tặng quà (8/3, 20/10, 20/11…) — trước và trong dịp", "Cả cửa hàng", "Đang chờ dữ liệu", "Đã đủ lượng dữ liệu bán hàng, nhưng mới ghi nhận 1 dịp. Hệ thống cần ít nhất 2 dịp để học mức điều chỉnh. Số dịp: 1/2 dịp — chưa đủ. Lượt mặt hàng-ngày: 136 lượt · đã đủ (cần ít nhất 20)."],
     ["Ngày hội mua sắm (11/11, 12/12, Black Friday…) — trước và trong dịp", "Các sản phẩm bán tăng mạnh ngày hội mua sắm", "Đang dùng",

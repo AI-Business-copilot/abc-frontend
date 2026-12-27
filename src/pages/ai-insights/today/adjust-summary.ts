@@ -18,7 +18,7 @@ export function adjustmentNames(adjustments: ForecastAdjustments | undefined): s
   if (!adjustments) return [];
   const names: string[] = [];
   if (adjustments.weekday) names.push("thứ trong tuần");
-  if (adjustments.month_cycle) names.push("chu kỳ trong tháng");
+  if (adjustments.month_cycle) names.push("chu kỳ tháng");
   if (adjustments.promotion !== undefined) names.push("ngày khuyến mãi");
   const when = (entry: { buildup?: number; after?: number } | undefined) => {
     const buildup = entry?.buildup !== undefined, after = entry?.after !== undefined;
@@ -519,15 +519,6 @@ export const isRangeRow = (row: Pick<FactorRow, "key">) => row.key.startsWith("I
 /** The groups of one purpose, in the order of `factorGroups`. */
 export const purposeGroups = (rows: FactorRow[], range: boolean) => factorGroups(rows.filter((row) => isRangeRow(row) === range));
 
-/** A tracked adjustment's name in Tab 3, the same as layer 1 names it: "Thứ trong tuần", "Chu kỳ tháng". */
-export function trackedLabel(row: Pick<FactorRow, "key" | "label">): string {
-  if (row.key === "WEEKDAY") return "Thứ trong tuần";
-  if (row.key === "MONTH_CYCLE") return "Chu kỳ tháng";
-  return row.label;
-}
-
-/** A tracked adjustment's scope in Tab 3: the level is learned from this product alone. */
-export const trackedScope = (row: Pick<FactorRow, "key" | "scope">) => (row.key === "LEVEL" ? "Riêng mặt hàng này" : row.scope);
 
 export const NO_FORECAST_TEXT = "Chưa có dự báo để xác định";
 export const OTHER_METHOD_TEXT = "Không áp dụng với phương pháp đang dùng";

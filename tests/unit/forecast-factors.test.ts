@@ -105,7 +105,7 @@ describe("the month cycle of the shop", () => {
     const keys = rows.map((row) => row.key);
     expect(keys.indexOf("MONTH_CYCLE")).toBe(keys.indexOf("WEEKDAY") + 1);
     const row = rows.find((item) => item.key === "MONTH_CYCLE");
-    expect([row?.label, row?.scope, row?.state]).toEqual(["Chu kỳ trong tháng", "Cả cửa hàng", "WAITING"]);
+    expect([row?.label, row?.scope, row?.state]).toEqual(["Chu kỳ tháng", "Cả cửa hàng", "WAITING"]);
     expect(row?.text).toBe("Đang chờ thêm dữ liệu: 3/8 tháng đủ ngày bán thường để so sánh.");
     expect(factorText({ ...month, waitingFor: "CHECK" })).toBe("Đã đủ dữ liệu để học, đang chờ đủ 2 tháng gần nhất để kiểm chứng mức điều chỉnh.");
   });

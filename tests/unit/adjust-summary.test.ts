@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, appliedText, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, trackedLabel, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, appliedText, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
@@ -288,7 +288,6 @@ describe("the checked weeks, short", () => {
     // The two purposes: the forecast's quantity, and only the range around it.
     expect(purposeGroups(rows, true).map((group) => group.title)).toEqual(["Khoảng dự báo"]);
     expect(purposeGroups(rows, false).map((group) => group.title)).not.toContain("Khoảng dự báo");
-    expect([trackedLabel({ key: "WEEKDAY", label: "Thói quen mua theo thứ" }), trackedLabel({ key: "MONTH_CYCLE", label: "Chu kỳ trong tháng" })]).toEqual(["Thứ trong tuần", "Chu kỳ tháng"]);
   });
 
   it("says whether each tracked adjustment applies in this forecast, from the forecast alone", () => {
