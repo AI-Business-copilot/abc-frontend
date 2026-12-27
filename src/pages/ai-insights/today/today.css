@@ -335,6 +335,10 @@
 .td-tooltip strong { color: #0f172a; text-transform: capitalize; }
 .td-tooltip p { margin: 0; }
 .td-tooltip b { color: #0f172a; }
+.td-tooltip-day { display: grid; gap: 0.1rem; margin: 0.1rem 0; }
+.td-tooltip-day div { display: flex; justify-content: space-between; gap: 0.8rem; }
+.td-tooltip-day dt { color: #5f6b7a; }
+.td-tooltip-day dd { margin: 0; color: #0f172a; font-weight: 600; }
 .td-tooltip-note { color: #9a3412; }
 .td-tooltip-marker { font-weight: 700; }
 

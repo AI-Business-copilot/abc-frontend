@@ -340,7 +340,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
       <h3>Khi nào cần đặt thêm hàng?</h3>
       <p>Hệ thống so <strong>hàng hiện có và đang về</strong> với <strong>mức cần đặt hàng</strong>:</p>
       <ul>
-        <li><strong>Hàng hiện có và đang về</strong>: tồn kho có thể bán cộng mọi đơn đã đặt chưa về. Tồn kho có thể bán không gồm hàng trong các lô dự kiến không bán kịp trước hạn dùng, lô không dùng được hoặc đang cách ly.</li>
+        <li><strong>Hàng hiện có và đang về</strong>: tồn kho có thể bán hôm nay, trừ phần dự kiến chưa bán hết khi lô đến mốc xử lý trong 28 ngày dự báo, cộng mọi đơn đã đặt chưa về. Tồn kho có thể bán không gồm hàng hỏng, lô không dùng được, lô đang cách ly, lô đã hết hạn và lô đã đến mốc xử lý.</li>
         <li><strong>Mức cần đặt hàng</strong>: nhu cầu bán dự kiến trong thời gian giao hàng cộng tồn kho dự phòng.</li>
       </ul>
       <p>Hệ thống đề xuất khi hàng hiện có và đang về chạm hoặc thấp hơn mức cần đặt hàng, hoặc khi ngày dự kiến hết hàng cách ngày sớm nhất có thể nhận hàng mới dưới 14 ngày (mức mặc định trong cài đặt cảnh báo hết hàng).</p>
@@ -357,11 +357,12 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
       <h3>Xác định lượng hàng dự kiến có</h3>
       <ol className="fg-steps">
         <li>Bắt đầu từ tồn kho có thể bán hôm nay.</li>
-        <li>Mỗi ngày cộng hàng của các đơn dự kiến về ngày đó, rồi trừ số bán dự kiến. Đơn đã quá ngày hẹn được tính là về sớm nhất vào ngày mai.</li>
+        <li>Mỗi ngày cộng hàng của các đơn dự kiến về ngày đó, loại phần còn lại của lô đến mốc xử lý, rồi trừ số bán dự kiến (bán lô có hạn dùng gần trước). Đơn đã quá ngày hẹn được tính là về sớm nhất vào ngày mai.</li>
         <li>Tồn kho không xuống dưới 0: những ngày hết hàng khách không mua được, nên phần bán hụt không được nhập bù.</li>
-        <li>Lấy tồn kho cuối ngày trước khi đơn mới về, cộng hàng của các đơn dự kiến về trong chu kỳ cần đáp ứng.</li>
+        <li>Lấy tồn kho cuối ngày trước khi đơn mới về, cộng hàng của các đơn dự kiến về trong chu kỳ cần đáp ứng, trừ phần dự kiến chưa bán hết khi lô đến mốc xử lý trong chu kỳ đó.</li>
       </ol>
       <p>Mỗi đơn đang về chỉ được tính một lần: đơn về trước ngày nhận đơn mới đã nằm trong tồn kho cuối ngày, đơn về trong chu kỳ được cộng riêng, đơn về sau chu kỳ không được tính.</p>
+      <p>Lô bị loại cũng chỉ bị trừ một lần: lô đến mốc trước ngày nhận đơn mới đã không còn trong tồn kho cuối ngày, nên chỉ phần của các lô đến mốc trong chu kỳ được trừ thêm. Cách mô phỏng từng ngày nằm ở bài <strong>Cảnh báo hết hàng</strong>.</p>
 
       <h3>Tính tồn kho dự phòng</h3>
       <p>Phần hàng giữ thêm để hạn chế thiếu hàng khi bán nhiều hơn dự báo hoặc hàng về trễ. Cách tính nằm ở bài <strong>Tồn kho dự phòng</strong>.</p>
@@ -383,11 +384,12 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
       </Callout>
     </>,
     formula: <>
-      <Formula>{"mức cần đặt hàng = Σ dự báo(ngày 0 … L−1) + S\nđề xuất khi: hàng hiện có + đang về ≤ mức cần đặt hàng, hoặc có nguy cơ hết hàng\n\na = max(1, L)                                  ngày đơn mới về\nnhu cầu = Σ dự báo(ngày a … a+R−1)\ntồn(t) = max(0, tồn(t−1) + hàng về(t) − dự báo(t))\ncó = tồn(a−1) + Σ hàng về(ngày a … a+R−1)\ncần bổ sung = nhu cầu + S − có                 (≤ 0: không đề xuất)\nđề xuất = ⌈max(⌈cần bổ sung⌉, tối thiểu) ÷ bội số⌉ × bội số"}</Formula>
+      <Formula>{"mức cần đặt hàng = Σ dự báo(ngày 0 … L−1) + S\nđề xuất khi: có thể bán − Σ loại(ngày 0 … 27) + đang về ≤ mức cần đặt hàng, hoặc có nguy cơ hết hàng\n\na = max(1, L)                                  ngày đơn mới về\nnhu cầu = Σ dự báo(ngày a … a+R−1)\ntồn(−1) = có thể bán hôm nay                   không gồm lô đã đến mốc xử lý\ntồn(t) = max(0, tồn(t−1) + hàng về(t) − loại(t) − dự báo(t))\ncó = tồn(a−1) + Σ hàng về(ngày a … a+R−1) − Σ loại(ngày a … a+R−1)\ncần bổ sung = nhu cầu + S − có                 (≤ 0: không đề xuất)\nđề xuất = ⌈max(⌈cần bổ sung⌉, tối thiểu) ÷ bội số⌉ × bội số"}</Formula>
       <Params label="Tham số tính số lượng đề xuất nhập" rows={[
         ["L", "Thời gian giao hàng (ngày)"],
         ["R", "Chu kỳ đặt hàng, mặc định 7 ngày"],
         ["S", "Tồn kho dự phòng"],
+        ["loại(t)", "Phần còn lại của các lô đến mốc xử lý vào ngày t"],
         ["Thời gian giao hàng theo lịch sử", "Trung vị của các lần nhập trong 180 ngày, cần ít nhất 2 lần"],
         ["Nguy cơ hết hàng", "Ngày hết hàng trừ ngày sớm nhất có hàng mới: dưới 0 rất cao, dưới 7 cao, dưới 14 trung bình (mặc định)"],
         ["Bội số đặt hàng", "Bội chung nhỏ nhất của bội số nhà cung cấp và quy cách đóng gói; quá 10.000 thì lấy số lớn hơn"],

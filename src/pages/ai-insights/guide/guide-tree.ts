@@ -66,7 +66,7 @@ export const GUIDE_TREE: GuideNode[] = [
     { id: "sai-so-hang-ban-it", title: "Đánh giá mặt hàng bán ít" },
   ] },
   { id: "ung-dung", title: "Ứng dụng", children: [
-    { id: "canh-bao-het-hang", title: "Cảnh báo hết hàng", keywords: ["nhập hàng", "tồn kho"] },
+    { id: "canh-bao-het-hang", title: "Cảnh báo hết hàng", keywords: ["nhập hàng", "tồn kho", "hàng có thể bán", "mốc xử lý", "cận hạn"] },
     { id: "so-luong-de-xuat-nhap", title: "Cách tính số lượng đề xuất nhập", keywords: ["gợi ý nhập hàng", "nhập bao nhiêu", "mức cần đặt hàng", "số lượng tối thiểu", "bội số"], children: [
       { id: "ton-kho-du-phong", title: "Tồn kho dự phòng", keywords: ["mức đáp ứng", "mức phục vụ", "tồn kho an toàn", "90%"] },
     ] },

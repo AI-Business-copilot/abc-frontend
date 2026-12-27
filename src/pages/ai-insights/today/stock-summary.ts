@@ -42,6 +42,8 @@ export function stockFacts(finding: Insight) {
   const m = finding.metrics;
   const { supply } = finding;
   const stock = supply?.stockAvailable ?? num(m, "stockAvailable");
+  // What can be sold now: lots at or past their handling mark are left out (older servers only send the stock).
+  const sellable = supply ? supply.sellableNow ?? supply.stockAvailable : num(m, "sellableNow") ?? stock;
   const rate = salesPace(finding);
   const out = supply?.stockoutInDays ?? num(m, "stockoutInDays") ?? num(m, "daysOfCover");
   const ruleGap = supply?.gapDays ?? num(m, "gapDays");
@@ -49,7 +51,7 @@ export function stockFacts(finding: Insight) {
   // The day-by-day walk gives the dates of the gap; the rule's day count stays the fallback for older servers.
   const gap = gapRun ? runSpan(gapRun) : ruleGap;
   const { stockoutDate, restockDate, restockDays } = stockDates(supply, m, num(m, "restockInDays") ?? num(m, "leadTimeDays"));
-  return { supply, stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit: unitOf(finding) };
+  return { supply, stock, sellable, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit: unitOf(finding) };
 }
 
 const runSpan = (run: ShortagePeriod) => run.toOffset - run.fromOffset + 1;
@@ -89,8 +91,37 @@ export function stockStory(finding: Insight): string {
  * K1 "Tình hình tồn kho": S-1 (what is in stock and the day it is expected to sell out) and S-2 (whether the goods come
  * in time, the gap and what it may cost), each its own paragraph. The pace of sales is left to K2 and the forecast tab.
  */
+/** What can be sold now (lots at or past their handling mark left out); the stock itself from an older server. */
+export const sellableNow = (supply: SupplyView) => supply.sellableNow ?? supply.stockAvailable;
+
+/**
+ * The stock split by whether it can be sold: on hand, what can be sold now, what is already at its handling mark and what
+ * is expected to reach its mark unsold within the projected days (older servers send none of it: nothing is split).
+ */
+export function sellableSplit(supply: SupplyView): { stock: number; sellable: number; atMark: number; ahead: number } {
+  const sellable = sellableNow(supply);
+  const ahead = supply.sellableNow === undefined ? 0 : Math.max(0, Math.round((supply.sellableNow - supply.sellableStock) * 10) / 10);
+  return { stock: supply.stockAvailable, sellable, atMark: supply.atMarkUnits ?? 0, ahead };
+}
+
+/** The goods that will not be sold because of their handling mark, already there and still to come; null for none. */
+export function markSentence(supply: SupplyView, unit = "cái"): string | null {
+  const { atMark, ahead } = sellableSplit(supply);
+  return markText(atMark, ahead, unit);
+}
+
+/** The same sentence from the two figures (units already at the mark, units expected to reach it unsold). */
+export function markText(atMark: number, ahead: number, unit = "cái"): string | null {
+  const q = (value: number) => qtyText(value, unit);
+  if (atMark > 0 && ahead > 0) return `Hiện có ${q(atMark)} không còn được bán do đã đến mốc xử lý. Trong kỳ dự báo, dự kiến có thêm ${q(ahead)} chưa bán hết khi đến mốc xử lý.`;
+  if (atMark > 0) return `Có ${q(atMark)} đã đến mốc xử lý và không còn được bán.`;
+  if (ahead > 0) return `Dự kiến còn ${q(ahead)} chưa bán hết khi đến mốc xử lý.`;
+  return null;
+}
+
 export function stockStoryParts(finding: Insight): string[] {
-  const { supply, stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = stockFacts(finding);
+  // The story is about what can be sold; the stock on hand only tells apart "out" from "nothing left that can be sold".
+  const { supply, stock: onHand, sellable: stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
 
   if (supply?.state === "COVERED") {
@@ -106,13 +137,14 @@ export function stockStoryParts(finding: Insight): string[] {
   const ordered = supply !== null && supply !== undefined && supply.onOrder > 0;
   const selling = rate !== null && rate > 0;
   // "Dự kiến bán hết" rather than "sẽ hết hàng": it is a forecast, not a certainty.
-  const inStock = stock === null ? "" : `Hiện còn **${q(stock)}** trong kho`;
+  const inStock = stock === null ? "" : onHand !== null && onHand !== stock ? `Hiện còn **${q(stock)}** có thể bán` : `Hiện còn **${q(stock)}** trong kho`;
+  const empty = onHand !== null && onHand > 0 ? "**Không còn hàng có thể bán**" : "**Đã hết hàng**";
   let first: string;
   if (stock === null) first = "Chưa xác định được số hàng còn trong kho.";
   else if (stock === 0) {
     first = selling
-      ? `**Đã hết hàng**, trong khi mỗi ngày thường bán khoảng ${q(rate!)}.`
-      : "**Đã hết hàng**, nhưng chưa đủ số liệu để đánh giá ảnh hưởng đến việc bán hàng.";
+      ? `${empty}, trong khi mỗi ngày thường bán khoảng ${q(rate!)}.`
+      : `${empty}, nhưng chưa đủ số liệu để đánh giá ảnh hưởng đến việc bán hàng.`;
   } else if (!selling || out === null) first = `${inStock}, nhưng chưa đủ số liệu để biết khi nào bán hết.`;
   else if (out === 0) first = `${inStock}, dự kiến **bán hết ngay hôm nay**.`;
   else {
@@ -249,14 +281,14 @@ export function actionStory(supply: SupplyView | null, unit = "cái", options: {
   /** A-NEEDS / A-PARTIAL with the variants for a missing supplier, price or lead time; "more" says "đặt thêm". */
   const orderLine = (more: boolean): string => {
     const s = suggestion!;
-    const verb = `${more ? "đặt thêm" : "đặt"}${late || supply.stockAvailable === 0 ? " ngay" : ""}`;
+    const verb = `${more ? "đặt thêm" : "đặt"}${late || sellableNow(supply) === 0 ? " ngay" : ""}`;
     // A cost of null means it is not shown to this person; 0 means the price is not set.
     const cost = s.amount !== null && s.amount > 0 ? `, chi phí dự kiến ${dong(s.amount)}` : "";
     const when = (why: boolean) => late || by === null ? ""
       : ` Đặt ${by.kind === "date" ? `**chậm nhất ngày ${by.day}**` : "**ngay hôm nay**"}${why ? " để hạn chế nguy cơ hết hàng" : ""}.`;
     let line: string;
     if (!s.supplierName) line = `Nên **${verb} ${q(s.qty)}**.${when(false)} Hãy chọn nhà cung cấp có thể giao trước ngày hết hàng.`;
-    else if (supply.stockAvailable === 0 && !more) line = `Nên **${verb} ${q(s.qty)}** và ưu tiên nhà cung cấp có thể giao sớm nhất.`;
+    else if (sellableNow(supply) === 0 && !more) line = `Nên **${verb} ${q(s.qty)}** và ưu tiên nhà cung cấp có thể giao sớm nhất.`;
     else line = `Nên **${verb} ${q(s.qty)}** từ ${s.supplierName}${cost}.${when(!more)}`;
     if (late) line += " Hỏi nhà cung cấp xem có thể giao sớm hơn không.";
     if (s.amount === 0) line += " Chưa có giá nhập để tính chi phí.";
@@ -429,14 +461,14 @@ export function rateTrust(finding: Insight, detail: ForecastDetail | null, loadi
 
 /** K2's three lines (R-1 stock, R-2 pace of sales, R-3 goods to come), each with its own status label. */
 export function reasonLines(finding: Insight, detail: ForecastDetail | null, loading = false): ReasonLine[] {
-  const { supply, stock, rate, restockDays, restockDate, unit } = stockFacts(finding);
+  const { supply, sellable: stock, rate, restockDays, restockDate, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
   const lines: ReasonLine[] = [];
 
-  // R-1: live stock when it could be read now, otherwise what the last analysis saw.
+  // R-1 (the goods at their handling mark are already said under the opening figures, not again here): live stock when it could be read now, otherwise what the last analysis saw.
   if (stock === null) lines.push({ key: "stock", icon: "stock", text: "Chưa xác định được số hàng có thể bán.", trust: { label: "Chưa có dữ liệu", tone: "missing" } });
   else if (!supply) lines.push({ key: "stock", icon: "stock", text: `Theo lần cập nhật gần nhất, còn **${q(stock)}** có thể bán.`, trust: { label: "Có thể đã thay đổi", tone: "limited" } });
-  else lines.push({ key: "stock", icon: "stock", text: stock === 0 ? "Hiện **không còn hàng** để bán." : `Hiện còn **${q(stock)}** có thể bán.`, trust: { label: "Đã cập nhật", tone: "good" } });
+  else lines.push({ key: "stock", icon: "stock", text: `${stock === 0 ? "Hiện **không còn hàng** để bán." : `Hiện còn **${q(stock)}** có thể bán.`}`, trust: { label: "Đã cập nhật", tone: "good" } });
 
   // R-2
   const trust = forecastTrust(detail, finding.metrics, loading);

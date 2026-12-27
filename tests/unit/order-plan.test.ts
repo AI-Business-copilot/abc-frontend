@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StockProjectionResult, SupplyView } from "@/api/ai-insights";
-import { countsUnsellable, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch } from "@/pages/ai-insights/today/order-plan";
+import { MARK_NOTE, takesOutAtMark, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch } from "@/pages/ai-insights/today/order-plan";
 import { nextOrderIfOrdered } from "@/pages/ai-insights/today/next-order";
 
 const suggestion = (overrides: Partial<NonNullable<SupplyView["suggestion"]>> = {}): NonNullable<SupplyView["suggestion"]> => ({
@@ -88,8 +88,11 @@ describe("Kế hoạch nhập hàng", () => {
     expect(nextBatch(late!.next, "2026-12-03")).toEqual({ facts: [{ label: "Dự kiến nên đặt", value: "Cần đặt ngay" }, { label: "Cần nhận chậm nhất", value: "03/12" }], note: "Đã quá ngày nên đặt 01/12." });
   });
 
-  it("tells when the stock it counts holds goods that may not sell before they expire", () => {
-    expect(countsUnsellable(supply({ stockAvailable: 10, sellableStock: 6 }))).toBe(true);
-    expect(countsUnsellable(supply())).toBe(false);
+  it("explains the drop only when a lot reaches its handling mark within the projected days", () => {
+    expect(MARK_NOTE).toBe("Tồn kho dự kiến đã tính đến lượng hàng không còn được bán khi đến mốc xử lý.");
+    const withMark = result();
+    withMark.projection!.writeOff = [0, 0, 3, ...Array(12).fill(0)];
+    expect(takesOutAtMark(withMark)).toBe(true);
+    expect(takesOutAtMark(result())).toBe(false);
   });
 });

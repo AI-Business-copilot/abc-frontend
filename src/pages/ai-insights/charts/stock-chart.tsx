@@ -3,24 +3,40 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine,
 
 import type { StockProjectionResult } from "@/api/ai-insights";
 import { MilestoneStrip } from "./milestones";
-import { NOW_LABEL, buildStockChart, shortDay, type StockRow } from "./stock-chart-data";
+import { NOW_LABEL, buildStockChart, shortDay, soldOn, type StockRow } from "./stock-chart-data";
 
 const TONES = { bad: "#dc2626", good: "#16a34a", info: "#475569" } as const;
 const weekday = (day: string) => new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
-function StockTooltip({ active, payload, orderQty, orderFrom, unit }: { active?: boolean; payload?: Array<{ payload: StockRow }>; orderQty: number | null; orderFrom: string | null; unit: string }) {
+export function StockTooltip({ active, payload, orderQty, orderFrom, unit }: { active?: boolean; payload?: Array<{ payload: StockRow }>; orderQty: number | null; orderFrom: string | null; unit: string }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   const now = row.label === NOW_LABEL;
   // From the day the suggested order would arrive, only the stock with that order is shown; before it, only the stock as it stands.
   const assumed = !now && orderFrom !== null && row.withOrder !== null && row.day >= orderFrom;
+  const start = assumed ? row.startWithOrder : row.startOfDay;
+  const received = (assumed ? row.receivedWithOrder : row.received) ?? 0;
+  const end = assumed ? row.withOrder! : row.stock;
+  // A day a lot reaches its handling mark: why the stock falls by more than the day's sales. Every part of the day is shown
+  // (arrive, take out, sell) so the figures add up to the end of the day; what is sold is told apart from the demand when short.
+  const sold = row.writeOff !== null && start !== null ? soldOn(start, received, row.writeOff, end) : null;
+  const short = sold !== null && row.demand !== null && row.demand - sold > 0.05;
   return (
     <div className="td-tooltip">
       <strong>{now ? "Hôm nay" : `${weekday(row.day)}, ${shortDay(row.day)}`}</strong>
+      {sold !== null && (
+        <dl className="td-tooltip-day">
+          <div><dt>Tồn đầu ngày</dt><dd>{fmt(start!)} {unit}</dd></div>
+          {received > 0 && <div><dt>Dự kiến nhận hàng</dt><dd>+{fmt(received)} {unit}</dd></div>}
+          <div><dt>Hàng không còn bán được do đến mốc xử lý</dt><dd>−{fmt(row.writeOff!)} {unit}</dd></div>
+          <div><dt>{short ? "Dự kiến bán được" : "Dự kiến bán"}</dt><dd>−{fmt(sold)} {unit}</dd></div>
+          {short && <div><dt>Nhu cầu dự báo</dt><dd>{fmt(row.demand!)} {unit}, thiếu {fmt(Math.round((row.demand! - sold) * 10) / 10)} {unit}</dd></div>}
+        </dl>
+      )}
       {assumed
-        ? <p><i className="td-swatch order" /> Tồn kho nếu đặt thêm {orderQty === null ? "theo gợi ý" : `${fmt(orderQty)} ${unit}`} hôm nay: <b>{fmt(row.withOrder!)} {unit}</b></p>
-        : <p><i className="td-swatch stock" /> {now ? "Tồn kho hiện tại" : "Tồn kho cuối ngày"}: <b>{fmt(row.stock)} {unit}</b></p>}
+        ? <p><i className="td-swatch order" /> Tồn kho có thể bán nếu đặt thêm {orderQty === null ? "theo gợi ý" : `${fmt(orderQty)} ${unit}`} hôm nay: <b>{fmt(row.withOrder!)} {unit}</b></p>
+        : <p><i className="td-swatch stock" /> {now ? "Tồn kho có thể bán hiện tại" : "Tồn có thể bán cuối ngày"}: <b>{fmt(row.stock)} {unit}</b></p>}
       {row.arrivals.map((arrival) => <p className="td-tooltip-marker" key={arrival} style={{ color: TONES.good }}>● {arrival}</p>)}
     </div>
   );
@@ -31,7 +47,7 @@ export function StockChart({ result, currentStock, unit = "cái" }: { result: St
   const model = useMemo(() => buildStockChart(result, currentStock, unit), [result, currentStock, unit]);
   if (!model) return null;
   const { rows, markers, shortage, laterShortages, safetyStock, withOrderQty } = model;
-  const label = `Biểu đồ tồn kho dự kiến. ${model.keyDates.join(" ")}`;
+  const label = `Biểu đồ tồn kho có thể bán dự kiến. ${model.keyDates.join(" ")}`;
 
   return (
     <figure className="td-chart">
@@ -45,9 +61,9 @@ export function StockChart({ result, currentStock, unit = "cái" }: { result: St
             <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={4} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} />
             <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
             <Tooltip content={<StockTooltip orderFrom={model.withOrderFrom} orderQty={withOrderQty} unit={unit} />} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} isAnimationActive={false} />
-            {safetyStock !== null && safetyStock > 0 && <ReferenceLine label={{ value: `Tồn dự phòng ${fmt(safetyStock)}`, position: "insideTopRight", fill: "#92400e", fontSize: 11 }} stroke="#d97706" strokeDasharray="6 4" y={safetyStock} />}
-            <Area dataKey="stock" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Tồn dự kiến" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />
-            {withOrderQty !== null && <Line dataKey="withOrder" dot={false} isAnimationActive={false} name="Nếu nhập theo gợi ý" stroke="#15803d" strokeDasharray="6 4" strokeWidth={2} type="linear" />}
+            {safetyStock !== null && safetyStock > 0 && <ReferenceLine label={{ value: `Tồn kho dự phòng ${fmt(safetyStock)}`, position: "insideTopRight", fill: "#92400e", fontSize: 11 }} stroke="#d97706" strokeDasharray="6 4" y={safetyStock} />}
+            <Area dataKey="stock" dot={false} fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} name="Tồn kho có thể bán nếu không nhập thêm" stroke="#1d4ed8" strokeWidth={2.5} type="linear" />
+            {withOrderQty !== null && <Line dataKey="withOrder" dot={false} isAnimationActive={false} name="Tồn kho có thể bán nếu đặt thêm hôm nay" stroke="#15803d" strokeDasharray="6 4" strokeWidth={2} type="linear" />}
             {markers.map((marker, index) => (
               <ReferenceLine
                 key={`${marker.key}-${marker.label}`}
@@ -62,10 +78,10 @@ export function StockChart({ result, currentStock, unit = "cái" }: { result: St
         </ResponsiveContainer>
       </div>
       <figcaption className="td-chart-legend">
-        <span><i className="td-swatch stock" /> Tồn kho dự kiến cuối mỗi ngày</span>
-        {withOrderQty !== null && <span><i className="td-swatch order" /> Tồn kho dự kiến nếu đặt thêm {fmt(withOrderQty)} {unit} hôm nay</span>}
+        <span><i className="td-swatch stock" /> Tồn kho có thể bán nếu không nhập thêm</span>
+        {withOrderQty !== null && <span><i className="td-swatch order" /> Tồn kho có thể bán nếu đặt thêm {fmt(withOrderQty)} {unit} hôm nay</span>}
         {(shortage || laterShortages.length > 0) && <span><i className="td-swatch shortage" /> Thời gian dự kiến thiếu hàng</span>}
-        {safetyStock !== null && safetyStock > 0 && <span><i className="td-swatch safety" /> Tồn dự phòng</span>}
+        {safetyStock !== null && safetyStock > 0 && <span><i className="td-swatch safety" /> Tồn kho dự phòng</span>}
       </figcaption>
       {model.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
     </figure>

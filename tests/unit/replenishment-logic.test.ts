@@ -163,6 +163,26 @@ describe("the service level behind the reserve", () => {
   });
 });
 
+describe("the stock step on the replenishment page", () => {
+  const stockLines = (extra: Record<string, unknown>) => explainReplenishment({
+    details: { landsInDays: 5, stockWhenLands: 7, demandAfterLanding: 7, reviewPeriodDays: 7, leadTimeDays: 5, safetyStock: 6, rawNeed: 6, stockAvailable: 67, ...extra },
+    suggestedQty: 10, stockoutDate: null, supply: null,
+  }, "chai").steps.flatMap((step) => step.lines);
+
+  it("names the figures as the alert does, and keeps a saved calculation's own wording", () => {
+    const marked = stockLines({ sellableNow: 20, atMarkUnits: 47, unsellableLotUnits: 0 });
+    expect(marked).toEqual(expect.arrayContaining(["Tồn kho chưa trừ hàng đến mốc xử lý: 67 chai.", "Có 47 chai đã đến mốc xử lý và không còn được bán.", "Có thể bán hiện tại: 20 chai."]));
+    expect(marked.indexOf("Tồn kho chưa trừ hàng đến mốc xử lý: 67 chai.")).toBeLessThan(marked.indexOf("Có thể bán hiện tại: 20 chai."));
+    const plain = stockLines({ stockAvailable: 20, sellableNow: 20, atMarkUnits: 0 });
+    expect(plain).toContain("Có thể bán hiện tại: 20 chai.");
+    expect(plain.some((line) => line.startsWith("Tồn kho"))).toBe(false);
+    // Saved before sellableNow existed: nothing rebuilt that the saved figures do not hold.
+    const saved = stockLines({});
+    expect(saved).toContain("Tồn kho hiện tại: 67 chai.");
+    expect(saved.some((line) => line.includes("Có thể bán hiện tại") || line.includes("mốc xử lý"))).toBe(false);
+  });
+});
+
 it("says the forecast waits for the new model's own weeks after the model changed", () => {
   expect(correctionSentence({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 0, medianRatio: null, modelSince: "2026-12-21" }, 3))
     .toBe("Chưa điều chỉnh dự báo: mô hình dự báo vừa được cập nhật, đang chờ đủ 2 tuần so sánh của mô hình mới.");

@@ -3,6 +3,7 @@ import { addDays } from "../charts/chart-utils";
 import { daysBetween, shopToday } from "../hide-utils";
 import { readDay } from "../supply/supply-text";
 import { shortDate } from "./describe-finding";
+import { sellableSplit } from "./stock-summary";
 
 /**
  * "Vì sao đề xuất nhập X?" of the stock alert, read from the numbers the server worked the suggestion with (nothing is
@@ -144,7 +145,8 @@ export function quantityBreakdown(supply: SupplyView | null | undefined, unit = 
   const lead = num(d, "leadTimeDays") ?? lands;
   const landing = num(d, "landingInPeriod") ?? 0;
   // Lots still on hand when the order lands but reaching their handling mark before the next one do not meet that demand.
-  const have = whenLands - (num(d, "lotWriteOffInPeriod") ?? 0) + landing;
+  const lotOut = num(d, "lotWriteOffInPeriod") ?? 0;
+  const have = whenLands - lotOut + landing;
   const today = readDay(supply) ?? shopToday();
   const landsOn = addDays(today, lands);
   const next = addDays(landsOn, review);
@@ -162,18 +164,25 @@ export function quantityBreakdown(supply: SupplyView | null | undefined, unit = 
 
   // The goods the stock before landing already counts (landing before that day; an overdue order is taken as tomorrow).
   const before = supply.incoming.some((order) => order.qty > 0 && Math.max(1, daysBetween(today, order.arrivalDate.slice(0, 10))) < lands);
-  const stock = supply.stockAvailable;
-  const unsellable = num(d, "unsellableLotUnits") ?? 0;
-  const sellable = supply.sellableStock;
+  const { stock, sellable, atMark } = sellableSplit(supply);
   const haveLines: string[] = [];
-  if (unsellable > 0) haveLines.push(`Trong ${q(stock)} hiện có, khoảng ${q(unsellable)} có thể không bán kịp trước hạn dùng. Hệ thống chỉ tính ${q(sellable)} khi xác định lượng hàng có thể bán.`);
   haveLines.push(`Hệ thống tính lượng hàng còn lại đến hết ngày ${day(addDays(landsOn, -1))}, sau khi trừ số bán dự kiến và cộng hàng dự kiến nhận trong thời gian này.`);
   if (whenLands <= 0 && sellable > 0) haveLines.push("Dự kiến hàng hiện có sẽ bán hết trước khi đơn mới về. Nhu cầu không đáp ứng được trong thời gian hết hàng không được cộng bù vào số lượng nhập lần này.");
   if (before) haveLines.push(`Số lượng ${q(whenLands)} đã tính cả hàng từ các đơn dự kiến nhận trước ngày ${day(landsOn)}.`);
   if (landing > 0) {
     haveLines.push(`Có thêm ${q(landing)} từ các đơn dự kiến nhận trong giai đoạn ${day(landsOn)}–${day(last)}.`);
-    haveLines.push(`Tổng lượng hàng dự kiến có để đáp ứng nhu cầu trong kỳ: ${q(have)}.`);
   } else haveLines.push("Không có đơn đang về trong kỳ cần đáp ứng.");
+  // Lots taken out before the order lands are already out of the stock left then: only those reaching their mark in the period.
+  if (lotOut > 0) haveLines.push(`Trong kỳ cần đáp ứng nhu cầu bán, dự kiến còn ${q(lotOut)} chưa bán hết khi đến mốc xử lý. Hệ thống không tính số hàng này vào lượng hàng có thể bán trong kỳ.`);
+  // stock − at mark = can be sold now; then left before the order lands + landing in the period − reaching the mark = to sell.
+  // The stock figure is on hand less damaged and unusable goods, not every unit in the shop: named for what it leaves in.
+  const haveFacts: Fact[] = atMark > 0
+    ? [{ label: "Tồn kho chưa trừ hàng đến mốc xử lý", value: q(stock) }, { label: "Đã đến mốc xử lý", value: `−${q(atMark)}` }, { label: "Có thể bán hiện tại", value: q(sellable) }]
+    : [{ label: "Có thể bán hiện tại", value: q(sellable) }];
+  haveFacts.push({ label: "Dự kiến còn trước khi nhận đơn mới", value: q(whenLands) });
+  if (landing > 0) haveFacts.push({ label: "Hàng đang về trong kỳ cần đáp ứng", value: `+${q(landing)}` });
+  if (lotOut > 0) haveFacts.push({ label: "Phần chưa bán hết khi đến mốc xử lý trong kỳ", value: `−${q(lotOut)}` });
+  haveFacts.push({ label: "Hàng dự kiến có để bán trong kỳ", value: q(have) });
 
   return {
     intro: `Đợt nhập này cần giúp cửa hàng đủ bán từ khi nhận hàng ngày **${day(landsOn)}** đến trước khi đợt hàng tiếp theo dự kiến về ngày **${day(next)}**.`,
@@ -189,7 +198,7 @@ export function quantityBreakdown(supply: SupplyView | null | undefined, unit = 
     },
     safetyDetail: safetyOf(d, unit),
     haveDetail: {
-      facts: [{ label: "Tồn kho hiện tại", value: q(stock) }, { label: "Dự kiến còn trước khi nhận hàng", value: q(whenLands) }],
+      facts: haveFacts,
       lines: haveLines,
     },
     rounding: roundingOf(rawNeed, suggestion.qty, suggestion.minOrderQty ?? num(d, "minOrderQty"), suggestion.orderMultiple ?? num(d, "orderMultiple"), unit),

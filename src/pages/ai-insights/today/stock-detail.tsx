@@ -12,10 +12,10 @@ import { describeFinding, formatDate, valueNote, type FindingAction } from "./de
 import { afterOrderFigures, quantityExplanation, rateBasis } from "./stock-evidence";
 import { OrderProgressBlock } from "./order-progress-view";
 import { nextOrderIfOrdered, withPlannedOrder } from "./next-order";
-import { LOT_NOTE, countsUnsellable, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch, type Batch } from "./order-plan";
+import { MARK_NOTE, takesOutAtMark, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch, type Batch } from "./order-plan";
 import { StockTimeline } from "./stock-timeline";
-import { AVERAGE_REASON, doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, salesPace, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
-import { actionCard, leadSourceOf, leadTimeOf, overviewFigures, overviewLines, whyRow, type ActionCard } from "./stock-overview";
+import { AVERAGE_REASON, doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, salesPace, sellableNow, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
+import { actionCard, leadSourceOf, leadTimeOf, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard } from "./stock-overview";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
 import { demandSummary } from "../charts/chart-utils";
@@ -65,6 +65,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   };
 
   const figures = overviewFigures(finding);
+  const markLine = overviewMarkLine(finding);
   const { warning, lines } = overviewLines(finding);
   const card = actionCard(supply, unit, { lowConfidence });
   const why = whyRow(supply);
@@ -79,6 +80,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
             <div key={figure.label}><dt>{figure.label}</dt><dd><strong>{figure.value}</strong>{figure.note && <small>{figure.note}</small>}</dd></div>
           ))}
         </dl>
+        {markLine && <p className="ov-note">{markLine}</p>}
         {warning && <p className="ov-warning"><AlertTriangle aria-hidden="true" size={16} /> <span>{warning}</span></p>}
         {lines.map((line) => <Spoken className="sb-lead" key={line} text={line} />)}
         <ActionCardView actions={actions} card={card} item={supply ? null : item} primary={supply ? null : view.primary} />
@@ -241,7 +243,7 @@ function WhyDetail({ finding, forecast, projection, planQty, chartOpen, onChart,
         </>
       )}
       <div className="sb-guides">
-        <GuideRow description="Biểu đồ tồn kho trong 28 ngày tới" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho dự kiến">
+        <GuideRow description="Biểu đồ tồn kho trong 28 ngày tới" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho có thể bán dự kiến">
           <WhatDetail finding={finding} planQty={planQty} projection={projection} />
         </GuideRow>
         <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={onShowForecast} title="Xem chi tiết dự báo bán hàng" />
@@ -259,7 +261,7 @@ function WhatDetail({ finding, projection, planQty }: { finding: Insight; projec
       {projection.loading && <p className="bd-modal-note" role="status">Đang tính tồn kho dự kiến…</p>}
       {!projection.loading && projection.error && <p className="bd-modal-note" role="alert">Chưa tính được tồn kho dự kiến lúc này.</p>}
       {!projection.loading && !projection.error && (projection.data?.projection
-        ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply?.stockAvailable ?? null} result={withPlannedOrder(projection.data, supply, planQty)!} unit={unitOf(finding)} /></Suspense>
+        ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply ? sellableNow(supply) : null} result={withPlannedOrder(projection.data, supply, planQty)!} unit={unitOf(finding)} /></Suspense>
         : <p className="bd-modal-note">Chưa vẽ được tồn kho dự kiến vì mặt hàng chưa có số liệu bán gần đây hoặc chưa có dự báo (hoặc dự báo đã cũ).</p>)}
       {facts.length > 0 && <>
         <h6 className="ov-sub">Nguy cơ thiếu hàng</h6>
@@ -351,7 +353,7 @@ function QuantitySheet({ breakdown: b, unit }: { breakdown: QuantityBreakdown; u
         <div className="qb-total"><span>Tổng nhu cầu và dự phòng</span><b>{q(b.total)}</b></div>
         {line("have", "Hàng dự kiến có để bán", "Trước khi nhận đơn mới và trong kỳ cần đáp ứng", `−${q(b.have)}`, (
           <>
-            <FactList facts={b.haveDetail.facts} label="Tồn kho trước khi nhận hàng" />
+            <FactList facts={b.haveDetail.facts} label="Cách tính hàng dự kiến có để bán" />
             {b.haveDetail.lines.map((text) => <p key={text}>{text}</p>)}
           </>
         ))}
@@ -563,7 +565,7 @@ function PlanOption({ finding, projection, planQty, onTryQty, today, footer }: {
                         {outcome.notes.map((line) => <p key={line}>{line}</p>)}
                       </>
                     ) : <p>{outcome.text}</p>}
-                    {countsUnsellable(supply) && <p className="bd-modal-note">{LOT_NOTE}</p>}
+                    {takesOutAtMark(data) && <p className="bd-modal-note">{MARK_NOTE}</p>}
                   </section>
                 )}
                 <section aria-label="Lịch nhập hàng dự kiến" className="pl-calendar">
@@ -581,7 +583,6 @@ function PlanOption({ finding, projection, planQty, onTryQty, today, footer }: {
                         { label: "Tồn thấp nhất", value: q(check.low) }, { label: "Tồn cao nhất", value: q(check.high) }, { label: "Mức dự phòng", value: q(check.safety) },
                       ]} label="Kết quả kiểm tra sau khi nhận hàng" />
                       <p>{VERDICT[check.verdict]}</p>
-                      {countsUnsellable(supply) && <p className="bd-modal-note">{LOT_NOTE}</p>}
                     </GuideRow>
                   </div>
                 )}

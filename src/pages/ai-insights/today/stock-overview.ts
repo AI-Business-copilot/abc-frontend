@@ -1,6 +1,6 @@
 import type { Insight, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
-import { actionStory, firstDated, firstOverdue, orderBy, qtyText, reasonLines, runDates, stockFacts, tooLate } from "./stock-summary";
+import { actionStory, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
 
 /**
  * The opening of a stock alert (tab 1, part 1 of the layering in `abc-backend/tmp/ABC_Tab1_Canh_bao_va_xu_ly_Phan_tang_UI_Phan_1.md`):
@@ -13,17 +13,15 @@ const capital = (text: string) => text.charAt(0).toLocaleUpperCase("vi-VN") + te
 
 export type OverviewFigure = { label: string; value: string; note: string | null };
 
-/** "Tồn kho hiện tại" and, beside it, the day the stock is expected to sell out (or that it is enough, or already out). */
+/** "Tồn kho có thể bán" and, beside it, the day the stock is expected to sell out (or that it is enough, or already out). */
 export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigure] {
-  const { supply, stock, rate, out, stockoutDate, unit } = stockFacts(finding);
+  const { supply, stock, sellable, rate, out, stockoutDate, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
-  // Read live it needs no label; otherwise it is the last analysis' figure and said so once. Stock that may not sell before
-  // its date is said under it: the quantity to order leaves it out (see "Vì sao đề xuất nhập…").
-  const value = stock === null ? "Chưa xác định" : q(stock);
-  const unsellable = supply ? supply.stockAvailable - supply.sellableStock : 0;
+  // Read live it is what can be sold now, the figure the day of running out and the order are worked from; the goods at
+  // their handling mark are said in one line under it (`overviewMarkLine`). Otherwise it is the last analysis' figure.
   const now: OverviewFigure = !supply
-    ? { label: "Tồn kho theo lần cập nhật gần nhất", value, note: stock === null ? null : "Số lượng tồn kho có thể đã thay đổi." }
-    : { label: "Tồn kho hiện tại", value, note: unsellable > 0 ? `Có khoảng ${q(unsellable)} có thể không bán kịp trước hạn dùng.` : null };
+    ? { label: "Tồn kho theo lần cập nhật gần nhất", value: stock === null ? "Chưa xác định" : q(stock), note: stock === null ? null : "Số lượng tồn kho có thể đã thay đổi." }
+    : { label: "Tồn kho có thể bán", value: q(sellable ?? 0), note: null };
 
   if (supply?.state === "COVERED") {
     // When the orders on the way are part of what covers it, the owner must not read it as the stock alone.
@@ -35,6 +33,8 @@ export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigu
     }];
   }
   if (stock === 0) return [now, { label: "Tình trạng", value: "Đã hết hàng", note: null }];
+  // Goods still on the shelf, none of which may be sold any more.
+  if (sellable === 0) return [now, { label: "Tình trạng", value: "Không còn hàng có thể bán", note: null }];
   if (stock === null || rate === null || rate <= 0 || out === null) {
     return [now, { label: "Dự kiến hết hàng", value: "Chưa xác định", note: "Chưa đủ số liệu để dự kiến ngày hết hàng" }];
   }
@@ -46,6 +46,12 @@ export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigu
     value: stockoutDate ? shortDate(stockoutDate) : out === 0 ? "Hôm nay" : `Sau ${days(out)}`,
     note: stockoutDate && out > 0 ? `Sau ${days(out)}, ${condition}` : capital(condition),
   }];
+}
+
+/** Under the figures: the goods already at their handling mark and those expected to reach it unsold; null for none. */
+export function overviewMarkLine(finding: Insight): string | null {
+  const { supply, unit } = stockFacts(finding);
+  return supply ? markSentence(supply, unit) : null;
 }
 
 /** The shortage to flag (null when none), then the goods on the way and what they leave uncovered. */
@@ -102,7 +108,7 @@ export function actionCard(supply: SupplyView | null, unit = "cái", options: { 
   const more = supply.state === "ORDER_PARTIAL";
   const by = orderBy(supply);
   const late = tooLate(supply, by);
-  const empty = supply.stockAvailable === 0;
+  const empty = sellableNow(supply) === 0;
   const when = late || (by === null ? empty : by.kind !== "date") ? "Đặt ngay hôm nay." : by?.kind === "date" ? `Đặt chậm nhất ngày ${by.day}.` : null;
   const notes: string[] = [];
   const terms = orderTermsNote(suggestion, unit);

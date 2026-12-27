@@ -2,6 +2,7 @@ import type { ReplenishmentItem } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
 import { shopToday } from "../hide-utils";
 import { formatDate } from "../today/describe-finding";
+import { markText } from "../today/stock-summary";
 
 export interface IncomingOrder { poCode: string; qty: number; arrivalDate: string; overdue: boolean }
 export interface ExplainStep { key: "demand" | "stock" | "need"; title: string; headline: string; lines: string[] }
@@ -122,12 +123,20 @@ function explainFromLanding(item: Pick<ReplenishmentItem, "details" | "suggested
   demandLines.push("Nhu cầu bán dự kiến đã bao gồm số lượng bán trong thời gian chờ nhận hàng đợt sau.");
 
   const stockLines: string[] = [];
-  if (stock !== null) {
-    stockLines.push(unsellable > 0 && sellable !== null
-      ? `Tồn kho hiện tại: ${q(stock)}, trừ ${q(unsellable)} có thể không bán kịp trước hạn còn ${q(sellable)}.`
-      : `Tồn kho hiện tại: ${q(stock)}.`);
+  // What can be sold now: lots at or past their handling mark are left out; an older calculation has neither figure.
+  const sellableNow = num(d, "sellableNow");
+  const atMark = num(d, "atMarkUnits") ?? 0;
+  const lotOut = num(d, "lotWriteOffInPeriod") ?? 0;
+  // Same names as the detail on the alert; a calculation saved before sellableNow existed keeps its own wording.
+  if (stock !== null && sellableNow === null) stockLines.push(`Tồn kho hiện tại: ${q(stock)}.`);
+  else if (sellableNow !== null) {
+    if (atMark > 0 && stock !== null) stockLines.push(`Tồn kho chưa trừ hàng đến mốc xử lý: ${q(stock)}.`);
+    const mark = markText(atMark, unsellable, unit);
+    if (mark) stockLines.push(mark);
+    stockLines.push(`Có thể bán hiện tại: ${q(sellableNow)}.`);
   }
-  if (whenLands <= 0 && (sellable ?? 0) > 0) stockLines.push("Tồn hiện tại dự kiến bán hết trước khi hàng về. Khách mua trong những ngày hết hàng coi như không bán được nên không nhập bù phần đó.");
+  if (lotOut > 0) stockLines.push(`Trong kỳ cần đáp ứng nhu cầu bán, dự kiến còn ${q(lotOut)} chưa bán hết khi đến mốc xử lý. Hệ thống không tính số hàng này vào lượng hàng có thể bán trong kỳ.`);
+  if (whenLands <= 0 && (sellableNow ?? sellable ?? 0) > 0) stockLines.push("Tồn hiện tại dự kiến bán hết trước khi hàng về. Khách mua trong những ngày hết hàng coi như không bán được nên không nhập bù phần đó.");
   stockLines.push(onOrder > 0 ? `Hàng đã đặt, chưa về: ${q(onOrder)}${landing > 0 ? `, trong đó ${q(landing)} về đúng giai đoạn này` : ""}.` : "Chưa có hàng nào đang về.");
 
   const rounded = rawNeed !== null && item.suggestedQty !== Math.ceil(rawNeed);
@@ -137,7 +146,7 @@ function explainFromLanding(item: Pick<ReplenishmentItem, "details" | "suggested
   if (rounded) needLines.push(`**Số lượng cần bổ sung: ${q(rawNeed ?? 0)}**. Điều chỉnh lên **${q(item.suggestedQty)}** theo quy định đặt hàng của nhà cung cấp${minOrder !== null ? ` (tối thiểu ${fmt(minOrder)}${multiple !== null && multiple > 1 ? `, đặt theo bội số ${fmt(multiple)}` : ""})` : ""}.`);
 
   // Lots still on hand when the order lands but reaching their handling mark before the next one do not meet that demand.
-  const have = whenLands - (num(d, "lotWriteOffInPeriod") ?? 0) + landing;
+  const have = whenLands - lotOut + landing;
   const sum = demand !== null && safety !== null && rawNeed !== null ? { demand, safety, have, need: rawNeed } : null;
   const formula = sum ? `${fmt(sum.demand)} + ${fmt(sum.safety)} − ${fmt(sum.have)} = ${fmt(sum.need)}` : null;
   let whyNow: string | null = null;

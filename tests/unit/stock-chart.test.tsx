@@ -2,8 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { StockProjection, StockProjectionResult } from "@/api/ai-insights";
-import { StockChart } from "@/pages/ai-insights/charts/stock-chart";
-import { NOW_LABEL, buildStockChart } from "@/pages/ai-insights/charts/stock-chart-data";
+import { StockChart, StockTooltip } from "@/pages/ai-insights/charts/stock-chart";
+import { NOW_LABEL, buildStockChart, type StockRow } from "@/pages/ai-insights/charts/stock-chart-data";
 
 const projection = (overrides: Partial<StockProjection> = {}): StockProjection => ({
   basis: "FORECAST",
@@ -17,6 +17,40 @@ const result = (overrides: Partial<StockProjection> = {}): StockProjectionResult
 });
 
 describe("buildStockChart", () => {
+  it("starts from what can be sold, and on a day a lot reaches its mark says what is taken out besides the sales", () => {
+    const model = buildStockChart(result({ sellableStart: 12, stock: [9, 4, 1, ...Array(25).fill(0)], writeOff: [0, 2, ...Array(26).fill(0)] }), 20)!;
+    // The server's start, not the stock on hand.
+    expect(model.rows[0].stock).toBe(12);
+    expect(model.rows[2]).toMatchObject({ label: "04/12", stock: 4, demand: 4, writeOff: 2, startOfDay: 9, startWithOrder: 7 });
+    expect(model.rows[1]).toMatchObject({ writeOff: null, startOfDay: 12 });
+    expect(model.notes).toContain("Tồn kho dự kiến đã tính đến lượng hàng không còn được bán khi đến mốc xử lý.");
+    expect(buildStockChart(result(), 10)!.notes).not.toContain("Tồn kho dự kiến đã tính đến lượng hàng không còn được bán khi đến mốc xử lý.");
+  });
+
+  it("on a day a lot reaches its mark, shows every part of the day so they add up to its end, and sold apart from demand when short", () => {
+    const day = (row: Partial<StockRow>): StockRow => ({
+      label: "05/01", day: "2027-01-05", stock: 17, withOrder: null, demand: 2, arrivals: ["Dự kiến nhận 10 chai · đơn PO-1"], writeOff: 3,
+      startOfDay: 12, startWithOrder: null, received: 10, receivedWithOrder: null, ...row,
+    });
+    const terms = (row: StockRow) => {
+      const { container, unmount } = render(<StockTooltip active orderFrom={null} orderQty={null} payload={[{ payload: row }]} unit="chai" />);
+      const rows = Array.from(container.querySelectorAll(".td-tooltip-day > div")).map((item) => item.textContent);
+      const text = container.textContent;
+      unmount();
+      return { rows, text };
+    };
+    // 12 + 10 − 3 − 2 = 17.
+    const full = terms(day({}));
+    expect(full.rows).toEqual(["Tồn đầu ngày12 chai", "Dự kiến nhận hàng+10 chai", "Hàng không còn bán được do đến mốc xử lý−3 chai", "Dự kiến bán−2 chai"]);
+    expect(full.text).toContain("Tồn có thể bán cuối ngày: 17 chai");
+    // 4 − 3 leaves 1 for a demand of 5: 1 sold, 4 short.
+    expect(terms(day({ stock: 0, demand: 5, startOfDay: 4, received: 0, arrivals: [] })).rows).toEqual([
+      "Tồn đầu ngày4 chai", "Hàng không còn bán được do đến mốc xử lý−3 chai", "Dự kiến bán được−1 chai", "Nhu cầu dự báo5 chai, thiếu 4 chai",
+    ]);
+    // No lot at its mark that day: no breakdown.
+    expect(terms(day({ writeOff: null })).rows).toEqual([]);
+  });
+
   it("starts from the stock now, then each day's stock at its end, with the stockout and the shortage on the right days", () => {
     const model = buildStockChart(result(), 10)!;
     expect(model.rows).toHaveLength(29);
@@ -32,7 +66,7 @@ describe("buildStockChart", () => {
     expect(model.withOrderQty).toBe(29);
     expect(model.withOrderFrom).toBe("2026-12-08");
     expect(model.keyDates).toEqual([
-      "Hôm nay còn 10 cái.",
+      "Hôm nay còn 10 cái có thể bán.",
       "Dự kiến hết hàng ngày 06/12.",
       "Nếu đặt hôm nay, hàng về khoảng ngày 08/12 (ước tính).",
       "Có thể thiếu hàng khoảng 2 ngày.",
@@ -105,21 +139,21 @@ describe("buildStockChart", () => {
 describe("StockChart", () => {
   it("draws the line with an accessible description, the dates that matter and a legend that matches what is drawn", () => {
     render(<StockChart currentStock={10} result={result()} />);
-    expect(screen.getByRole("img", { name: /Biểu đồ tồn kho dự kiến\. Hôm nay còn 10 cái\. Dự kiến hết hàng ngày 06\/12\./ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Biểu đồ tồn kho có thể bán dự kiến\. Hôm nay còn 10 cái có thể bán\. Dự kiến hết hàng ngày 06\/12\./ })).toBeInTheDocument();
     const dates = within(screen.getByRole("list", { name: "Các mốc ngày" }));
     expect(dates.getByText("Dự kiến hết hàng")).toBeInTheDocument();
     expect(dates.getByText("thiếu hàng khoảng 2 ngày")).toBeInTheDocument();
     expect(dates.getByText("nếu đặt hôm nay")).toBeInTheDocument();
-    expect(screen.getByText("Tồn kho dự kiến cuối mỗi ngày")).toBeInTheDocument();
-    expect(screen.getByText("Tồn kho dự kiến nếu đặt thêm 29 cái hôm nay")).toBeInTheDocument();
+    expect(screen.getByText("Tồn kho có thể bán nếu không nhập thêm")).toBeInTheDocument();
+    expect(screen.getByText("Tồn kho có thể bán nếu đặt thêm 29 cái hôm nay")).toBeInTheDocument();
     expect(screen.getByText("Thời gian dự kiến thiếu hàng")).toBeInTheDocument();
-    expect(screen.getByText("Tồn dự phòng")).toBeInTheDocument();
+    expect(screen.getByText("Tồn kho dự phòng")).toBeInTheDocument();
   });
 
   it("leaves out the legend entries it does not draw", () => {
     render(<StockChart currentStock={100} result={result({ stock: Array(28).fill(100), stockoutOffset: null, withOrder: null, safetyStock: null })} />);
     expect(screen.queryByText("Thời gian dự kiến thiếu hàng")).not.toBeInTheDocument();
-    expect(screen.queryByText("Tồn dự phòng")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tồn kho dự phòng")).not.toBeInTheDocument();
     expect(screen.queryByText(/Nếu nhập/)).not.toBeInTheDocument();
   });
 });

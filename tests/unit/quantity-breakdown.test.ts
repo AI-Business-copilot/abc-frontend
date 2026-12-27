@@ -78,16 +78,23 @@ describe("Vì sao đề xuất nhập X cái?", () => {
 
   it("says which goods on the way are in the stock before landing and which come in the days covered, never twice", () => {
     const view = quantityBreakdown(supply({
-      stockAvailable: 18, sellableStock: 15, onOrder: 12,
+      stockAvailable: 18, sellableNow: 15, atMarkUnits: 3, sellableStock: 15, onOrder: 12,
       incoming: [{ poId: "p1", poCode: "PO-1", qty: 4, arrivalDate: "2026-12-28", overdue: false }, { poId: "p2", poCode: "PO-2", qty: 8, arrivalDate: "2027-01-02", overdue: false }],
-    }, { unsellableLotUnits: 3, stockWhenLands: 14.6, landingInPeriod: 8 }))!;
-    expect(view.have).toBe(22.6);
+    }, { stockWhenLands: 14.6, landingInPeriod: 8, lotWriteOffInPeriod: 2 }))!;
+    // 14,6 left before it lands + 8 landing − 2 reaching their mark in the period; the 3 already at their mark are out before.
+    expect(view.have).toBe(20.6);
+    expect(view.haveDetail.facts.map((fact) => [fact.label, fact.value])).toEqual([
+      ["Tồn kho chưa trừ hàng đến mốc xử lý", "18 cái"], ["Đã đến mốc xử lý", "−3 cái"], ["Có thể bán hiện tại", "15 cái"],
+      ["Dự kiến còn trước khi nhận đơn mới", "14,6 cái"], ["Hàng đang về trong kỳ cần đáp ứng", "+8 cái"],
+      ["Phần chưa bán hết khi đến mốc xử lý trong kỳ", "−2 cái"], ["Hàng dự kiến có để bán trong kỳ", "20,6 cái"],
+    ]);
+    // Nothing at its mark: one row, what can be sold now.
+    expect(quantityBreakdown(supply({ stockAvailable: 15, sellableNow: 15, atMarkUnits: 0 }))!.haveDetail.facts[0]).toEqual({ label: "Có thể bán hiện tại", value: "15 cái" });
     expect(view.haveDetail.lines).toEqual([
-      "Trong 18 cái hiện có, khoảng 3 cái có thể không bán kịp trước hạn dùng. Hệ thống chỉ tính 15 cái khi xác định lượng hàng có thể bán.",
       "Hệ thống tính lượng hàng còn lại đến hết ngày 30/12, sau khi trừ số bán dự kiến và cộng hàng dự kiến nhận trong thời gian này.",
       "Số lượng 14,6 cái đã tính cả hàng từ các đơn dự kiến nhận trước ngày 31/12.",
       "Có thêm 8 cái từ các đơn dự kiến nhận trong giai đoạn 31/12–06/01.",
-      "Tổng lượng hàng dự kiến có để đáp ứng nhu cầu trong kỳ: 22,6 cái.",
+      "Trong kỳ cần đáp ứng nhu cầu bán, dự kiến còn 2 cái chưa bán hết khi đến mốc xử lý. Hệ thống không tính số hàng này vào lượng hàng có thể bán trong kỳ.",
     ]);
   });
 

@@ -14,6 +14,14 @@ export type StockRow = {
   demand: number | null;
   /** The goods an order brings that day, said in full for the tooltip ("Dự kiến nhận 8 cái · đơn PO-1"). */
   arrivals: string[];
+  /** Units taken out that day as their lot reaches its handling mark; null for none (or an older server). */
+  writeOff: number | null;
+  /** The stock at the start of the day (the day before's end, before anything arrives), without and with the order tried. */
+  startOfDay: number | null;
+  startWithOrder: number | null;
+  /** The units arriving that day, without and with the order tried (that order lands on its own day). */
+  received: number;
+  receivedWithOrder: number | null;
 };
 export interface StockChartModel {
   rows: StockRow[];
@@ -35,8 +43,15 @@ export interface StockChartModel {
 }
 
 export const NOW_LABEL = "Hôm nay";
+/** Said where the projected stock drops for a lot reaching its handling mark within the projected days (an explanation, not a warning). */
+export const MARK_NOTE = "Tồn kho dự kiến đã tính đến lượng hàng không còn được bán khi đến mốc xử lý.";
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+/** What the walk counts as sold that day: start + arrivals − taken out − end (below the demand when stock runs short). */
+export function soldOn(start: number, received: number, writeOff: number, end: number): number {
+  return Math.max(0, Math.round((start + received - writeOff - end) * 10) / 10);
+}
+
 export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /** A per-day forecast that is flat inside each of the ranges 1–7, 8–14 and 15–28 is a range average, not a day-by-day forecast. */
@@ -55,19 +70,31 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   const projection: StockProjection | null | undefined = result?.projection;
   if (!result || !projection || !result.startDate || projection.stock.length === 0) return null;
   const start = result.startDate;
-  const first = currentStock ?? projection.stock[0] + (projection.demand[0] ?? 0);
+  // The walk starts from what can be sold now (the server's own start; the stock given, or worked back, from an older one).
+  const first = projection.sellableStart ?? currentStock ?? projection.stock[0] + (projection.demand[0] ?? 0);
   const dayOf = (offset: number) => addDays(start, offset);
   const labelOf = (offset: number) => shortDay(dayOf(offset));
   const last = projection.stock.length - 1;
   const inRange = (offset: number) => offset >= 0 && offset <= last;
 
-  const rows: StockRow[] = [{ label: NOW_LABEL, day: start, stock: Math.max(0, first), withOrder: projection.withOrder ? Math.max(0, first) : null, demand: null, arrivals: [] }];
+  const rows: StockRow[] = [{ label: NOW_LABEL, day: start, stock: Math.max(0, first), withOrder: projection.withOrder ? Math.max(0, first) : null, demand: null, arrivals: [], writeOff: null, startOfDay: null, startWithOrder: null, received: 0, receivedWithOrder: null }];
+  const withOrder = projection.withOrder;
   projection.stock.forEach((stock, offset) => {
+    const arriving = projection.arrivals.filter((arrival) => arrival.offset === offset);
+    const came = arriving.reduce((sum, arrival) => sum + arrival.qty, 0);
+    const before = offset === 0 ? Math.max(0, first) : projection.stock[offset - 1];
+    const beforeWithOrder = !withOrder ? null : offset === 0 ? Math.max(0, first) : withOrder.stock[offset - 1];
+    const writeOff = projection.writeOff?.[offset] ?? 0;
     rows.push({
       label: labelOf(offset), day: dayOf(offset), stock,
-      withOrder: projection.withOrder?.stock[offset] ?? null,
+      withOrder: withOrder?.stock[offset] ?? null,
       demand: projection.demand[offset] ?? null,
-      arrivals: projection.arrivals.filter((arrival) => arrival.offset === offset).map((arrival) => `Dự kiến nhận ${fmt(arrival.qty)} ${unit} · đơn ${arrival.poCode}`),
+      arrivals: arriving.map((arrival) => `Dự kiến nhận ${fmt(arrival.qty)} ${unit} · đơn ${arrival.poCode}`),
+      writeOff: writeOff > 0 ? writeOff : null,
+      startOfDay: before,
+      startWithOrder: beforeWithOrder,
+      received: came,
+      receivedWithOrder: !withOrder ? null : came + (withOrder.arrivalOffset === offset ? withOrder.qty : 0),
     });
   });
 
@@ -75,7 +102,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   const out = projection.stockoutOffset;
   const rescue = out === null ? undefined : projection.arrivals.find((arrival) => arrival.offset > out);
   const restockOffset = out === null ? null : rescue ? rescue.offset : projection.leadTimeDays;
-  const keyDates: string[] = [`Hôm nay còn ${fmt(first)} ${unit}.`];
+  const keyDates: string[] = [`Hôm nay còn ${fmt(first)} ${unit} có thể bán.`];
 
   if (out !== null) {
     if (inRange(out)) markers.push({ key: labelOf(out), label: `Dự kiến hết hàng ${labelOf(out)}`, tone: "bad" });
@@ -132,6 +159,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   milestones.sort((a, b) => (a.day === b.day ? (a.key === "now" ? -1 : b.key === "now" ? 1 : 0) : a.day.localeCompare(b.day)));
 
   const notes: string[] = [];
+  if ((projection.writeOff ?? []).some((units) => units > 0)) notes.push(MARK_NOTE);
   if (projection.basis === "AVERAGE") notes.push("Chưa có dự báo cho mặt hàng này nên tính theo mức bán trung bình 30 ngày gần nhất.");
   else if (isRangeAverage(projection.demand)) notes.push("Dự báo theo từng đoạn ngày (1–7, 8–14, 15–28), không phải dự báo từng ngày, nên đường tồn thẳng hơn thực tế.");
 

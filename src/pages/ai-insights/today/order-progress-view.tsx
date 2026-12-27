@@ -98,7 +98,7 @@ function OrderCard({ row, unit, onShowChart }: { row: OrderRow; unit: string; on
         <div className="op-panel" hidden={panel !== "after"} id={`${id}-after`}>
           {panel === "after" && <>
             {row.after.map((line) => <Spoken className="op-panel-line" key={line} text={line} />)}
-            {onShowChart && <button className="op-chart-link" onClick={onShowChart} type="button">Xem tồn kho dự kiến <ArrowRight aria-hidden="true" size={14} /></button>}
+            {onShowChart && <button className="op-chart-link" onClick={onShowChart} type="button">Xem tồn kho có thể bán dự kiến <ArrowRight aria-hidden="true" size={14} /></button>}
           </>}
         </div>
       )}

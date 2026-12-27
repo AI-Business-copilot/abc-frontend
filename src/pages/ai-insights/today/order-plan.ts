@@ -121,6 +121,5 @@ export function planFromOrders(supply: SupplyView, result: StockProjectionResult
 }
 
 
-/** The projection counts all the stock while the suggestion leaves out what will not sell before it expires. */
-export const LOT_NOTE = "Kế hoạch tồn kho hiện đang tính trên toàn bộ hàng trong kho, trong khi đề xuất nhập hàng đã tính đến lượng hàng có thể không bán kịp trước hạn dùng.";
-export const countsUnsellable = (supply: SupplyView) => supply.stockAvailable > supply.sellableStock;
+export { MARK_NOTE } from "../charts/stock-chart-data";
+export const takesOutAtMark = (result: StockProjectionResult | null | undefined) => (result?.projection?.writeOff ?? []).some((units) => units > 0);

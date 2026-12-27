@@ -465,8 +465,21 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
 
   // ------------------------------------------------------------------ Ứng dụng
   "canh-bao-het-hang": {
-    quick: <p>Hệ thống trừ dần dự báo từng ngày vào tồn kho hiện có, cộng hàng sắp về, để biết ngày nào có thể hết hàng.</p>,
+    quick: <p>Hệ thống mô phỏng lượng hàng có thể bán từng ngày: cộng hàng sắp về, loại phần hàng còn lại khi lô đến mốc xử lý, rồi trừ dự báo bán, để biết ngày nào có thể hết hàng.</p>,
     body: <>
+      <h3>Hàng có thể bán</h3>
+      <p>Hàng có thể bán không gồm hàng hỏng, lô không dùng được, lô đang cách ly, lô đã hết hạn và lô đã đến mốc xử lý cận hạn. Mốc xử lý là số ngày trước hạn dùng theo cài đặt của mặt hàng hoặc cửa hàng, hoặc sớm hơn khi kỳ trả hàng cho nhà cung cấp mở sớm hơn. Từ mốc này, quầy bán hàng không bán lô đó nữa.</p>
+      <p>Việc không tính các lô này chỉ áp dụng cho phép dự báo, không làm giảm tồn kho hay đổi trạng thái lô. Vì vậy cảnh báo hàng cận hạn và cảnh báo hết hàng có thể cùng xuất hiện: cửa hàng vừa cần xử lý lô cận hạn, vừa cần nhập hàng thay thế.</p>
+
+      <h3>Mô phỏng từng ngày</h3>
+      <p>Mô phỏng bắt đầu từ lượng hàng có thể bán hôm nay, tức là không gồm các lô đã đến mốc xử lý. Sau đó, mỗi ngày đi qua bốn bước:</p>
+      <ol className="fg-steps">
+        <li>Nhận hàng: cộng hàng của các đơn dự kiến về trong ngày. Đơn đã quá ngày hẹn được tính là về sớm nhất vào ngày mai.</li>
+        <li>Loại hàng không còn bán được: phần còn lại của lô đến mốc xử lý trong ngày. Mỗi lô chỉ bị loại một lần.</li>
+        <li>Đáp ứng nhu cầu bán: ưu tiên bán lô có hạn dùng gần trước, sau đó đến hàng không theo lô và hàng mới nhập.</li>
+        <li>Tồn kho không xuống dưới 0. Phần nhu cầu không đáp ứng được trong ngày là lượng bán có thể bỏ lỡ, không chuyển sang ngày hôm sau.</li>
+      </ol>
+      <p>Hàng không theo lô và hàng đang về chưa biết hạn dùng được tính đủ trong 28 ngày dự báo. Điều này không có nghĩa là hàng không có hạn dùng, mà hệ thống chưa tính được ảnh hưởng của hạn dùng trong trường hợp đó.</p>
       <p>Cảnh báo sắp hết hàng và đề xuất nhập dùng chính dự báo từng ngày ở trên, đã gồm các điều chỉnh theo cửa hàng. Số lượng đề xuất, ngày nên đặt và các mốc nhận hàng của từng mã hàng nằm trong tab <em>Cảnh báo &amp; xử lý</em>.</p>
       <p>Vì dự báo luôn có sai số, nên xem thêm khoảng có thể bán và nhãn độ tin cậy trước khi quyết định nhập nhiều.</p>
     </>,

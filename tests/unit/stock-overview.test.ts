@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { Insight, SupplyView } from "@/api/ai-insights";
-import { actionCard, leadSourceOf, orderTermsNote, overviewFigures, overviewLines, whyRow } from "@/pages/ai-insights/today/stock-overview";
+import { actionCard, leadSourceOf, orderTermsNote, overviewFigures, overviewLines, overviewMarkLine, whyRow } from "@/pages/ai-insights/today/stock-overview";
+import { markSentence } from "@/pages/ai-insights/today/stock-summary";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
   state: "NEEDS_ORDER", coveredBy: null, severity: "HIGH", evaluatedAt: "2026-12-26T02:00:00.000Z", forecastAsOf: "2026-12-25",
@@ -27,7 +28,7 @@ const order = { poId: "po", poCode: "PO-1", qty: 20, arrivalDate: "2027-01-03", 
 describe("the opening of a stock alert", () => {
   it("dates the sell-out by the stock alone, and says so when goods are on the way", () => {
     expect(overviewFigures(finding(supply()))).toEqual([
-      { label: "Tồn kho hiện tại", value: "15 cái", note: null },
+      { label: "Tồn kho có thể bán", value: "15 cái", note: null },
       { label: "Dự kiến hết hàng", value: "10/01", note: "Sau 15 ngày, nếu không nhập thêm" },
     ]);
     expect(overviewFigures(finding(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] })))[1]).toEqual(
@@ -45,9 +46,23 @@ describe("the opening of a stock alert", () => {
     );
   });
 
-  it("says once that the stock is the last analysis' figure, and names the stock that may not sell before its date", () => {
+  it("says once that the stock is the last analysis' figure, and leads with what can be sold, the goods at their mark said under it", () => {
     expect(overviewFigures(finding(null))[0]).toEqual({ label: "Tồn kho theo lần cập nhật gần nhất", value: "15 cái", note: "Số lượng tồn kho có thể đã thay đổi." });
-    expect(overviewFigures(finding(supply({ sellableStock: 12 })))[0]).toEqual({ label: "Tồn kho hiện tại", value: "15 cái", note: "Có khoảng 3 cái có thể không bán kịp trước hạn dùng." });
+    // All of it can be sold: no line under the figures.
+    expect(overviewFigures(finding(supply({ sellableNow: 15, atMarkUnits: 0 })))[0]).toEqual({ label: "Tồn kho có thể bán", value: "15 cái", note: null });
+    expect(overviewMarkLine(finding(supply({ sellableNow: 15, atMarkUnits: 0 })))).toBeNull();
+    // 3 of the 15 at their mark, and 2 of the 12 left expected to reach theirs unsold: the figure is the 12, the title stays short.
+    const marked = finding(supply({ sellableNow: 12, atMarkUnits: 3, sellableStock: 10 }));
+    expect(overviewFigures(marked)).toMatchObject([{ label: "Tồn kho có thể bán", value: "12 cái", note: null }, { label: "Dự kiến hết hàng" }]);
+    expect(overviewMarkLine(marked)).toBe("Hiện có 3 cái không còn được bán do đã đến mốc xử lý. Trong kỳ dự báo, dự kiến có thêm 2 cái chưa bán hết khi đến mốc xử lý.");
+    expect(overviewMarkLine(finding(null))).toBeNull();
+    // Goods on the shelf, none of which may be sold.
+    expect(overviewFigures(finding(supply({ sellableNow: 0, atMarkUnits: 15, sellableStock: 0 })))[1]).toEqual({ label: "Tình trạng", value: "Không còn hàng có thể bán", note: null });
+    // The sentence on the mark: already there, still to come, or both.
+    expect(markSentence(supply({ sellableNow: 12, atMarkUnits: 3, sellableStock: 12 }))).toBe("Có 3 cái đã đến mốc xử lý và không còn được bán.");
+    expect(markSentence(supply({ sellableNow: 15, atMarkUnits: 0, sellableStock: 13 }))).toBe("Dự kiến còn 2 cái chưa bán hết khi đến mốc xử lý.");
+    expect(markSentence(supply({ sellableNow: 12, atMarkUnits: 3, sellableStock: 10 }))).toBe("Hiện có 3 cái không còn được bán do đã đến mốc xử lý. Trong kỳ dự báo, dự kiến có thêm 2 cái chưa bán hết khi đến mốc xử lý.");
+    expect(markSentence(supply({ sellableStock: 12 }))).toBeNull();
   });
 
   it("says where the delivery time comes from", () => {

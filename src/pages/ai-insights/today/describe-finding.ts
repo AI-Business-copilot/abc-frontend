@@ -185,6 +185,9 @@ function describeBase(input: FindingInput): FindingView {
 
   switch (input.type) {
     case "STOCKOUT_RISK": {
+      // What can be sold (lots at their handling mark left out); older alerts only know the stock.
+      const stock = num(m, "sellableNow") ?? num(m, "stockAvailable");
+      const emptyTitle = (num(m, "stockAvailable") ?? 0) > 0 ? "Không còn hàng có thể bán" : "Đã hết hàng";
       const rate = num(m, "dailyRate") ?? avg;
       const out = num(m, "stockoutInDays");
       const restock = num(m, "restockInDays");
@@ -205,13 +208,13 @@ function describeBase(input: FindingInput): FindingView {
       const { stockoutDate, restockDate } = stockDates(input.supply, m, restock);
       const rateText = rate !== null && rate > 0 ? qty(rate) : null;
       const lead = `Còn ${qty(stock)} sản phẩm có thể bán${rateText ? `, bán khoảng ${rateText}/ngày` : ""}`;
-      const conclusion = stock === 0 ? `Đã hết hàng.${rateText ? ` Nhu cầu khoảng ${rateText}/ngày.` : ""}`
+      const conclusion = stock === 0 ? `${emptyTitle}.${rateText ? ` Nhu cầu khoảng ${rateText}/ngày.` : ""}`
         : stock === null ? "Cần kiểm tra lại lượng tồn."
           : out === 0 ? `${lead} → có thể hết hàng ngay hôm nay.`
             : out !== null ? `${lead} → dự kiến hết hàng${stockoutDate ? ` ngày ${shortDate(stockoutDate)}` : ""} (sau ${qty(out)} ngày).`
               : `${lead}.`;
       return {
-        title: stock === 0 ? "Đã hết hàng" : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
+        title: stock === 0 ? emptyTitle : high ? "Có thể hết hàng nếu bán tốt hơn dự kiến" : "Sắp hết hàng",
         summary: parts.join(" "),
         conclusion,
         notes,
@@ -239,16 +242,19 @@ function describeBase(input: FindingInput): FindingView {
       };
     }
     case "LOW_STOCK": {
+      // What can be sold (lots at their handling mark left out); older alerts only know the stock.
+      const stock = num(m, "sellableNow") ?? num(m, "stockAvailable");
+      const emptyTitle = (num(m, "stockAvailable") ?? 0) > 0 ? "Không còn hàng có thể bán" : "Đã hết hàng";
       const lead = num(m, "leadTimeDays");
       const onOrder = num(m, "onOrderQty");
       const reorder = num(m, "reorderPoint");
-      const parts = [stock === 0 ? "Đã hết hàng nhưng vẫn có nhu cầu."
+      const parts = [stock === 0 ? `${emptyTitle} nhưng vẫn có nhu cầu.`
         : stock === null ? "Cần kiểm tra lại lượng tồn."
           : `Còn ${qty(stock)} sản phẩm có thể bán${avg !== null && avg > 0 ? `, bán trung bình ${qty(avg)}/ngày` : ""}${cover !== null && stock !== 0 ? ` → đủ bán khoảng ${qty(cover)} ngày` : ""}.`];
       if (onOrder !== null && onOrder > 0) parts.push(`Đang đặt ${qty(onOrder)} sản phẩm, chưa về.`);
       if (reorder !== null) parts.push(`Tồn (cộng hàng đang đặt) đã chạm mức cần đặt thêm: ${qty(reorder)} sản phẩm.`);
       return {
-        title: stock === 0 ? "Đã hết hàng" : "Sắp hết hàng",
+        title: stock === 0 ? emptyTitle : "Sắp hết hàng",
         summary: parts.join(" "),
         conclusion: parts[0],
         notes: m.possibleStockoutBias === true ? ["Sản phẩm từng hết hàng gần đây nên nhu cầu thực có thể cao hơn số liệu bán."] : [],
