@@ -277,13 +277,15 @@ describe("the forecast tab in plain words", () => {
     expect(view.cards[0]).toMatchObject({ points: ["Có chương trình giảm giá đến **20%** trong 5 ngày của kỳ dự báo."], source: "Mô hình AI" });
     expect(view.cards[2]).toMatchObject({ points: ["Cửa hàng dự kiến nghỉ vào 28–29/12. Những ngày này không tính số bán."], source: "Lịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính" });
     expect(view).toMatchObject({ byModel: true, method: "Mô hình AI (LightGBM)", reason: "Mặt hàng có đủ số liệu bán hàng để dùng mô hình AI." });
-    // Under 3%: no card, but a row of the table; an event the model weighed without a share is "under 3%", not unknown.
+    // Under 3%: no card, but a row of the table. An event without a share is not estimated: abc-ml's "under 3%" and "could not
+    // measure" look the same, so neither is claimed.
     const small = forecastFactors(forecast({ drivers: [{ key: "promotion", effect: 0.01 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }] } as Partial<Details>));
     expect(small.cards).toEqual([]);
-    expect(small.rows.map((row) => [row.title, row.effect, row.small ?? false])).toEqual([["Khuyến mãi", 0.01, false], ["Đêm Giáng sinh (24/12)", null, true]]);
-    // The 28-day mean measures nothing: its reason leads, and no event is called small.
+    expect(small.rows.map((row) => [row.title, row.effect, row.unmeasured ?? false])).toEqual([["Khuyến mãi", 0.01, false], ["Đêm Giáng sinh (24/12)", null, true]]);
+    // The 28-day mean measures nothing: its reason leads, and its event is not estimated either.
     const fallback = forecastFactors(forecast({ selectionReason: "LOW_VOLUME", events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }] }));
-    expect(fallback).toMatchObject({ byModel: false, method: "Mức bán trung bình 28 ngày gần nhất", reason: "Mặt hàng bán không thường xuyên. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.", rows: [] });
+    expect(fallback).toMatchObject({ byModel: false, method: "Mức bán trung bình 28 ngày gần nhất", reason: "Mặt hàng bán không thường xuyên. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu." });
+    expect(fallback.rows.map((row) => [row.title, row.effect, row.unmeasured, row.days, row.source])).toEqual([["Đêm Giáng sinh (24/12)", null, true, null, "—"]]);
     expect(forecastFactors(forecast({})).note).toBeNull();
     expect(forecastFactors(forecast()).note).toBe("Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.");
     expect(forecastFactors(null).note).toBe("Chưa có dự báo để giải thích.");
@@ -679,24 +681,24 @@ describe("the forecast compared with the usual days, and a large checked error",
     // Within 10%: not in the first layer, still worked out for the detail.
     expect(recentLevel(forecast({ ...reference(10.9) }, {}, { history: days(Array(28).fill(0.4)) }))).toMatchObject({ significant: false });
     // The Tết 43 days ahead is beyond the 28 days and left out; one measured event under 3% is named.
-    expect(planText(rising)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Đêm Giáng sinh (24/12) chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%).");
+    expect(planText(rising)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
     expect(planText(forecast({}))).toBe("Không có khuyến mãi, dịp lễ hay ngày nghỉ trong kỳ dự báo.");
-    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }] } as Partial<Details>, {}, { closedRanges: [{ from: "2026-12-10", to: "2026-12-11", note: null }] })))
+    const closedDays = { closedRanges: [{ from: "2026-12-10", to: "2026-12-11", note: null }] };
+    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }, { key: "closure", effect: -0.02 }] } as Partial<Details>, {}, closedDays)))
       .toBe("Không có dịp lễ trong kỳ dự báo. Trong các yếu tố đã đo được (khuyến mãi, lịch nghỉ 10–11/12), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.");
+    // Closed days without a share from the model: not estimated.
+    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }] } as Partial<Details>, {}, closedDays)))
+      .toBe("Không có dịp lễ trong kỳ dự báo. Khuyến mãi chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%). Kỳ dự báo có lịch nghỉ 10–11/12, nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của yếu tố này.");
     // Not measured is not small.
     expect(planText(forecast({ selectionReason: "LOW_VOLUME", events }))).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12). Hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
     // Several events are measured together, so they are named as one item.
     const two = [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }, { id: "new_year", date: "2027-01-01", daysFromOrigin: 29 }];
     expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }], events: two } as Partial<Details>, {}, { asOf: "2026-12-05" })))
-      .toBe("Không có ngày nghỉ trong kỳ dự báo. Trong các yếu tố đã đo được (khuyến mãi, các dịp lễ Đêm Giáng sinh (24/12), Tết Dương lịch (01/01)), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.");
-    // Not measured: a result stored without abc-ml's measures, or an empty forecast abc-ml cannot share out.
-    const oneEvent = [two[0]];
-    const stored = forecast({ events: oneEvent, drivers: undefined } as unknown as Partial<Details>);
-    expect(planText(stored)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12). Hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
-    expect(forecastFactors(stored).rows).toEqual([]);
-    const empty = forecast({ events: oneEvent } as Partial<Details>, { totals: { d7: 0, d14: 0, d28: 0 } });
-    expect(forecastFactors(empty).rows).toEqual([]);
-    expect(planText(empty)).toMatch(/chưa có ước tính riêng về mức ảnh hưởng của dịp này\.$/);
+      .toBe("Không có ngày nghỉ trong kỳ dự báo. Khuyến mãi chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%). Kỳ dự báo có các dịp lễ Đêm Giáng sinh (24/12), Tết Dương lịch (01/01), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của các dịp này.");
+    // A result stored without abc-ml's measures: the same, nothing breaks.
+    const stored = forecast({ events: [two[0]], drivers: undefined } as unknown as Partial<Details>);
+    expect(planText(stored)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
+    expect(forecastFactors(stored).rows.map((row) => row.unmeasured)).toEqual([true]);
     expect(planText(null)).toBeNull();
   });
 

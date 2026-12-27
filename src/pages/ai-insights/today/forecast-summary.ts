@@ -153,8 +153,11 @@ export interface FactorCard {
   title: string;
   /** Signed share of the forecast it accounts for; null when it is not measured. */
   effect: number | null;
-  /** Measured, but under 3% (an event the model weighed that moved the forecast less than that). */
-  small?: boolean;
+  /**
+   * In the forecast period but without a measure the view can trust: abc-ml sends an events share only from 3%, and nothing
+   * tells "measured, under 3%" from "could not be measured", so neither is claimed (until abc-ml sends the state).
+   */
+  unmeasured?: boolean;
   points: string[];
   /** The days the share is measured on: the next 14 (promotion, price) or 28 (events, closed days). */
   days: 14 | 28 | null;
@@ -260,21 +263,14 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
       });
     }
   }
-  // abc-ml takes all the events of the 28 days out together and sends their share only from 3%, so with the model's measures
-  // in hand no share means they moved the forecast less, all together. It cannot share out an empty forecast: not measured then.
+  // Events of the 28 days without a share: not estimated, whatever the method (see `unmeasured`).
   const names = eventNames(detail);
-  if (eventsMeasured(detail) && names.length && !rows.some((row) => row.key === "events")) {
-    rows.push({ key: "events", title: names.join(", "), effect: null, small: true, points: [], days: 28, source: "Mô hình AI" });
+  if (names.length && !rows.some((row) => row.key === "events")) {
+    rows.push({ key: "events", title: names.join(", "), effect: null, unmeasured: true, points: [], days: null, source: "—" });
   }
   rows.sort((a, b) => Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
   const cards = rows.filter((row) => row.effect !== null && Math.abs(row.effect) >= SMALL_EFFECT);
   return { cards, rows, note: null, method, byModel, reason };
-}
-
-/** Whether abc-ml measured the events of the 28 days: by the model, with its measures, on a forecast that is not empty. */
-function eventsMeasured(detail: ForecastDetail): boolean {
-  const details = detail.forecast.details;
-  return methodName(detail).startsWith("Mô hình AI") && !!details && Array.isArray(details.drivers) && detail.forecast.totals.d28 > 0;
 }
 
 /** The base words the remark names: when both go the same way they are named together, short. */
@@ -328,27 +324,35 @@ const joinOr = (items: string[]) => items.length < 2 ? items.join("") : `${items
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * The plan of the 28 days ahead when nothing in it moves the forecast by 3%: what is not there, then what is there — measured
- * and small for the model, not measured for the 28-day mean (never taken as small). Null without the forecast's details.
+ * The plan of the 28 days ahead when nothing in it moves the forecast by 3%: what is not there, then what is there — a share
+ * the model sent under 3% said as small, anything without a share as not estimated (never taken as small). Null without the
+ * forecast's details.
  */
 export function planText(detail: ForecastDetail | null): string | null {
   const details = detail?.status === "OK" ? detail.forecast.details : undefined;
   if (!detail?.asOf || !details) return null;
-  const byModel = eventsMeasured(detail);
-  const promotion = (details.drivers ?? []).some((driver) => driver.key === "promotion");
+  const byModel = methodName(detail).startsWith("Mô hình AI");
+  const drivers = details.drivers ?? [];
+  const sent = (key: string) => drivers.some((driver) => driver.key === key);
+  const promotion = sent("promotion");
   const events = eventNames(detail);
   const closed = closedPeriods(detail);
   const absent = [!promotion && "khuyến mãi", !events.length && "dịp lễ", !closed.length && "ngày nghỉ"].filter((item): item is string => !!item);
   // The events are measured together, so several are one item.
   const eventItem = events.length > 1 ? `các dịp lễ ${events.join(", ")}` : events[0];
-  const present = [promotion && "khuyến mãi", eventItem, ...(closed.length ? [`lịch nghỉ ${closed.join(", ")}`] : [])].filter((item): item is string => !!item);
+  const closure = closed.length ? `lịch nghỉ ${closed.join(", ")}` : null;
+  const present = [promotion && "khuyến mãi", eventItem, closure].filter((item): item is string => !!item);
   const lines: string[] = [];
   if (absent.length) lines.push(`Không có ${joinOr(absent)} trong kỳ dự báo.`);
-  if (present.length && !byModel) {
-    const one = present.length === 1;
-    lines.push(`Kỳ dự báo có ${present.join(", ")}. Hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${one ? (events.length === 1 ? "dịp này" : events.length ? "các dịp này" : "yếu tố này") : "các yếu tố này"}.`);
-  } else if (present.length === 1) lines.push(`${capital(present[0])} chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%).`);
-  else if (present.length) lines.push(`Trong các yếu tố đã đo được (${present.join(", ")}), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.`);
+  // Which of them the model sent a share for (under 3% here, else they would be cards); the rest are not estimated.
+  const measured = byModel ? [promotion && "khuyến mãi", sent("events") && eventItem, sent("closure") && closure].filter((item): item is string => !!item) : [];
+  const unmeasured = present.filter((item) => !measured.includes(item));
+  const of = (list: string[]) => list.length === 1 ? (list[0] === eventItem && events.length === 1 ? "dịp này" : list[0] === eventItem ? "các dịp này" : "yếu tố này")
+    : list.every((item) => item === eventItem) ? "các dịp này" : "các yếu tố này";
+  if (unmeasured.length && !byModel) lines.push(`Kỳ dự báo có ${unmeasured.join(", ")}. Hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${of(unmeasured)}.`);
+  if (measured.length === 1) lines.push(`${capital(measured[0])} chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%).`);
+  else if (measured.length) lines.push(`Trong các yếu tố đã đo được (${measured.join(", ")}), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.`);
+  if (unmeasured.length && byModel) lines.push(`Kỳ dự báo có ${unmeasured.join(", ")}, nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${of(unmeasured)}.`);
   return lines.join(" ");
 }
 

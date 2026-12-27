@@ -528,7 +528,7 @@ function FactorTable({ cards }: { cards: FactorCard[] }) {
         <tbody>{cards.map((card) => (
           <tr key={card.key}>
             <th scope="row">{card.title}</th>
-            <td>{card.effect !== null ? <b className={`fc-effect-num ${card.effect >= 0 ? "up" : "down"}`}>{effectText(card.effect)}</b> : card.small ? "Dưới 3%" : "Chưa xác định"}</td>
+            <td>{card.effect !== null ? <b className={`fc-effect-num ${card.effect >= 0 ? "up" : "down"}`}>{effectText(card.effect)}</b> : card.unmeasured ? "Chưa có ước tính riêng" : "Chưa xác định"}</td>
             <td>{card.days === null ? "—" : `${card.days} ngày`}</td>
             <td>{card.source}</td>
           </tr>

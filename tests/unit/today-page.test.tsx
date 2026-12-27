@@ -770,10 +770,10 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   // No icon for the block: the detail and the method are rows of their own.
   expect(dialog.queryByRole("button", { name: "Xem chi tiết: Yếu tố ảnh hưởng đến dự báo" })).not.toBeInTheDocument();
   const detailRow = openGuide(factorBlock, "Xem chi tiết các yếu tố");
-  // The closed days measured, and the event the model weighed under 3% (a row, not a card).
+  // The closed days measured, and the event without a share: not estimated (a row, not a card).
   expect(within(detailRow.getByRole("table", { name: "Chi tiết từng yếu tố ảnh hưởng đến dự báo" })).getAllByRole("row").map((row) => row.textContent)).toEqual([
     "Yếu tốMức ảnh hưởng ước tínhKỳ đoNguồn căn cứ", "Lịch nghỉ của cửa hàng−16%28 ngàyLịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính",
-    "Đêm Giáng sinh (24/12)Dưới 3%28 ngàyMô hình AI",
+    "Đêm Giáng sinh (24/12)Chưa có ước tính riêng——",
   ]);
   const method = openGuide(factorBlock, "Phương pháp dự báo");
   expect(method.getByText("Mặt hàng có đủ số liệu bán hàng để dùng mô hình AI.")).toBeInTheDocument();
