@@ -1508,8 +1508,18 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   expect(dialog.queryByRole("region", { name: "Mức bán của mặt hàng" })).not.toBeInTheDocument();
   // The same weeks, open in the adjustment tab, with from which week the forecast was adjusted.
   const weeksBlock = within(dialog.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
+  // Layer 1: the error shares before and after, the verdict and the side of the sales; the weeks open by name.
+  expect(weeksBlock.getByRole("group", { name: "Sai số trước và sau điều chỉnh" })).toHaveTextContent(
+    "Kiểm tra trên 2 tuần có điều chỉnhSai số dự báo gốc20%Sai số sau điều chỉnh10%Dự báo sát thực tế hơn sau điều chỉnh."
+    + "Tỷ lệ sai số giảm 10 điểm phần trăm khi tính chung các tuần có điều chỉnh."
+    + "So với số bán thực tếDự báo gốcGần bằng (lệch dưới 5%)Sau điều chỉnhGần bằng (lệch dưới 5%)",
+  );
+  expect(weeksBlock.queryByRole("table")).not.toBeInTheDocument();
+  expect(weeksBlock.getByRole("button", { name: /Xem biểu đồ kết quả kiểm tra/ })).toBeInTheDocument();
+  fireEvent.click(weeksBlock.getByRole("button", { name: /Xem kết quả của từng tuần/ }));
   expect(weeksBlock.getByText(/^Dự báo đã được điều chỉnh từ trước tuần/)).toHaveTextContent("Dự báo đã được điều chỉnh từ trước tuần 22–28/11. Căn cứ điều chỉnh nằm ở các tuần trước đó.");
-  expect(weeksBlock.getByText(/^Trên 2 tuần có điều chỉnh/)).toHaveTextContent("dự báo gốc lệch 20% so với số bán, sau điều chỉnh lệch 10%: sát thực tế hơn.");
+  expect(weeksBlock.getByText(/^Tỷ lệ sai số: cộng mức lệch/)).toBeInTheDocument();
+  expect(weeksBlock.getByRole("link", { name: "Tìm hiểu cách kiểm tra lại dự báo" })).toBeInTheDocument();
   expect(within(weeksBlock.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual(weekRows);
   // A week's basis opens under it: its decision, the four conditions and the earlier weeks it read.
   fireEvent.click(weeksBlock.getByRole("button", { name: "Xem căn cứ" }));

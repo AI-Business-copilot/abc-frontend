@@ -17,7 +17,7 @@ import {
   CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastRemark, planText, RECENT_NOTE, recentLevel, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
   type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TechView, type TraitCard,
 } from "./forecast-summary";
-import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksInOneYear, type AdjustWeek } from "./adjust-summary";
+import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
 import { ExplainButton, ExplainPanel, ExplainRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
@@ -179,19 +179,71 @@ function adjustBars(weeks: AdjustWeek[]): CheckWeekBar[] {
 }
 
 /** How far the forecast was off week by week and from which week it was adjusted, open in the adjustment tab. */
+/**
+ * Tab 3's weekly check: in layer 1 whether the adjustments brought the forecast closer to what sold and on which side of it
+ * each stood; the weeks and the chart each open by name, and each week's basis opens from its row.
+ */
 export function AdjustWeeks({ detail, unit }: { detail: ForecastDetail | null; unit: string }) {
+  const [open, setOpen] = useState<ReadonlySet<"weeks" | "chart">>(new Set());
   const weeks = adjustWeeks(detail);
   if (!weeks.length) return null;
+  const flip = (which: "weeks" | "chart") => setOpen((value) => { const next = new Set(value); if (!next.delete(which)) next.add(which); return next; });
+  const check = weeksCheck(weeks);
+  const byModel = weeks.some((week) => week.byModel);
+  const partial = weeks.some((week) => !week.adjusted);
   return (
     <>
-      {adjustWeeksLead(weeks).map((line) => <Spoken key={line} text={line} />)}
-      <WeeksChart unit={unit} weeks={adjustBars(weeks)} />
-      <AdjustWeeksTable unit={unit} weeks={weeks} />
-      <p className="bd-modal-note">
-        Mỗi tuần được dự báo lại chỉ bằng số liệu có trước tuần đó, rồi so với số bán thực tế. Ngày hết hàng hoặc chưa rõ tồn kho
-        không được tính.
-      </p>
+      <WeeksCheckCard check={check} />
+      <GuideRow description="So sánh dự báo gốc, sau điều chỉnh và thực bán" onToggle={() => flip("weeks")} open={open.has("weeks")} title="Xem kết quả của từng tuần">
+        <div className="fc-weeks-detail">
+          <p className="bd-modal-note">
+            Mỗi tuần được dự báo lại chỉ bằng số liệu có trước tuần đó, rồi so với số bán thực tế. Đây là kết quả kiểm tra lại, không phải
+            những lần dự báo đã cung cấp cho cửa hàng trước đây.
+          </p>
+          {adjustWeeksLead(weeks).map((line) => <Spoken key={line} text={line} />)}
+          <AdjustWeeksTable unit={unit} weeks={weeks} />
+          {check.before !== null && <>
+            <p className="bd-modal-note">Tỷ lệ sai số: cộng mức lệch giữa dự báo và thực bán của từng tuần, không phân biệt cao hay thấp, rồi chia cho tổng số thực bán.</p>
+            <p className="bd-modal-note">Kết quả trước và sau điều chỉnh phản ánh tác động chung của các điều chỉnh được áp dụng trong từng tuần, không tách riêng hiệu quả của từng loại.</p>
+            {partial && <p className="bd-modal-note">Khi so sánh sai số trước và sau điều chỉnh, hệ thống chỉ tính các tuần có tổng dự báo thay đổi từ 1% trở lên.</p>}
+          </>}
+          {byModel && <p className="bd-modal-note">Điều chỉnh theo thứ trong tuần chỉ phân bổ lại dự báo giữa các ngày, không làm thay đổi tổng của tuần, nên không được tính là thay đổi tổng dự báo.</p>}
+          <p className="bd-modal-note">Ngày hết hàng hoặc chưa rõ tồn kho không được tính.</p>
+          <GuideLink section="quy-trinh-kiem-chung" small>Tìm hiểu cách kiểm tra lại dự báo</GuideLink>
+        </div>
+      </GuideRow>
+      {weeks.length >= 2 && (
+        <GuideRow description="Diễn biến sai lệch qua từng tuần" onToggle={() => flip("chart")} open={open.has("chart")} title="Xem biểu đồ kết quả kiểm tra">
+          <WeeksChart unit={unit} weeks={adjustBars(weeks)} />
+        </GuideRow>
+      )}
     </>
+  );
+}
+
+/** Layer 1 of the weekly check: the error shares before and after, the verdict, and the side of the sales each stood on. */
+function WeeksCheckCard({ check }: { check: WeeksCheck }) {
+  if (check.before === null || check.after === null) {
+    return <>{check.title && <p><strong>{check.title}</strong></p>}{check.text && <Spoken text={check.text} />}</>;
+  }
+  return (
+    <div aria-label="Sai số trước và sau điều chỉnh" className="fc-overview-totals fc-check-totals" role="group">
+      <p className="fc-overview-period">{check.title}</p>
+      <div><span>Sai số dự báo gốc</span><strong>{check.before}%</strong></div>
+      <div><span>Sai số sau điều chỉnh</span><strong>{check.after}%</strong></div>
+      <p className="fc-check-verdict">{check.verdict}</p>
+      {check.change && <p className="fc-check-line">{check.change}</p>}
+      {check.single && <p className="fc-check-line bd-modal-note">{check.single}</p>}
+      {check.side && (
+        <div className="fc-check-side">
+          <span>So với số bán thực tế</span>
+          <dl>
+            <div><dt>Dự báo gốc</dt><dd>{check.side.base}</dd></div>
+            <div><dt>Sau điều chỉnh</dt><dd>{check.side.served}</dd></div>
+          </dl>
+        </div>
+      )}
+    </div>
   );
 }
 

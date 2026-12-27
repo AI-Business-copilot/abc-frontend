@@ -930,3 +930,14 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fc-overview-steps > div { display: grid; gap: 0.35rem; margin-top: 0.4rem; }
 .fc-overview-steps table { max-width: 26rem; }
 .fc-overview-steps p.bd-modal-note { font-weight: 400; }
+
+/* Tab 3 weekly check, layer 1: the two error shares, then the verdict and the side of the sales, each on its own line. */
+.fc-check-totals p.fc-check-verdict, .fc-check-totals p.fc-check-line, .fc-check-side { flex-basis: 100%; }
+.fc-check-totals p.fc-check-line { font-weight: 400; }
+.fc-check-side { display: grid; gap: 0.2rem; padding-top: 0.4rem; border-top: 1px dashed #e2e8f0; }
+.fc-check-side dl { margin: 0; display: grid; gap: 0.15rem; max-width: 22rem; }
+.fc-check-side dl > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+.fc-check-side dt { color: #475569; }
+.fc-check-side dd { margin: 0; font-weight: 600; color: #0f172a; }
+.fc-weeks-detail { display: grid; gap: 0.5rem; }
+.fc-weeks-detail p { margin: 0; }
