@@ -3,57 +3,12 @@ import type { FactorRow, FactorState } from "../replenishment/forecast-factors";
 import { addDays } from "../charts/chart-utils";
 import { periodText } from "./demand-table";
 import { LEVEL_RULE } from "./level-correction";
-import { effectText, type FactorCard } from "./forecast-summary";
 import type { Explanation } from "./forecast-model";
 
 /**
  * The tab "Điều chỉnh theo cửa hàng": what the shop's own history changed in this forecast, apart from what the model
  * itself reads from the plan (promotions, events, closed days, price), which stays in the forecast tab.
  */
-
-/** The cards of the level correction and of the shop's factors: they belong to the adjustment tab, not to the model. */
-const SHOP_KEYS = new Set(["correction", "shop"]);
-
-export interface FactorSplit {
-  /** What the model reads from the plan. */
-  model: FactorCard[];
-  /** What the shop's own history adjusted. */
-  shop: FactorCard[];
-  /** The forecast tab's one line pointing to the adjustment tab; null when nothing was adjusted. */
-  shopLine: string | null;
-}
-
-/** Both adjustments together, as one share: they multiply. Null when one of them has no share. */
-function combined(cards: FactorCard[]): number | null {
-  if (!cards.length || cards.some((card) => card.effect === null)) return null;
-  return cards.reduce((product, card) => product * (1 + (card.effect as number)), 1) - 1;
-}
-
-export function splitFactorCards(cards: FactorCard[]): FactorSplit {
-  const model = cards.filter((card) => !SHOP_KEYS.has(card.key));
-  const shop = cards.filter((card) => SHOP_KEYS.has(card.key));
-  return { model, shop, shopLine: shopLineOf(shop) };
-}
-
-/**
- * The forecast tab's line on the forecast's adjustments, the two kinds named: the level correction ("Tự điều chỉnh mức bán")
- * and the shop's factors ("Yếu tố của cửa hàng"), and that the level is not corrected when only the factors are.
- */
-function shopLineOf(shop: FactorCard[]): string | null {
-  if (!shop.length) return null;
-  const level = shop.some((card) => card.key === "correction");
-  const factors = shop.some((card) => card.key === "shop");
-  const effect = combined(shop);
-  // Below half a percent the share would read "−0%".
-  const tiny = effect !== null && Math.abs(effect) < 0.005;
-  if (level && factors) {
-    if (tiny) return "Dự báo được tự điều chỉnh mức bán và điều chỉnh theo các yếu tố của cửa hàng, nhưng tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%).";
-    return `Dự báo được tự điều chỉnh mức bán và điều chỉnh theo các yếu tố của cửa hàng${effect === null ? "" : `, tổng cộng **${effectText(effect)}**`}.`;
-  }
-  if (level) return `Dự báo được tự điều chỉnh mức bán${effect === null ? "" : ` **${effectText(effect)}**`}.`;
-  if (tiny) return "Dự báo được điều chỉnh theo các yếu tố của cửa hàng, nhưng tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%). Chưa áp dụng tự điều chỉnh mức bán.";
-  return `Dự báo được điều chỉnh theo các yếu tố của cửa hàng${effect === null ? "" : ` **${effectText(effect)}**`}. Chưa áp dụng tự điều chỉnh mức bán.`;
-}
 
 const GROUP_NAMES: Record<EventGroup, string> = { tet: "dịp Tết", gift: "dịp tặng quà", shopping_day: "ngày hội mua sắm", school: "mùa tựu trường" };
 

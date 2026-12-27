@@ -152,23 +152,35 @@ export const daySpan = (from: string, to: string) => `${dm(from)}–${dm(to)}`;
 export interface FactorCard {
   key: string;
   title: string;
-  /** Signed share of the forecast it accounts for; null when it is not measured (a method, or a factor without a share). */
+  /** Signed share of the forecast it accounts for; null when it is not measured. */
   effect: number | null;
+  /** Measured, but under 3% (an event the model weighed that moved the forecast less than that). */
+  small?: boolean;
   points: string[];
-  /** The days the share is measured on. */
-  scope: string | null;
+  /** The days the share is measured on: the next 14 (promotion, price) or 28 (events, closed days). */
+  days: 14 | 28 | null;
   source: string;
 }
 
-export interface FactorView { cards: FactorCard[]; note: string | null; method: string | null; reason: string | null }
+export interface FactorView {
+  /** The factors that move the forecast by 3% or more, the biggest first (the view shows three). */
+  cards: FactorCard[];
+  /** Every factor the forecast has a figure for, small ones included, for the table. */
+  rows: FactorCard[];
+  note: string | null;
+  method: string | null;
+  byModel: boolean;
+  reason: string | null;
+}
 
-/** Effects this small are not called a factor, as on the forecast's earlier explanation. */
+/** Effects this small are not called a factor, as on the forecast's earlier explanation (and abc-ml's own floor). */
 const SMALL_EFFECT = 0.03;
 
+/** Why the 28-day mean is used instead of the model, as the block says it when it leads with the method. */
 const FALLBACK_TEXT: Record<string, string> = {
-  FEW_CLEAN_DAYS: "Dữ liệu có nhiều ngày hết hàng hoặc nghỉ bán. Dự báo hiện dựa trên mức bán trung bình gần đây.",
-  LOW_VOLUME: "Mặt hàng bán không thường xuyên. Dự báo hiện dựa trên mức bán trung bình gần đây.",
-  CALENDAR_UNSUPPORTED: "Chưa đủ dữ liệu về các dịp lễ sắp tới. Dự báo hiện dựa trên mức bán trung bình gần đây.",
+  FEW_CLEAN_DAYS: "Dữ liệu có nhiều ngày hết hàng hoặc nghỉ bán. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
+  LOW_VOLUME: "Mặt hàng bán không thường xuyên. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
+  CALENDAR_UNSUPPORTED: "Chưa đủ dữ liệu về các dịp lễ sắp tới. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
   BACKTEST_WORSE: "Phương pháp dự báo theo mức bán trung bình cho sai số thấp hơn khi kiểm chứng, nên được chọn cho lần dự báo này.",
 };
 
@@ -187,104 +199,115 @@ export function methodName(detail: ForecastDetail): string {
   return byModel ? "Mô hình AI (LightGBM)" : "Mức bán trung bình 28 ngày gần nhất";
 }
 
-const ADJUSTMENT_NAMES: Record<string, string> = { tet: "dịp Tết", gift: "các dịp tặng quà", shopping_day: "các ngày hội mua sắm", school: "mùa tựu trường" };
+/**
+ * The events of the 28 days ahead, by date, named with their day: "Tết Dương lịch (01/01)". Read by date: abc-ml counts
+ * `daysFromOrigin` from the first forecast day, and also lists Tết up to three weeks past the window.
+ */
+function eventNames(detail: ForecastDetail, limit = 28): string[] {
+  const details = detail.forecast.details;
+  if (!details || !detail.asOf) return [];
+  const first = addDays(detail.asOf, 1), last = addDays(detail.asOf, 28);
+  return (details.events ?? [])
+    .filter((event) => event.date && event.date >= first && event.date <= last)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, limit)
+    .map((event) => `${EVENT_NAMES[event.id] ?? event.id} (${dm(event.date)})`);
+}
+
+/** The closed periods that fall in the 28 days ahead. */
+function closedPeriods(detail: ForecastDetail): string[] {
+  if (!detail.asOf) return [];
+  const first = addDays(detail.asOf, 1), last = addDays(detail.asOf, 28);
+  return (detail.closedRanges ?? []).filter((range) => range.to >= first && range.from <= last).map((range) => periodText(range.from, range.to));
+}
 
 /**
- * F2: what moves this forecast, the biggest first. The model's own drivers are measured by taking each out and asking it
- * again (promotions over the next 14 days, events and closed days over 28); the level correction and the shop's factors
- * are the analysis's own steps. A method chosen instead of the model leads, without a share.
+ * F2: what the model weighed in this forecast, measured by taking each factor out and asking again (abc-ml: promotions and a
+ * price change over the next 14 days, events and closed days over 28). The shop's adjustments and the method are said apart.
  */
 export function forecastFactors(detail: ForecastDetail | null): FactorView {
-  if (!detail || detail.status !== "OK" || !detail.asOf) return { cards: [], note: "Chưa có dự báo để giải thích.", method: null, reason: null };
+  if (!detail || detail.status !== "OK" || !detail.asOf) return { cards: [], rows: [], note: "Chưa có dự báo để giải thích.", method: null, byModel: false, reason: null };
   const details = detail.forecast.details;
   const method = methodName(detail);
-  if (!details) return { cards: [], note: "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.", method, reason: null };
-  const reason = SELECTION_TEXT[details.selectionReason] ?? null;
-  const first = addDays(detail.asOf, 1);
-  const last = addDays(detail.asOf, 28);
-  const cards: FactorCard[] = [];
+  const byModel = method.startsWith("Mô hình AI");
+  if (!details) return { cards: [], rows: [], note: "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.", method, byModel, reason: null };
+  const reason = byModel ? SELECTION_TEXT.MODEL : FALLBACK_TEXT[details.selectionReason] ?? SELECTION_TEXT[details.selectionReason] ?? null;
+  const rows: FactorCard[] = [];
 
-  if (details.selectionReason !== "MODEL") {
-    cards.push({ key: "method", title: "Phương pháp dự báo", effect: null, points: [FALLBACK_TEXT[details.selectionReason]], scope: null, source: "Số liệu bán hàng của mặt hàng này" });
-  }
-
-  for (const driver of details.drivers) {
-    if (Math.abs(driver.effect) < SMALL_EFFECT) continue;
+  // Results stored before abc-ml sent its measures have none: nothing was measured then.
+  for (const driver of details.drivers ?? []) {
     if (driver.key === "promotion") {
       const points: string[] = [];
-      if (driver.maxDiscount && driver.daysIn14) points.push(`Giảm giá đến **${pct(driver.maxDiscount)}** trong ${driver.daysIn14} ngày tới.`);
-      if (driver.overlapDays) points.push(`Có ${driver.overlapDays} ngày khuyến mãi trùng dịp lễ, mức ảnh hưởng của hai yếu tố được chia theo ước tính.`);
-      cards.push({ key: "promotion", title: "Khuyến mãi", effect: driver.effect, points, scope: "Số lượng bán dự kiến 14 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện" });
+      if (driver.maxDiscount && driver.daysIn14) points.push(`Có chương trình giảm giá đến **${pct(driver.maxDiscount)}** trong ${driver.daysIn14} ngày của kỳ dự báo.`);
+      if (driver.overlapDays) points.push(`Có ${driver.overlapDays} ngày khuyến mãi trùng dịp lễ. Mức ảnh hưởng của hai yếu tố được phân chia theo ước tính của hệ thống.`);
+      rows.push({ key: "promotion", title: "Khuyến mãi", effect: driver.effect, points, days: 14, source: "Mô hình AI" });
     } else if (driver.key === "events") {
-      const names = details.events
-        .filter((event) => event.date && event.date >= first && event.date <= last)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, 2)
-        .map((event) => `${EVENT_NAMES[event.id] ?? event.id} (${dm(event.date)})`);
-      cards.push({
-        key: "events", title: names.length ? names.join(", ") : "Dịp lễ, sự kiện", effect: driver.effect,
-        points: [`Nhu cầu mua dự kiến ${driver.effect > 0 ? "tăng" : "giảm"} trong thời gian diễn ra dịp lễ.`],
-        scope: "Số lượng bán dự kiến 28 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện",
+      const names = eventNames(detail);
+      rows.push({
+        key: "events", title: names.length ? names.join(", ") : "Dịp lễ", effect: driver.effect,
+        points: [`Khi tính đến dịp lễ, mô hình dự báo lượng bán ${driver.effect > 0 ? "nhiều" : "ít"} hơn.`], days: 28, source: "Mô hình AI",
       });
     } else if (driver.key === "price") {
-      cards.push({
+      rows.push({
         key: "price", title: "Đổi giá bán", effect: driver.effect,
-        points: [driver.priceChange ? `${priceChangeText(driver.priceChange, shopToday())}.` : "Giá bán của mặt hàng vừa thay đổi."],
-        scope: "Số lượng bán dự kiến 14 ngày tới", source: "Mô hình AI, học từ dữ liệu huấn luyện",
+        points: [driver.priceChange ? `${priceChangeText(driver.priceChange, shopToday())}.` : "Giá bán của mặt hàng vừa thay đổi."], days: 14, source: "Mô hình AI",
       });
     } else if (driver.key === "closure") {
-      const periods = (detail.closedRanges ?? []).map((range) => periodText(range.from, range.to));
-      cards.push({
+      const periods = closedPeriods(detail);
+      rows.push({
         key: "closure", title: "Lịch nghỉ của cửa hàng", effect: driver.effect,
-        points: [periods.length ? `Cửa hàng nghỉ ${periods.join(", ")}, không tính số bán những ngày này.` : "Không tính số bán những ngày cửa hàng nghỉ."],
-        scope: "Số lượng bán dự kiến 28 ngày tới", source: "Lịch nghỉ cửa hàng đã khai báo",
+        points: [periods.length ? `Cửa hàng dự kiến nghỉ vào ${periods.join(", ")}. Những ngày này không tính số bán.` : "Những ngày cửa hàng nghỉ không tính số bán."],
+        days: 28, source: "Lịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính",
       });
     }
   }
-
-  const correction = details.correction;
-  if (correction?.reason === "APPLIED" && Math.abs(correction.scale - 1) >= SMALL_EFFECT) {
-    const up = correction.scale > 1;
-    cards.push({
-      key: "correction", title: "Tự điều chỉnh mức bán", effect: correction.scale - 1,
-      points: [`Số lượng bán thực tế ${up ? "cao" : "thấp"} hơn dự báo trước đây trong ${correction.windows} tuần gần đây.`],
-      scope: null, source: "Số liệu bán hàng của mặt hàng này",
-    });
+  // abc-ml takes all the events of the 28 days out together and sends their share only from 3%, so with the model's measures
+  // in hand no share means they moved the forecast less, all together. It cannot share out an empty forecast: not measured then.
+  const names = eventNames(detail);
+  if (eventsMeasured(detail) && names.length && !rows.some((row) => row.key === "events")) {
+    rows.push({ key: "events", title: names.join(", "), effect: null, small: true, points: [], days: 28, source: "Mô hình AI" });
   }
-
-  const multipliers = details.factorMultipliers?.slice(0, 28);
-  if (details.adjustments && multipliers?.some((value) => Math.abs(value - 1) > 0.005)) {
-    // The 28 days with the shop's factors against without them: the share they account for.
-    const daily = detail.forecast.dailyRates?.slice(0, 28);
-    const comparable = daily && daily.length === multipliers.length && multipliers.every((value) => value > 0);
-    const withThem = comparable ? daily.reduce((sum, value) => sum + value, 0) : 0;
-    const without = comparable ? daily.reduce((sum, value, index) => sum + value / multipliers[index], 0) : 0;
-    const effect = without > 0 ? withThem / without - 1 : null;
-    const kinds: string[] = [];
-    if (details.adjustments.weekday) kinds.push("thói quen mua theo thứ trong tuần");
-    if (details.adjustments.promotion !== undefined) kinds.push("ngày khuyến mãi");
-    for (const group of Object.keys(details.adjustments.events ?? {})) kinds.push(ADJUSTMENT_NAMES[group] ?? group);
-    const points = ["Dự báo đã được điều chỉnh theo đặc điểm bán hàng ghi nhận tại cửa hàng."];
-    if (kinds.length) points.push(`Gồm: ${kinds.join(", ")}.`);
-    if (effect === null) points.push("Chưa xác định được mức ảnh hưởng riêng của yếu tố này.");
-    cards.push({ key: "shop", title: "Yếu tố của cửa hàng", effect, points, scope: effect === null ? null : "Số lượng bán dự kiến 28 ngày tới", source: "Số liệu bán hàng của cửa hàng" });
-  }
-
-  cards.sort((a, b) => Number(b.key === "method") - Number(a.key === "method") || Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
-  if (cards.length) return { cards, note: null, method, reason };
-  return { cards, method, reason, note: null };
+  rows.sort((a, b) => Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
+  const cards = rows.filter((row) => row.effect !== null && Math.abs(row.effect) >= SMALL_EFFECT);
+  return { cards, rows, note: null, method, byModel, reason };
 }
 
-/** Recent sales this far from the usual level count as worth saying. */
+/** Whether abc-ml measured the events of the 28 days: by the model, with its measures, on a forecast that is not empty. */
+function eventsMeasured(detail: ForecastDetail): boolean {
+  const details = detail.forecast.details;
+  return methodName(detail).startsWith("Mô hình AI") && !!details && Array.isArray(details.drivers) && detail.forecast.totals.d28 > 0;
+}
+
+/** The base words the remark names: when both go the same way they are named together, short. */
+const BASE_WORD = { EQUAL: "gần bằng", MORE: "cao hơn", LESS: "thấp hơn" } as const;
+
+/**
+ * F2's remark: what the two comparisons of the overview mean together, in words (no figures, they are above), and, for the
+ * model, that it also reads the product's past sales in ways not measured apart. Null without a comparison.
+ */
+export function forecastRemark(outlook: SalesOutlook, byModel: boolean): { text: string; limit: string | null } | null {
+  const past = outlook.pastCompare, usual = outlook.usual?.compare ?? null;
+  let text: string;
+  if (past && usual) {
+    if (past.kind === usual.kind) text = `Dự báo ${BASE_WORD[past.kind]} số bán gần đây và mức bán ngày thường.`;
+    else {
+      const opposite = past.kind !== "EQUAL" && usual.kind !== "EQUAL";
+      text = `Dự báo ${BASE_WORD[past.kind]} số bán trong 28 ngày qua nhưng ${opposite ? "vẫn " : ""}${BASE_WORD[usual.kind]} mức bán ngày thường.`;
+    }
+  } else if (past) text = `Dự báo ${BASE_WORD[past.kind]} số bán trong 28 ngày qua.`;
+  else if (usual) text = `Dự báo ${BASE_WORD[usual.kind]} mức bán ngày thường.`;
+  else return null;
+  const apart = [past, usual].some((compare) => compare && compare.kind !== "EQUAL");
+  return { text, limit: byModel && apart ? "Mô hình còn dựa trên diễn biến bán hàng trước đây. Hệ thống chưa xác định riêng được mức ảnh hưởng của các thông tin này." : null };
+}
+
+/** Recent sales this far from the usual level are said in the first layer; any gap is in the detail. */
 const RECENT_GAP = 0.1;
 
-export interface FactorSection { key: "recent" | "plan" | "adjust"; title: string; text: string }
+export interface RecentLevel { recent: number; usual: number; share: number; significant: boolean; text: string }
 
-const joinOr = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} hay ${items[items.length - 1]}`;
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** The last 28 days on the days in stock against the usual level, when they are at least 10% apart; null otherwise. */
-export function recentLevelText(detail: ForecastDetail | null, unit = "cái"): string | null {
+/** The last 28 days on the days in stock against the usual level, a day each; null without 28 days or a usual level. */
+export function recentLevel(detail: ForecastDetail | null, unit = "cái"): RecentLevel | null {
   const usualTotal = detail?.forecast.details?.reference?.totals.d28;
   const past = salesOutlook(detail).past;
   if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28) return null;
@@ -292,45 +315,97 @@ export function recentLevelText(detail: ForecastDetail | null, unit = "cái"): s
   if (inStock <= 0) return null;
   const recent = past.total / inStock;
   const usual = usualTotal / 28;
-  if (Math.abs(recent - usual) < usual * RECENT_GAP) return null;
-  return `Trong 28 ngày qua, những ngày còn hàng bán trung bình **${qty(recent, unit)}/ngày**, ${recent > usual ? "cao" : "thấp"} hơn mức bán ngày thường là **${qty(usual, unit)}/ngày** (tính trên 8 tuần).`;
+  const share = recent / usual - 1;
+  return {
+    recent, usual, share, significant: Math.abs(share) >= RECENT_GAP,
+    text: `Những ngày còn hàng trong 28 ngày qua, mặt hàng bán trung bình **${qty(recent, unit)}/ngày**, ${recent > usual ? "cao" : "thấp"} hơn mức bán ngày thường là **${qty(usual, unit)}/ngày**.`,
+  };
 }
 
+/** What the recent level says, in the detail, kept apart from any effect of a trend on the forecast. */
+export const RECENT_NOTE = "Đây là các mức bán dùng để tham khảo, không phải mức ảnh hưởng riêng của xu hướng bán hàng đối với dự báo.";
+
+const joinOr = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} hay ${items[items.length - 1]}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * The plan of the 28 days ahead when none of it moves the forecast enough to be a factor: what is not there, and what is
- * there but moves it by less than 3%.
+ * The plan of the 28 days ahead when nothing in it moves the forecast by 3%: what is not there, then what is there — measured
+ * and small for the model, not measured for the 28-day mean (never taken as small). Null without the forecast's details.
  */
 export function planText(detail: ForecastDetail | null): string | null {
   const details = detail?.status === "OK" ? detail.forecast.details : undefined;
   if (!detail?.asOf || !details) return null;
-  const first = addDays(detail.asOf, 1);
-  const last = addDays(detail.asOf, 28);
-  const promotion = details.drivers.some((driver) => driver.key === "promotion");
-  const events = details.events
-    .filter((event) => event.date && event.daysFromOrigin >= 1 && event.daysFromOrigin <= 28)
-    .map((event) => `${EVENT_NAMES[event.id] ?? event.id} (${dm(event.date)})`);
-  const closed = (detail.closedRanges ?? []).filter((range) => range.to >= first && range.from <= last).map((range) => periodText(range.from, range.to));
+  const byModel = eventsMeasured(detail);
+  const promotion = (details.drivers ?? []).some((driver) => driver.key === "promotion");
+  const events = eventNames(detail);
+  const closed = closedPeriods(detail);
   const absent = [!promotion && "khuyến mãi", !events.length && "dịp lễ", !closed.length && "ngày nghỉ"].filter((item): item is string => !!item);
-  const present = [promotion && "khuyến mãi", ...events, ...(closed.length ? [`lịch nghỉ ${closed.join(", ")}`] : [])].filter((item): item is string => !!item);
+  // The events are measured together, so several are one item.
+  const eventItem = events.length > 1 ? `các dịp lễ ${events.join(", ")}` : events[0];
+  const present = [promotion && "khuyến mãi", eventItem, ...(closed.length ? [`lịch nghỉ ${closed.join(", ")}`] : [])].filter((item): item is string => !!item);
   const lines: string[] = [];
-  if (absent.length) lines.push(`Không có ${joinOr(absent)} trong 28 ngày tới.`);
-  if (present.length) lines.push(`${capital(present.join(" và "))} chỉ ảnh hưởng nhỏ đến dự báo (dưới 3%).`);
+  if (absent.length) lines.push(`Không có ${joinOr(absent)} trong kỳ dự báo.`);
+  if (present.length && !byModel) {
+    const one = present.length === 1;
+    lines.push(`Kỳ dự báo có ${present.join(", ")}. Hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${one ? (events.length === 1 ? "dịp này" : events.length ? "các dịp này" : "yếu tố này") : "các yếu tố này"}.`);
+  } else if (present.length === 1) lines.push(`${capital(present[0])} chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%).`);
+  else if (present.length) lines.push(`Trong các yếu tố đã đo được (${present.join(", ")}), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.`);
   return lines.join(" ");
 }
 
+export interface AdjustView {
+  /** The total change on the right of the title; null when nothing is applied or it is not known. */
+  badge: string | null;
+  lines: string[];
+  /** Each kind's own change, when both are applied. */
+  parts: Array<{ label: string; value: string }>;
+}
+
+const changeWord = (share: number) => Math.abs(share) < 0.01 ? "Thay đổi dưới 1%" : `${share > 0 ? "Tăng" : "Giảm"} ${pct(share)}`;
+
 /**
- * F2's first layer under the factor cards, the most telling first: the recent sales against the usual level, the plan
- * ahead when nothing in it is a factor (`planFactors` false), and what the shop's own history adjusted (`shopLine`).
+ * F2's adjustments, apart from the model's factors: which of the level correction and the shop's factors are applied, what they
+ * change the 28 days by together (each one's too when both are), and whether the level is corrected. The detail is the next tab.
  */
-export function factorSections(detail: ForecastDetail | null, unit: string, { planFactors, shopLine }: { planFactors: boolean; shopLine: string | null }): FactorSection[] {
-  if (detail?.status !== "OK") return [];
-  const sections: FactorSection[] = [];
-  const recent = recentLevelText(detail, unit);
-  if (recent) sections.push({ key: "recent", title: "Mức bán gần đây", text: recent });
-  const plan = planFactors ? null : planText(detail);
-  if (plan) sections.push({ key: "plan", title: "Khuyến mãi, dịp lễ và ngày nghỉ", text: plan });
-  if (shopLine) sections.push({ key: "adjust", title: "Điều chỉnh dự báo", text: shopLine });
-  return sections;
+export function adjustView(detail: ForecastDetail | null): AdjustView | null {
+  if (!detail || detail.status !== "OK" || !detail.asOf) return null;
+  const details = detail.forecast.details;
+  if (!details) return { badge: null, lines: ["Chưa có thông tin về điều chỉnh dự báo."], parts: [] };
+  const scale = details.correction?.reason === "APPLIED" && details.correction.scale !== 1 ? details.correction.scale : null;
+  const multipliers = details.factorMultipliers?.slice(0, 28);
+  const shopApplied = !!details.adjustments && !!multipliers?.some((value) => Math.abs(value - 1) > 0.005);
+  if (scale === null && !shopApplied) return { badge: null, lines: ["Chưa áp dụng điều chỉnh nào trong kỳ dự báo này."], parts: [] };
+  // The 28 days with the shop's factors against without them, as the forecast was served.
+  let shop: number | null = null;
+  if (shopApplied) {
+    const daily = detail.forecast.dailyRates?.slice(0, 28);
+    if (daily && daily.length === multipliers!.length && multipliers!.every((value) => value > 0)) {
+      const without = daily.reduce((sum, value, index) => sum + value / multipliers![index], 0);
+      shop = without > 0 ? daily.reduce((sum, value) => sum + value, 0) / without - 1 : null;
+    }
+  }
+  const names = [scale !== null && "Tự điều chỉnh mức bán", shopApplied && "Yếu tố của cửa hàng"].filter((name): name is string => !!name);
+  const lines = [`${names.join(" và ")} đang được áp dụng.`];
+  const total = shopApplied && shop === null ? null : (scale ?? 1) * (1 + (shop ?? 0)) - 1;
+  let badge: string | null = null;
+  if (total !== null) {
+    // Only a total that is kept (the weekday factor keeps each week's): a share that merely rounds to 0% is "dưới 1%".
+    if (Math.abs(total) < 1e-6 && shopApplied) {
+      badge = "Tổng không đổi";
+      lines.push("Dự báo được điều chỉnh theo từng ngày, nhưng tổng số lượng dự kiến bán trong 28 ngày không đổi.");
+    } else if (Math.abs(total) < 0.01) {
+      badge = "Thay đổi dưới 1%";
+      lines.push("Tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%).");
+    } else {
+      badge = changeWord(total);
+      lines.push(`Sau điều chỉnh, lượng bán dự kiến trong 28 ngày ${total > 0 ? "tăng" : "giảm"} ${pct(total)} so với dự báo gốc.`);
+    }
+  }
+  if (scale === null) lines.push("Chưa áp dụng Tự điều chỉnh mức bán.");
+  const parts = scale !== null && shopApplied && shop !== null
+    ? [{ label: "Tự điều chỉnh mức bán", value: changeWord(scale - 1) }, { label: "Yếu tố của cửa hàng", value: changeWord(shop) }] : [];
+  if (parts.length) lines.push("Tổng mức điều chỉnh là kết quả kết hợp hai nhóm, không cộng trực tiếp hai tỷ lệ.");
+  return { badge, lines, parts };
 }
 
 export const effectText = (effect: number) => signedPct(effect);

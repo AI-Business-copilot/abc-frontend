@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, factorCountLine, factorGroups, inUseLine, NO_DAYS, stateCounts, splitFactorCards, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, appliedWeekdays, calendarSources, dayBreakdowns, dayChange, dayNote, shopResultExplain, dayTone, weekdayGroups, factorCountLine, factorGroups, inUseLine, NO_DAYS, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
@@ -17,21 +17,6 @@ const forecast = (details: Partial<Details> | null, daily?: number[]): ForecastD
 const plain = (text: string | null) => text?.replaceAll("**", "") ?? null;
 
 describe("the tab of the shop's own adjustments", () => {
-  it("keeps the model's factors in the forecast tab and moves the correction to the adjustment tab", () => {
-    const card = (key: string, effect: number | null) => ({ key, title: key, effect, points: [], scope: null, source: "" });
-    const split = splitFactorCards([card("promotion", 0.3), card("correction", -0.3), card("shop", 0.1)]);
-    expect(split.model.map((item) => item.key)).toEqual(["promotion"]);
-    expect(split.shop.map((item) => item.key)).toEqual(["correction", "shop"]);
-    // −30% then +10% is −23%: adjustments multiply.
-    expect(plain(split.shopLine)).toBe("Dự báo được tự điều chỉnh mức bán và điều chỉnh theo các yếu tố của cửa hàng, tổng cộng −23%.");
-    // Each kind named alone, the level said not corrected when only the shop's factors moved the forecast.
-    expect(plain(splitFactorCards([card("correction", -0.3)]).shopLine)).toBe("Dự báo được tự điều chỉnh mức bán −30%.");
-    expect(plain(splitFactorCards([card("shop", 0.1)]).shopLine)).toBe("Dự báo được điều chỉnh theo các yếu tố của cửa hàng +10%. Chưa áp dụng tự điều chỉnh mức bán.");
-    expect(splitFactorCards([card("promotion", 0.3)]).shopLine).toBeNull();
-    // Below half a percent the share is not shown as "−0%".
-    expect(splitFactorCards([card("shop", -0.003)]).shopLine).toBe("Dự báo được điều chỉnh theo các yếu tố của cửa hàng, nhưng tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%). Chưa áp dụng tự điều chỉnh mức bán.");
-  });
-
   it("names the adjustments a product can have, phase by phase", () => {
     expect(adjustmentNames({ weekday: [1, 1, 1, 1, 1, 1, 1], promotion: 0.9, events: { shopping_day: { buildup: 1.6, after: 0.8 } }, overlaps: { shopping_day: { buildup: 1.37 } } }))
       .toEqual(["thứ trong tuần", "ngày khuyến mãi", "trước, trong và sau ngày hội mua sắm", "khuyến mãi trùng ngày hội mua sắm"]);

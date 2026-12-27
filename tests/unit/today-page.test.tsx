@@ -583,7 +583,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
     forecast: { model: "LIGHTGBM_V2", dailyRate: 2.16, totals: { d7: 20, d14: 31.6, d28: 60.6 }, wape: null, confidence: "HIGH", seriesDays: 60,
       details: {
         quantiles: { d7: { p05: 9, p10: 11, p25: 15, p50: 19, p75: 23, p90: 28, p95: 32 }, d14: { p05: 18, p10: 20, p25: 24, p50: 29, p75: 36, p90: 42, p95: 45 }, d28: { p05: 36, p10: 39, p25: 47, p50: 57, p75: 66, p90: 75, p95: 80 } },
-        drivers: [{ key: "closure", effect: -0.16 }], events: [{ id: "christmas", date: dayFromToday(20), daysFromOrigin: 20 }, { id: "tet", date: dayFromToday(43), daysFromOrigin: 43 }], selectionReason: "MODEL", warnings: [],
+        drivers: [{ key: "closure", effect: -0.16 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }, { id: "tet", date: dayFromToday(43), daysFromOrigin: 43 }], selectionReason: "MODEL", warnings: [],
         backtest: { count: 4, model: { wape: 0.092, bias: 0.092 }, mean28: { wape: 0.056 } },
         reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 15, d14: 30, d28: 60 } },
       } },
@@ -745,7 +745,14 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(outlook.getByText("Dự báo đã tính đến lịch nghỉ của cửa hàng: 15–18/12.")).toBeInTheDocument();
   const factors = within(dialog.getByRole("list", { name: "Yếu tố ảnh hưởng chính" }));
   expect(factors.getAllByRole("listitem").filter((item) => item.classList.contains("fc-effect")).map((item) => item.querySelector(".fc-effect-head")?.textContent)).toEqual(["Lịch nghỉ của cửa hàng−16%"]);
-  expect(factors.getByText("Cửa hàng nghỉ 15–18/12, không tính số bán những ngày này.")).toBeInTheDocument();
+  expect(factors.getByText("Cửa hàng dự kiến nghỉ vào 15–18/12. Những ngày này không tính số bán.")).toBeInTheDocument();
+  // Each card says the days its share is measured on; the shares are not to be added.
+  expect(factors.getByText("Mức ảnh hưởng ước tính trong 28 ngày tới.")).toBeInTheDocument();
+  const factorBlock = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
+  expect(factorBlock.getByText("Các mức ảnh hưởng được ước tính riêng, không cộng trực tiếp với nhau.")).toBeInTheDocument();
+  // 60,6 ahead against 56 sold and 60 usual: about the same as both, so nothing more to explain.
+  expect(factorBlock.getByRole("region", { name: "Nhận xét về dự báo" })).toHaveTextContent("Nhận xét về dự báoDự báo gần bằng số bán gần đây và mức bán ngày thường.");
+  expect(factorBlock.getByRole("region", { name: "Điều chỉnh dự báo" })).toHaveTextContent("Chưa áp dụng điều chỉnh nào trong kỳ dự báo này.");
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Cần theo dõi thêm")).toHaveClass("td-badge");
   // Four weeks of six: worth watching, and said to be only a hint, though the error is small.
@@ -758,13 +765,18 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(table.getAllByRole("row").slice(1).map((row) => [row.querySelector("th")?.textContent, row.querySelector("strong")?.textContent, row.querySelectorAll("td")[1].textContent])).toEqual([
     ["7 ngày tới04–10/12", "20 cái", "11–28 cái"], ["14 ngày tới04–17/12 · gồm 3 ngày nghỉ", "31,6 cái", "20–42 cái"], ["28 ngày tới04–31/12 · gồm 4 ngày nghỉ", "60,6 cái", "39–75 cái"],
   ]);
-  // The second layer: the method with its reason (no "Lý do lựa chọn" label), and no "Vì sao dự báo như vậy" repeating the
-  // range, the factors and the check said elsewhere.
-  const explain = openBlock(dialog, "Yếu tố ảnh hưởng đến dự báo");
-  expect(explain.queryByText("Lý do lựa chọn")).not.toBeInTheDocument();
-  expect(explain.getByRole("link", { name: "Tìm hiểu phương pháp dự báo" })).toHaveAttribute("href", "/app/forecast-guide#mo-hinh-ai");
-  expect(explain.queryByRole("region", { name: "Vì sao dự báo như vậy" })).not.toBeInTheDocument();
-  expect(explain.queryByText(/Tết Nguyên đán/)).not.toBeInTheDocument();
+  // No icon for the block: the detail and the method are rows of their own.
+  expect(dialog.queryByRole("button", { name: "Xem chi tiết: Yếu tố ảnh hưởng đến dự báo" })).not.toBeInTheDocument();
+  const detailRow = openGuide(factorBlock, "Xem chi tiết các yếu tố");
+  // The closed days measured, and the event the model weighed under 3% (a row, not a card).
+  expect(within(detailRow.getByRole("table", { name: "Chi tiết từng yếu tố ảnh hưởng đến dự báo" })).getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "Yếu tốMức ảnh hưởng ước tínhKỳ đoNguồn căn cứ", "Lịch nghỉ của cửa hàng−16%28 ngàyLịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính",
+    "Đêm Giáng sinh (24/12)Dưới 3%28 ngàyMô hình AI",
+  ]);
+  const method = openGuide(factorBlock, "Phương pháp dự báo");
+  expect(method.getByText("Mặt hàng có đủ số liệu bán hàng để dùng mô hình AI.")).toBeInTheDocument();
+  expect(method.getByRole("link", { name: "Tìm hiểu phương pháp dự báo" })).toHaveAttribute("href", "/app/forecast-guide#mo-hinh-ai");
+  expect(factorBlock.queryByText(/Tết Nguyên đán/)).not.toBeInTheDocument();
   expect(dialog.queryByText(/dùng mức bán trung bình sẽ lệch/)).not.toBeInTheDocument();
 });
 
@@ -1397,8 +1409,7 @@ it("shows how past forecasts compared with sales, and the correction they led to
   expect(trust.getByText("Kết quả mới được kiểm tra trên 2 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
   // The forecast tab only points to the correction; the card is in the tab of the shop's adjustments.
   const factors = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
-  expect(factors.getByRole("region", { name: "Điều chỉnh dự báo" })).toHaveTextContent("Điều chỉnh dự báoDự báo được tự điều chỉnh mức bán −30%.Xem phần điều chỉnh →");
-  expect(factors.queryByText("Tự điều chỉnh mức bán")).not.toBeInTheDocument();
+  expect(factors.getByRole("region", { name: "Điều chỉnh dự báo" })).toHaveTextContent("Điều chỉnh dự báoGiảm 30%Tự điều chỉnh mức bán đang được áp dụng.Sau điều chỉnh, lượng bán dự kiến trong 28 ngày giảm 30% so với dự báo gốc.Xem phần điều chỉnh →");
   const metrics = block(dialog, "Chất lượng dự báo");
   expect(trust.getByRole("article", { name: "Tỷ lệ sai số (WAPE)" })).toHaveTextContent("41,7%");
   expect(trust.getByRole("article", { name: "Mức lệch trung bình (MAE)" })).toHaveTextContent("2,5 cái/tuần");

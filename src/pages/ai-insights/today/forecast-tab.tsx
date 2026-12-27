@@ -14,10 +14,10 @@ import { buildDemandPlan, periodText } from "./demand-table";
 import { adjustmentComment, checkedSpan, methodChoiceNote, productMethodRows, productMethodSummary, type Explanation, type Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
-  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, effectText, factorSections, forecastFactors, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
+  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastRemark, planText, RECENT_NOTE, recentLevel, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
   type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TraitCard,
 } from "./forecast-summary";
-import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, splitFactorCards, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksInOneYear, type AdjustWeek } from "./adjust-summary";
+import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksInOneYear, type AdjustWeek } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
 import { ExplainButton, ExplainPanel, ExplainRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
@@ -524,17 +524,128 @@ function FactorTable({ cards }: { cards: FactorCard[] }) {
     <div className="bd-table-wrap">
       <table className="bd-table fc-factor-table">
         <caption className="sr-only">Chi tiết từng yếu tố ảnh hưởng đến dự báo</caption>
-        <thead><tr><th>Yếu tố</th><th>Mức ảnh hưởng</th><th>Kỳ áp dụng</th><th>Nguồn căn cứ</th></tr></thead>
+        <thead><tr><th>Yếu tố</th><th>Mức ảnh hưởng ước tính</th><th>Kỳ đo</th><th>Nguồn căn cứ</th></tr></thead>
         <tbody>{cards.map((card) => (
           <tr key={card.key}>
             <th scope="row">{card.title}</th>
-            <td>{card.effect === null ? "Chưa xác định" : <b className={`fc-effect-num ${card.effect >= 0 ? "up" : "down"}`}>{effectText(card.effect)}</b>}</td>
-            <td>{card.scope ?? "Toàn bộ kỳ dự báo"}</td>
+            <td>{card.effect !== null ? <b className={`fc-effect-num ${card.effect >= 0 ? "up" : "down"}`}>{effectText(card.effect)}</b> : card.small ? "Dưới 3%" : "Chưa xác định"}</td>
+            <td>{card.days === null ? "—" : `${card.days} ngày`}</td>
             <td>{card.source}</td>
           </tr>
         ))}</tbody>
       </table>
     </div>
+  );
+}
+
+/** The recent level against the usual one, a day each, with their gap: in the detail even when the gap is small. */
+function RecentTable({ level, unit }: { level: NonNullable<ReturnType<typeof recentLevel>>; unit: string }) {
+  const perDay = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${unit}/ngày`;
+  const gap = Math.round(Math.abs(level.share) * 100);
+  return (
+    <>
+      <dl aria-label="Mức bán gần đây" className="fc-facts">
+        <div><dt>Mức bán gần đây, những ngày còn hàng</dt><dd>{perDay(level.recent)}</dd></div>
+        <div><dt>Mức bán ngày thường</dt><dd>{perDay(level.usual)}</dd></div>
+        <div><dt>Chênh lệch</dt><dd>{gap === 0 ? "Gần bằng" : `${level.share > 0 ? "Cao" : "Thấp"} hơn khoảng ${gap}%`}</dd></div>
+      </dl>
+      <p className="bd-modal-note">{RECENT_NOTE}</p>
+    </>
+  );
+}
+
+/**
+ * What moves the forecast, told only as far as the system can: what the forecast means against the two bases (and that the
+ * model reads more than is measured), the recent level when it is far off, the factors measured at 3% or more with the days
+ * they are measured on, the shop's adjustments apart, then the detail and the method as rows (the method leads when it is
+ * not the model, as it changes how the figures read).
+ */
+function FactorOverview({ detail, outlook, unit, onShowAdjust }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string; onShowAdjust?: () => void }) {
+  const [open, setOpen] = useState<Set<"detail" | "method">>(new Set());
+  const toggle = (row: "detail" | "method") => setOpen((rows) => {
+    const nextRows = new Set(rows);
+    if (nextRows.has(row)) nextRows.delete(row); else nextRows.add(row);
+    return nextRows;
+  });
+  const view = forecastFactors(detail);
+  const ready = detail?.status === "OK";
+  const remark = ready ? forecastRemark(outlook, view.byModel) : null;
+  const recent = recentLevel(detail, unit);
+  const plan = ready && !view.cards.length ? planText(detail) : null;
+  const adjust = adjustView(detail);
+  const methodBlock = view.method && (
+    <>
+      <Facts facts={[{ label: "Phương pháp dự báo", value: view.method }]} label="Phương pháp dự báo" />
+      {view.reason && <p>{view.reason}</p>}
+      <GuideLink section="mo-hinh-ai" small>Tìm hiểu phương pháp dự báo</GuideLink>
+    </>
+  );
+  return (
+    <>
+      {view.note && <p>{view.note}</p>}
+      {remark && (
+        <section aria-label="Nhận xét về dự báo" className="fc-factor-section">
+          <h5>Nhận xét về dự báo</h5>
+          <p>{remark.text}</p>
+          {remark.limit && <p className="fc-note">{remark.limit}</p>}
+        </section>
+      )}
+      {ready && !view.byModel && view.method && (
+        <section aria-label="Phương pháp dự báo" className="fc-factor-section">
+          <h5>Phương pháp dự báo: {view.method}</h5>
+          {view.reason && <><strong className="fc-sub">Vì sao dùng cách tính này?</strong><p>{view.reason}</p></>}
+          <GuideLink section="mo-hinh-ai" small>Tìm hiểu phương pháp dự báo</GuideLink>
+        </section>
+      )}
+      {recent?.significant && (
+        <section aria-label="Mức bán gần đây" className="fc-factor-section">
+          <h5>Mức bán gần đây</h5>
+          <Spoken text={recent.text} />
+        </section>
+      )}
+      {view.cards.length > 0 && (
+        <section aria-label="Các yếu tố ảnh hưởng đáng kể" className="fc-factor-section">
+          <h5>Các yếu tố ảnh hưởng đáng kể</h5>
+          <EffectCards items={view.cards.slice(0, 3).map((card) => ({ ...card, points: [...card.points, ...(card.days ? [`Mức ảnh hưởng ước tính trong ${card.days} ngày tới.`] : [])] }))} label="Yếu tố ảnh hưởng chính" />
+          <p className="bd-modal-note">Các mức ảnh hưởng được ước tính riêng, không cộng trực tiếp với nhau.</p>
+        </section>
+      )}
+      {plan && (
+        <section aria-label="Khuyến mãi, dịp lễ và ngày nghỉ" className="fc-factor-section">
+          <h5>Khuyến mãi, dịp lễ và ngày nghỉ</h5>
+          <p>{plan}</p>
+        </section>
+      )}
+      {adjust && (
+        <section aria-label="Điều chỉnh dự báo" className="fc-factor-section">
+          <h5 className="fc-adjust-head">Điều chỉnh dự báo{adjust.badge && <b className="fc-adjust-badge">{adjust.badge}</b>}</h5>
+          {adjust.parts.length > 0 && (
+            <dl aria-label="Mức điều chỉnh của từng nhóm" className="fc-facts">
+              {adjust.parts.map((part) => <div key={part.label}><dt>{part.label}</dt><dd>{part.value}</dd></div>)}
+            </dl>
+          )}
+          {adjust.lines.map((line) => <p key={line}>{line}</p>)}
+          {onShowAdjust && <Button className="sb-link" onClick={onShowAdjust} size="sm" type="button" variant="link">Xem phần điều chỉnh →</Button>}
+        </section>
+      )}
+      {ready && (recent || view.rows.length > 0 || view.byModel) && (
+        <div className="sb-guides">
+          {(recent || view.rows.length > 0) && (
+            <GuideRow description="Số liệu bán gần đây, mức ảnh hưởng và nguồn căn cứ" onToggle={() => toggle("detail")} open={open.has("detail")} title="Xem chi tiết các yếu tố">
+              {recent && <><h5>Mức bán gần đây</h5><RecentTable level={recent} unit={unit} /></>}
+              {view.rows.length > 0 && <>
+                <h5>Mức ảnh hưởng của từng yếu tố</h5>
+                <FactorTable cards={view.rows} />
+                <p className="bd-modal-note">Mức ảnh hưởng được ước tính bằng cách thay đổi từng yếu tố rồi tính lại dự báo. Khi khuyến mãi trùng dịp lễ, hệ thống ước tính và phân chia phần ảnh hưởng của hai yếu tố. Các tỷ lệ không cộng trực tiếp với nhau.</p>
+              </>}
+            </GuideRow>
+          )}
+          {view.byModel && (
+            <GuideRow description="Mô hình AI" onToggle={() => toggle("method")} open={open.has("method")} title="Phương pháp dự báo">{methodBlock}</GuideRow>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -664,9 +775,6 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
   const ready = detail?.status === "OK";
   const correction = detail?.forecast.details?.correction;
   const outlook = salesOutlook(detail);
-  const factorView = forecastFactors(detail);
-  const split = splitFactorCards(factorView.cards);
-  const sections = factorSections(detail, unit, { planFactors: split.model.length > 0, shopLine: split.shopLine });
   // The summary, the cards and the method table read the same re-run weeks; the forecasts that were given are the fallback
   // when there are none, and stay in their own section below.
   const replay = replayMetrics(detail, 2);
@@ -683,29 +791,8 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
         <SalesOverview detail={detail} outlook={outlook} unit={unit} />
       </SummaryBlock>
 
-      <SummaryBlock
-        detail={ready ? (
-          <>
-            {factorView.method && <Facts facts={[{ label: "Phương pháp dự báo", value: factorView.method }]} label="Phương pháp dự báo" />}
-            {factorView.reason && <p>{factorView.reason}</p>}
-            <GuideLink section="mo-hinh-ai" small>Tìm hiểu phương pháp dự báo</GuideLink>
-            {split.model.length > 0 && <FactorTable cards={split.model} />}
-            {split.model.some((card) => card.effect !== null) && (
-              <p className="bd-modal-note">Mức ảnh hưởng được ước tính bằng cách bỏ từng yếu tố ra rồi tính lại dự báo; các tỷ lệ không cộng trực tiếp với nhau.</p>
-            )}
-          </>
-        ) : undefined}
-        title="Yếu tố ảnh hưởng đến dự báo"
-      >
-        {split.model.length > 0 && <EffectCards items={split.model.slice(0, 3)} label="Yếu tố ảnh hưởng chính" />}
-        {factorView.note && <p>{factorView.note}</p>}
-        {sections.map((section) => (
-          <section aria-label={section.title} className="fc-factor-section" key={section.key}>
-            <h5>{section.title}</h5>
-            <Spoken text={section.text} />
-            {section.key === "adjust" && onShowAdjust && <Button className="sb-link" onClick={onShowAdjust} size="sm" type="button" variant="link">Xem phần điều chỉnh →</Button>}
-          </section>
-        ))}
+      <SummaryBlock title="Yếu tố ảnh hưởng đến dự báo">
+        <FactorOverview detail={detail} onShowAdjust={onShowAdjust} outlook={outlook} unit={unit} />
       </SummaryBlock>
 
       <SummaryBlock

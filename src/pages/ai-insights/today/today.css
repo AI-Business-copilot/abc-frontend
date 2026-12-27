@@ -890,3 +890,6 @@ p.fc-day-limit { margin: 0; }
 .pl-batch p { color: #64748b; font-size: 0.8rem; }
 .pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: #b91c1c; font-size: 0.88rem; }
 .pl-error p { margin: 0; }
+.fc-adjust-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.fc-adjust-badge { padding: 0.15rem 0.6rem; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.8rem; font-weight: 650; }
+.fc-sub { display: block; margin-top: 0.35rem; color: #334155; font-size: 0.88rem; }
