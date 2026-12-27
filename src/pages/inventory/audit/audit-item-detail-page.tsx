@@ -5,6 +5,7 @@ import { Card } from '../../../components/ui/card';
 import { Alert } from '../../../components/ui/alert';
 import { Label } from '../../../components/ui/label';
 import { Spinner } from '../../../components/ui/spinner';
+import { Pagination } from '../../../components/ui/pagination';
 import { PermissionGate } from '../../../components/common/permission-gate';
 import { AuditItemStatusBadge, CountAgreementBadge } from './components/audit-item-list';
 import { AuditEmployeeCountCard, type EmployeeCountCardData } from './components/audit-employee-count-card';
@@ -18,6 +19,7 @@ import type { AuditItemHistory, StockAuditItem } from '../../../types/audit';
 import { shelfLocationText } from '../../../types/shelf';
 
 const MAX_REJECT_REASON = 1000;
+const HISTORY_PAGE_SIZE = 4;
 
 const formatDateTime = (value?: string | Date | null) =>
   value ? new Date(value).toLocaleString('vi-VN') : '—';
@@ -91,9 +93,8 @@ export function AuditItemDetailPage() {
 
   // The row's history. Only the owner may read it, so a staff member simply gets an empty list.
   const [histories, setHistories] = useState<AuditItemHistory[]>([]);
+  const [historyPage, setHistoryPage] = useState(1);
 
-  const [rejecting, setRejecting] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
   const [recounting, setRecounting] = useState(false);
   const [recountReason, setRecountReason] = useState('');
   // Which counter's number the owner makes official when the two counts disagree.
@@ -127,6 +128,7 @@ export function AuditItemDetailPage() {
     if (!auditId || !itemId) return;
     try {
       setHistories(await auditApi.getAuditItemHistory(auditId, itemId));
+      setHistoryPage(1);
     } catch {
       setHistories([]);
     }
@@ -162,25 +164,6 @@ export function AuditItemDetailPage() {
       );
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Không duyệt được dòng kiểm kê');
-    } finally {
-      setActing(false);
-    }
-  };
-
-  const handleReject = async () => {
-    if (!auditId || !item) return;
-    const reason = rejectReason.trim();
-    if (!reason) {
-      setActionError('Vui lòng nhập lý do để nhân viên biết cần đếm lại gì.');
-      return;
-    }
-    try {
-      setActing(true);
-      setActionError(null);
-      await auditApi.rejectAuditItem(auditId, item.id, reason);
-      backToAudit(`${item.sku} đã được trả lại cho ${item.assignedTo?.name ?? 'nhân viên'} để đếm lại`);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Không trả lại được dòng kiểm kê');
     } finally {
       setActing(false);
     }
@@ -266,6 +249,21 @@ export function AuditItemDetailPage() {
   const pageFrame = (content: React.ReactNode) => (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
       <CatalogHeader active="stock-audit" mode="inventory" keyword={keyword} onKeywordChange={setKeyword} />
+      {actionError && (
+        <div className="sticky top-0 z-30 px-5 pt-3">
+          <Alert className="flex items-center justify-between gap-3 bg-red-50 border-red-200 text-red-700 shadow-sm">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              aria-label="Đóng"
+              onClick={() => setActionError(null)}
+              className="shrink-0 rounded px-1 text-lg leading-none hover:bg-red-100"
+            >
+              ×
+            </button>
+          </Alert>
+        </div>
+      )}
       <main className="mx-auto max-w-[1580px] px-5 py-5">
         {content}
       </main>
@@ -334,13 +332,16 @@ export function AuditItemDetailPage() {
     Boolean(item.assignedTo) &&
     !members.some((member) => member.user.id === item.assignedTo?.id);
 
+  const totalHistoryPages = Math.max(1, Math.ceil(histories.length / HISTORY_PAGE_SIZE));
+  const currentHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const visibleHistories = histories.slice(
+    (currentHistoryPage - 1) * HISTORY_PAGE_SIZE,
+    currentHistoryPage * HISTORY_PAGE_SIZE,
+  );
+
   return pageFrame(
     <div className="space-y-6">
       {header}
-
-      {actionError && (
-        <Alert className="bg-red-50 border-red-200 text-red-700">{actionError}</Alert>
-      )}
 
       {notice && (
         <Alert className="bg-green-50 border-green-200 text-green-700">{notice}</Alert>
@@ -458,27 +459,6 @@ export function AuditItemDetailPage() {
           </p>
         )}
 
-        {/* The row's own fields carry the first counter's reason; the other counter's reason and
-            broken goods come from counterDetails, so every counter is shown here. */}
-        {(item.counterDetails ?? []).length > 0 && (
-          <div className="border-0 border-t border-amber-200 bg-amber-50 p-4 pt-4">
-            <p className="text-sm font-semibold text-amber-900">
-              {hasDiff ? `Lý do chênh lệch ${formatAuditDiff(diff)}` : 'Lý do chênh lệch'}
-            </p>
-            {(item.counterDetails ?? []).map((detail) => (
-              <p
-                key={detail.counterUserId}
-                className="mt-2 whitespace-pre-wrap break-words text-sm text-amber-900"
-              >
-                <span className="font-semibold">{detail.counter?.name ?? 'Người kiểm kê'}: </span>
-                <span className="text-amber-800">
-                  {detail.discrepancyReason || 'Không có lý do nào được nhập.'}
-                </span>
-              </p>
-            ))}
-          </div>
-        )}
-
         {wasRejected && (
           <div className="border-0 border-t border-red-200 bg-red-50 p-4 pt-4">
             <p className="text-sm font-semibold text-red-900">
@@ -501,143 +481,6 @@ export function AuditItemDetailPage() {
           </Field>
         </div>
       </Card>
-
-      {/* The history of the row: what was counted each time the owner decided something. */}
-      {histories.length > 0 && (
-        <Card className="space-y-4 p-6">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">Lịch sử dòng</h3>
-            <p className="mt-1 text-sm text-gray-600">
-              Mỗi lần được duyệt, từ chối hoặc yêu cầu đếm lại đều được ghi lại kèm số của từng
-              người kiểm kê.
-            </p>
-          </div>
-
-          {histories.map((history) => (
-            <div key={history.id} className="border-0 border-t border-gray-200 p-4 pt-4">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-sm font-semibold text-gray-900">
-                  {HISTORY_ACTION_LABELS[history.action]}
-                </span>
-                <span className="text-xs text-gray-500">
-                  lần {history.revision} · {formatDateTime(history.createdAt)}
-                  {history.actor ? ` · ${history.actor.name}` : ''}
-                </span>
-              </div>
-
-              <p className="mt-2 text-xs text-gray-500">
-                Số của dòng lúc đó: {history.countedQty} dùng được
-                {history.countedDamagedQty > 0 && `, ${history.countedDamagedQty} hàng hỏng`}
-                {history.snapshotQty !== undefined && ` (tồn khi bắt đầu: ${history.snapshotQty})`}
-              </p>
-
-              {(history.counts ?? []).length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {(history.counts ?? []).map((count) => (
-                    <AuditEmployeeCountCard
-                      data={{
-                        id: count.id,
-                        counterUserId: count.counterUserId,
-                        name: count.counter?.name ?? '—',
-                        countedQty: count.countedQty,
-                        countedDamagedQty: count.countedDamagedQty,
-                        discrepancyReason: count.discrepancyReason,
-                        newLotExpirationDate: count.newLotExpirationDate,
-                        newLotManufacturingDate: count.newLotManufacturingDate,
-                        submittedAt: count.submittedAt,
-                      }}
-                      historyCounts={history.counts ?? []}
-                      historyImages={history.images ?? []}
-                      key={count.id}
-                      lotExpirationDate={history.lotExpirationDate}
-                      lotManufacturingDate={history.lotManufacturingDate}
-                      mode="collapsible"
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* The reason sits below the numbers and the photos. */}
-              {history.reason && (
-                <div className="mt-3 border-0 border-t border-amber-200 bg-amber-50 p-3 pt-3">
-                  <p className="text-xs font-semibold text-amber-900">
-                    Lý do {HISTORY_ACTION_LABELS[history.action].toLowerCase()}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-amber-800">
-                    {history.reason}
-                  </p>
-                </div>
-              )}
-            </div>
-          ))}
-        </Card>
-      )}
-
-      <PermissionGate permission="inventory.audit.approve_item" fallback={null}>
-        {canRecount && (
-          <Card className="space-y-4 border-orange-300 bg-orange-50 p-6">
-            <div>
-              <h3 className="text-lg font-semibold text-orange-900">
-                Hai người kiểm kê có số khác nhau
-              </h3>
-              <p className="mt-1 text-sm text-orange-800">
-                {item.assignedTo?.name ?? 'Người kiểm kê'} đếm {firstCount},{' '}
-                {item.secondCounter?.name ?? 'người kiểm kê thứ hai'} đếm {secondCount}. Bạn có thể yêu
-                cầu cả hai kiểm kê lại dòng này; khi đó hai số cũ sẽ bị xóa và bắt đầu đếm lại từ đầu.
-              </p>
-            </div>
-
-            {recounting ? (
-              <div className="space-y-3">
-                <Label htmlFor="recountReason" className="font-semibold">
-                  Vì sao cần kiểm kê lại? <span className="text-red-600">*</span>
-                </Label>
-                <textarea
-                  id="recountReason"
-                  value={recountReason}
-                  onChange={(e) => setRecountReason(e.target.value.slice(0, MAX_REJECT_REASON))}
-                  disabled={acting}
-                  rows={3}
-                  placeholder="Ví dụ: hai số lệch nhau 5, vui lòng kiểm kê lại kệ B2."
-                  className="w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-500">
-                    {recountReason.length} / {MAX_REJECT_REASON}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={acting}
-                      onClick={() => {
-                        setRecounting(false);
-                        setActionError(null);
-                      }}
-                    >
-                      Hủy
-                    </Button>
-                    <Button
-                      onClick={handleRecount}
-                      disabled={acting}
-                      className="bg-orange-600 hover:bg-orange-700 text-white"
-                    >
-                      {acting ? 'Đang yêu cầu...' : 'Yêu cầu kiểm kê lại'}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Button
-                onClick={() => setRecounting(true)}
-                disabled={acting}
-                className="bg-orange-600 hover:bg-orange-700 text-white"
-              >
-                Yêu cầu kiểm kê lại
-              </Button>
-            )}
-          </Card>
-        )}
-      </PermissionGate>
 
       <PermissionGate permission="inventory.audit.approve_item" fallback={null}>
         {canReview && (
@@ -689,59 +532,13 @@ export function AuditItemDetailPage() {
             <Card className="p-6 space-y-4">
               <h3 className="text-lg font-semibold text-gray-900">Duyệt dòng kiểm kê</h3>
 
-              {rejecting ? (
-                <div className="space-y-3">
-                  <Label htmlFor="rejectReason" className="font-semibold">
-                    Vì sao trả lại kết quả đếm này? <span className="text-red-600">*</span>
-                  </Label>
-                  <textarea
-                    id="rejectReason"
-                    value={rejectReason}
-                    onChange={(e) => setRejectReason(e.target.value.slice(0, MAX_REJECT_REASON))}
-                    disabled={acting}
-                    rows={3}
-                    placeholder="Ví dụ: vui lòng đếm lại kệ B2, số lượng có vẻ quá thấp."
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100 resize-none"
-                  />
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">
-                      {rejectReason.length} / {MAX_REJECT_REASON}
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        disabled={acting}
-                        onClick={() => {
-                          setRejecting(false);
-                          setActionError(null);
-                        }}
-                      >
-                        Hủy
-                      </Button>
-                      <Button
-                        onClick={handleReject}
-                        disabled={acting}
-                        className="bg-red-600 hover:bg-red-700 text-white"
-                      >
-                        {acting ? 'Đang trả lại...' : 'Trả lại để đếm lại'}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex gap-3">
-                  <Button
-                    onClick={handleApprove}
-                    disabled={acting}
-                    className="bg-green-600 hover:bg-green-700 text-white"
-                  >
-                    {acting ? 'Đang duyệt...' : 'Duyệt'}
-                  </Button>
-                  <Button variant="outline" disabled={acting} onClick={() => setRejecting(true)}>
-                    Từ chối
-                  </Button>
-                </div>
-              )}
+              <Button
+                onClick={handleApprove}
+                disabled={acting}
+                className="bg-green-600 hover:bg-green-700 text-white"
+              >
+                {acting ? 'Đang duyệt...' : 'Duyệt'}
+              </Button>
             </Card>
           </>
         )}
@@ -837,6 +634,152 @@ export function AuditItemDetailPage() {
           </Card>
         )}
       </PermissionGate>
+
+      <PermissionGate permission="inventory.audit.approve_item" fallback={null}>
+        {canRecount && (
+          <Card className="space-y-4 border-orange-300 bg-orange-50 p-6">
+            <div>
+              <h3 className="text-lg font-semibold text-orange-900">
+                Hai người kiểm kê có số khác nhau
+              </h3>
+              <p className="mt-1 text-sm text-orange-800">
+                {item.assignedTo?.name ?? 'Người kiểm kê'} đếm {firstCount},{' '}
+                {item.secondCounter?.name ?? 'người kiểm kê thứ hai'} đếm {secondCount}. Bạn có thể yêu
+                cầu cả hai kiểm kê lại dòng này; khi đó hai số cũ sẽ bị xóa và bắt đầu đếm lại từ đầu.
+              </p>
+            </div>
+
+            {recounting ? (
+              <div className="space-y-3">
+                <Label htmlFor="recountReason" className="font-semibold">
+                  Vì sao cần kiểm kê lại? <span className="text-red-600">*</span>
+                </Label>
+                <textarea
+                  id="recountReason"
+                  value={recountReason}
+                  onChange={(e) => setRecountReason(e.target.value.slice(0, MAX_REJECT_REASON))}
+                  disabled={acting}
+                  rows={3}
+                  placeholder="Ví dụ: hai số lệch nhau 5, vui lòng kiểm kê lại kệ B2."
+                  className="w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
+                />
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-gray-500">
+                    {recountReason.length} / {MAX_REJECT_REASON}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={acting}
+                      onClick={() => {
+                        setRecounting(false);
+                        setActionError(null);
+                      }}
+                    >
+                      Hủy
+                    </Button>
+                    <Button
+                      onClick={handleRecount}
+                      disabled={acting}
+                      className="bg-orange-600 hover:bg-orange-700 text-white"
+                    >
+                      {acting ? 'Đang yêu cầu...' : 'Yêu cầu kiểm kê lại'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Button
+                onClick={() => setRecounting(true)}
+                disabled={acting}
+                className="bg-orange-600 hover:bg-orange-700 text-white"
+              >
+                Yêu cầu kiểm kê lại
+              </Button>
+            )}
+          </Card>
+        )}
+      </PermissionGate>
+
+      {/* The history of the row: what was counted each time the owner decided something. */}
+      {histories.length > 0 && (
+        <Card className="space-y-4 p-6">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Lịch sử dòng</h3>
+            <p className="mt-1 text-sm text-gray-600">
+              Mỗi lần được duyệt, từ chối hoặc yêu cầu đếm lại đều được ghi lại kèm số của từng
+              người kiểm kê.
+            </p>
+          </div>
+
+          {visibleHistories.map((history) => (
+            <div key={history.id} className="border-0 border-t border-gray-200 p-4 pt-4">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-sm font-semibold text-gray-900">
+                  {HISTORY_ACTION_LABELS[history.action]}
+                </span>
+                <span className="text-xs text-gray-500">
+                  lần {history.revision} · {formatDateTime(history.createdAt)}
+                  {history.actor ? ` · ${history.actor.name}` : ''}
+                </span>
+              </div>
+
+              <p className="mt-2 text-xs text-gray-500">
+                Số của dòng lúc đó: {history.countedQty} dùng được
+                {history.countedDamagedQty > 0 && `, ${history.countedDamagedQty} hàng hỏng`}
+                {history.snapshotQty !== undefined && ` (tồn khi bắt đầu: ${history.snapshotQty})`}
+              </p>
+
+              {(history.counts ?? []).length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {(history.counts ?? []).map((count) => (
+                    <AuditEmployeeCountCard
+                      data={{
+                        id: count.id,
+                        counterUserId: count.counterUserId,
+                        name: count.counter?.name ?? '—',
+                        countedQty: count.countedQty,
+                        countedDamagedQty: count.countedDamagedQty,
+                        discrepancyReason: count.discrepancyReason,
+                        newLotExpirationDate: count.newLotExpirationDate,
+                        newLotManufacturingDate: count.newLotManufacturingDate,
+                        submittedAt: count.submittedAt,
+                      }}
+                      historyCounts={history.counts ?? []}
+                      historyImages={history.images ?? []}
+                      key={count.id}
+                      lotExpirationDate={history.lotExpirationDate}
+                      lotManufacturingDate={history.lotManufacturingDate}
+                      mode="collapsible"
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* The reason sits below the numbers and the photos. */}
+              {history.reason && (
+                <div className="mt-3 border-0 border-t border-amber-200 bg-amber-50 p-3 pt-3">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Lý do {HISTORY_ACTION_LABELS[history.action].toLowerCase()}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-amber-800">
+                    {history.reason}
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {histories.length > HISTORY_PAGE_SIZE && (
+            <Pagination
+              page={currentHistoryPage}
+              total={histories.length}
+              totalPages={totalHistoryPages}
+              onPageChange={setHistoryPage}
+            />
+          )}
+        </Card>
+      )}
     </div>,
   );
 }
