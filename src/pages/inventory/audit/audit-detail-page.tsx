@@ -23,12 +23,11 @@ export function AuditDetailPage() {
   const [keyword, setKeyword] = useState('');
   const { profile } = useAuth();
   const { can, isOwner, isStaff } = usePermissions();
-  // Staff only count the items assigned to them, so they can filter the list down to those.
-  const [onlyMine, setOnlyMine] = useState(isStaff);
+  // Staff only count the items assigned to them, so the list is always filtered to their rows.
+  const onlyMine = isStaff;
   const { audit, loading: auditLoading, error: auditError, refetch: refetchAudit } = useAudit(auditId);
   const {
     items,
-    total,
     page,
     totalPages,
     loading: itemsLoading,
@@ -349,17 +348,6 @@ export function AuditDetailPage() {
         <div>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-gray-900">Dòng kiểm kê</h2>
-            {isStaff && (
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  checked={onlyMine}
-                  onChange={(e) => setOnlyMine(e.target.checked)}
-                />
-                Chỉ dòng của tôi ({total})
-              </label>
-            )}
           </div>
           {itemsLoading ? (
             <div className="flex items-center justify-center py-8">
@@ -374,7 +362,7 @@ export function AuditDetailPage() {
                   </p>
                   <p className="text-sm text-gray-500">
                     {onlyMine
-                      ? 'Bỏ chọn "Chỉ dòng của tôi" để xem toàn bộ đợt kiểm kê.'
+                      ? 'Chỉ hiển thị các dòng được giao cho bạn trong đợt kiểm kê này.'
                       : 'Thêm các SKU cần kiểm kê và giao từng dòng cho nhân viên. Mỗi dòng cần một lô có sẵn cho SKU đó.'}
                   </p>
                   {(audit.status === 'DRAFT' || audit.status === 'IN_PROGRESS') && !onlyMine && (
