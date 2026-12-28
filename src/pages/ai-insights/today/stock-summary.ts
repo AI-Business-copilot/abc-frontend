@@ -1,10 +1,9 @@
-import type { ForecastDetail, InsightType, Insight, ShortagePeriod, StockProjectionResult, SupplyView } from "@/api/ai-insights";
+import type { ForecastDetail, Insight, ShortagePeriod, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays, demandSummary } from "../charts/chart-utils";
 import { TIGHT_TEXT, readDay } from "../supply/supply-text";
 
 export { TIGHT_TEXT };
 import { shortDate, stockDates } from "./describe-finding";
-import { TYPE_LABELS } from "./labels";
 import type { EvidenceTone } from "./stock-evidence";
 import type { ReasonLine } from "./summary-block";
 import { replayMetrics, type CheckMetrics } from "./check-metrics";
@@ -536,17 +535,3 @@ export function reasonLines(finding: Insight, detail: ForecastDetail | null, loa
   return lines;
 }
 
-/** What another alert on the product means for ordering (K4-03…K4-05); kinds without advice have none. */
-const OTHER_HINTS: Partial<Record<InsightType, string>> = {
-  EXPIRATION_RISK: "Một phần hàng trong kho sắp hết hạn. Nên kiểm tra số hàng này trước khi nhập thêm.",
-  SLOW_MOVING: "Mặt hàng có dấu hiệu bán chậm. Nên cân nhắc số lượng nhập để tránh tồn hàng lâu.",
-  DECLINING_SALES: "Nên cân nhắc số lượng nhập thêm do nhu cầu bán gần đây có dấu hiệu giảm.",
-};
-
-/** K4: the other active alerts of the product (K4-01/K4-02) and what each means for ordering. */
-export function otherProblems(types: InsightType[]): { lead: string; hints: string[] } {
-  const kinds = [...new Set(types)];
-  const names = kinds.map((type) => TYPE_LABELS[type].toLocaleLowerCase("vi-VN"));
-  const lead = types.length === 1 ? `Mặt hàng này có thêm cảnh báo **${names[0]}**.` : `Mặt hàng này có thêm **${types.length} cảnh báo**: ${names.join(", ")}.`;
-  return { lead, hints: kinds.flatMap((type) => OTHER_HINTS[type] ?? []) };
-}

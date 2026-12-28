@@ -56,11 +56,6 @@ const hiddenFor = (item: Insight, days: number): Insight => ({ ...item, hiddenUn
 type Scope = ReturnType<typeof within>;
 /** One question block of the alert's evidence, by its title. */
 const block = (scope: Scope, title: string) => within(scope.getByRole("region", { name: title }));
-/** Opens the second layer of a block with its icon and returns the block. */
-const openBlock = (scope: Scope, title: string) => {
-  fireEvent.click(scope.getByRole("button", { name: `Xem chi tiết: ${title}` }));
-  return block(scope, title);
-};
 /** Opens a row that leads to the next layer (its title, then what it shows) and returns its section. */
 const openGuide = (scope: Scope, title: string) => {
   fireEvent.click(scope.getByRole("button", { name: new RegExp(`^${title.replace(/[?.*+()]/g, "\\$&")}`) }));
@@ -453,11 +448,12 @@ it("opens the evidence with the sales chart, related problems and no internal fi
   expect(what.getByText("Tồn kho theo lần cập nhật gần nhất")).toBeInTheDocument();
   expect(what.getByText("Số lượng tồn kho có thể đã thay đổi.")).toBeInTheDocument();
   expect(dialog.queryByRole("region", { name: "Căn cứ cảnh báo" })).not.toBeInTheDocument();
-  const others = await dialog.findByRole("region", { name: "Cảnh báo liên quan" });
-  expect(others).toHaveTextContent("Mặt hàng này có thêm cảnh báo bán chậm.");
-  // One other alert: no detail to open, only the way to it.
-  expect(within(others).queryByRole("button", { name: /Xem chi tiết/ })).not.toBeInTheDocument();
-  expect(within(others).getByRole("button", { name: "Đi đến cảnh báo →" })).toBeInTheDocument();
+  const others = await dialog.findByRole("region", { name: "Cảnh báo khác của mặt hàng" });
+  // One other alert: one line seen at once, nothing to open, no advice on the order.
+  expect([...others.querySelectorAll(".oa-row")].map((row) => [row.querySelector(".oa-title")?.textContent, row.querySelector(".oa-facts")?.textContent, row.querySelector(".ai-sev")?.textContent])).toEqual([["Bán chậm", "12 ngày chưa ghi nhận số bán", "Thấp"]]);
+  expect(within(others).queryByRole("button", { name: /Xem chi tiết|Xem thêm/ })).not.toBeInTheDocument();
+  expect(within(others).getByRole("button", { name: "Đi đến cảnh báo bán chậm" })).toHaveTextContent("Đi đến cảnh báo →");
+  expect(others).not.toHaveTextContent(/Nên cân nhắc|cảnh báo\*\*|có thêm/);
   expect(block(dialog, "Đề xuất nhập hàng").getByText(/đề xuất cân nhắc nhập 24 sản phẩm/)).toBeInTheDocument();
   expect(dialog.queryByText(/Cảnh báo lần đầu/)).not.toBeInTheDocument();
   // The waiting days and the delivery time, no pace per day and no label of the forecast; the projected stock is one row further down.
@@ -1648,6 +1644,49 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   expect(card.getByRole("region", { name: "Giải thích: Tự điều chỉnh mức bán" })).toHaveTextContent(/tránh thay đổi quá mạnh khi còn ít dữ liệu/);
 });
 
+it("lists the other alerts by level, the rest behind one row and the ones with old information deeper; says when they cannot be read", async () => {
+  const signal = (id: string, type: Insight["type"], severity: string, current = true) => ({ id, type, severity, status: "OPEN", reasonCode: "SALES_DROP", suggestedAction: "INVESTIGATE", metrics: { periodDays: 14, recentUnits: 2, previousUnits: 6, dropPct: 66.7 }, lotNumber: null, expirationDate: null, lastDetectedAt: "2026-11-30T00:00:00Z", current, dataAsOf: "2026-11-29", finishedAt: null });
+  mocks.api.inventoryOutlook.mockResolvedValue({
+    state: "READY", latestRun: run, ruleFresh: true, forecastReady: true, warnings: [], hasSyntheticSku: false,
+    summary: { totalSku: 1, byPriority: { CRITICAL: 0, HIGH: 1, MEDIUM: 0, LOW: 0 }, withoutCurrentPriority: 0 }, page: 1, pageSize: 1, total: 1,
+    items: [{ variantId: "variant", sku: "DEMO-A", productName: "Áo thử", category: "Áo", priority: "HIGH", replenishment: null, signals: [
+      signal("alert", "STOCKOUT_RISK", "HIGH"), signal("a", "SLOW_MOVING", "LOW"), signal("b", "DECLINING_SALES", "MEDIUM"), signal("c", "OVERSTOCK", "LOW"),
+      signal("d", "SLOW_MOVING", "LOW"), signal("old", "DECLINING_SALES", "HIGH", false),
+    ] }],
+  });
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  const region = await dialog.findByRole("region", { name: "Cảnh báo khác của mặt hàng" });
+  const others = within(region);
+  const titles = () => within(others.getByRole("list", { name: "Các cảnh báo khác hiện tại" })).getAllByRole("listitem").map((row) => row.querySelector(".oa-title")?.textContent ?? row.textContent?.trim());
+  expect(titles()).toEqual(["Số lượng bán giảm · 66,7%", "Bán chậm", "Bán chậm", "Xem thêm 1 cảnh báo"]);
+  fireEvent.click(others.getByRole("button", { name: "Xem thêm 1 cảnh báo" }));
+  expect(titles()).toEqual(["Số lượng bán giảm · 66,7%", "Bán chậm", "Bán chậm", "Tồn kho dư", "Thu gọn"]);
+  // The old one is not counted with them, has no level and no figures, and sits behind its own row.
+  expect(others.queryByRole("list", { name: "Các cảnh báo có thông tin cũ" })).not.toBeInTheDocument();
+  const stale = openGuide(others as never, "Xem 1 cảnh báo có thông tin cũ");
+  expect(stale.getByText("Cần cập nhật hoặc kiểm tra lại dữ liệu trước khi dùng những thông tin này để quyết định.")).toBeInTheDocument();
+  expect([...stale.getByRole("list", { name: "Các cảnh báo có thông tin cũ" }).querySelectorAll(".oa-row")].map((row) => row.textContent)).toEqual(["Số lượng bán giảmThông tin cũĐi đến cảnh báo →"]);
+});
+
+it("says once when the other alerts cannot be read, without breaking the alert", async () => {
+  mocks.api.inventoryOutlook.mockRejectedValue(new Error("boom"));
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText("Chưa tải được các cảnh báo khác.")).toBeInTheDocument();
+  expect(dialog.queryByRole("region", { name: "Cảnh báo khác của mặt hàng" })).not.toBeInTheDocument();
+  expect(dialog.getByRole("region", { name: "Tình hình tồn kho" })).toBeInTheDocument();
+  // Without a live read of the stock the suggestion comes from the same source: its failure is said, never read as no need.
+  const card = block(dialog, "Đề xuất nhập hàng");
+  expect(card.getByRole("alert")).toHaveTextContent("Chưa tải được đề xuất nhập hàng. Hệ thống chưa thể cho biết mặt hàng này có cần nhập hay không.");
+  expect(card.queryByText(/Chưa đủ thông tin để gợi ý/)).not.toBeInTheDocument();
+  const calls = mocks.api.inventoryOutlook.mock.calls.length;
+  fireEvent.click(card.getByRole("button", { name: "Thử lại" }));
+  await waitFor(() => expect(mocks.api.inventoryOutlook.mock.calls.length).toBe(calls + 1));
+});
+
 it("goes from a related alert to its card in the list and highlights it; several related alerts are listed briefly, each with its own way", async () => {
   const signal = (id: string, type: Insight["type"]) => ({ id, type, severity: "HIGH", status: "OPEN", reasonCode: "R", suggestedAction: "CLEARANCE", metrics: {}, lotNumber: null, expirationDate: null, lastDetectedAt: "2026-11-30T00:00:00Z", current: true, dataAsOf: "2026-11-29", finishedAt: null });
   const outlook = (signals: ReturnType<typeof signal>[]) => ({
@@ -1659,14 +1698,14 @@ it("goes from a related alert to its card in the list and highlights it; several
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  await dialog.findByRole("region", { name: "Cảnh báo liên quan" });
-  const list = openBlock(dialog, "Cảnh báo liên quan");
-  expect(list.getByRole("heading", { name: "Chi tiết cảnh báo" })).toBeInTheDocument();
-  expect(list.getAllByRole("button", { name: "Đi đến cảnh báo →" })).toHaveLength(2);
+  const list = within(await dialog.findByRole("region", { name: "Cảnh báo khác của mặt hàng" }));
+  // Listed at once, each with its own way; no heading of its own, no advice.
+  expect(list.queryByRole("heading", { name: "Chi tiết cảnh báo" })).not.toBeInTheDocument();
+  expect(list.getAllByRole("button", { name: /^Đi đến cảnh báo/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Đi đến cảnh báo nguy cơ hết hạn", "Đi đến cảnh báo bán chậm"]);
   expect(list.queryByText(/Khuyến nghị:/)).not.toBeInTheDocument();
 
   // Going there closes the alert, shows the list the other one is in and points at its card.
-  fireEvent.click(list.getAllByRole("button", { name: "Đi đến cảnh báo →" })[0]);
+  fireEvent.click(list.getByRole("button", { name: "Đi đến cảnh báo nguy cơ hết hạn" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   await waitFor(() => expect(document.querySelector('[data-insight-id="lot"]')).toHaveClass("is-focused"));
   expect(document.querySelector('[data-insight-id="alert"]')).toBeNull();

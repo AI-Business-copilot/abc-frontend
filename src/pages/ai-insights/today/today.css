@@ -504,6 +504,26 @@
 .ip-done-order:last-child { border-bottom: 0; }
 .ip-done-order .ip-history { margin: 0; border-radius: 8px; }
 .ip-done-line { color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* "Cảnh báo khác của mặt hàng": one short list, a line per alert with its way to it. */
+.oa { display: grid; gap: 10px; }
+.oa-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+.oa-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px; }
+.oa-row + .oa-row, .oa-more-row { border-top: 1px solid #e2e8f0; }
+.oa-main { display: grid; gap: 2px; min-width: 0; }
+.oa-title { margin: 0; color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.oa-facts { margin: 0; color: #475569; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.oa-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+.oa-side .td-related-link { color: #0f4c3a; font-size: 14px; line-height: 20px; }
+.oa-old { border-radius: 6px; background: #f1f5f9; padding: 3px 8px; color: #334155; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.oa-more-row { padding: 0; }
+.oa-more { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 42px; border: 0; border-radius: 0 0 10px 10px; background: transparent; padding: 0 16px; color: #0f4c3a; font-size: 14px; font-weight: 600; cursor: pointer; }
+.oa-more:hover { background: #f8fafc; }
+.oa-more:focus-visible { outline: 2px solid #0f4c3a; outline-offset: -2px; }
+.oa-more svg { transition: transform 0.2s; }
+.oa-more.open svg { transform: rotate(180deg); }
+.oa-stale { display: grid; gap: 10px; border-radius: 8px; background: #f8fafc; padding: 12px; }
+.oa-stale-note { margin: 0; color: #475569; font-size: 13px; line-height: 20px; }
 .td-order-line { margin: 0; color: #475569; font-size: 0.78rem; }
 .td-close-hint { margin: 0; color: #92400e; font-size: 0.78rem; }
 .td-close-hint a { color: inherit; font-weight: 600; text-decoration: underline; }

@@ -4,19 +4,20 @@ import { Link } from "react-router-dom";
 
 import { aiInsightsApi, type ForecastDetail, type Insight, type InventoryOutlookItem, type StockProjectionResult } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
-import { ErrorBox, money, useLoad } from "@/pages/purchases/shared";
+import { money, useLoad } from "@/pages/purchases/shared";
 import { supplyActions, supplyStamp } from "../supply/supply-text";
-import { GoToAlert, OtherSignals, Replenishment, StockChart, fmt } from "./detail-parts";
+import { Replenishment, StockChart, fmt } from "./detail-parts";
 import { describeFinding, formatDate, shortDate, valueNote, type FindingAction } from "./describe-finding";
 import { quantityExplanation } from "./stock-evidence";
 import { OrderProgressBlock } from "./order-progress-view";
+import { OtherAlertsBlock } from "./other-alerts-view";
 import { stockWithOrder, withPlannedOrder } from "./next-order";
 import {
   MARK_NOTE, STALE_PLAN, comparePlans, nextBox, orderTerms, planAssumptions, planBasis, planCost, planDay, planFromOrders, planResult, planWarnings, planWhen,
   serverLineFor, shortBeforeLanding, type PlanBasis, type PlanBox, type PlanDay,
 } from "./order-plan";
 import { STALE_TEXT, whyOrderView, type WhyScenario } from "./why-order";
-import { doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, sellableNow, shortageFacts, unitOf } from "./stock-summary";
+import { doubtsQuantity, forecastTrust, qtyText, rateTrust, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
 import { actionCard, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard, type OrderPart } from "./stock-overview";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
@@ -43,7 +44,6 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   const { supply } = finding;
   const detail = forecast.data ?? null;
   const actions = supply ? supplyActions(supply, finding.variantId) : [];
-  const others = item ? item.signals.filter((signal) => signal.id !== finding.id) : [];
   const unit = unitOf(finding);
   const lowConfidence = doubtsQuantity(forecastTrust(detail, finding.metrics, forecast.loading));
   // What the owner types in the plan instead of the suggested quantity (null: the suggested one). The plan and the chart
@@ -55,7 +55,6 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   const planQty: number | null | undefined = !suggestion ? undefined : !planValid ? null : typed !== null && typed !== suggestion.qty ? typed : undefined;
   // A suggestion and a projected stock read on different days are not one plan: the chart then draws no order on it.
   const planMismatch = Boolean(supply && suggestion && planDay(projection.data, supply).mismatch);
-  const other = others.length ? otherProblems(others.map((signal) => signal.type)) : null;
 
   const [open, setOpen] = useState<ReadonlySet<Row>>(new Set());
   const toggle = (row: Row) => setOpen((rows) => {
@@ -89,7 +88,10 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         {markLine && <p className="ov-note">{markLine}</p>}
         {warning && <p className="ov-warning"><AlertTriangle aria-hidden="true" size={16} /> <span>{warning}</span></p>}
         {lines.map((line) => <Spoken className="sb-lead" key={line} text={line} />)}
-        <ActionCardView actions={actions} card={card} item={supply ? null : item} primary={supply ? null : view.primary} />
+        <ActionCardView
+          actions={actions} card={card} item={supply ? null : item} primary={supply ? null : view.primary}
+          source={supply ? null : { loading: outlook.loading, error: Boolean(outlook.error), retry: outlook.reload }}
+        />
         <div className="sb-guides">
           <GuideRow description={why.description} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
             <WhyDetail
@@ -116,16 +118,9 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
 
       {supply && <OrderProgressBlock onShowChart={showChart} projection={projection.data} supply={supply} unit={unit} />}
 
-      {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các thông tin liên quan…</p>}
-      <ErrorBox error={outlook.error} />
-      {item && other && (
-        // One other alert: the sentence and the way to it. Several: each one, briefly, behind the icon, each with its own way.
-        <SummaryBlock detail={others.length > 1 ? <OtherSignals compact heading="Chi tiết cảnh báo" item={item} skipId={finding.id} unit={unit} /> : undefined} title="Cảnh báo liên quan">
-          <Spoken className="sb-lead" text={other.lead} />
-          {other.hints.length > 0 && <ul className="sb-points">{other.hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>}
-          {others.length === 1 && others[0].current && <GoToAlert alert={{ id: others[0].id, type: others[0].type, sku: item.sku }} />}
-        </SummaryBlock>
-      )}
+      {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các cảnh báo khác…</p>}
+      {!outlook.loading && outlook.error && <p className="bd-modal-note" role="alert">Chưa tải được các cảnh báo khác.</p>}
+      {!outlook.loading && item && <OtherAlertsBlock item={item} key={finding.id} openingAtMark={supply ? sellableSplit(supply).atMark : 0} skipId={finding.id} unit={unit} />}
       {/* Said once for the whole modal: which numbers are live and how far the forecast goes. */}
       {supply && <p className="bd-modal-note sb-stamp">{supplyStamp(supply)}.</p>}
     </div>
@@ -134,10 +129,24 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
 
 /**
  * The action of the opening: the quantity with its deadline, supplier and cost, or what to do instead. Without a live read
- * of the stock, the stored suggestion (`item`) is said, or the alert's own button (`primary`) is offered.
+ * of the stock, the stored suggestion (`item`) is said, or the alert's own button (`primary`) is offered; `source` is the
+ * read of that stored suggestion, so that while it loads or when it fails the card says so instead of seeming to have none.
  */
-function ActionCardView({ card, actions, item, primary }: { card: ActionCard; actions: FindingAction[]; item: InventoryOutlookItem | null; primary: FindingAction | null }) {
+function ActionCardView({ card, actions, item, primary, source = null }: {
+  card: ActionCard; actions: FindingAction[]; item: InventoryOutlookItem | null; primary: FindingAction | null;
+  source?: { loading: boolean; error: boolean; retry: () => void } | null;
+}) {
   const buttons = actions.length ? actions : primary ? [primary] : [];
+  if (source?.loading) return <section aria-label={card.title} className="ov-action"><h5>{card.title}</h5><p className="sb-lead" role="status">Đang tải đề xuất nhập hàng…</p></section>;
+  if (source?.error) {
+    return (
+      <section aria-label={card.title} className="ov-action">
+        <h5>{card.title}</h5>
+        <p className="sb-lead" role="alert">Chưa tải được đề xuất nhập hàng. Hệ thống chưa thể cho biết mặt hàng này có cần nhập hay không.</p>
+        <div className="td-detail-actions"><Button onClick={source.retry} size="sm" type="button" variant="outline">Thử lại</Button></div>
+      </section>
+    );
+  }
   return (
     <section aria-label={card.title} className="ov-action">
       <h5>{card.title}</h5>

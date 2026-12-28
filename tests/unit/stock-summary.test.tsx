@@ -5,7 +5,7 @@ import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api
 import { adjustView, checkMetrics, fewSalesNote, forecastFactors, forecastRemark, planText, recentLevel, metricCards, replayMetrics, replayWeeks, rangeExplain, salesOutlook, versusExplain, shopTraits, technicalView, trustView, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import {
-  doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, otherProblems, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
+  doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
 import { afterLanding, closeShortOrder, orderProgress, orderProgressLine, orderStatus, receiptTotal } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
@@ -232,15 +232,6 @@ describe("forecastTrust and reasonLines (K2)", () => {
       ["Chưa xác định được số hàng đang về.", "Chưa có dữ liệu"],
     ]);
     expect(reasonLines(finding({ supply: null, metrics: {} }), null).map((line) => line.trust.label)).toEqual(["Chưa có dữ liệu", "Chưa có dự báo", "Chưa có dữ liệu"]);
-  });
-});
-
-describe("otherProblems (K4)", () => {
-  it("names one other alert, or counts several, with what each means for ordering", () => {
-    expect(otherProblems(["SLOW_MOVING"])).toEqual({ lead: "Mặt hàng này có thêm cảnh báo **bán chậm**.", hints: ["Mặt hàng có dấu hiệu bán chậm. Nên cân nhắc số lượng nhập để tránh tồn hàng lâu."] });
-    const many = otherProblems(["EXPIRATION_RISK", "OVERSTOCK"]);
-    expect(many.lead).toBe("Mặt hàng này có thêm **2 cảnh báo**: nguy cơ hết hạn, tồn kho dư.");
-    expect(many.hints).toEqual(["Một phần hàng trong kho sắp hết hạn. Nên kiểm tra số hàng này trước khi nhập thêm."]);
   });
 });
 

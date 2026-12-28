@@ -147,10 +147,10 @@ export function ExplainPart({ detail, showRange = true }: { detail: ForecastDeta
 export const GoToAlertContext = createContext<((alert: { id: string; type: InsightType; sku: string }) => void) | null>(null);
 
 /** "Đi đến cảnh báo": a link-style button to another alert of the list; nothing when the page cannot navigate. */
-export function GoToAlert({ alert, label = "Đi đến cảnh báo →" }: { alert: { id: string; type: InsightType; sku: string }; label?: string }) {
+export function GoToAlert({ alert, label = "Đi đến cảnh báo →", ariaLabel }: { alert: { id: string; type: InsightType; sku: string }; label?: string; ariaLabel?: string }) {
   const goTo = useContext(GoToAlertContext);
   if (!goTo) return null;
-  return <Button className="td-related-link" onClick={() => goTo(alert)} size="sm" type="button" variant="link">{label}</Button>;
+  return <Button aria-label={ariaLabel} className="td-related-link" onClick={() => goTo(alert)} size="sm" type="button" variant="link">{label}</Button>;
 }
 
 /** What to do about another alert of the product, said with the order in mind; kinds not listed keep their own action. */
@@ -159,10 +159,8 @@ const RELATED_TODO: Partial<Record<InsightType, string>> = {
 };
 
 /** The other alerts the same product has. */
-export function OtherSignals({ item, skipId, heading = "Các vấn đề khác của mặt hàng này", unit, compact = false }: {
+export function OtherSignals({ item, skipId, heading = "Các vấn đề khác của mặt hàng này", unit }: {
   item: InventoryOutlookItem; skipId: string; heading?: string; unit?: string;
-  /** Only the name, level and one line of each alert, with the way to it; the full story is on the alert itself. */
-  compact?: boolean;
 }) {
   const others = item.signals.filter((signal) => signal.id !== skipId);
   if (!others.length) return null;
@@ -179,8 +177,8 @@ export function OtherSignals({ item, skipId, heading = "Các vấn đề khác c
               <span>{signal.current ? <SeverityBadge severity={signal.severity} /> : <span className="td-chip stale">Thông tin cũ</span>}</span>
             </header>
             <p>{view.summary}</p>
-            {!compact && view.bar && <CompareBars bar={view.bar} />}
-            {!compact && <p className="td-todo"><strong>Khuyến nghị:</strong> {todo}.</p>}
+            {view.bar && <CompareBars bar={view.bar} />}
+            {<p className="td-todo"><strong>Khuyến nghị:</strong> {todo}.</p>}
             {signal.current && <GoToAlert alert={{ id: signal.id, type: signal.type, sku: item.sku }} />}
           </article>
         );
