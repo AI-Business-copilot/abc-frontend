@@ -10,13 +10,13 @@ import { formatDate } from "./describe-finding";
 import { decisionLabel, levelCorrectionView } from "./level-correction";
 import { addDays } from "../charts/chart-utils";
 import { leanText } from "../replenishment/forecast-methods";
-import { buildDemandPlan, periodText } from "./demand-table";
 import { adjustmentComment, bestMethodLine, checkedSpan, METHOD_CAUTION, methodChoiceNote, methodPeriod, productMethodRows, type Explanation, type Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
-  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastRemark, planText, RECENT_NOTE, recentLevel, USUAL_EXPLAIN, USUAL_TERM, metricCards, replayMetrics, replayWeeks, daySpan, rangeExplain, salesOutlook, versusExplain, technicalView, trustView,
-  type FactorCard, type MetricCard, type ReplayWeek, type SalesComparison, type SalesOutlook, type TechView,
+  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastLimit, planText, RECENT_NOTE, recentLevel, metricCards, replayMetrics, replayWeeks, daySpan, salesOutlook, technicalView, trustView,
+  type FactorCard, type MetricCard, type ReplayWeek, type SalesOutlook, type TechView,
 } from "./forecast-summary";
+import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
@@ -376,86 +376,74 @@ export function LevelBasis({ correction, unit }: { correction?: ForecastCorrecti
   );
 }
 
-/** A base the forecast is held against: its figure, a line under it, and how the forecast stands against it (neutral tones). */
-function BaseFigure({ title, value, sub, compare, help, versusHelp }: { title: string; value: string; sub: string; compare: SalesComparison | null; help?: ReactNode; versusHelp?: ReactNode }) {
+/** A cell's figure: "Khoảng" and the unit beside the number, smaller than it. */
+function CellFigure({ shown }: { shown: ShownQty }) {
   return (
-    <div className="fc-base">
-      <dt>{title}{help}</dt>
-      <dd><strong>{value}</strong><small>{sub}</small></dd>
-      {compare && <dd className="fc-versus">{compare.text}{versusHelp}</dd>}
-    </div>
+    <p className="fc-period-figure">
+      {shown.lead && <span className="fc-period-lead">{shown.lead} </span>}
+      <strong>{shown.figure}</strong> <span className="fc-period-unit">{shown.unit}</span>
+    </p>
   );
 }
 
 /**
- * The opening of the sales forecast: the 28 days ahead stand out with their range beside them, then each base on its own line
- * (what sold, the usual sales) with how the forecast stands against it, the notes that change how they read, and the rows to
- * the periods table and the daily chart, both folded until asked for.
+ * The opening of the sales forecast: the 7, 14 and 28 days side by side with their ranges, the one sentence on what they
+ * mean and the notes that change how they read, then the rows to the exact figures with the bases and to the chart, folded
+ * until asked for. Coming from the alert tab's link, the waiting demand it showed is carried over first.
  */
-function SalesOverview({ detail, outlook, unit }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string }) {
-  type Help = "range" | "usual" | "past-versus" | "usual-versus";
-  const [help, setHelp] = useState<Help | null>(null);
-  const [open, setOpen] = useState<Set<"periods" | "chart">>(new Set());
-  const id = useId();
-  const { past, next, range, usual } = outlook;
-  const ready = detail?.status === "OK";
-  const mainTitle = outlook.pastStart ? "Dự kiến bán trong kỳ dự báo" : "Dự kiến bán trong 28 ngày tới";
-  const toggle = (row: "periods" | "chart") => setOpen((rows) => {
+function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string; context: WaitContext | null }) {
+  const [open, setOpen] = useState<Set<"detail" | "chart">>(new Set());
+  const block = salesBlock(detail, unit);
+  const bases = salesBases(detail, outlook, unit);
+  const words = basesDescription(bases);
+  const ranged = !!block && block.cells.some((cell) => cell.range !== null);
+  const toggle = (row: "detail" | "chart") => setOpen((rows) => {
     const nextRows = new Set(rows);
     if (nextRows.has(row)) nextRows.delete(row); else nextRows.add(row);
     return nextRows;
   });
-  const explains: Record<Help, Explanation> = {
-    range: rangeExplain(outlook.approximate), usual: USUAL_EXPLAIN,
-    "past-versus": versusExplain(`số đã bán trong ${past?.days ?? 28} ngày qua`, unit), "usual-versus": versusExplain("mức bán ngày thường", unit),
-  };
-  const titles: Record<Help, string> = { range: "Khoảng có thể bán", usual: USUAL_TERM, "past-versus": "So với số đã bán", "usual-versus": "So với mức bán ngày thường" };
-  const helpButton = (key: Help) => <ExplainButton controls={`${id}-${key}`} onToggle={() => setHelp((value) => value === key ? null : key)} open={help === key} title={titles[key]} />;
-  const panel = (keys: Help[]) => help !== null && keys.includes(help) && (
-    <ExplainPanel explain={explains[help]} id={`${id}-${help}`} onClose={() => setHelp(null)} title={titles[help]} />
-  );
   return (
     <>
-      {next && (
-        <article aria-label={mainTitle} className="fc-main">
-          <div className="fc-main-figure">
-            <h5>{mainTitle}</h5>
-            <strong>Khoảng {num(next.total)} {unit}</strong>
-            <span>{daySpan(next.from, next.to)} · Trung bình {num(next.perDay)} {unit}/ngày</span>
+      {context && <Spoken className="fc-context" text={waitContextText(context)} />}
+      {block && outlook.stale && <p className="fc-stale-note" role="status"><strong>Dự báo chưa cập nhật.</strong> Nên phân tích lại trước khi quyết định nhập hàng.</p>}
+      {block ? (
+        <>
+          <ul aria-label="Dự kiến bán theo từng kỳ" className="fc-periods">
+            {block.cells.map((cell) => (
+              <li className="fc-period" key={cell.key}>
+                <h5>{cell.label}</h5>
+                {cell.shown ? <CellFigure shown={cell.shown} /> : <p className="fc-period-missing">Chưa có dự báo</p>}
+                <p className="fc-period-days">{daySpan(cell.from, cell.to)}</p>
+                {ranged && cell.shown && (
+                  <div className="fc-period-range">
+                    <span>Khoảng có thể bán</span>
+                    {cell.range ? <strong>{rangeText(cell.range, unit)}</strong> : <em>Chưa có khoảng ước tính</em>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="fc-sales-notes">
+            <p>{block.note}</p>
+            {block.approximate && <p>Khoảng dự báo được ước lượng gần đúng.</p>}
+            {block.closed && <p>{block.closed.line}</p>}
           </div>
-          {range && (
-            <div className="fc-main-range">
-              <h5>Khoảng có thể bán{helpButton("range")}</h5>
-              <strong>{num(range.low)}–{num(range.high)} {unit}</strong>
-            </div>
-          )}
-          <p className="fc-main-note">Dự báo phản ánh nhu cầu nếu có đủ hàng để bán.</p>
-        </article>
-      )}
-      {panel(["range"])}
-      {outlook.stale && <p className="fc-stale" role="status"><strong>{outlook.stale.title}</strong> <span>{outlook.stale.text}</span></p>}
-      {(past || usual) && (
-        <dl aria-label="Các mốc so sánh dự báo" className="fc-bases">
-          {past && <BaseFigure compare={outlook.pastCompare} versusHelp={helpButton("past-versus")} sub={`Trung bình ${num(past.perDay)} ${unit}/ngày`} title={`Đã bán trong ${past.days} ngày qua`} value={`${num(past.total)} ${unit}`} />}
-          {usual && <BaseFigure compare={usual.compare} help={helpButton("usual")} versusHelp={helpButton("usual-versus")} sub="Ước tính cho 28 ngày" title={USUAL_TERM} value={`${num(usual.total)} ${unit}`} />}
-        </dl>
-      )}
-      {panel(["usual", "past-versus", "usual-versus"])}
-      {outlook.message && <p className="bd-modal-note">{outlook.message}</p>}
-      {outlook.stockout && <p className="fc-note">{outlook.stockout}</p>}
-      {outlook.closed && <p className="fc-note">{outlook.closed.text}</p>}
-      {(ready || (detail && detail.history.length > 0)) && (
+        </>
+      ) : outlook.message && <p className="fc-sales-message">{outlook.message}</p>}
+      {(block || (detail && detail.history.length > 0)) && (
         <div className="sb-guides">
-          {ready && (
-            <GuideRow description="Số lượng dự kiến bán và khoảng có thể bán" onToggle={() => toggle("periods")} open={open.has("periods")} title="Xem dự báo theo từng kỳ">
-              <PeriodTable detail={detail} unit={unit} />
-              <p className="bd-modal-note">Số lượng dự kiến là nhu cầu nếu có đủ hàng để bán. Khoảng dự báo là ước tính, không bảo đảm số lượng bán thực tế nằm trong khoảng này.</p>
+          {block && (
+            <GuideRow description={words.detail} onToggle={() => toggle("detail")} open={open.has("detail")} title="Xem số liệu chi tiết và đối chiếu">
+              <SalesDetail bases={bases} basesWords={words.bases} block={block} ranged={ranged} unit={unit} />
             </GuideRow>
           )}
           {detail && detail.history.length > 0 && (
-            <GuideRow description="Diễn biến số bán thực tế và dự báo từng ngày" onToggle={() => toggle("chart")} open={open.has("chart")} title="Xem biểu đồ bán hàng">
+            <GuideRow description="Diễn biến bán hàng và dự báo theo tuần hoặc theo ngày" onToggle={() => toggle("chart")} open={open.has("chart")} title="Xem biểu đồ bán hàng">
               <Suspense fallback={loadingChart}>
-                <SalesForecastChart asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={ready ? detail.forecast.dailyRates : null} history={detail.history} today={shopToday()} unit={unit} />
+                <SalesForecastChart
+                  asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
+                  stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit}
+                />
               </Suspense>
             </GuideRow>
           )}
@@ -465,28 +453,87 @@ function SalesOverview({ detail, outlook, unit }: { detail: ForecastDetail | nul
   );
 }
 
-/** The expected sales over 7, 14 and 28 days with their range and the usual sales over as many days. */
-function PeriodTable({ detail, unit }: { detail: ForecastDetail; unit: string }) {
-  const plan = buildDemandPlan(detail);
-  if (!plan) return null;
-  const usual = plan.rows.some((row) => row.reference !== null);
-  // The usual level unrounded, with one decimal as in the sentence and the facts above (10,9, not 11).
-  const reference = detail.forecast.details?.reference?.totals;
+/**
+ * The exact figures of each period, then the two rows under them: the bases the 28 days are held against, and what the range
+ * is. Each row's own rows close with it, as they live in it.
+ */
+function SalesDetail({ block, bases, basesWords, ranged, unit }: { block: SalesBlock; bases: SalesBases | null; basesWords: string | null; ranged: boolean; unit: string }) {
+  const [open, setOpen] = useState<"bases" | "range" | null>(null);
+  const approximate = block.approximate;
   return (
-    <div className="bd-table-wrap">
-      <table className="bd-table fc-period-table">
-        <caption className="sr-only">Số lượng bán dự kiến theo từng kỳ</caption>
-        <thead><tr><th>Kỳ dự báo</th><th>Dự kiến bán</th><th>Khoảng có thể bán</th>{usual && <th>Mức bán ngày thường</th>}</tr></thead>
-        <tbody>{plan.rows.map((row) => (
-          <tr key={row.key}>
-            <th scope="row">{row.label}<small>{periodText(row.from, row.to)}{row.closedDays > 0 ? ` · gồm ${row.closedDays} ngày nghỉ` : ""}</small></th>
-            <td><strong className="fc-forecast-num">{num(detail.forecast.totals[row.key])} {unit}</strong></td>
-            <td>{row.low === null || row.high === null ? "Chưa có" : `${num(row.low)}–${num(row.high)} ${unit}`}</td>
-            {usual && <td>{row.reference === null ? "Chưa có" : `${num(reference?.[row.key] ?? row.reference)} ${unit}`}</td>}
-          </tr>
-        ))}</tbody>
-      </table>
+    <>
+      <div className="fc-period-wrap">
+        <table className="fc-period-table">
+          <caption className="sr-only">Số lượng bán dự kiến theo từng kỳ</caption>
+          <thead><tr><th scope="col">Kỳ dự báo</th><th scope="col">Dự kiến bán</th><th scope="col">Khoảng có thể bán</th></tr></thead>
+          <tbody>{block.cells.map((cell) => (
+            <tr key={cell.key}>
+              <th scope="row">{cell.days} ngày · {daySpan(cell.from, cell.to)}</th>
+              <td>{cell.value === null ? "Chưa có dự báo" : `${num(cell.value)} ${unit}`}</td>
+              <td>{cell.range ? rangeDetailText(cell.range, unit) : "Chưa có"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="fc-sub-note">Các kỳ đều tính từ ngày bắt đầu dự báo.{block.rounded ? " Số ở phần tổng quan được làm tròn để dễ đọc." : ""}</p>
+      {block.closed?.list && <p className="fc-sub-note">{block.closed.list}</p>}
+      {!bases && <p className="fc-sub-note">Chưa đủ số liệu để đối chiếu.</p>}
+      {(bases || ranged) && (
+        <div className="sb-guides fc-sub-guides">
+          {bases && (
+            <GuideRow description={basesWords ?? undefined} onToggle={() => setOpen((row) => row === "bases" ? null : "bases")} open={open === "bases"} small title="Xem các mốc so sánh">
+              <BasesView bases={bases} unit={unit} />
+            </GuideRow>
+          )}
+          {ranged && (
+            <GuideRow onToggle={() => setOpen((row) => row === "range" ? null : "range")} open={open === "range"} small title="Hiểu về khoảng có thể bán">
+              <p>Khoảng dự báo giúp hình dung nhu cầu bán có thể thấp hơn hoặc cao hơn con số dự kiến. Đây là ước tính, không phải số lượng được bảo đảm.</p>
+              {approximate
+                ? <p>Với cách tính theo mức bán trung bình, khoảng này chỉ là ước lượng gần đúng.</p>
+                : <p>Hệ thống hướng tới khoảng 8 trên 10 kỳ tương ứng có số bán thực tế nằm trong khoảng dự báo.</p>}
+              <GuideLink section="khoang-du-bao" small>Tìm hiểu về khoảng có thể bán</GuideLink>
+            </GuideRow>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The 28 days against each base, a name and its value a line, with how they compare when that can be said. */
+function BasesView({ bases, unit }: { bases: SalesBases; unit: string }) {
+  const [open, setOpen] = useState(false);
+  const line = (base: BaseLine) => (
+    <div key={base.label}>
+      <dt>{base.label}</dt>
+      <dd>{base.value}</dd>
+      {base.compare && <dd className="fc-base-compare">{base.compare}</dd>}
+      {base.note && <dd className="fc-base-note">{base.note}</dd>}
     </div>
+  );
+  return (
+    <>
+      <h5 className="fc-bases-title">{bases.title}</h5>
+      <dl aria-label={bases.title} className="fc-base-list">
+        <div className="fc-base-expected"><dt>Dự kiến bán</dt><dd>{bases.expected}</dd></div>
+        {bases.past && line(bases.past)}
+        {bases.usual && line(bases.usual)}
+      </dl>
+      {bases.usual && (
+        <div className="sb-guides fc-sub-guides">
+          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} small title="Xem cách xác định mức bán ngày thường">
+            <p>Ước tính lượng bán theo thói quen mua hàng vào các ngày thường, dựa trên những ngày còn hàng và không có khuyến mãi.</p>
+            {bases.usualShort.length > 0 && (
+              <dl aria-label="Mức bán ngày thường theo kỳ" className="fc-base-list compact">
+                {bases.usualShort.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+              </dl>
+            )}
+            <p className="fc-sub-note">Mỗi mốc được so riêng với số dự kiến bán 28 ngày. Nếu chênh lệch không quá 10% hoặc không quá 1 {unit}, hệ thống ghi là gần bằng; nếu không, ghi phần trăm chênh lệch so với mốc.</p>
+            <GuideLink section="muc-ban-ngay-thuong" small>Tìm hiểu về mức bán ngày thường</GuideLink>
+          </GuideRow>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -682,7 +729,8 @@ function FactorOverview({ detail, outlook, unit, onShowAdjust }: { detail: Forec
   });
   const view = forecastFactors(detail);
   const ready = detail?.status === "OK";
-  const remark = ready ? forecastRemark(outlook, view.byModel) : null;
+  // The bases and how the forecast stands against them are the first block's; only what the model reads beyond them is here.
+  const limit = ready ? forecastLimit(outlook, view.byModel) : null;
   const recent = recentLevel(detail, unit);
   const plan = ready && !view.cards.length ? planText(detail) : null;
   const adjust = adjustView(detail);
@@ -696,13 +744,7 @@ function FactorOverview({ detail, outlook, unit, onShowAdjust }: { detail: Forec
   return (
     <>
       {view.note && <p>{view.note}</p>}
-      {remark && (
-        <section aria-label="Nhận xét về dự báo" className="fc-factor-section">
-          <h5>Nhận xét về dự báo</h5>
-          <p>{remark.text}</p>
-          {remark.limit && <p className="fc-note">{remark.limit}</p>}
-        </section>
-      )}
+      {limit && <p className="fc-note">{limit}</p>}
       {ready && !view.byModel && view.method && (
         <section aria-label="Phương pháp dự báo" className="fc-factor-section">
           <h5>Phương pháp dự báo: {view.method}</h5>
@@ -904,8 +946,10 @@ function TechnicalOverview({ tech }: { tech: TechView }) {
  * it (F2), how far to trust it (F3) and the technical facts (F5). What the shop's own history adjusted is the next tab.
  * Each block says the main point first; its detail is behind its icon, folded until opened.
  */
-export function ForecastTab({ detail, loading, variantId, unit = "cái", product = null, onShowAdjust }: {
+export function ForecastTab({ detail, loading, variantId, unit = "cái", product = null, onShowAdjust, waitContext = null }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
+  /** The waiting demand the alert tab showed, when the owner came from its link and it is read from this forecast. */
+  waitContext?: WaitContext | null;
   /** Opens the tab of the shop's own adjustments. */
   onShowAdjust?: () => void;
   /** The product the tab is about, so the check can say which one it was run on. */
@@ -928,7 +972,7 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
   return (
     <div className="sb-stack fc-tab">
       <SummaryBlock title="Dự báo bán hàng">
-        <SalesOverview detail={detail} outlook={outlook} unit={unit} />
+        <SalesOverview context={waitContext} detail={detail} outlook={outlook} unit={unit} />
       </SummaryBlock>
 
       <SummaryBlock title="Yếu tố ảnh hưởng đến dự báo">

@@ -21,6 +21,7 @@ import { doubtsQuantity, forecastTrust, qtyText, rateTrust, sellableNow, sellabl
 import { actionCard, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard, type OrderPart } from "./stock-overview";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
+import { waitContext, type WaitContext } from "./sales-overview";
 import { ROUNDING_UNKNOWN, quantityView, reorderPointCheck, type Amount, type Fact, type QuantitySheet, type QuantityView } from "./quantity-breakdown";
 
 type Row = "why" | "chart" | "waiting" | "reorder" | "qty" | "plan";
@@ -35,7 +36,8 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   finding: Insight;
   /** The product's forecast, read once for both tabs of the alert. */
   forecast: { data: ForecastDetail | null | undefined; loading: boolean };
-  onShowForecast: () => void;
+  /** Opens the forecast tab, with the waiting demand shown here when it is read from that forecast. */
+  onShowForecast: (context?: WaitContext | null) => void;
 }) {
   const projection = useLoad(() => aiInsightsApi.stockProjection(finding.id), [finding.id]);
   const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
@@ -203,7 +205,7 @@ function OrderFacts({ part }: { part: OrderPart }) {
 function WhyDetail({ finding, forecast, projection, planQty, planMismatch, chartOpen, onChart, waitingOpen, onWaiting, reorderOpen, onReorder, chartId, onShowForecast, doubtSaid }: {
   finding: Insight; forecast: { data: ForecastDetail | null | undefined; loading: boolean }; projection: Projection; planQty?: number | null; planMismatch: boolean;
   chartOpen: boolean; onChart: () => void; waitingOpen: boolean; onWaiting: () => void; reorderOpen: boolean; onReorder: () => void;
-  chartId: string; onShowForecast: () => void;
+  chartId: string; onShowForecast: (context?: WaitContext | null) => void;
   /** The action card already says the forecast behind the quantity is limited: not said again here. */
   doubtSaid: boolean;
 }) {
@@ -216,6 +218,7 @@ function WhyDetail({ finding, forecast, projection, planQty, planMismatch, chart
     average: trust.basis === "AVERAGE",
   });
   const waiting = view.waiting ?? view.more?.waiting ?? null;
+  const context = waitContext(view.wait ?? view.more?.wait ?? null, projection.data, detail, unitOf(finding));
   const reorder = view.kind === "order" || view.more ? reorderPointCheck(finding.supply, unitOf(finding)) : null;
   return (
     <div className="wo">
@@ -262,7 +265,7 @@ function WhyDetail({ finding, forecast, projection, planQty, planMismatch, chart
         <GuideRow description="Diễn biến tồn kho và nguy cơ thiếu hàng" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho có thể bán dự kiến">
           <WhatDetail finding={finding} planMismatch={planMismatch} planQty={planQty} projection={projection} />
         </GuideRow>
-        <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={onShowForecast} title="Xem chi tiết dự báo bán hàng" />
+        <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={() => onShowForecast(context)} title="Xem chi tiết dự báo bán hàng" />
       </div>
     </div>
   );

@@ -469,9 +469,17 @@ it("opens the evidence with the sales chart, related problems and no internal fi
 
   fireEvent.click(dialog.getByRole("button", { name: /^Xem chi tiết dự báo bán hàng/ }));
   expect(dialog.getByRole("tab", { name: "Dự báo bán hàng" })).toHaveAttribute("aria-selected", "true");
-  // Without a forecast the overview shows what sold; the chart of those sales is behind its own row.
+  // The three periods side by side; what sold before the forecast is a base deeper down; the chart is behind its own row.
   const sales = block(dialog, "Dự báo bán hàng");
-  expect(within(sales.getByLabelText("Các mốc so sánh dự báo")).getByText("27 cái")).toBeInTheDocument();
+  expect([...sales.getByRole("list", { name: "Dự kiến bán theo từng kỳ" }).querySelectorAll(".fc-period-figure")].map((cell) => cell.textContent)).toEqual(["Khoảng 14 cái", "Khoảng 28 cái", "Khoảng 56 cái"]);
+  // No range in the forecast: no range part in the cells, and the sentence under them leaves it out.
+  expect(sales.queryByText("Khoảng có thể bán")).not.toBeInTheDocument();
+  expect(sales.getByText("Dự báo nhu cầu nếu có đủ hàng để bán.")).toBeInTheDocument();
+  // Stock-out days are not known: what sold is shown, with no verdict against it.
+  const pastBase = openGuide(openGuide(sales, "Xem số liệu chi tiết và đối chiếu"), "Xem các mốc so sánh");
+  expect([...pastBase.getByLabelText(/^Đối chiếu dự báo 28 ngày/).querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
+    "Dự kiến bán56 cái", "Đã bán trong 28 ngày trước kỳ dự báo27 cái",
+  ]);
   const salesChart = openGuide(sales, "Xem biểu đồ bán hàng");
   expect(await salesChart.findByRole("img", { name: "Biểu đồ số lượng bán thực tế theo ngày, đơn vị cái." }, { timeout: 15000 })).toBeInTheDocument();
   expect(mocks.api.forecast).toHaveBeenCalledTimes(1); // both tabs read the one forecast
@@ -486,7 +494,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 1, items: [{ ...stockout, supply: supplyView({ suggestion }) }] });
   mocks.api.forecast.mockResolvedValue({
     asOf: "2026-12-02", stale: false, status: "OK",
-    forecast: { model: "SES", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 60 },
+    forecast: { model: "SES", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 60, dailyRates: Array.from({ length: 28 }, (_, index) => 3 + (index % 2)) },
     history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 2).padStart(2, "0")}`, units: 2 })),
   });
   mocks.api.stockProjection.mockResolvedValue({
@@ -563,22 +571,40 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(openGuide(todo, "Xem thông tin tính toán hiện có").getByText("24 + 6 − 8 = 22")).toBeInTheDocument();
   expect(dialog.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/app/replenishment"))).toHaveLength(1);
 
+  // From the reason's link, the waiting demand it showed is carried over (the walk is read from this very forecast) ...
+  fireEvent.click(dialog.getByRole("button", { name: /^Xem chi tiết dự báo bán hàng/ }));
+  const carried = block(dialog, "Dự báo bán hàng");
+  expect(carried.getByText(/^Nhu cầu trong thời gian chờ hàng/)).toHaveTextContent("Nhu cầu trong thời gian chờ hàng (03/12–07/12): khoảng 17 cái.");
+  // ... and choosing a tab drops it.
+  fireEvent.click(dialog.getByRole("tab", { name: "Cảnh báo & xử lý" }));
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
   const sales = within(await dialog.findByRole("region", { name: "Dự báo bán hàng" }));
+  expect(sales.queryByText(/^Nhu cầu trong thời gian chờ hàng/)).not.toBeInTheDocument();
   // The blocks of the forecast tab, in their order; the shop's own adjustments are the next tab.
   expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
     "Dự báo bán hàng", "Yếu tố ảnh hưởng đến dự báo", "Chất lượng dự báo", "Thông tin kỹ thuật",
   ]);
   expect(dialog.getByRole("link", { name: "Tìm hiểu cách hệ thống dự báo" })).toHaveAttribute("href", "/app/forecast-guide#du-bao-ban-hang");
-  // The 28 days ahead stand out; what sold is a base beside it, with how the forecast stands against it.
-  expect(sales.getByRole("article", { name: "Dự kiến bán trong 28 ngày tới" })).toHaveTextContent("Dự kiến bán trong 28 ngày tớiKhoảng 84 cái03/12–30/12 · Trung bình 3 cái/ngàyDự báo phản ánh nhu cầu nếu có đủ hàng để bán.");
-  const bases = sales.getByLabelText("Các mốc so sánh dự báo");
-  expect([...bases.querySelectorAll(".fc-base")].map((base) => base.textContent)).toEqual(["Đã bán trong 28 ngày qua56 cáiTrung bình 2 cái/ngàyDự kiến nhiều hơn 50%"]);
-  // No icon for the block: the periods and the chart are rows of their own, folded until asked for.
-  expect(dialog.queryByRole("button", { name: "Xem chi tiết: Dự báo bán hàng" })).not.toBeInTheDocument();
+  // The three periods side by side, nearest first; a period that started before today is named "Kỳ", not "tới".
+  expect([...sales.getByRole("list", { name: "Dự kiến bán theo từng kỳ" }).querySelectorAll(":scope > li")].map((cell) => cell.textContent)).toEqual([
+    "Kỳ 7 ngàyKhoảng 21 cái03/12–09/12", "Kỳ 14 ngàyKhoảng 42 cái03/12–16/12", "Kỳ 28 ngàyKhoảng 84 cái03/12–30/12",
+  ]);
+  // No question icon, no daily average and no base in the first layer; the detail and the chart are rows of their own.
+  expect(sales.queryAllByRole("button", { name: /^Giải thích/ })).toHaveLength(0);
+  expect(sales.queryByText(/\/ngày/)).not.toBeInTheDocument();
+  expect(sales.queryByText(/Đã bán/)).not.toBeInTheDocument();
   expect(sales.queryByRole("table", { name: "Số lượng bán dự kiến theo từng kỳ" })).not.toBeInTheDocument();
-  const demandTable = within(await openGuide(sales, "Xem dự báo theo từng kỳ").findByRole("table", { name: "Số lượng bán dự kiến theo từng kỳ" }));
-  expect(demandTable.getAllByRole("row").slice(1).map((row) => row.querySelector("strong")?.textContent)).toEqual(["21 cái", "42 cái", "84 cái"]);
+  const detailRow = openGuide(sales, "Xem số liệu chi tiết và đối chiếu");
+  const demandTable = within(detailRow.getByRole("table", { name: "Số lượng bán dự kiến theo từng kỳ" }));
+  expect(demandTable.getAllByRole("row").slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    ["7 ngày · 03/12–09/12", "21 cái", "Chưa có"], ["14 ngày · 03/12–16/12", "42 cái", "Chưa có"], ["28 ngày · 03/12–30/12", "84 cái", "Chưa có"],
+  ]);
+  // Nothing was rounded, so nothing is said about it.
+  expect(detailRow.getByText("Các kỳ đều tính từ ngày bắt đầu dự báo.")).toBeInTheDocument();
+  // The history ends three days before the forecast starts: shown with its own days, not called the days before the forecast.
+  const bases = openGuide(detailRow, "Xem các mốc so sánh");
+  expect(bases.getByText("Đã bán 02/11–29/11")).toBeInTheDocument();
+  expect(bases.queryByText(/Dự kiến (nhiều|ít) hơn|Dự kiến gần bằng/)).not.toBeInTheDocument();
   expect(sales.queryByRole("table", { name: "So sánh số lượng đã bán và dự kiến bán" })).not.toBeInTheDocument();
 });
 
@@ -598,9 +624,9 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
         quantiles: { d7: { p05: 9, p10: 11, p25: 15, p50: 19, p75: 23, p90: 28, p95: 32 }, d14: { p05: 18, p10: 20, p25: 24, p50: 29, p75: 36, p90: 42, p95: 45 }, d28: { p05: 36, p10: 39, p25: 47, p50: 57, p75: 66, p90: 75, p95: 80 } },
         drivers: [{ key: "closure", effect: -0.16 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }, { id: "tet", date: dayFromToday(43), daysFromOrigin: 43 }], selectionReason: "MODEL", warnings: [],
         backtest: { count: 4, model: { wape: 0.092, bias: 0.092 }, mean28: { wape: 0.056 } },
-        reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 15, d14: 30, d28: 60 } },
+        reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 15, d14: 30, d28: 60 } }, stockoutDays28: 0,
       } },
-    history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 6).padStart(2, "0")}`, units: 2 })),
+    history: Array.from({ length: 28 }, (_, index) => ({ day: new Date(Date.UTC(2026, 10, 6 + index)).toISOString().slice(0, 10), units: 2 })),
     closedRanges: [{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }],
   });
   mocks.api.stockProjection.mockResolvedValue({
@@ -757,21 +783,13 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
 
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
   const outlook = within(await dialog.findByRole("region", { name: "Dự báo bán hàng" }));
-  // Each base on its own line: what sold (56) and the usual sales (60), the forecast (60,6) about the same as both.
-  expect([...outlook.getByLabelText("Các mốc so sánh dự báo").querySelectorAll(".fc-base")].map((base) => base.textContent)).toEqual([
-    "Đã bán trong 28 ngày qua56 cáiTrung bình 2 cái/ngàyDự kiến gần bằng", "Mức bán ngày thường60 cáiƯớc tính cho 28 ngàyDự kiến gần bằng",
+  // The three periods rounded for reading, each with its range; one sentence under them, and the closed days.
+  expect([...outlook.getByRole("list", { name: "Dự kiến bán theo từng kỳ" }).querySelectorAll(":scope > li")].map((cell) => cell.textContent)).toEqual([
+    "Kỳ 7 ngàyKhoảng 20 cái04/12–10/12Khoảng có thể bán11–28 cái", "Kỳ 14 ngàyKhoảng 32 cái04/12–17/12Khoảng có thể bán20–42 cái", "Kỳ 28 ngàyKhoảng 61 cái04/12–31/12Khoảng có thể bán39–75 cái",
   ]);
-  // The usual level and the range each open what they are under them, one at a time.
-  const usualHelp = outlook.getByRole("button", { name: "Giải thích: Mức bán ngày thường" });
-  fireEvent.click(usualHelp);
-  expect(outlook.getByRole("region", { name: "Giải thích: Mức bán ngày thường" })).toHaveTextContent(/theo mức bán quen thuộc của mặt hàng, nếu không khuyến mãi và có đủ hàng/);
-  fireEvent.click(outlook.getByRole("button", { name: "Giải thích: Khoảng có thể bán" }));
-  expect(outlook.queryByRole("region", { name: "Giải thích: Mức bán ngày thường" })).not.toBeInTheDocument();
-  expect(outlook.getByRole("region", { name: "Giải thích: Khoảng có thể bán" })).toHaveTextContent(/Số lượng cần nhập còn phụ thuộc vào lượng hàng hiện có và thời gian nhận hàng/);
-  expect(outlook.getByRole("article", { name: "Dự kiến bán trong 28 ngày tới" })).toHaveTextContent("Khoảng có thể bán39–75 cái");
-  fireEvent.click(outlook.getByRole("button", { name: "Giải thích: So với mức bán ngày thường" }));
-  expect(outlook.getByRole("region", { name: "Giải thích: So với mức bán ngày thường" })).toHaveTextContent(/Nếu chênh lệch không quá 10% hoặc không quá 1 cái, hệ thống hiển thị là gần bằng\./);
-  expect(outlook.getByText("Dự báo đã tính đến lịch nghỉ của cửa hàng: 15–18/12.")).toBeInTheDocument();
+  expect(outlook.getByText("Dự báo nhu cầu nếu có đủ hàng để bán. Số bán thực tế có thể nằm ngoài khoảng dự kiến.")).toBeInTheDocument();
+  expect(outlook.getByText("Cửa hàng dự kiến nghỉ 15–18/12. Dự báo đã tính đến lịch nghỉ này.")).toBeInTheDocument();
+  expect(outlook.queryAllByRole("button", { name: /^Giải thích/ })).toHaveLength(0);
   const factors = within(dialog.getByRole("list", { name: "Yếu tố ảnh hưởng chính" }));
   expect(factors.getAllByRole("listitem").filter((item) => item.classList.contains("fc-effect")).map((item) => item.querySelector(".fc-effect-head")?.textContent)).toEqual(["Lịch nghỉ của cửa hàng−16%"]);
   expect(factors.getByText("Cửa hàng dự kiến nghỉ vào 15–18/12. Những ngày này không tính số bán.")).toBeInTheDocument();
@@ -779,8 +797,9 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(factors.getByText("Mức ảnh hưởng ước tính trong 28 ngày tới.")).toBeInTheDocument();
   const factorBlock = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
   expect(factorBlock.getByText("Các mức ảnh hưởng được ước tính riêng, không cộng trực tiếp với nhau.")).toBeInTheDocument();
-  // 60,6 ahead against 56 sold and 60 usual: about the same as both, so nothing more to explain.
-  expect(factorBlock.getByRole("region", { name: "Nhận xét về dự báo" })).toHaveTextContent("Nhận xét về dự báoDự báo gần bằng số bán gần đây và mức bán ngày thường.");
+  // How the forecast stands against the bases is the first block's: not said again here (about the same as both: no note).
+  expect(factorBlock.queryByRole("region", { name: "Nhận xét về dự báo" })).not.toBeInTheDocument();
+  expect(factorBlock.queryByText(/số bán gần đây và mức bán ngày thường/)).not.toBeInTheDocument();
   expect(factorBlock.getByRole("region", { name: "Điều chỉnh dự báo" })).toHaveTextContent("Chưa áp dụng điều chỉnh nào trong kỳ dự báo này.");
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Cần theo dõi thêm")).toHaveClass("td-badge");
@@ -792,10 +811,30 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(trust.getByText("Kết quả mới được kiểm tra trên 4 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
   expect(trust.getByRole("article", { name: "Xu hướng sai lệch (Bias)" })).toHaveTextContent("Tổng lượng dự báo cao hơn tổng số bán thực tế khoảng 9%. Cần lưu ý nguy cơ dự báo thừa nếu tình trạng này tiếp diễn.");
 
-  const table = within(await openGuide(outlook, "Xem dự báo theo từng kỳ").findByRole("table", { name: "Số lượng bán dự kiến theo từng kỳ" }));
-  expect(table.getAllByRole("row").slice(1).map((row) => [row.querySelector("th")?.textContent, row.querySelector("strong")?.textContent, row.querySelectorAll("td")[1].textContent])).toEqual([
-    ["7 ngày tới04–10/12", "20 cái", "11–28 cái"], ["14 ngày tới04–17/12 · gồm 3 ngày nghỉ", "31,6 cái", "20–42 cái"], ["28 ngày tới04–31/12 · gồm 4 ngày nghỉ", "60,6 cái", "39–75 cái"],
+  // The exact figures deeper down, said once to be rounded above.
+  const salesRow = openGuide(outlook, "Xem số liệu chi tiết và đối chiếu");
+  const table = within(salesRow.getByRole("table", { name: "Số lượng bán dự kiến theo từng kỳ" }));
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    ["7 ngày · 04/12–10/12", "20 cái", "11–28 cái"], ["14 ngày · 04/12–17/12", "31,6 cái", "20–42 cái"], ["28 ngày · 04/12–31/12", "60,6 cái", "39–75 cái"],
   ]);
+  expect(salesRow.getByText("Các kỳ đều tính từ ngày bắt đầu dự báo. Số ở phần tổng quan được làm tròn để dễ đọc.")).toBeInTheDocument();
+  // Each base on its own line: what sold over the 28 days before (56, none out of stock) and the usual sales (60).
+  const bases = openGuide(salesRow, "Xem các mốc so sánh");
+  expect(bases.getByRole("heading", { name: "Đối chiếu dự báo 28 ngày (04/12–31/12)" })).toBeInTheDocument();
+  expect([...bases.getByLabelText("Đối chiếu dự báo 28 ngày (04/12–31/12)").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
+    "Dự kiến bán60,6 cái", "Đã bán trong 28 ngày trước kỳ dự báo56 cáiDự kiến gần bằng", "Mức bán ngày thường (ước tính cho 28 ngày)60 cáiDự kiến gần bằng",
+  ]);
+  const usual = openGuide(bases, "Xem cách xác định mức bán ngày thường");
+  expect([...usual.getByLabelText("Mức bán ngày thường theo kỳ").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual(["Ước tính cho 7 ngày15 cái", "Ước tính cho 14 ngày30 cái"]);
+  expect(usual.getByText(/Nếu chênh lệch không quá 10% hoặc không quá 1 cái, hệ thống ghi là gần bằng/)).toBeInTheDocument();
+  expect(usual.getByRole("link", { name: "Tìm hiểu về mức bán ngày thường" })).toHaveAttribute("href", "/app/forecast-guide#muc-ban-ngay-thuong");
+  const range = openGuide(salesRow, "Hiểu về khoảng có thể bán");
+  expect(range.getByText("Hệ thống hướng tới khoảng 8 trên 10 kỳ tương ứng có số bán thực tế nằm trong khoảng dự báo.")).toBeInTheDocument();
+  expect(range.getByRole("link", { name: "Tìm hiểu về khoảng có thể bán" })).toHaveAttribute("href", "/app/forecast-guide#khoang-du-bao");
+  // Closing the detail closes what was opened in it.
+  fireEvent.click(outlook.getByRole("button", { name: /^Xem số liệu chi tiết và đối chiếu/ }));
+  fireEvent.click(outlook.getByRole("button", { name: /^Xem số liệu chi tiết và đối chiếu/ }));
+  expect(outlook.getByRole("button", { name: /^Xem các mốc so sánh/ })).toHaveAttribute("aria-expanded", "false");
   // No icon for the block: the detail and the method are rows of their own.
   expect(dialog.queryByRole("button", { name: "Xem chi tiết: Yếu tố ảnh hưởng đến dự báo" })).not.toBeInTheDocument();
   const detailRow = openGuide(factorBlock, "Xem chi tiết các yếu tố");

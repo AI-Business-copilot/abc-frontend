@@ -10,6 +10,7 @@ import { SeverityBadge } from "./finding-card";
 import { AdjustTab } from "./adjust-tab";
 import { ForecastTab } from "./forecast-tab";
 import { unitOf } from "./stock-summary";
+import type { WaitContext } from "./sales-overview";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
 import { StockDetail } from "./stock-detail";
 import { DeclineDetail } from "./decline-detail";
@@ -18,6 +19,8 @@ import { ExpiryDetail } from "./expiry-detail";
 
 type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 type Forecast = ReturnType<typeof useForecast>;
+/** Opens the forecast tab; from the alert tab's waiting demand, with that figure to carry over. */
+type ShowForecast = (context?: WaitContext | null) => void;
 
 export const DETAIL_TABS = [
   { id: "alert", label: "Cảnh báo & xử lý" },
@@ -59,7 +62,7 @@ function DetailTabs({ active, onChange, idOf }: { active: TabId; onChange: (tab:
  */
 function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, renderEvidence }: {
   finding: Insight; canManage: boolean; busy: boolean; error: string;
-  renderEvidence: (forecast: Forecast, showForecast: () => void) => ReactNode;
+  renderEvidence: (forecast: Forecast, showForecast: ShowForecast) => ReactNode;
 } & HideHandlers) {
   const today = shopToday();
   const hidden = isHidden(finding.hiddenUntil, today);
@@ -73,10 +76,13 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
     setTab(next);
     setOpened((seen) => (seen.has(next) ? seen : new Set([...seen, next])));
   };
+  // The alert tab's waiting demand, shown atop the forecast tab only right after its link: choosing a tab drops it.
+  const [waitContext, setWaitContext] = useState<WaitContext | null>(null);
+  const choose = (next: TabId) => { setWaitContext(null); change(next); };
   const top = useRef<HTMLDivElement>(null);
   // A link to another tab opens it from its start, as choosing the tab does, not at the depth the link was read at.
   const goTo = (next: TabId) => { change(next); top.current?.scrollIntoView?.({ block: "start" }); };
-  const showForecast = () => goTo("forecast");
+  const showForecast: ShowForecast = (context) => { setWaitContext(context ?? null); goTo("forecast"); };
   const showAdjust = () => goTo("adjust");
   const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (
@@ -89,14 +95,14 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         <SeverityBadge severity={finding.severity} />
       </div>
       {!finding.current && <p className="inventory-stale">Thông tin này có thể đã thay đổi hoặc chưa được cập nhật ở lần phân tích mới nhất. Hãy phân tích lại và kiểm tra thực tế trước khi xử lý.</p>}
-      <DetailTabs active={tab} idOf={idOf} onChange={change} />
+      <DetailTabs active={tab} idOf={idOf} onChange={choose} />
       <div aria-labelledby={idOf("alert", "tab")} className="td-detail-panel" hidden={tab !== "alert"} id={idOf("alert", "panel")} role="tabpanel">
         {renderEvidence(forecast, showForecast)}
         {/* The stock alert places the forecast in its own reading order; the others end with it. */}
-        {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={showForecast} />}
+        {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={() => showForecast()} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} />}
+        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
       </div>
       <div aria-labelledby={idOf("adjust", "tab")} className="td-detail-panel" hidden={tab !== "adjust"} id={idOf("adjust", "panel")} role="tabpanel">
         {opened.has("adjust") && <AdjustTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
@@ -114,7 +120,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
 
 /** The evidence of an alert, laid out for the kind of problem it is about. */
 function Evidence({ finding, canManage, onLotChanged, forecast, onShowForecast }: {
-  finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void; forecast: Forecast; onShowForecast: () => void;
+  finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void; forecast: Forecast; onShowForecast: ShowForecast;
 }) {
   switch (GROUP_OF_TYPE[finding.type]) {
     case "out_of_stock": return <StockDetail finding={finding} forecast={forecast} onShowForecast={onShowForecast} />;

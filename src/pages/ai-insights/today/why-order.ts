@@ -28,6 +28,8 @@ export type WhyScenario = {
   waiting: WhyWaiting | null;
   /** The demand of the waiting days could not be worked out; `retry` when reading it again may help. */
   failed: boolean;
+  /** The waiting days whose demand the figures show, for the forecast tab to carry over. */
+  wait?: WaitWindow | null;
 };
 export type WhyView = WhyScenario & {
   kind: "order" | "incoming" | "covered";
@@ -205,7 +207,7 @@ function newOrder(finding: Insight, projection: ProjectionState, trust: WhyTrust
   return {
     scenario: `${more ? "Nếu đặt thêm hôm nay" : "Nếu đặt hàng hôm nay"}${today ? ` (${shortDate(today)})` : ""}`,
     figures, figuresLabel: mode === "late" ? "Thời gian chờ nhận đơn mới" : "Thời gian chờ nhận hàng", dates, conclusion, notes,
-    waiting: ready ? waitingDetail(ready, unit) : null, failed: window === "failed",
+    waiting: ready ? waitingDetail(ready, unit) : null, failed: window === "failed", wait: ready,
   };
 }
 

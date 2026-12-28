@@ -97,7 +97,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
     related: ["so-sanh-phuong-phap", "sai-so-hang-ban-it"],
   },
   "muc-ban-ngay-thuong": {
-    quick: <p>Mức bán ngày thường là số bán trung bình của từng thứ trong 8 tuần gần nhất, chỉ tính những ngày không khuyến mãi, còn hàng và mở cửa. Đây là đường tham chiếu hiển thị cạnh dự báo.</p>,
+    quick: <p>Mức bán ngày thường là số bán trung bình của từng thứ trong 8 tuần gần nhất, chỉ tính những ngày mở cửa, còn hàng và không giảm giá từ 5% trở lên (ngày giảm giá ít hơn mức này vẫn được tính). Đây là đường tham chiếu hiển thị cạnh dự báo.</p>,
     body: <>
       <p>Đường này trả lời câu hỏi: nếu không có gì đặc biệt, mặt hàng thường bán bao nhiêu vào thứ đó? Nhờ vậy có thể thấy dự báo đang cao hơn hay thấp hơn mức thường lệ, và vì sao (khuyến mãi, dịp lễ, điều chỉnh của cửa hàng).</p>
       <p>Mức bán ngày thường cũng là mốc để so sánh các phương pháp dự báo: một phương pháp có ích khi sát thực tế hơn mốc này.</p>

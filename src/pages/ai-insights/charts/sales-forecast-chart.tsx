@@ -1,13 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { weekBars, weekLabel, type WeekBar } from "../today/sales-overview";
 import { HISTORY_DAYS, addDays } from "./chart-utils";
 
-/** The colours of the forecast tab: what sold is neutral, what is expected is blue (the expected demand of the alert tab). */
-export const SALES_TONES = { actual: "#94a3b8", forecast: "#2563eb" } as const;
+/**
+ * The colours of the forecast tab: two neutral greys, told apart by more than colour (the expected bars are lighter with a
+ * dashed edge, the expected line is dashed). How much is expected is neither good nor bad.
+ */
+export const SALES_TONES = { actual: "#94a3b8", forecastFill: "#cbd5e1", forecastEdge: "#64748b", forecastLine: "#475569" } as const;
 
+const PLOT_HEIGHT = 260;
 const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+const axisTick = { fill: "#5f6b7a", fontSize: 12 };
 
 type Row = { day: string; actual: number | null; forecast: number | null; closed: boolean };
 
@@ -26,58 +32,122 @@ export function salesForecastRows(history: Array<{ day: string; units: number }>
   return rows;
 }
 
-function ChartTooltip({ active, payload, unit }: { active?: boolean; payload?: Array<{ payload: Row }>; unit: string }) {
+function DayTooltip({ active, payload, unit }: { active?: boolean; payload?: Array<{ payload: Row }>; unit: string }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   return (
-    <div className="td-tooltip">
+    <div className="td-tooltip fc-tooltip">
       <strong>Ngày: {shortDate(row.day)}</strong>
       {row.actual !== null && <p><i className="fc-swatch actual" /> Đã bán: <b>{fmt(row.actual)} {unit}</b></p>}
-      {row.forecast !== null && <p><i className="fc-swatch forecast" /> Dự kiến bán: <b>{fmt(row.forecast)} {unit}</b></p>}
+      {row.forecast !== null && <p><i className="fc-swatch forecast-line" /> Dự kiến bán: <b>{fmt(row.forecast)} {unit}</b></p>}
       {row.closed && <p className="td-tooltip-note">Cửa hàng nghỉ</p>}
     </div>
   );
 }
 
-export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái" }: {
+function WeekTooltip({ active, payload, unit }: { active?: boolean; payload?: Array<{ payload: WeekBar }>; unit: string }) {
+  const bar = active ? payload?.[0]?.payload : undefined;
+  if (!bar) return null;
+  return (
+    <div className="td-tooltip fc-tooltip">
+      <strong>{weekLabel(bar)}</strong>
+      {bar.actual !== null && <p><i className="fc-swatch actual" /> Đã bán: <b>{fmt(bar.actual)} {unit}</b></p>}
+      {bar.forecast !== null && <p><i className="fc-swatch forecast-bar" /> Dự kiến bán: <b>{fmt(bar.forecast)} {unit}</b></p>}
+      {bar.closedDays > 0 && <p className="td-tooltip-note">Có {bar.closedDays} ngày cửa hàng nghỉ</p>}
+    </div>
+  );
+}
+
+/** The line between the sales and the forecast: "Hôm nay" only when a fresh forecast starts today, else its first day. */
+const splitLabel = (start: string, today: string, stale: boolean) => ({
+  value: start === today && !stale ? "Hôm nay" : shortDate(start), position: "top" as const, fill: "#334155", fontSize: 12, fontWeight: 700,
+});
+
+function WeekChart({ bars, today, stale, unit }: { bars: WeekBar[]; today: string; stale: boolean; unit: string }) {
+  const start = bars.find((bar) => bar.forecast !== null) ?? null;
+  const byKey = new Map(bars.map((bar) => [bar.key, bar]));
+  return (
+    <div aria-label={`Biểu đồ tổng số lượng bán thực tế và dự báo theo từng 7 ngày, đơn vị ${unit}.`} className="td-chart-frame fc-chart-frame" role="img">
+      <ResponsiveContainer height={PLOT_HEIGHT} initialDimension={{ width: 760, height: PLOT_HEIGHT }} width="100%">
+        <ComposedChart accessibilityLayer={false} barCategoryGap="22%" data={bars} margin={{ top: 22, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
+          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="key" interval={0} tick={axisTick} tickFormatter={(key: string) => { const bar = byKey.get(key); return bar ? weekLabel(bar) : ""; }} tickLine={false} />
+          <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={axisTick} tickLine={false} width={36} />
+          <Tooltip content={<WeekTooltip unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
+          {start && <ReferenceLine label={splitLabel(start.from, today, stale)} position="start" stroke="#64748b" strokeDasharray="4 3" x={start.key} />}
+          <Bar dataKey="actual" fill={SALES_TONES.actual} isAnimationActive={false} name="Đã bán" radius={[3, 3, 0, 0]} stackId="week" />
+          <Bar dataKey="forecast" fill={SALES_TONES.forecastFill} isAnimationActive={false} name="Dự kiến bán" radius={[3, 3, 0, 0]} stackId="week" stroke={SALES_TONES.forecastEdge} strokeDasharray="4 3" strokeWidth={1.5} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function DayChart({ rows, today, stale, unit }: { rows: Row[]; today: string; stale: boolean; unit: string }) {
+  const start = rows.find((row) => row.forecast !== null)?.day ?? null;
+  return (
+    <div aria-label={`Biểu đồ số lượng bán thực tế${start ? " và dự báo" : ""} theo ngày, đơn vị ${unit}.`} className="td-chart-frame fc-chart-frame" role="img">
+      <ResponsiveContainer height={PLOT_HEIGHT} initialDimension={{ width: 760, height: PLOT_HEIGHT }} width="100%">
+        <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 22, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
+          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="day" interval={6} tick={axisTick} tickFormatter={shortDate} tickLine={false} />
+          <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={axisTick} tickLine={false} width={36} />
+          <Tooltip content={<DayTooltip unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
+          {start && <ReferenceLine label={splitLabel(start, today, stale)} stroke="#64748b" strokeDasharray="4 3" x={start} />}
+          <Bar dataKey="actual" fill={SALES_TONES.actual} isAnimationActive={false} maxBarSize={14} name="Đã bán" radius={[2, 2, 0, 0]} />
+          {start && <Line dataKey="forecast" dot={false} isAnimationActive={false} name="Dự kiến bán" stroke={SALES_TONES.forecastLine} strokeDasharray="6 4" strokeWidth={2} type="monotone" />}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/**
+ * What sold and what is expected, by week when every day of the four weeks before the forecast and of its four weeks is
+ * there (each bar the sum of its own days), else by day; the owner can switch to the days in the same place. The note on
+ * stock-outs is said here too, as the chart alone cannot tell a day out of stock from a day without a sale.
+ */
+export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái", stale = false, stockoutDays = null }: {
   history: Array<{ day: string; units: number }>;
   daily: number[] | null | undefined;
   asOf: string | null;
-  /** The shop's today: the split is called "Hôm nay" when the forecast starts on it, else it shows its first day. */
+  /** The shop's today: the split is called "Hôm nay" when a fresh forecast starts on it, else it shows its first day. */
   today: string;
   closed?: Array<{ from: string; to: string }>;
   unit?: string;
+  stale?: boolean;
+  /** Stock-out days in the 28 days of history the forecast counted, when it says. */
+  stockoutDays?: number | null;
 }) {
+  const bars = useMemo(() => weekBars(history, daily, asOf, closed), [history, daily, asOf, closed]);
   const rows = useMemo(() => salesForecastRows(history, daily, asOf, closed), [history, daily, asOf, closed]);
+  const [mode, setMode] = useState<"week" | "day">(bars ? "week" : "day");
   if (!rows.length) return null;
-  const start = rows.find((row) => row.forecast !== null)?.day ?? null;
+  const weekly = bars !== null && mode === "week";
+  const hasForecast = rows.some((row) => row.forecast !== null);
   const hasActual = rows.some((row) => row.actual !== null);
-  const label = `Biểu đồ số lượng bán thực tế${start ? " và dự báo" : ""} theo ngày, đơn vị ${unit}.`;
+  // The count is of the 28 days before the forecast: said only when the chart shows those very days.
+  const outNote = stockoutDays !== null && stockoutDays > 0 && asOf && history.length > 0 && history[history.length - 1].day === asOf
+    ? `Có ${stockoutDays} ngày hết hàng trong kỳ lịch sử. Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán.` : null;
   return (
     <figure className="td-chart fc-sales-chart">
-      <figcaption className="fc-chart-title">Số lượng bán thực tế và dự báo</figcaption>
-      <div aria-label={label} className="td-chart-frame" role="img">
-        <ResponsiveContainer height={190} initialDimension={{ width: 760, height: 190 }} width="100%">
-          <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 18, right: 12, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-            <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="day" interval={6} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickFormatter={shortDate} tickLine={false} />
-            <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={{ fill: "#5f6b7a", fontSize: 11 }} tickLine={false} width={34} />
-            <Tooltip content={<ChartTooltip unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
-            {start && (
-              <ReferenceLine
-                label={{ value: start === today ? "Hôm nay" : shortDate(start), position: "top", fill: "#334155", fontSize: 11, fontWeight: 700 }}
-                stroke="#64748b" strokeDasharray="4 3" x={start}
-              />
-            )}
-            <Bar dataKey="actual" fill={SALES_TONES.actual} isAnimationActive={false} maxBarSize={14} name="Số lượng bán thực tế" radius={[2, 2, 0, 0]} />
-            {start && <Line dataKey="forecast" dot={false} isAnimationActive={false} name="Số lượng bán dự kiến" stroke={SALES_TONES.forecast} strokeDasharray="6 4" strokeWidth={2.2} type="monotone" />}
-          </ComposedChart>
-        </ResponsiveContainer>
+      <div className="fc-chart-head">
+        <figcaption className="fc-chart-title">{weekly ? "Số lượng bán thực tế và dự báo theo từng 7 ngày" : "Số lượng bán thực tế và dự báo theo ngày"}</figcaption>
+        {bars && (
+          <div aria-label="Cách xem biểu đồ" className="fc-chart-modes" role="group">
+            <button aria-pressed={mode === "week"} className={mode === "week" ? "active" : undefined} onClick={() => setMode("week")} type="button">Theo tuần</button>
+            <button aria-pressed={mode === "day"} className={mode === "day" ? "active" : undefined} onClick={() => setMode("day")} type="button">Theo ngày</button>
+          </div>
+        )}
       </div>
-      <p className="td-chart-legend">
-        {hasActual && <span><i className="fc-swatch actual" /> Số lượng bán thực tế</span>}
-        {start && <span><i className="fc-swatch forecast" /> Số lượng bán dự kiến</span>}
+      {weekly ? <WeekChart bars={bars} stale={stale} today={today} unit={unit} /> : <DayChart rows={rows} stale={stale} today={today} unit={unit} />}
+      <p className="td-chart-legend fc-chart-legend">
+        {hasActual && <span><i className="fc-swatch actual" /> Đã bán</span>}
+        {hasForecast && (weekly
+          ? <span><i className="fc-swatch forecast-bar" /> Dự kiến bán</span>
+          : <span><i className="fc-swatch forecast-line" /> Dự kiến bán</span>)}
       </p>
+      {outNote && <p className="fc-chart-note">{outNote}</p>}
     </figure>
   );
 }

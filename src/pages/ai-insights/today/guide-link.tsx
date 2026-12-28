@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 /** The guide's articles a link from the app can open, so it opens the guide where it answers the question. */
 export type GuideSection =
   | "tong-quan" | "du-bao-ban-hang" | "kha-nang-va-gioi-han"
-  | "du-bao" | "du-bao-goc" | "mo-hinh-ai" | "du-lieu-dau-vao" | "yeu-to-anh-huong" | "lich-su-nhom-hang" | "phuong-phap-thay-the" | "khoang-du-bao"
+  | "du-bao" | "du-bao-goc" | "mo-hinh-ai" | "du-lieu-dau-vao" | "yeu-to-anh-huong" | "lich-su-nhom-hang" | "phuong-phap-thay-the" | "khoang-du-bao" | "muc-ban-ngay-thuong"
   | "dieu-chinh" | "nguyen-tac-dieu-chinh" | "muc-ban" | "yeu-to-cua-hang"
   | "thu-trong-tuan" | "chu-ky-thang" | "khuyen-mai" | "dip-le" | "khuyen-mai-dip-le" | "dieu-chinh-khoang-du-bao"
   | "kiem-chung" | "cach-do-sai-so" | "quy-trinh-kiem-chung" | "chat-luong-du-bao"

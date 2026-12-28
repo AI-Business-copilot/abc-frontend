@@ -44,7 +44,10 @@ export interface SalesOutlook {
   message: string | null;
   past: SalesPeriod | null;
   next: SalesPeriod | null;
-  /** The forecast against what sold, only over as many days as it covers (28); null for a shorter history. */
+  /**
+   * The forecast against what sold, only over the 28 days right before it with no stock-out day known in them; null for a
+   * shorter or other window, with stock-out days, when they are not known, or for a base of 0.
+   */
   pastCompare: SalesComparison | null;
   /** The usual sales over the 28 days (each weekday's plain-day mean), when the forecast sends them. */
   usual: { total: number; compare: SalesComparison | null } | null;
@@ -56,38 +59,15 @@ export interface SalesOutlook {
   /** Notes that change how the figures read, said right under them. */
   stale: { title: string; text: string } | null;
   stockout: string | null;
+  /** Stock-out days in the 28 days of history (as the forecast counted them); null when the forecast does not say. */
+  stockoutDays: number | null;
   /** The closed days the forecast counts no sales on. */
   closed: { periods: string[]; text: string } | null;
 }
 
-/** The usual level as the overview names it, with what it is behind its question icon. */
-export const USUAL_TERM = "Mức bán ngày thường";
-export const USUAL_EXPLAIN: Explanation = {
-  what: "Số lượng ước tính bán được theo mức bán quen thuộc của mặt hàng, nếu không khuyến mãi và có đủ hàng.",
-  use: "Giúp so sánh dự báo với mức bán quen thuộc để biết nhu cầu sắp tới dự kiến cao hơn hay thấp hơn.",
-  how: "Hệ thống tính số bán trung bình của từng thứ trong 8 tuần gần nhất, chỉ sử dụng những ngày không khuyến mãi và còn hàng. Sau đó cộng theo các ngày trong kỳ dự báo. Ngày cửa hàng nghỉ được tính là không bán.",
-};
-
-/** What the range of the 28 days is, behind its question icon; the 28-day mean's range is said to be rough. */
-export function rangeExplain(approximate: boolean): Explanation {
-  return {
-    what: "Khoảng ước tính tổng số lượng có thể bán trong kỳ dự báo nếu có đủ hàng.",
-    use: "Giúp hình dung nhu cầu có thể thấp hơn hoặc cao hơn số lượng dự kiến, thay vì chỉ dựa vào một con số. Số lượng cần nhập còn phụ thuộc vào lượng hàng hiện có và thời gian nhận hàng.",
-    how: `Hệ thống ước tính mức dưới và mức trên với mục tiêu khoảng 8 trên 10 trường hợp, số bán thực tế nằm trong khoảng này. Số bán vẫn có thể nằm ngoài khoảng dự báo.${approximate ? " Với cách tính theo mức bán trung bình, khoảng này chỉ là ước lượng gần đúng." : ""}`,
-    guide: "khoang-du-bao",
-  };
-}
-
-/** How a comparison line is worked out, behind its question icon; `base` names what the forecast is held against. */
-export function versusExplain(base: string, unit = "cái"): Explanation {
-  return {
-    what: `Cho biết số lượng dự kiến bán trong 28 ngày tới nhiều hơn hay ít hơn ${base}.`,
-    how: `Lấy số lượng dự kiến bán trừ ${base}, rồi chia cho mức đó để tính phần trăm. Nếu chênh lệch không quá 10% hoặc không quá 1 ${unit}, hệ thống hiển thị là gần bằng.`,
-  };
-}
-
-/** The forecast against a base, by the same rule as everywhere (within 10% or 1 unit is about the same). */
+/** The forecast against a base, by the same rule as everywhere (within 10% or 1 unit is about the same); none against 0. */
 function compareWith(next: number, base: number): SalesComparison | null {
+  if (!(base > 0)) return null;
   const versus = versusReference(shown(next), shown(base));
   if (versus.kind === "EQUAL") return { kind: "EQUAL", share: null, text: "Dự kiến gần bằng" };
   if (versus.share === null) return null;
@@ -103,7 +83,7 @@ function compareWith(next: number, base: number): SalesComparison | null {
 export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const empty: SalesOutlook = {
     state: "NONE", message: "Chưa có dự báo bán hàng cho mặt hàng này.", past: null, next: null, pastCompare: null, usual: null, range: null,
-    approximate: false, pastStart: false, stale: null, stockout: null, closed: null,
+    approximate: false, pastStart: false, stale: null, stockout: null, stockoutDays: null, closed: null,
   };
   if (!detail) return empty;
   const recent = detail.history.slice(-HISTORY_DAYS);
@@ -118,8 +98,12 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const details = detail.forecast.details;
   const total = detail.forecast.totals.d28;
   const next: SalesPeriod = { days: 28, from: addDays(detail.asOf, 1), to: addDays(detail.asOf, 28), total, perDay: total / 28 };
-  // A shorter history is shown as it is, never set against 28 days ahead.
-  const pastCompare = past && past.days >= 28 ? compareWith(total, past.total) : null;
+  const counted = details?.stockoutDays28;
+  const stockoutDays = typeof counted === "number" && Number.isFinite(counted) ? counted : null;
+  // A shorter history, another window or sales held down by stock-outs (or not known not to be) is never set against the
+  // 28 days ahead: its figure is shown as it is.
+  const before = !!past && past.days >= 28 && past.to === detail.asOf;
+  const pastCompare = past && before && stockoutDays === 0 ? compareWith(total, past.total) : null;
   const reference = details?.reference?.totals.d28;
   const usual = typeof reference === "number" ? { total: reference, compare: compareWith(total, reference) } : null;
 
@@ -128,9 +112,8 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const high = band ? Math.round(band.p90) : null;
   const range = low !== null && high !== null && high > low ? { low, high } : null;
 
-  const out = details?.stockoutDays28 ?? 0;
-  const stockout = out > 0 && past
-    ? `Trong ${Math.min(28, past.days)} ngày qua có ${out} ngày hết hàng, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.` : null;
+  const stockout = stockoutDays !== null && stockoutDays > 0 && past
+    ? `Có ${stockoutDays} ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.` : null;
   const plan = buildDemandPlan(detail);
   const periods = (plan?.closed ?? []).map((period) => periodText(period.from, period.to));
   const closed = periods.length ? { periods, text: `Dự báo đã tính đến lịch nghỉ của cửa hàng: ${periods.join(", ")}.` } : null;
@@ -140,7 +123,7 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
     approximate: !!details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE"),
     pastStart: !!detail.stale && next.from < shopToday(),
     stale: detail.stale ? { title: "Dự báo chưa cập nhật", text: "Nên phân tích lại trước khi quyết định nhập hàng." } : null,
-    stockout, closed,
+    stockout, stockoutDays, closed,
   };
 }
 
@@ -277,27 +260,16 @@ export function forecastFactors(detail: ForecastDetail | null): FactorView {
   return { cards, rows, note: null, method, byModel, reason, limits };
 }
 
-/** The base words the remark names: when both go the same way they are named together, short. */
-const BASE_WORD = { EQUAL: "gần bằng", MORE: "cao hơn", LESS: "thấp hơn" } as const;
+export const MODEL_LIMIT = "Mô hình còn dựa trên diễn biến bán hàng trước đây. Hệ thống chưa xác định riêng được mức ảnh hưởng của các thông tin này.";
 
 /**
- * F2's remark: what the two comparisons of the overview mean together, in words (no figures, they are above), and, for the
- * model, that it also reads the product's past sales in ways not measured apart. Null without a comparison.
+ * F2's note for the model when the forecast stands apart from a valid base (the bases themselves and how it stands against
+ * them are said in the first block, not again here): it also reads the product's past sales in ways not measured apart. What
+ * sold over days with stock-outs is no valid base, so it never leads to the note. Null otherwise.
  */
-export function forecastRemark(outlook: SalesOutlook, byModel: boolean): { text: string; limit: string | null } | null {
-  const past = outlook.pastCompare, usual = outlook.usual?.compare ?? null;
-  let text: string;
-  if (past && usual) {
-    if (past.kind === usual.kind) text = `Dự báo ${BASE_WORD[past.kind]} số bán gần đây và mức bán ngày thường.`;
-    else {
-      const opposite = past.kind !== "EQUAL" && usual.kind !== "EQUAL";
-      text = `Dự báo ${BASE_WORD[past.kind]} số bán trong 28 ngày qua nhưng ${opposite ? "vẫn " : ""}${BASE_WORD[usual.kind]} mức bán ngày thường.`;
-    }
-  } else if (past) text = `Dự báo ${BASE_WORD[past.kind]} số bán trong 28 ngày qua.`;
-  else if (usual) text = `Dự báo ${BASE_WORD[usual.kind]} mức bán ngày thường.`;
-  else return null;
-  const apart = [past, usual].some((compare) => compare && compare.kind !== "EQUAL");
-  return { text, limit: byModel && apart ? "Mô hình còn dựa trên diễn biến bán hàng trước đây. Hệ thống chưa xác định riêng được mức ảnh hưởng của các thông tin này." : null };
+export function forecastLimit(outlook: SalesOutlook, byModel: boolean): string | null {
+  const apart = [outlook.pastCompare, outlook.usual?.compare ?? null].some((compare) => compare && compare.kind !== "EQUAL");
+  return byModel && apart ? MODEL_LIMIT : null;
 }
 
 /** Recent sales this far from the usual level are said in the first layer; any gap is in the detail. */

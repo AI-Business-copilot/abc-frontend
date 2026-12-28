@@ -15,7 +15,7 @@ const TERMS: Array<[string, string]> = [
   ["Dự báo", "Số lượng khách có thể mua trong những ngày tới nếu cửa hàng có đủ hàng để bán."],
   ["Dự báo gốc (của mô hình)", "Số mô hình AI dự báo, trước khi điều chỉnh theo những gì hệ thống học được từ cửa hàng."],
   ["Khoảng có thể bán", "Số bán thật thường rơi vào khoảng này (khoảng 8 trên 10 lần). Số bán thật vẫn có thể nằm ngoài khoảng."],
-  ["Mức bán ngày thường", "Số bán trung bình của những ngày còn hàng, không khuyến mãi, không dịp lễ."],
+  ["Mức bán ngày thường", "Số bán trung bình theo từng thứ của những ngày mở cửa, còn hàng và không giảm giá từ 5% trở lên."],
   ["Yếu tố ảnh hưởng", "Thứ làm dự báo tăng hay giảm mà mô hình tự tính, như khuyến mãi sắp tới hay ngày nghỉ. Phần trăm là dự báo thay đổi bao nhiêu khi bỏ yếu tố đó ra."],
   ["Điều chỉnh theo cửa hàng", "Phần hệ thống tự sửa thêm sau khi so dự báo trước đây với số bán thật của chính cửa hàng."],
   ["Hệ số", "Con số nhân vào dự báo. ×1,2 là tăng 20% so với trước khi áp hệ số đó; ×1 là không đổi."],
