@@ -119,11 +119,6 @@
 .td-confidence { margin: 0.4rem 0 0; color: #334155; font-size: 0.92rem; line-height: 1.55; }
 /* "Căn cứ đề xuất nhập hàng": one colour per number, the same in its card and in the sum. */
 .td-why { margin: 0; color: #334155; font-size: 0.95rem; line-height: 1.55; }
-.td-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; color: #334155; font-size: 0.9rem; }
-.td-qty label { font-weight: 600; color: #0f172a; }
-.td-qty input { width: 6.5rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; padding: 0.3rem 0.5rem; font-size: 0.92rem; }
-.td-qty input:focus { outline: 2px solid #93c5fd; outline-offset: 1px; }
-.td-qty-warn { flex-basis: 100%; color: #b45309; font-size: 0.84rem; }
 .td-level-note { margin-top: 0.25rem; font-size: 0.8rem; }
 .td-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 .td-step { display: grid; align-content: start; gap: 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.95rem 1.05rem; font-size: 0.93rem; color: #1e293b; }
@@ -848,28 +843,56 @@ p.fc-day-limit { margin: 0; }
 /* "Vì sao đề xuất nhập X?": the days to cover, the sheet with a detail per part, and the quantity after the supplier's rules. */
 
 /* "Kế hoạch nhập hàng": the option tried, what it leads to, and the two orders. */
-.pl-option, .pl-outcome, .pl-calendar { display: grid; gap: 0.55rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.9rem 1rem; }
-.pl-outcome h6, .pl-calendar h6 { margin: 0; color: #0f172a; font-size: 0.95rem; font-weight: 700; }
-.pl-suggested { margin: 0; color: #334155; font-size: 0.9rem; }
-.pl-suggested strong { color: #0f172a; }
-.pl-cost { margin: 0; }
-.pl-cost div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.pl-cost dt { display: grid; color: #334155; font-size: 0.88rem; }
-.pl-cost dt small { color: #64748b; font-size: 0.78rem; }
-.pl-cost dd { margin: 0; color: #0f172a; font-weight: 700; }
-.pl-warnings { display: grid; gap: 0.3rem; margin: 0; padding: 0.6rem 0.8rem 0.6rem 1.6rem; border-radius: 0.6rem; background: #fffbeb; color: #92400e; font-size: 0.85rem; }
-.pl-outcome p, .pl-calendar p { margin: 0; color: #334155; font-size: 0.88rem; line-height: 1.5; }
-.pl-outcome small { color: #64748b; font-size: 0.8rem; }
-.pl-days { color: #0f172a; font-size: 1.4rem; line-height: 1.2; }
-.pl-under { border-color: #fcd34d; background: #fffbeb; }
-.pl-batches { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem; }
-.pl-batch { display: grid; align-content: start; gap: 0.4rem; border-radius: 0.65rem; background: #f8fafc; padding: 0.7rem 0.85rem; }
-.pl-batch > strong { color: #0f172a; font-size: 0.88rem; }
-.pl-batch dl { display: grid; gap: 0.25rem; margin: 0; }
-.pl-batch dl div { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.85rem; }
-.pl-batch dt { color: #64748b; }
-.pl-batch dd { margin: 0; color: #0f172a; font-weight: 650; }
-.pl-batch p { color: #64748b; font-size: 0.8rem; }
+/* Kế hoạch nhập hàng: one field with its cost, the day it lands, two results and the grounds behind one row. */
+.pl { display: grid; gap: 16px; color: #334155; }
+.pl p { margin: 0; }
+.pl-option { display: grid; gap: 12px; }
+.pl-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.pl-qty, .pl-cost { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.pl-qty label, .pl-label { color: #475569; font-size: 13px; line-height: 19px; font-weight: 500; }
+.pl-qty-field { display: flex; align-items: center; gap: 8px; }
+.pl-qty-field input { box-sizing: border-box; width: 160px; min-width: 140px; height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; color: #0f172a; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; background: #fff; }
+.pl-qty-field input:focus { outline: none; border-color: #0f4c3a; box-shadow: 0 0 0 3px rgba(15, 76, 58, 0.2); }
+.pl-qty-field input[aria-invalid="true"] { border-color: #b91c1c; }
+.pl-qty-field span { color: #475569; font-size: 14px; }
+.pl-qty-error { color: #b91c1c; font-size: 13px; line-height: 19px; }
+.pl-by { color: #475569; font-size: 13px; line-height: 19px; }
+.pl-reset { justify-self: start; border: 0; background: none; padding: 0; color: #0f4c3a; font-size: 13px; line-height: 20px; font-weight: 600; cursor: pointer; }
+.pl-reset:hover { text-decoration: underline; }
+.pl-reset:focus-visible, .pl-chart-link:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
+.pl-cost strong { color: #0f172a; font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pl-cost-text { color: #0f172a; font-size: 14px; line-height: 21px; }
+.pl-cost small { color: #475569; font-size: 13px; line-height: 19px; }
+.pl-terms { color: #475569; font-size: 13px; line-height: 20px; }
+.pl-warnings { display: grid; gap: 4px; margin: 0; padding: 10px 12px 10px 28px; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 13px; line-height: 20px; }
+.pl-tried { color: #475569; font-size: 13px; line-height: 20px; }
+.pl-when, .pl-lead { display: grid; gap: 6px; }
+.pl-when > p:first-child, .pl-lead > p:first-child { color: #334155; font-size: 14px; line-height: 20px; font-weight: 600; }
+.pl-day-note, .pl-assume { color: #475569; font-size: 13px; line-height: 20px; }
+.pl-short { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; border-radius: 8px; background: #fffbeb; padding: 10px 12px; color: #92400e; font-size: 13px; line-height: 20px; }
+.pl-short svg { flex: none; margin-top: 2px; }
+.pl-short span { flex: 1 1 20rem; }
+.pl-result { display: grid; gap: 12px; border-top: 1px solid #e2e8f0; padding-top: 16px; }
+.pl-result h6 { margin: 0; color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; }
+.pl-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pl-boxes.one { grid-template-columns: 1fr; }
+.pl-box { display: grid; align-content: start; gap: 4px; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 14px 16px; }
+.pl-box-title { color: #475569; font-size: 13px; line-height: 19px; font-weight: 500; }
+.pl-date { color: #0f172a; font-size: 24px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-state { color: #0f172a; font-size: 18px; line-height: 25px; font-weight: 600; }
+.pl-box p { color: #475569; font-size: 13px; line-height: 20px; }
+.pl-box .strong { font-weight: 600; color: #334155; }
+.pl-compare { margin-top: 8px !important; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 13px; line-height: 19px; }
+.pl-assumptions { display: grid; gap: 4px; color: #475569; font-size: 13px; line-height: 20px; }
+.pl-estimate { color: #475569; font-size: 13px; line-height: 20px; }
+.pl-basis { display: grid; gap: 8px; }
+.pl-basis dl { display: grid; gap: 6px; margin: 0; }
+.pl-basis dl div { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 20px; }
+.pl-basis dt { color: #475569; }
+.pl-basis dd { margin: 0; color: #0f172a; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.pl-basis p { color: #334155; font-size: 13px; line-height: 20px; }
+.pl-chart-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; border: 0; background: none; padding: 0; color: #0f4c3a; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pl-chart-link:hover { text-decoration: underline; }
 .pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: #b91c1c; font-size: 0.88rem; }
 .pl-error p { margin: 0; }
 .fc-adjust-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }

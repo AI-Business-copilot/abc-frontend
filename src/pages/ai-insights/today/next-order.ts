@@ -88,9 +88,13 @@ export function stockWithOrder(result: StockProjectionResult | null | undefined,
   return { series, landing };
 }
 
-/** The projection with its "if ordered today" line drawn for `qty` instead of the suggested quantity, for the chart. */
-export function withPlannedOrder(result: StockProjectionResult | null | undefined, supply: SupplyView | null, qty: number | undefined): StockProjectionResult | null | undefined {
+/**
+ * The projection with its "if ordered today" line drawn for `qty` instead of the suggested quantity, for the chart.
+ * `null`: the quantity typed is not a valid one, so no line of a new order is drawn at all (never the last valid one).
+ */
+export function withPlannedOrder(result: StockProjectionResult | null | undefined, supply: SupplyView | null, qty: number | null | undefined): StockProjectionResult | null | undefined {
   const projection = result?.projection;
+  if (qty === null) return projection?.withOrder ? { ...result!, projection: { ...projection, withOrder: null } } : result;
   if (qty === undefined || !projection || projection.withOrder?.qty === qty) return result;
   const line = stockWithOrder(result, supply, qty);
   if (!line) return result;

@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StockProjection, StockProjectionResult } from "@/api/ai-insights";
 import { StockChart, StockTooltip } from "@/pages/ai-insights/charts/stock-chart";
-import { NOW_LABEL, buildStockChart, type StockRow } from "@/pages/ai-insights/charts/stock-chart-data";
+import { NOW_LABEL, buildStockChart, orderLineLabel, type StockRow } from "@/pages/ai-insights/charts/stock-chart-data";
 
 const projection = (overrides: Partial<StockProjection> = {}): StockProjection => ({
   basis: "FORECAST",
@@ -16,7 +16,22 @@ const result = (overrides: Partial<StockProjection> = {}): StockProjectionResult
   startDate: "2026-12-03", evaluatedAt: "2026-12-03T07:05:00.000Z", forecastAsOf: "2026-12-02", projection: projection(overrides),
 });
 
+// The projections below start on 03/12: read on that day unless a test says otherwise.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-03T05:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); });
+
 describe("buildStockChart", () => {
+  it("names the day of the order on its line from the projection's own first day, never today's date in its place", () => {
+    expect(buildStockChart(result(), 10, "chai", "2026-12-03")!.orderWhen).toBe("hôm nay");
+    const older = buildStockChart(result(), 10, "chai", "2026-12-28")!;
+    expect(older.orderWhen).toBe("ngày 03/12");
+    expect(older.markers).toContainEqual({ key: "08/12", label: "Dự kiến hàng về 08/12 (nếu đặt ngày 03/12)", tone: "info" });
+    expect(older.keyDates).toContain("Nếu đặt ngày 03/12, hàng về khoảng ngày 08/12 (ước tính).");
+    expect(orderLineLabel("12 chai", "hôm nay")).toBe("Tồn kho có thể bán nếu đặt thêm 12 chai hôm nay");
+    expect(orderLineLabel("12 chai", "ngày 28/12")).toBe("Tồn kho có thể bán nếu đặt thêm 12 chai ngày 28/12");
+    expect(orderLineLabel("12 chai", null)).toBe("Tồn kho có thể bán theo phương án đặt thêm 12 chai");
+  });
+
   it("starts from what can be sold, and on a day a lot reaches its mark says what is taken out besides the sales", () => {
     const model = buildStockChart(result({ sellableStart: 12, stock: [9, 4, 1, ...Array(25).fill(0)], writeOff: [0, 2, ...Array(26).fill(0)] }), 20)!;
     // The server's start, not the stock on hand.
@@ -148,6 +163,13 @@ describe("StockChart", () => {
     expect(screen.getByText("Tồn kho có thể bán nếu đặt thêm 29 cái hôm nay")).toBeInTheDocument();
     expect(screen.getByText("Thời gian dự kiến thiếu hàng")).toBeInTheDocument();
     expect(screen.getByText("Tồn kho dự phòng")).toBeInTheDocument();
+  });
+
+  it("names another day of the plan on the legend and the dates, not today", () => {
+    render(<StockChart currentStock={10} result={{ ...result(), startDate: "2026-12-01" }} />);
+    expect(screen.getByText("Tồn kho có thể bán nếu đặt thêm 29 cái ngày 01/12")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Các mốc ngày" })).getByText("nếu đặt ngày 01/12")).toBeInTheDocument();
+    expect(screen.queryByText(/nếu đặt thêm 29 cái hôm nay/)).not.toBeInTheDocument();
   });
 
   it("leaves out the legend entries it does not draw", () => {

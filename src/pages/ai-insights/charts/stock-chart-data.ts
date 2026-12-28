@@ -1,4 +1,5 @@
 import type { StockProjection, StockProjectionResult } from "@/api/ai-insights";
+import { shopToday } from "../hide-utils";
 import { addDays } from "./chart-utils";
 import type { Milestone } from "./milestones";
 
@@ -32,6 +33,11 @@ export interface StockChartModel {
   laterShortages: Array<{ from: string; to: string }>;
   safetyStock: number | null;
   withOrderQty: number | null;
+  /**
+   * When the order of the line is placed: "hôm nay" for a projection counted from today, "ngày dd/mm" for one counted from
+   * another day (never today's date put in its place), null without a first day.
+   */
+  orderWhen: string | null;
   /** The day (yyyy-mm-dd) the suggested order would arrive if placed today; from then the assumed stock applies. */
   withOrderFrom: string | null;
   stockoutDate: string | null;
@@ -43,6 +49,14 @@ export interface StockChartModel {
 }
 
 export const NOW_LABEL = "Hôm nay";
+
+/** "hôm nay" when the projection starts today, "ngày dd/mm" otherwise; null without a first day. */
+export const orderWhenOf = (start: string | null | undefined, today: string) => (!start ? null : start === today ? "hôm nay" : `ngày ${shortDay(start)}`);
+
+/** The line with the order: "Tồn kho có thể bán nếu đặt thêm 12 chai hôm nay" / "… ngày 28/12" / "… theo phương án đặt thêm 12 chai". */
+export function orderLineLabel(qty: string, when: string | null): string {
+  return when ? `Tồn kho có thể bán nếu đặt thêm ${qty} ${when}` : `Tồn kho có thể bán theo phương án đặt thêm ${qty}`;
+}
 /** Said where the projected stock drops for a lot reaching its handling mark within the projected days (an explanation, not a warning). */
 export const MARK_NOTE = "Tồn kho dự kiến đã tính đến lượng hàng không còn được bán khi đến mốc xử lý.";
 
@@ -66,7 +80,7 @@ function isRangeAverage(demand: number[]) {
  * the days without stock, and the dates of the stockout, of each order and of a restock if an order were placed today.
  * The stock now comes from the live supply because the projection only holds the end of each day.
  */
-export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái"): StockChartModel | null {
+export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái", today = shopToday()): StockChartModel | null {
   const projection: StockProjection | null | undefined = result?.projection;
   if (!result || !projection || !result.startDate || projection.stock.length === 0) return null;
   const start = result.startDate;
@@ -76,6 +90,8 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   const labelOf = (offset: number) => shortDay(dayOf(offset));
   const last = projection.stock.length - 1;
   const inRange = (offset: number) => offset >= 0 && offset <= last;
+  const orderWhen = orderWhenOf(start, today);
+  const ifOrdered = orderWhen ? `nếu đặt ${orderWhen}` : "theo phương án đặt thêm";
 
   const rows: StockRow[] = [{ label: NOW_LABEL, day: start, stock: Math.max(0, first), withOrder: projection.withOrder ? Math.max(0, first) : null, demand: null, arrivals: [], writeOff: null, startOfDay: null, startWithOrder: null, received: 0, receivedWithOrder: null }];
   const withOrder = projection.withOrder;
@@ -118,8 +134,9 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   // With no order that could still save the product, show when goods would come if one were placed today.
   if (!rescue && (out !== null || projection.withOrder)) {
     const offset = projection.withOrder?.arrivalOffset ?? projection.leadTimeDays;
-    if (inRange(offset)) markers.push({ key: labelOf(offset), label: `Dự kiến hàng về ${labelOf(offset)} (nếu đặt hôm nay)`, tone: "info" });
-    keyDates.push(inRange(offset) ? `Nếu đặt hôm nay, hàng về khoảng ngày ${shortDay(dayOf(offset))} (ước tính).` : `Nếu đặt hôm nay, hàng về sau ngày thứ ${projection.stock.length}.`);
+    if (inRange(offset)) markers.push({ key: labelOf(offset), label: `Dự kiến hàng về ${labelOf(offset)} (${ifOrdered})`, tone: "info" });
+    const ifCap = ifOrdered[0].toUpperCase() + ifOrdered.slice(1);
+    keyDates.push(inRange(offset) ? `${ifCap}, hàng về khoảng ngày ${shortDay(dayOf(offset))} (ước tính).` : `${ifCap}, hàng về sau ngày thứ ${projection.stock.length}.`);
   }
 
   let shortage: StockChartModel["shortage"] = null;
@@ -154,7 +171,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   }
   if (!rescue && (out !== null || projection.withOrder)) {
     const offset = projection.withOrder?.arrivalOffset ?? projection.leadTimeDays;
-    if (inRange(offset)) milestones.push({ key: "estimate", day: dayOf(offset), title: "Dự kiến hàng về", note: "nếu đặt hôm nay", tone: "info" });
+    if (inRange(offset)) milestones.push({ key: "estimate", day: dayOf(offset), title: "Dự kiến hàng về", note: ifOrdered, tone: "info" });
   }
   milestones.sort((a, b) => (a.day === b.day ? (a.key === "now" ? -1 : b.key === "now" ? 1 : 0) : a.day.localeCompare(b.day)));
 
@@ -167,6 +184,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     rows, markers, shortage, laterShortages,
     safetyStock: projection.safetyStock,
     withOrderQty: projection.withOrder?.qty ?? null,
+    orderWhen,
     withOrderFrom: projection.withOrder ? dayOf(projection.withOrder.arrivalOffset) : null,
     stockoutDate: out === null || !inRange(out) ? null : dayOf(out),
     keyDates, milestones, notes,
