@@ -18,7 +18,7 @@ import { auditApi } from '../../../api/audit';
 import type { AuditItemHistory, StockAuditItem } from '../../../types/audit';
 import { shelfLocationText } from '../../../types/shelf';
 
-const MAX_REJECT_REASON = 1000;
+const MAX_REJECT_REASON = 100;
 const HISTORY_PAGE_SIZE = 4;
 
 const formatDateTime = (value?: string | Date | null) =>

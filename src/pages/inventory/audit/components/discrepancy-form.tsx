@@ -9,7 +9,7 @@ interface DiscrepancyFormProps {
   disabled?: boolean;
 }
 
-const MAX_REASON_LENGTH = 1000;
+const MAX_REASON_LENGTH = 100;
 
 export function DiscrepancyForm({
   diffQty,

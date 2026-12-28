@@ -285,7 +285,7 @@ export function QuarantineDialog({
         : `Chỉ còn ${onShelf} đơn vị trên kệ chưa cách ly.`);
       return;
     }
-    if (note.length > 500) { setError("Ghi chú tối đa 500 ký tự."); return; }
+    if (note.length > 100) { setError("Ghi chú tối đa 100 ký tự."); return; }
     setBusy(true); setError(null);
     try {
       const result = await scrapApi.quarantineLot(lot.lotId, lot.id, { quantity: value, note, reason });
@@ -367,7 +367,7 @@ export function QuarantineDialog({
           <input
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
             disabled={busy}
-            maxLength={500}
+            maxLength={100}
             onChange={(event) => setNote(event.target.value)}
             placeholder={reason === "DEFECTIVE" ? "Ví dụ: móp vỏ, rò rỉ" : "Ví dụ: để ở kệ cách ly số 2"}
             value={note}

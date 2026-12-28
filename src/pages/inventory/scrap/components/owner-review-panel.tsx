@@ -210,12 +210,12 @@ export function OwnerReviewPanel({
             ))}
           </select>
           <label className="mb-1 mt-3 block text-sm font-medium text-slate-700" htmlFor="reject-note">
-            Ghi chú (không bắt buộc, tối đa 500 ký tự)
+            Ghi chú (không bắt buộc, tối đa 100 ký tự)
           </label>
           <textarea
             className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
             id="reject-note"
-            maxLength={500}
+            maxLength={100}
             onChange={(event) => setNote(event.target.value)}
             value={note}
           />
@@ -245,12 +245,12 @@ export function OwnerReviewPanel({
             được cách ly. Lô này không thể tạo phiếu hủy mới.
           </p>
           <label className="mb-1 mt-3 block text-sm font-medium text-slate-700" htmlFor="cancel-note">
-            Ghi chú (không bắt buộc, tối đa 500 ký tự)
+            Ghi chú (không bắt buộc, tối đa 100 ký tự)
           </label>
           <textarea
             className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
             id="cancel-note"
-            maxLength={500}
+            maxLength={100}
             onChange={(event) => setCancelNote(event.target.value)}
             value={cancelNote}
           />

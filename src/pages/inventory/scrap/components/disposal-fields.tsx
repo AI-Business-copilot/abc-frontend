@@ -35,8 +35,8 @@ export function validateDisposalFields(
   if (!disposalMethod) return { ok: false, error: "Vui lòng chọn phương thức tiêu hủy." };
   // Only the causes that mean physical damage take a detail.
   const detail = causeDetail.trim();
-  if (detail.length > 500) {
-    return { ok: false, error: "Chi tiết lý do hư hỏng không được vượt quá 500 ký tự." };
+  if (detail.length > 100) {
+    return { ok: false, error: "Chi tiết lý do hư hỏng không được vượt quá 100 ký tự." };
   }
   if (DAMAGE_CAUSE_CODES.includes(causeCode) && !detail) {
     return { ok: false, error: "Vui lòng nhập chi tiết lý do hư hỏng." };
@@ -45,7 +45,7 @@ export function validateDisposalFields(
     ok: true,
     causeCode,
     disposalMethod,
-    causeDetail: DAMAGE_CAUSE_CODES.includes(causeCode) ? detail : null,
+    causeDetail: detail || null,
   };
 }
 
@@ -87,8 +87,8 @@ export function DisposalFields({
   // The reason a cause cannot be picked for this lot, or null when it can.
   const blockedReason = (code: ScrapCauseCode) =>
     disabledCauseCodes?.find((entry) => entry.code === code)?.reason ?? null;
-  // The detail is only asked for when the cause says the goods are damaged.
-  const withDetail = DAMAGE_CAUSE_CODES.includes(causeCode as ScrapCauseCode);
+  // The detail is asked for on every scrap order, so staff can always add a note about the goods.
+  const withDetail = true;
   return (
     <div className="mt-3">
       <p className="mb-2 text-sm font-medium text-slate-700">Hồ sơ tiêu hủy</p>
@@ -145,14 +145,14 @@ export function DisposalFields({
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={disabled}
               id="scrap-detail"
-              maxLength={500}
+              maxLength={100}
               onChange={(event) => onCauseDetailChange(event.target.value)}
               placeholder="Ví dụ: bị chuột gặm, móp vỏ, ôi thiu"
               rows={3}
               value={causeDetail}
             />
             <span className="mt-1 block text-xs font-normal text-slate-500">
-              Mô tả cụ thể tình trạng hàng hóa bị hư hỏng (tối đa 500 ký tự).
+              Mô tả cụ thể tình trạng hàng hóa bị hư hỏng (tối đa 100 ký tự).
             </span>
           </div>
         ) : null}
