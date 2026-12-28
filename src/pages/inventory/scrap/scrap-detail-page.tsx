@@ -142,7 +142,7 @@ export function ScrapDetailPage() {
                     ].map(([label, value]) => (
                       <div key={label}>
                         <dt className="text-slate-500">{label}</dt>
-                        <dd className="font-semibold text-slate-900">{value}</dd>
+                        <dd className="font-semibold text-slate-900 whitespace-pre-wrap break-words">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -164,7 +164,7 @@ export function ScrapDetailPage() {
                     ].map(([label, value]) => (
                       <div key={label}>
                         <dt className="text-slate-500">{label}</dt>
-                        <dd className="font-semibold text-slate-900">{value}</dd>
+                        <dd className="font-semibold text-slate-900 whitespace-pre-wrap break-words">{value}</dd>
                       </div>
                     ))}
                   </dl>

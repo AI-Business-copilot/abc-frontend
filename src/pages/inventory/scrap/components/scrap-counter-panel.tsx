@@ -221,7 +221,7 @@ export function ScrapCounterPanel({
         {canRespond && showDecline && (
           <div className="space-y-2">
             <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="decline-reason">Lý do từ chối</label>
-            <textarea className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100" id="decline-reason" maxLength={500} onChange={(e) => setDeclineNote(e.target.value)} rows={2} value={declineNote} />
+            <textarea className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100" id="decline-reason" maxLength={100} onChange={(e) => setDeclineNote(e.target.value)} rows={2} value={declineNote} />
             <div className="flex gap-2">
               <Button
                 disabled={busy || !declineNote.trim()}
@@ -275,7 +275,7 @@ export function ScrapCounterPanel({
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
-              <input className={inputClass} id="count-note" maxLength={500} onChange={(e) => setNote(e.target.value)} value={note} />
+              <input className={inputClass} id="count-note" maxLength={100} onChange={(e) => setNote(e.target.value)} value={note} />
             </div>
             <div>
               <span className="mb-1 block font-medium text-slate-700">Ảnh bằng chứng *</span>

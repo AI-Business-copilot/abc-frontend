@@ -13,7 +13,7 @@ import {
 } from './manual-scope-picker';
 
 /** The limit the server enforces on the audit note. */
-const MAX_NOTE_LENGTH = 1000;
+const MAX_NOTE_LENGTH = 100;
 
 /**
  * Every category, with the children indented under their parent.
