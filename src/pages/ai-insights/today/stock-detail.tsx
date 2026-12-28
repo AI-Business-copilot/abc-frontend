@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Clock } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Clock } from "lucide-react";
 import { Suspense, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -15,10 +15,10 @@ import { nextOrderIfOrdered, withPlannedOrder } from "./next-order";
 import { MARK_NOTE, takesOutAtMark, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch, type Batch } from "./order-plan";
 import { STALE_TEXT, whyOrderView, type WhyScenario } from "./why-order";
 import { doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, sellableNow, shortageFacts, unitOf } from "./stock-summary";
-import { actionCard, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard } from "./stock-overview";
+import { actionCard, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard, type OrderPart } from "./stock-overview";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
-import { quantityBreakdown, reorderPointCheck, type Fact, type QuantityBreakdown } from "./quantity-breakdown";
+import { ROUNDING_UNKNOWN, quantityView, reorderPointCheck, type Amount, type Fact, type QuantitySheet, type QuantityView } from "./quantity-breakdown";
 
 type Row = "why" | "chart" | "waiting" | "reorder" | "qty" | "plan";
 type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown; reload?: () => void };
@@ -68,7 +68,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   const { warning, lines } = overviewLines(finding);
   const card = actionCard(supply, unit, { lowConfidence });
   const why = whyRow(supply);
-  const quantity = supply ? quantityExplanation(supply, unit) : null;
+  const quantity = quantityView(supply, unit);
   const showPlan = Boolean(supply && (suggestion || planFromOrders(supply, projection.data)));
 
   return (
@@ -86,14 +86,17 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         <div className="sb-guides">
           <GuideRow description={why.description} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
             <WhyDetail
-              chartId={chartId} chartOpen={open.has("chart")} doubtSaid={card.kind === "order" && lowConfidence} finding={finding} forecast={forecast}
+              chartId={chartId} chartOpen={open.has("chart")} doubtSaid={(card.kind === "order" || Boolean(card.more)) && lowConfidence} finding={finding} forecast={forecast}
               onChart={() => toggle("chart")} onReorder={() => toggle("reorder")} onShowForecast={onShowForecast} onWaiting={() => toggle("waiting")} waitingOpen={open.has("waiting")}
               planQty={planQty} projection={projection} reorderOpen={open.has("reorder")}
             />
           </GuideRow>
-          {quantity && suggestion && (
-            <GuideRow description="Xem số lượng cần bổ sung và cách tính" onToggle={() => toggle("qty")} open={open.has("qty")} title={`Vì sao đề xuất nhập ${qtyText(suggestion.qty, unit)}?`}>
-              <QuantityDetail finding={finding} />
+          {quantity && (
+            <GuideRow
+              description={quantity.rounding.kind === "steps" && !quantity.rounding.byRules ? "Lượng cần bổ sung và cách tính" : "Lượng cần bổ sung và quy cách đặt hàng"}
+              onToggle={() => toggle("qty")} open={open.has("qty")} title={`Vì sao đề xuất nhập ${qtyText(quantity.qty, unit)}?`}
+            >
+              <QuantityDetail finding={finding} key={finding.id} unit={unit} view={quantity} />
             </GuideRow>
           )}
           {showPlan && (
@@ -131,25 +134,40 @@ function ActionCardView({ card, actions, item, primary }: { card: ActionCard; ac
   return (
     <section aria-label={card.title} className="ov-action">
       <h5>{card.title}</h5>
-      {card.kind === "order" ? (
+      {card.kind === "order" ? <OrderFacts part={card} /> : (
         <>
-          <strong className="ov-qty">{card.qty}</strong>
-          {card.by && <p className="ov-by">{card.by}</p>}
-          {(card.supplier || card.cost !== null) && (
-            <dl className="ov-facts">
-              {card.supplier && <div><dt>Nhà cung cấp</dt><dd>{card.supplier}</dd></div>}
-              {card.cost !== null && <div><dt>Chi phí dự kiến</dt><dd>{money(card.cost)}</dd></div>}
-            </dl>
+          {item?.replenishment ? <Replenishment bare item={item} /> : <Spoken className="sb-lead" text={card.story} />}
+          {card.more && (
+            <div aria-label="Đề xuất đặt thêm" className="ov-more" role="group">
+              <small>Đề xuất đặt thêm</small>
+              <OrderFacts part={card.more} />
+            </div>
           )}
-          {card.notes.map((note) => <p className="ov-note" key={note}>{note}</p>)}
         </>
-      ) : item?.replenishment ? <Replenishment bare item={item} /> : <Spoken className="sb-lead" text={card.story} />}
+      )}
       {buttons.length > 0 && (
         <div className="td-detail-actions">
           {buttons.map((action, index) => <Button asChild key={action.to} size="sm" variant={index === 0 ? "default" : "outline"}><Link to={action.to}>{action.label}</Link></Button>)}
         </div>
       )}
     </section>
+  );
+}
+
+/** The quantity to order, the day to order by, the supplier and the cost, and what to keep in mind. */
+function OrderFacts({ part }: { part: OrderPart }) {
+  return (
+    <>
+      <strong className="ov-qty">{part.qty}</strong>
+      {part.by && <p className="ov-by">{part.by}</p>}
+      {(part.supplier || part.cost !== null) && (
+        <dl className="ov-facts">
+          {part.supplier && <div><dt>Nhà cung cấp</dt><dd>{part.supplier}</dd></div>}
+          {part.cost !== null && <div><dt>Chi phí dự kiến</dt><dd>{money(part.cost)}</dd></div>}
+        </dl>
+      )}
+      {part.notes.map((note) => <p className="ov-note" key={note}>{note}</p>)}
+    </>
   );
 }
 
@@ -289,104 +307,148 @@ function FactList({ facts, label }: { facts: Fact[]; label: string }) {
   return <dl aria-label={label} className="fc-facts">{facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>;
 }
 
-type Part = "demand" | "safety" | "have" | "rounding";
+type Part = "demand" | "safety" | "safetyBasis" | "have" | "haveSource" | "calc" | "rounding" | "older";
 
-/**
- * "Vì sao đề xuất nhập X?": always the suggested quantity (a quantity tried in the plan changes the plan, not this): the days
- * the order covers, the sheet demand + reserve − goods there will be = gap, each part with its own detail behind its icon,
- * then the supplier's rules from the gap to the quantity. Without the numbers of the sheet, the older explanation.
- */
-function QuantityDetail({ finding }: { finding: Insight }) {
-  const supply = finding.supply!;
-  const unit = unitOf(finding);
-  const breakdown = quantityBreakdown(supply, unit);
-  if (!breakdown) return <OlderQuantityDetail finding={finding} />;
-  return <QuantitySheet breakdown={breakdown} unit={unit} />;
+/** A figure with its words around it: "Khoảng **2,3** cái". */
+function AmountText({ amount }: { amount: Amount }) {
+  return <><small>{amount.prefix}</small> <b>{amount.value}</b> <span>{amount.unit}</span></>;
 }
 
-function QuantitySheet({ breakdown: b, unit }: { breakdown: QuantityBreakdown; unit: string }) {
-  const [open, setOpen] = useState<ReadonlySet<Part>>(new Set());
+/** Name–value rows; a note under a value says what it is made of. */
+function Facts({ facts, label }: { facts: Fact[]; label: string }) {
+  return (
+    <dl aria-label={label} className="qx-facts">
+      {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}{fact.note && <small>{fact.note}</small>}</dd></div>)}
+    </dl>
+  );
+}
+
+/** A row opening a further step in place; its content is built only while it is open. */
+function DeepRow({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const id = useId();
+  return (
+    <div className={`qx-deep${open ? " open" : ""}`}>
+      <button aria-controls={id} aria-expanded={open} className="qx-deep-row" onClick={onToggle} type="button">
+        <span>{title}</span><ChevronDown aria-hidden="true" size={15} />
+      </button>
+      <div className="qx-deep-panel" hidden={!open} id={id}>{open && children}</div>
+    </div>
+  );
+}
+
+/**
+ * "Vì sao đề xuất nhập X?": always the suggested quantity (a quantity tried in the plan changes the plan, not this). First
+ * the gap and the quantity with the rule between them and the day they are counted for; then, each behind its row, how the
+ * gap is worked out and the steps from it to the quantity.
+ */
+function QuantityDetail({ finding, view, unit }: { finding: Insight; view: QuantityView; unit: string }) {
+  const [open, setOpen] = useState<ReadonlySet<Part>>(new Set());
   const toggle = (part: Part) => setOpen((parts) => {
     const next = new Set(parts);
     if (next.has(part)) next.delete(part); else next.add(part);
     return next;
   });
-  const q = (value: number) => `${fmt(value)} ${unit}`;
-  const line = (part: Exclude<Part, "rounding">, label: string, sub: string, value: string, body: ReactNode) => (
-    <div className={`qb-line${open.has(part) ? " open" : ""}`}>
-      <button aria-controls={`${id}-${part}`} aria-expanded={open.has(part)} className="qb-row" onClick={() => toggle(part)} type="button">
-        <span className="qb-label"><strong>{label}</strong><small>{sub}</small></span>
-        <b className="qb-value">{value}</b>
-        <ChevronDown aria-hidden="true" className="qb-chevron" size={16} />
-      </button>
-      <div className="qb-detail" hidden={!open.has(part)} id={`${id}-${part}`}>{open.has(part) && body}</div>
+  const { rounding, need } = view;
+  // Two figures only when the gap and the quantity differ; the same number twice is said once.
+  const two = need !== null && !(rounding.kind === "steps" && !rounding.changed);
+  const older = !view.sheet && finding.supply ? quantityExplanation(finding.supply, unit) : null;
+  return (
+    <div className="qx">
+      <section aria-label="Số lượng đề xuất nhập" className="qx-result">
+        <div className={`qx-figures${two ? "" : " one"}`}>
+          {two && need && <div className="qx-need"><span className="qx-label">Lượng cần bổ sung</span><strong><AmountText amount={need} /></strong></div>}
+          {two && <ArrowRight aria-hidden="true" className="qx-arrow" size={18} />}
+          <div className="qx-qty"><span className="qx-label">Số lượng đề xuất</span><strong><b>{fmt(view.qty)}</b> <span>{unit}</span></strong></div>
+        </div>
+        {rounding.kind === "steps" && rounding.reason && <p className="qx-reason">{rounding.reason}</p>}
+        {rounding.kind === "rules" && <Facts facts={rounding.rules} label="Quy cách đặt hàng" />}
+        {rounding.kind === "unknown" && two && <p className="qx-reason">{ROUNDING_UNKNOWN}</p>}
+        {!view.sheet && <p className="qx-reason">Chưa có đủ số liệu chi tiết cho cách tính này.</p>}
+      </section>
+      {view.basis.length > 0 && <div className="qx-basis">{view.basis.map((line) => <p key={line}>{line}</p>)}</div>}
+      <div className="sb-guides">
+        {view.sheet && (
+          <GuideRow description="Nhu cầu bán, dự phòng và lượng hàng dự kiến có" onToggle={() => toggle("calc")} open={open.has("calc")} small title="Xem cách tính lượng cần bổ sung">
+            <QuantityCalc open={open} sheet={view.sheet} toggle={toggle} unit={unit} />
+          </GuideRow>
+        )}
+        {rounding.kind === "steps" && rounding.byRules && (
+          <GuideRow description="Các bước điều chỉnh số lượng" onToggle={() => toggle("rounding")} open={open.has("rounding")} small title="Xem quy cách đặt hàng">
+            <dl aria-label="Các bước điều chỉnh số lượng" className="qx-steps">
+              {rounding.steps.map((step) => <div key={step.label}><dt>{step.label}</dt><dd>{step.value}</dd></div>)}
+              <div className="result"><dt>Số lượng đề xuất</dt><dd>{qtyText(view.qty, unit)}</dd></div>
+            </dl>
+            {rounding.notes.map((note) => <p className="qx-note" key={note}>{note}</p>)}
+          </GuideRow>
+        )}
+        {/* Whether these numbers were stored by an older way of counting or only lack a field cannot be told: said neutrally. */}
+        {older && (
+          <GuideRow onToggle={() => toggle("older")} open={open.has("older")} small title="Xem thông tin tính toán hiện có">
+            <OlderQuantityDetail finding={finding} />
+          </GuideRow>
+        )}
+      </div>
     </div>
   );
+}
+
+/** The gap from its parts: demand after the order lands + reserve − goods there will be, each opening in place. */
+function QuantityCalc({ sheet, unit, open, toggle }: { sheet: QuantitySheet; unit: string; open: ReadonlySet<Part>; toggle: (part: Part) => void }) {
+  const id = useId();
+  const q = (value: number) => `${fmt(value)} ${unit}`;
+  const line = (part: "demand" | "safety" | "have", label: string, sub: string, value: string, body: ReactNode) => (
+    <div className={`qx-line${open.has(part) ? " open" : ""}`}>
+      <button aria-controls={`${id}-${part}`} aria-expanded={open.has(part)} className="qx-row" onClick={() => toggle(part)} type="button">
+        <span className="qx-row-label"><strong>{label}</strong><small>{sub}</small></span>
+        <b className="qx-row-value">{value}</b>
+        <ChevronDown aria-hidden="true" className="qx-chevron" size={16} />
+      </button>
+      <div className="qx-detail" hidden={!open.has(part)} id={`${id}-${part}`}>{open.has(part) && body}</div>
+    </div>
+  );
+  const { demand, safety, have } = sheet;
   return (
     <>
-      <Spoken className="qb-intro" text={b.intro} />
-      <div aria-label={b.window.label} className="qb-window" role="group">
-        <small>{b.window.label}</small>
-        <div className="qb-window-bar"><span>{b.window.from}</span><i>Nhu cầu cần đáp ứng</i><span>{b.window.next}</span></div>
-        <div className="qb-window-ends"><small>Nhận hàng</small><small>Đợt sau</small></div>
-      </div>
-      <section aria-label="Bảng tính số lượng cần bổ sung" className="qb-sheet">
-        {line("demand", "Nhu cầu bán dự kiến", `Trong ${fmt(b.window.days)} ngày sau khi nhận hàng`, q(b.demand), (
+      <p className="qx-period">{sheet.period}</p>
+      <section aria-label="Cách tính lượng cần bổ sung" className="qx-sheet">
+        {line("demand", "Nhu cầu bán sau khi nhận hàng", "Trong kỳ trên", q(demand.value), (
           <>
-            <p>{b.demandDetail.text}</p>
-            <FactList facts={b.demandDetail.facts} label="Thời gian giao hàng và chu kỳ đặt hàng" />
-            <p>{b.demandDetail.cycle}</p>
-            {b.demandDetail.schedule.length > 0 && (
-              <>
-                <table className="qb-table">
-                  <thead><tr><th>Mốc</th><th>Ngày</th><th>Ý nghĩa</th></tr></thead>
-                  <tbody>{b.demandDetail.schedule.map((step) => <tr key={step.title}><td>{step.title}</td><td>{step.date}</td><td>{step.meaning}</td></tr>)}</tbody>
-                </table>
-                <p className="bd-modal-note">{b.demandDetail.scheduleNote}</p>
-              </>
+            <Facts facts={demand.facts} label="Kỳ tính nhu cầu bán" />
+            <p>{demand.note}</p>
+          </>
+        ))}
+        {line("safety", "Tồn kho dự phòng", "Hàng giữ thêm để hạn chế thiếu hàng", safety.value > 0 ? `+${q(safety.value)}` : q(0), (
+          <>
+            {safety.lines.map((text) => <p key={text}>{text}</p>)}
+            {safety.basis ? (
+              <DeepRow onToggle={() => toggle("safetyBasis")} open={open.has("safetyBasis")} title="Xem căn cứ tính dự phòng">
+                <Facts facts={safety.basis.facts} label="Căn cứ tính dự phòng" />
+                {safety.basis.lines.map((text) => <p key={text}>{text}</p>)}
+                <GuideLink section="ton-kho-du-phong" small>Tìm hiểu cách tính tồn kho dự phòng</GuideLink>
+              </DeepRow>
+            ) : <GuideLink section="ton-kho-du-phong" small>Tìm hiểu cách tính tồn kho dự phòng</GuideLink>}
+          </>
+        ))}
+        {line("have", "Hàng dự kiến có để bán", "Không tính đơn đang đề xuất", have.value > 0 ? `−${q(have.value)}` : q(have.value), (
+          <>
+            {have.text && <p>{have.text}</p>}
+            {have.rows.length > 0 && (
+              <dl aria-label="Hàng dự kiến có để bán trong kỳ" className="qx-steps">
+                {have.rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+                {have.total && <div className="result"><dt>{have.total.label}</dt><dd>{have.total.value}</dd></div>}
+              </dl>
+            )}
+            {have.lines.map((text) => <p key={text}>{text}</p>)}
+            {have.source.length > 0 && (
+              <DeepRow onToggle={() => toggle("haveSource")} open={open.has("haveSource")} title="Xem cách xác định hàng có thể bán">
+                <Facts facts={have.source} label="Cách xác định hàng có thể bán" />
+              </DeepRow>
             )}
           </>
         ))}
-        {line("safety", "Tồn kho dự phòng", "Hàng giữ thêm để hạn chế thiếu hàng", `+${q(b.safety)}`, (
-          <>
-            <p>{b.safetyDetail.text}</p>
-            <FactList facts={b.safetyDetail.facts} label="Căn cứ tính tồn kho dự phòng" />
-            {b.safetyDetail.windowNote && <p className="bd-modal-note">{b.safetyDetail.windowNote}</p>}
-            {b.safetyDetail.notes.length > 0 && <ul className="sb-points">{b.safetyDetail.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
-            <GuideLink section="ton-kho-du-phong" small>Tìm hiểu cách tính tồn kho dự phòng</GuideLink>
-          </>
-        ))}
-        <div className="qb-total"><span>Tổng nhu cầu và dự phòng</span><b>{q(b.total)}</b></div>
-        {line("have", "Hàng dự kiến có để bán", "Trước khi nhận đơn mới và trong kỳ cần đáp ứng", `−${q(b.have)}`, (
-          <>
-            <FactList facts={b.haveDetail.facts} label="Cách tính hàng dự kiến có để bán" />
-            {b.haveDetail.lines.map((text) => <p key={text}>{text}</p>)}
-          </>
-        ))}
-        <div className="qb-need"><span>Số lượng cần bổ sung</span><b>{q(b.need)}</b></div>
+        <div className="qx-total"><span>Cần bổ sung</span><b><AmountText amount={sheet.need} /></b></div>
       </section>
-      {b.roundingDrift && <p className="bd-modal-note">Các số lượng đã được làm tròn để dễ theo dõi, nên tổng hiển thị có thể chênh lệch nhẹ.</p>}
-      <section aria-label="Số lượng đề xuất nhập" className="qb-result">
-        <div className="qb-result-head"><strong>Số lượng đề xuất nhập</strong><b>{q(b.suggested)}</b></div>
-        <p>{b.rounding.headline}</p>
-        {b.rounding.steps.length > 1 && (
-          <>
-            <button aria-controls={`${id}-rounding`} aria-expanded={open.has("rounding")} className={`op-toggle${open.has("rounding") ? " open" : ""}`} onClick={() => toggle("rounding")} type="button">
-              Xem quy cách đặt hàng <ChevronDown aria-hidden="true" size={15} />
-            </button>
-            <div className="qb-detail" hidden={!open.has("rounding")} id={`${id}-rounding`}>
-              {open.has("rounding") && <>
-                <table className="qb-table">
-                  <thead><tr><th>Bước</th><th>Số lượng</th></tr></thead>
-                  <tbody>{b.rounding.steps.map((step) => <tr key={step.label}><td>{step.label}</td><td>{step.value}</td></tr>)}</tbody>
-                </table>
-                {b.rounding.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
-              </>}
-            </div>
-          </>
-        )}
-      </section>
+      {sheet.drift && <p className="qx-note">Số liệu đã làm tròn nên phép cộng trừ có thể chênh nhẹ.</p>}
       <GuideLink section="so-luong-de-xuat-nhap" small>Tìm hiểu cách tính số lượng nhập</GuideLink>
     </>
   );

@@ -1,5 +1,6 @@
 import type { Insight, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
+import { orderRounding } from "./quantity-breakdown";
 import { TIGHT_TEXT, actionStory, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
 
 /**
@@ -89,38 +90,22 @@ export function overviewLines(finding: Insight): { warning: string | null; lines
 
 type Suggestion = NonNullable<SupplyView["suggestion"]>;
 
-/**
- * Why the quantity is above what is needed, when the supplier's terms are the reason: the minimum, the multiple or both,
- * as the stored calculation shows; null when the quantity is only the need rounded to a whole number.
- */
+/** The order rule that raised the quantity, in the words of "Vì sao đề xuất nhập X?"; null when none did or that cannot be told. */
 export function orderTermsNote(suggestion: Suggestion, unit = "cái"): string | null {
   const rawNeed = suggestion.calculation?.rawNeed;
   if (typeof rawNeed !== "number" || !Number.isFinite(rawNeed)) return null;
-  const need = Math.ceil(rawNeed);
-  if (suggestion.qty <= need) return null;
-  const min = suggestion.minOrderQty;
-  const multiple = suggestion.orderMultiple;
-  const byMin = min !== null && min > need;
-  const byMultiple = multiple !== null && multiple > 1 && suggestion.qty > Math.max(need, min ?? 1);
-  if (byMin && byMultiple) return `Nhà cung cấp yêu cầu đặt tối thiểu ${qtyText(min!, unit)} và số lượng đặt phải là bội số của ${qtyText(multiple!, unit)}.`;
-  if (byMin) return `Số lượng đặt tối thiểu của nhà cung cấp là ${qtyText(min!, unit)}.`;
-  if (byMultiple) return `Số lượng đặt phải là bội số của ${qtyText(multiple!, unit)}.`;
-  return null;
+  const rounding = orderRounding(rawNeed, suggestion.qty, suggestion.minOrderQty, suggestion.orderMultiple, unit);
+  return rounding.kind === "steps" && rounding.byRules ? rounding.reason : null;
 }
 
 /** The action card: a quantity to order with its facts, or the sentence of what to do instead. */
+export type OrderPart = { qty: string; by: string | null; supplier: string | null; cost: number | null; notes: string[] };
 export type ActionCard =
-  | { kind: "order"; title: string; qty: string; by: string | null; supplier: string | null; cost: number | null; notes: string[] }
-  | { kind: "story"; title: string; story: string };
+  | ({ kind: "order"; title: string } & OrderPart)
+  /** "more": an order past its day that falls short as well; the quantity to order besides is said after what to do about it. */
+  | { kind: "story"; title: string; story: string; more: OrderPart | null };
 
-export function actionCard(supply: SupplyView | null, unit = "cái", options: { lowConfidence?: boolean } = {}): ActionCard {
-  const suggestion = supply?.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
-  const ordering = supply?.state === "NEEDS_ORDER" || supply?.state === "ORDER_PARTIAL";
-  if (!supply || !suggestion || !ordering) {
-    const title = !supply || ordering ? "Đề xuất nhập hàng" : "Việc cần làm";
-    return { kind: "story", title, story: actionStory(supply, unit, options) };
-  }
-  const more = supply.state === "ORDER_PARTIAL";
+function orderPart(supply: SupplyView, suggestion: Suggestion, unit: string, more: boolean, options: { lowConfidence?: boolean }): OrderPart {
   const by = orderBy(supply);
   const late = tooLate(supply, by);
   const empty = sellableNow(supply) === 0;
@@ -135,13 +120,27 @@ export function actionCard(supply: SupplyView | null, unit = "cái", options: { 
   if (suggestion.leadTimeDays === null) notes.push("Hãy xác nhận thời gian giao với nhà cung cấp trước khi đặt.");
   if (options.lowConfidence) notes.push("Số lượng gợi ý dựa trên dự báo còn hạn chế. Nên kiểm tra lại nhu cầu thực tế trước khi nhập.");
   return {
-    kind: "order", title: "Đề xuất nhập hàng",
     qty: more ? `Nhập thêm ${qtyText(suggestion.qty, unit)}` : qtyText(suggestion.qty, unit),
     by: when, supplier: suggestion.supplierName,
     // A cost of null is not shown to this person; 0 means the price is not set (said in a note).
     cost: suggestion.amount !== null && suggestion.amount > 0 ? suggestion.amount : null,
     notes,
   };
+}
+
+export function actionCard(supply: SupplyView | null, unit = "cái", options: { lowConfidence?: boolean } = {}): ActionCard {
+  const suggestion = supply?.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
+  const ordering = supply?.state === "NEEDS_ORDER" || supply?.state === "ORDER_PARTIAL";
+  // An order past its day comes first; the quantity to order besides follows it, in figures, never in its place.
+  if (supply && suggestion && supply.state === "ORDER_LATE") {
+    const part = orderPart(supply, suggestion, unit, true, options);
+    return { kind: "story", title: "Việc cần làm", story: actionStory({ ...supply, suggestion: null }, unit, options), more: { ...part, qty: qtyText(suggestion.qty, unit) } };
+  }
+  if (!supply || !suggestion || !ordering) {
+    const title = !supply || ordering ? "Đề xuất nhập hàng" : "Việc cần làm";
+    return { kind: "story", title, story: actionStory(supply, unit, options), more: null };
+  }
+  return { kind: "order", title: "Đề xuất nhập hàng", ...orderPart(supply, suggestion, unit, supply.state === "ORDER_PARTIAL", options) };
 }
 
 /** The first row leading on: its question follows where the product stands. */

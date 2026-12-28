@@ -524,7 +524,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(dialog.getByRole("region", { name: "Đề xuất nhập hàng" })).toHaveTextContent("Đề xuất nhập hàng22 cáiĐặt chậm nhất ngày 04/12.Nhà cung cấpNhà cung cấp AChi phí dự kiến440.000 đNhập hàng");
   // The rows that lead on, in order, each saying what it shows.
   expect([...opening.querySelectorAll(":scope > .sb-body > .sb-guides > .sb-guide > .sb-guide-row")].map((row) => row.textContent)).toEqual([
-    "Vì sao cần nhập hàng?Xem căn cứ dự kiến hết hàng", "Vì sao đề xuất nhập 22 cái?Xem số lượng cần bổ sung và cách tính", "Kế hoạch nhập hàngXem lịch đặt và nhận hàng các đợt",
+    "Vì sao cần nhập hàng?Xem căn cứ dự kiến hết hàng", "Vì sao đề xuất nhập 22 cái?Lượng cần bổ sung và cách tính", "Kế hoạch nhập hàngXem lịch đặt và nhận hàng các đợt",
   ]);
   expect(dialog.queryByRole("img", { name: /Biểu đồ tồn kho có thể bán dự kiến/ })).not.toBeInTheDocument();
 
@@ -556,8 +556,11 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(await what.findByRole("img", { name: /Biểu đồ tồn kho có thể bán dự kiến\. Hôm nay còn 10 cái có thể bán\. Dự kiến hết hàng ngày 06\/12\./ }, { timeout: 15000 })).toBeInTheDocument();
   expect(within(what.getByRole("list", { name: "Các mốc ngày" })).getByText("nếu đặt hôm nay")).toBeInTheDocument();
 
+  // A suggestion without the numbers of the sheet: the result, said to lack the detail, and the older working behind a row.
   const todo = openGuide(dialog, "Vì sao đề xuất nhập 22 cái?");
-  expect(todo.getByText("24 + 6 − 8 = 22")).toBeInTheDocument();
+  expect(todo.getByRole("region", { name: "Số lượng đề xuất nhập" })).toHaveTextContent("Chưa có đủ số liệu chi tiết cho cách tính này.");
+  expect(todo.queryByRole("button", { name: /^Xem cách tính lượng cần bổ sung/ })).not.toBeInTheDocument();
+  expect(openGuide(todo, "Xem thông tin tính toán hiện có").getByText("24 + 6 − 8 = 22")).toBeInTheDocument();
   expect(dialog.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/app/replenishment"))).toHaveLength(1);
 
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
@@ -632,49 +635,52 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
 
   const todo = openGuide(dialog, "Vì sao đề xuất nhập 24 cái?");
   expect(todo.queryByText(/Đã trễ/)).not.toBeInTheDocument();
-  expect(sentence(dialog.getByRole("region", { name: "Vì sao đề xuất nhập 24 cái?" }), ".qb-intro")).toBe("Đợt nhập này cần giúp cửa hàng đủ bán từ khi nhận hàng ngày 10/12 đến trước khi đợt hàng tiếp theo dự kiến về ngày 17/12.");
-  expect(todo.getByRole("group", { name: "Ngày 10/12–16/12 · 7 ngày bán hàng" })).toHaveTextContent("10/12Nhu cầu cần đáp ứng17/12");
-  // The sheet: demand + reserve, minus the goods there will be, the gap; no formula said again under it.
-  const sheet = todo.getByRole("region", { name: "Bảng tính số lượng cần bổ sung" });
-  expect([...sheet.querySelectorAll(".qb-row, .qb-total, .qb-need")].map((row) => row.textContent)).toEqual([
-    "Nhu cầu bán dự kiếnTrong 7 ngày sau khi nhận hàng11,7 cái", "Tồn kho dự phòngHàng giữ thêm để hạn chế thiếu hàng+10,6 cái",
-    "Tổng nhu cầu và dự phòng22,3 cái", "Hàng dự kiến có để bánTrước khi nhận đơn mới và trong kỳ cần đáp ứng−0 cái", "Số lượng cần bổ sung22,3 cái",
-  ]);
-  expect(todo.queryByRole("region", { name: "Cách tính số lượng cần nhập" })).not.toBeInTheDocument();
-  const part = (name: RegExp) => { fireEvent.click(within(sheet).getByRole("button", { name })); return within(sheet).getByRole("button", { name }).parentElement!.querySelector(".qb-detail")!; };
-  const demand = part(/^Nhu cầu bán dự kiến/);
-  expect(demand).toHaveTextContent("Dự kiến bán 11,7 cái từ 10/12 đến 16/12. Đây là khoảng thời gian cần đủ hàng trước khi đợt nhập tiếp theo dự kiến về.");
-  expect(demand).toHaveTextContent("Cửa hàng dự kiến đặt hàng mỗi 7 ngày một lần.");
-  expect([...demand.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual([
-    "Đặt đợt 103/12Đặt hàng hôm nay", "Nhận đợt 110/12Sau 7 ngày giao hàng",
-    "Đặt đợt 210/12Sau 7 ngày kể từ ngày đặt đợt 1, theo chu kỳ ban đầu", "Nhận đợt 217/12Sau 7 ngày giao hàng kể từ ngày đặt đợt 2",
-  ]);
-  const reserve = part(/^Tồn kho dự phòng/);
-  expect([...reserve.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
-    "Thời gian giao hàng7 ngày", "Chu kỳ đặt hàng7 ngày", "Khoảng thời gian tính rủi ro thiếu hàng14 ngày", "Mức đáp ứng mục tiêu90%",
-  ]);
-  expect(reserve).toHaveTextContent("14 ngày là khoảng thời gian dùng để tính lượng dự phòng, không phải nhu cầu bán được cộng thêm vào số lượng nhập.");
-  expect([...reserve.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-    "Hệ thống tính lượng dự phòng dựa trên mức biến động của nhu cầu bán và rủi ro giao hàng trễ.",
-    "Hệ thống tính phần dự phòng do nhu cầu với mục tiêu đủ đáp ứng số bán trong khoảng 9 trên 10 trường hợp theo mô hình dự báo.",
-    "Đây là mục tiêu tính toán, không bảo đảm cửa hàng sẽ không hết hàng trên thực tế.",
-    "Mức đáp ứng mục tiêu theo mức chung của cửa hàng.",
-  ]);
-  expect(within(reserve as HTMLElement).getByRole("link", { name: "Tìm hiểu cách tính tồn kho dự phòng" })).toHaveAttribute("href", "/app/forecast-guide#ton-kho-du-phong");
-  const have = part(/^Hàng dự kiến có để bán/);
-  expect([...have.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
-    "Hệ thống tính lượng hàng còn lại đến hết ngày 09/12, sau khi trừ số bán dự kiến và cộng hàng dự kiến nhận trong thời gian này.",
-    "Dự kiến hàng hiện có sẽ bán hết trước khi đơn mới về. Nhu cầu không đáp ứng được trong thời gian hết hàng không được cộng bù vào số lượng nhập lần này.",
-    "Không có đơn đang về trong kỳ cần đáp ứng.",
-  ]);
-  // From the gap to the quantity: only the rule that raised it (the multiple), then each step behind its button.
+  // Layer 2: the gap, the quantity and the rule that raised it, then the day it is counted for; nothing else open.
   const result = within(todo.getByRole("region", { name: "Số lượng đề xuất nhập" }));
-  expect(result.getByText("Số lượng đặt phải là bội số của 12 cái, nên đề xuất được tăng lên 24 cái.")).toBeInTheDocument();
-  fireEvent.click(result.getByRole("button", { name: "Xem quy cách đặt hàng" }));
-  expect(result.getAllByRole("row").map((row) => row.textContent)).toEqual(["BướcSố lượng", "Lượng cần bổ sung22,3 cái", "Làm tròn lên số nguyên23 cái", "Làm tròn lên theo bội số đặt hàng (12 cái)24 cái"]);
-  expect(todo.getByRole("link", { name: "Tìm hiểu cách tính số lượng nhập" })).toHaveAttribute("href", "/app/forecast-guide#so-luong-de-xuat-nhap");
+  expect(todo.getByRole("region", { name: "Số lượng đề xuất nhập" })).toHaveTextContent("Lượng cần bổ sungKhoảng 22,3 cáiSố lượng đề xuất24 cáiSố lượng đặt phải là bội số của 12 cái.");
+  expect([...dialog.getByRole("region", { name: "Vì sao đề xuất nhập 24 cái?" }).querySelectorAll(".qx-basis p")].map((line) => line.textContent)).toEqual([
+    // Read on 03/12, opened later: the day it was counted for, never "hôm nay".
+    "Tính cho phương án đặt ngày 03/12.", "Nếu đặt vào ngày khác, số lượng có thể thay đổi.",
+  ]);
+  expect(todo.queryByRole("region", { name: "Cách tính lượng cần bổ sung" })).not.toBeInTheDocument();
+  expect(todo.queryByText(/Đặt đợt|Nhu cầu cần đáp ứng|Tổng nhu cầu và dự phòng/)).not.toBeInTheDocument();
+  expect(todo.getByRole("button", { name: /^Xem cách tính lượng cần bổ sung/ })).toHaveTextContent("Nhu cầu bán, dự phòng và lượng hàng dự kiến có");
+  // Layer 3: the gap from its parts, each behind its own row; no total in between.
+  const calc = openGuide(todo, "Xem cách tính lượng cần bổ sung");
+  expect(calc.getByText("Tính nhu cầu bán từ 10/12 đến 16/12 · 7 ngày")).toBeInTheDocument();
+  const sheet = calc.getByRole("region", { name: "Cách tính lượng cần bổ sung" });
+  expect([...sheet.querySelectorAll(".qx-row, .qx-total")].map((row) => row.textContent)).toEqual([
+    "Nhu cầu bán sau khi nhận hàngTrong kỳ trên11,7 cái", "Tồn kho dự phòngHàng giữ thêm để hạn chế thiếu hàng+10,6 cái",
+    "Hàng dự kiến có để bánKhông tính đơn đang đề xuất0 cái", "Cần bổ sungKhoảng 22,3 cái",
+  ]);
+  const part = (name: RegExp) => { fireEvent.click(within(sheet).getByRole("button", { name })); return within(sheet).getByRole("button", { name }).parentElement!.querySelector(".qx-detail") as HTMLElement; };
+  const demand = part(/^Nhu cầu bán sau khi nhận hàng/);
+  expect([...demand.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual(["Chu kỳ đặt hàng đang dùng7 ngày", "Đơn mới dự kiến nhận10/12"]);
+  expect(demand).toHaveTextContent("Không tính nhu cầu trước khi nhận đơn mới.");
+  // The reserve: what it is for; the level and its days only one step further.
+  const reserve = part(/^Tồn kho dự phòng/);
+  expect(reserve).toHaveTextContent("Lượng này giúp cửa hàng có hàng dự trữ khi bán nhiều hơn dự kiến hoặc hàng về trễ.");
+  expect(reserve).not.toHaveTextContent("90%");
+  fireEvent.click(within(reserve).getByRole("button", { name: "Xem căn cứ tính dự phòng" }));
+  expect([...within(reserve).getByLabelText("Căn cứ tính dự phòng").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
+    "Mức đáp ứng mục tiêu90%", "Thời gian tính rủi ro14 ngàyGồm 7 ngày giao hàng và 7 ngày giữa các lần đặt.",
+  ]);
+  expect(reserve).toHaveTextContent("Mức mục tiêu này dùng để xác định lượng dự phòng cho tình huống nhu cầu biến động. Đây không phải cam kết cửa hàng sẽ luôn đủ hàng.");
+  expect(within(reserve).getByRole("link", { name: "Tìm hiểu cách tính tồn kho dự phòng" })).toHaveAttribute("href", "/app/forecast-guide#ton-kho-du-phong");
+  // Closing the reserve takes its basis with it.
+  fireEvent.click(within(sheet).getByRole("button", { name: /^Tồn kho dự phòng/ }));
+  expect(within(sheet).queryByRole("button", { name: "Xem căn cứ tính dự phòng" })).not.toBeInTheDocument();
+  const have = part(/^Hàng dự kiến có để bán/);
+  expect([...have.querySelectorAll("p")].map((line) => line.textContent)[0]).toBe("Dự kiến còn 0 cái vào cuối ngày 09/12, trước khi nhận đơn mới.");
+  expect(calc.getByRole("link", { name: "Tìm hiểu cách tính số lượng nhập" })).toHaveAttribute("href", "/app/forecast-guide#so-luong-de-xuat-nhap");
   // 11,7 + 10,6 − 0 = 22,3 adds up as shown: no note on rounding.
-  expect(todo.queryByText(/Các số lượng đã được làm tròn/)).not.toBeInTheDocument();
+  expect(todo.queryByText(/Số liệu đã làm tròn/)).not.toBeInTheDocument();
+  // The steps from the gap to the quantity, and the rule that did not raise it.
+  const rules = openGuide(todo, "Xem quy cách đặt hàng");
+  expect([...rules.getByLabelText("Các bước điều chỉnh số lượng").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
+    "Lượng cần bổ sungKhoảng 22,3 cái", "Làm tròn lên số nguyên23 cái", "Làm tròn lên theo bội số đặt hàng (12 cái)24 cái", "Số lượng đề xuất24 cái",
+  ]);
+  expect(rules.getByText("Số lượng đặt tối thiểu là 12 cái; số lượng 24 cái đã phù hợp.")).toBeInTheDocument();
   // The cost and the check belong to the plan, where a quantity is weighed.
   expect(todo.queryByText(/Chi phí nhập dự kiến/)).not.toBeInTheDocument();
   const plan = openGuide(dialog, "Kế hoạch nhập hàng");
@@ -719,7 +725,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(facts("Đợt nhập tiếp theo")).toEqual(["Dự kiến nên đặt09/12", "Cần nhận chậm nhất16/12"]);
   expect(plan.getByRole("article", { name: "Đợt nhập tiếp theo" })).toHaveTextContent("Theo phương án này, cần đặt thêm trước khi nhận đợt hàng hiện tại.");
   expect(plan.getByText("Trong kỳ kiểm tra, tồn kho dự kiến có lúc thấp hơn mức dự phòng.")).toBeInTheDocument();
-  expect(result.getByText("24 cái", { selector: ".qb-result-head b" })).toBeInTheDocument();
+  expect(result.getByText("24", { selector: ".qx-qty b" })).toBeInTheDocument();
   // The quantity tried is not the suggestion: the row still asks about the system's 24.
   expect(dialog.getByRole("button", { name: /^Vì sao đề xuất nhập 24 cái\?/ })).toBeInTheDocument();
   expect(dialog.queryByRole("button", { name: /^Vì sao đề xuất nhập 30 cái/ })).not.toBeInTheDocument();
@@ -905,6 +911,10 @@ it("offers only the buttons that fit where the orders stand, with no repeated li
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByRole("link", { name: "Xem đơn PO-7" })).toHaveAttribute("href", "/purchases/po-7");
   expect(dialog.getByRole("link", { name: "Nhập thêm" })).toHaveAttribute("href", "/app/replenishment?variant=variant");
+  // The late order first; the quantity to order besides after it, in figures.
+  const todoCard = dialog.getByRole("region", { name: "Việc cần làm" });
+  expect(todoCard.querySelector(".sb-lead")).not.toHaveTextContent(/đặt thêm/);
+  expect(within(todoCard).getByRole("group", { name: "Đề xuất đặt thêm" })).toHaveTextContent(/^Đề xuất đặt thêm14 cái/);
   expect(dialog.queryByRole("link", { name: /gợi ý nhập/i })).not.toBeInTheDocument();
   expect(dialog.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/app/replenishment"))).toHaveLength(1);
   // A late order with more to order: the order on the way first, then the new order in a block of its own.

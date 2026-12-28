@@ -85,15 +85,20 @@ describe("the opening of a stock alert", () => {
   it("puts the quantity, the deadline, the supplier and the cost on the action card, with the supplier's terms only when they raised it", () => {
     expect(actionCard(supply({ suggestion: suggestion() }))).toEqual({
       kind: "order", title: "Đề xuất nhập hàng", qty: "10 cái", by: "Đặt chậm nhất ngày 05/01.", supplier: "Xưởng may Phương Nam", cost: 950000,
-      notes: ["Số lượng đặt tối thiểu của nhà cung cấp là 10 cái."],
+      notes: ["Số lượng đặt tối thiểu là 10 cái."],
     });
     expect(orderTermsNote(suggestion({ qty: 15, calculation: { rawNeed: 11.2 } }))).toBe("Số lượng đặt phải là bội số của 5 cái.");
-    expect(orderTermsNote(suggestion({ qty: 15, minOrderQty: 12, calculation: { rawNeed: 2 } }))).toBe("Nhà cung cấp yêu cầu đặt tối thiểu 12 cái và số lượng đặt phải là bội số của 5 cái.");
+    expect(orderTermsNote(suggestion({ qty: 15, minOrderQty: 12, calculation: { rawNeed: 2 } }))).toBe("Đặt tối thiểu 12 cái và theo bội số 5 cái.");
     expect(orderTermsNote(suggestion({ qty: 2, minOrderQty: 1, orderMultiple: 1, calculation: { rawNeed: 1.1 } }))).toBeNull();
     // A cost not shown to this person is left out.
     expect(actionCard(supply({ suggestion: suggestion({ amount: null }) }))).toMatchObject({ cost: null });
     expect(actionCard(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] }))).toMatchObject({ kind: "story", title: "Việc cần làm" });
     expect(actionCard(supply({ state: "ORDER_PARTIAL", onOrder: 20, incoming: [order], suggestion: suggestion() }))).toMatchObject({ qty: "Nhập thêm 10 cái" });
+    // An order past its day comes first; the quantity to order besides follows it in figures, not in its place.
+    const late = actionCard(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order], suggestion: suggestion() }));
+    expect(late).toMatchObject({ kind: "story", title: "Việc cần làm", more: { qty: "10 cái", supplier: "Xưởng may Phương Nam", cost: 950000, notes: ["Số lượng đặt tối thiểu là 10 cái."] } });
+    expect(late.kind === "story" && late.story).not.toMatch(/đặt thêm/);
+    expect(actionCard(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order] }))).toMatchObject({ kind: "story", more: null });
   });
 
   it("asks the first row's question that fits where the product stands", () => {

@@ -4,7 +4,7 @@ import { addDays } from "../charts/chart-utils";
 import { shopToday } from "../hide-utils";
 import { shortDate } from "./describe-finding";
 import { nextOrderFromOrders, stockWithOrder, type NextOrder } from "./next-order";
-import { roundingOf } from "./quantity-breakdown";
+import { orderRounding } from "./quantity-breakdown";
 
 /**
  * "Kế hoạch nhập hàng": a quantity the owner weighs (the suggested one unless another is tried) and what it leads to: the
@@ -62,8 +62,8 @@ export function planOutcome(next: NextOrder | null, supply: SupplyView, qty: num
   if (review !== null && next.coverDays < review) notes.push("Cần đặt đợt tiếp theo sớm hơn chu kỳ thông thường.");
   const raw = num(suggestion?.calculation, "rawNeed");
   if (review !== null && next.coverDays > review && suggestion && qty === suggestion.qty && raw !== null) {
-    const rules = roundingOf(raw, suggestion.qty, suggestion.minOrderQty, suggestion.orderMultiple, unit).steps
-      .some((step) => step.label.startsWith("Áp dụng số lượng tối thiểu") || step.label.startsWith("Làm tròn lên theo bội số"));
+    const rounding = orderRounding(raw, suggestion.qty, suggestion.minOrderQty, suggestion.orderMultiple, unit);
+    const rules = rounding.kind === "steps" && rounding.byRules;
     if (rules) notes.push(`Thời gian này dài hơn chu kỳ đặt hàng thông thường. Số lượng đề xuất đã được tăng từ ${fmt(raw)} ${unit} lên ${fmt(qty)} ${unit} theo quy định đặt hàng của nhà cung cấp.`);
   }
   return {
