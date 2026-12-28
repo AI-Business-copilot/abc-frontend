@@ -211,7 +211,7 @@ describe("Kế hoạch nhập hàng — grounds and guesses", () => {
   });
 
   it("names the guessed arrival of the orders in the line only", () => {
-    expect(planAssumptions(result(undefined, [{ offset: 1, poCode: "PO-1", qty: 5, overdue: true }]), supply())).toEqual(["Đơn quá hẹn được tạm tính về sớm nhất ngày 04/12."]);
+    expect(planAssumptions(result(undefined, [{ offset: 1, poCode: "PO-1", qty: 5, overdue: true }]), supply())).toEqual(["Đơn quá ngày giao được tạm tính về sớm nhất ngày 04/12."]);
     const incoming = (code: string, day: string) => ({ poId: code, poCode: code, qty: 5, arrivalDate: day, overdue: false, estimatedArrival: true });
     const one = supply({ incoming: [incoming("PO-2", "2026-12-08")] });
     expect(planAssumptions(result(undefined, [{ offset: 5, poCode: "PO-2", qty: 5, overdue: false }]), one)).toEqual(["Đơn chưa có ngày giao được tạm tính nhận vào ngày 08/12."]);

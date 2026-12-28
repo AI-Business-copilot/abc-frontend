@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight, ChevronDown, Clock } from "lucide-react";
-import { Fragment, Suspense, useId, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { aiInsightsApi, type ForecastDetail, type Insight, type InventoryOutlookItem, type StockProjectionResult } from "@/api/ai-insights";
@@ -288,12 +288,14 @@ function WhyScenarioBlock({ scenario, projection, more }: { scenario: WhyScenari
 function WhatDetail({ finding, projection, planQty, planMismatch }: { finding: Insight; projection: Projection; planQty?: number | null; planMismatch: boolean }) {
   const { supply } = finding;
   const facts = shortageFacts(finding, projection.data, money);
+  // The orders whose day is only the system's estimate, so the chart does not call one past it late.
+  const estimated = useMemo(() => new Set((supply?.incoming ?? []).filter((order) => order.estimatedArrival).map((order) => order.poCode)), [supply]);
   return (
     <>
       {projection.loading && <p className="bd-modal-note" role="status">Đang tính tồn kho dự kiến…</p>}
       {!projection.loading && projection.error && <p className="bd-modal-note" role="alert">Chưa tính được tồn kho dự kiến lúc này.</p>}
       {!projection.loading && !projection.error && (projection.data?.projection
-        ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply ? sellableNow(supply) : null} result={withPlannedOrder(projection.data, supply, planMismatch ? null : planQty)!} unit={unitOf(finding)} /></Suspense>
+        ? <Suspense fallback={<p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>}><StockChart currentStock={supply ? sellableNow(supply) : null} result={withPlannedOrder(projection.data, supply, planMismatch ? null : planQty)!} estimated={estimated} unit={unitOf(finding)} /></Suspense>
         : <p className="bd-modal-note">Chưa vẽ được tồn kho dự kiến vì mặt hàng chưa có số liệu bán gần đây hoặc chưa có dự báo (hoặc dự báo đã cũ).</p>)}
       {!projection.loading && !projection.error && projection.data?.projection && (planMismatch
         ? <p className="bd-modal-note">Đề xuất và tồn kho dự kiến được tính ở hai ngày khác nhau nên biểu đồ chưa vẽ đường tồn kho có đơn mới.</p>

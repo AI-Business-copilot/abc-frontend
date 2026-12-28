@@ -454,39 +454,59 @@
 }
 
 /* "Tình hình nhập hàng": a card per order with its progress, the plan by date, then the receipt history. */
-.op-orders { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-.op-order { display: grid; gap: 0.75rem; border: 1px solid #e2e8f0; border-radius: 0.8rem; padding: 0.95rem 1.05rem; font-size: 0.88rem; }
-.op-order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-.op-order-name { display: grid; gap: 0.2rem; min-width: 0; }
-.op-order-name strong { color: #0f172a; font-size: 0.95rem; }
-.op-order-name small { color: #64748b; font-size: 0.78rem; overflow-wrap: anywhere; }
-.op-status { flex: none; border-radius: 999px; background: #e0f2fe; padding: 0.15rem 0.6rem; color: #075985; font-size: 0.74rem; font-weight: 650; }
-.op-partial .op-status { background: #ffedd5; color: #c2410c; }
-.op-overdue .op-status, .op-closed_short .op-status { background: #fee2e2; color: #b91c1c; }
-.op-no_date .op-status { background: #f1f5f9; color: #475569; }
-.op-done .op-status { background: #dcfce7; color: #166534; }
-.op-progress { display: grid; gap: 0.4rem; }
-.op-progress-label { display: flex; justify-content: space-between; gap: 0.5rem; color: #334155; font-size: 0.82rem; }
-.op-progress-label b { color: #0f172a; }
-.op-bar { height: 0.5rem; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
-.op-bar i { display: block; height: 100%; border-radius: 999px; background: #16a34a; }
-.op-overdue .op-bar i, .op-closed_short .op-bar i { background: #dc2626; }
-.op-order .op-when { margin: 0; color: #334155; }
-.op-history { display: grid; gap: 0.9rem; }
-.op-detail { display: grid; gap: 0.6rem; }
-.op-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-.op-detail-head div { display: grid; gap: 0.15rem; }
-.op-detail-head strong { color: #0f172a; font-size: 0.85rem; overflow-wrap: anywhere; }
-.op-detail-head small { color: #64748b; font-size: 0.78rem; }
-.op-detail-head a { flex: none; color: #2563eb; font-size: 0.82rem; font-weight: 600; }
-.op-detail-head a:hover { color: #1d4ed8; text-decoration: underline; }
-.op-receipts { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-.op-receipts th { border-bottom: 1px solid #e2e8f0; padding: 0.5rem 0; color: #334155; font-weight: 650; text-align: left; }
-.op-receipts td { border-bottom: 1px solid #f1f5f9; padding: 0.6rem 0; color: #0f172a; }
-.op-receipts th:last-child, .op-receipts td:last-child { text-align: right; }
+/* Tình hình nhập hàng: the orders placed, one card each, then once for all what the stock does after each delivery. */
+.ip { display: grid; gap: 14px; color: #334155; }
+.ip p { margin: 0; }
+.ip-lead { display: grid; gap: 2px; }
+.ip-lead > p:first-child { color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; }
+.ip-sub { color: #475569; font-size: 13px; line-height: 20px; }
+.ip-orders, .ip-done { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ip-order { display: grid; gap: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; padding: 14px 16px; }
+.ip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ip-name { display: grid; gap: 2px; min-width: 0; }
+.ip-name p { color: #334155; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+.ip-name strong { color: #0f172a; font-size: 15px; font-weight: 600; }
+.ip-name small { color: #475569; font-size: 13px; line-height: 19px; }
+.ip-status { flex: none; border-radius: 6px; background: #f1f5f9; padding: 4px 8px; color: #334155; font-size: 12.5px; line-height: 18px; font-weight: 600; }
+.ip-status.ip-overdue { background: #fef2f2; color: #991b1b; }
+.ip-status.ip-past_estimate, .ip-status.ip-no_date { background: #fffbeb; color: #92400e; }
+.ip-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; margin: 0; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+.ip-figures div { display: grid; gap: 2px; min-width: 0; }
+.ip-figures dt { color: #475569; font-size: 13px; line-height: 19px; }
+.ip-figures dd { margin: 0; color: #0f172a; font-size: 17px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ip-figures .main dd { font-size: 22px; line-height: 28px; font-weight: 700; }
+.ip-figures dd.unknown { font-size: 14px; line-height: 21px; font-weight: 500; }
+.ip-figures small { color: #475569; font-size: 12.5px; line-height: 19px; }
+.ip-todo { display: grid; gap: 4px; color: #334155; font-size: 13.5px; line-height: 20px; }
+.ip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.ip-link, .ip-chart-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: #0f4c3a; font-size: 14px; font-weight: 600; }
+.ip-link:hover, .ip-chart-link:hover { text-decoration: underline; }
+.ip-chart-link { justify-self: start; border: 0; background: none; padding: 0; cursor: pointer; }
+.ip-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; border: 0; background: none; padding: 0; color: #334155; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ip-toggle svg { transition: transform 0.15s; }
+.ip-toggle.open svg { transform: rotate(180deg); }
+.ip-link:focus-visible, .ip-toggle:focus-visible, .ip-chart-link:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
+.ip-history { display: grid; gap: 8px; border-top: 1px solid #e2e8f0; background: #f8fafc; margin: 0 -16px -14px; padding: 12px 16px; border-radius: 0 0 10px 10px; }
+.ip-receipts { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ip-receipts th { border-bottom: 1px solid #e2e8f0; padding: 8px 0; color: #475569; font-size: 12.5px; font-weight: 600; text-align: left; }
+.ip-receipts td { border-bottom: 1px solid #f1f5f9; padding: 8px 0; color: #0f172a; }
+.ip-receipts th:last-child, .ip-receipts td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.ip-history-total { display: flex; justify-content: space-between; gap: 12px; color: #334155; font-size: 13.5px; }
+.ip-history-total strong { color: #0f172a; font-variant-numeric: tabular-nums; }
+.ip-note { color: #475569; font-size: 13px; line-height: 20px; }
+.ip-after { display: grid; gap: 12px; }
+.ip-group { display: grid; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.ip-group-day { color: #0f172a; font-size: 14.5px; line-height: 22px; font-weight: 600; }
+.ip-group-po, .ip-group-source, .ip-group-orders { color: #475569; font-size: 13px; line-height: 20px; }
+.ip-group-orders { margin: 0; padding-left: 18px; }
+.ip-group-result { margin-top: 4px !important; color: #334155; font-size: 14px; line-height: 21px; }
+.ip-done-order { display: grid; gap: 6px; border-bottom: 1px solid #e2e8f0; padding: 4px 0 12px; }
+.ip-done-order:last-child { border-bottom: 0; }
+.ip-done-order .ip-history { margin: 0; border-radius: 8px; }
+.ip-done-line { color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .td-order-line { margin: 0; color: #475569; font-size: 0.78rem; }
-.td-close-hint, .op-close-hint { margin: 0; color: #92400e; font-size: 0.78rem; }
-.td-close-hint a, .op-close-hint a { color: inherit; font-weight: 600; text-decoration: underline; }
+.td-close-hint { margin: 0; color: #92400e; font-size: 0.78rem; }
+.td-close-hint a { color: inherit; font-weight: 600; text-decoration: underline; }
 .sb-stamp { padding: 0 0.25rem; }
 
 /* "Đi đến cảnh báo": the card the owner was sent to stands out for a few seconds. */
@@ -823,22 +843,6 @@ p.fc-day-limit { margin: 0; }
 .ov-status strong { margin-right: 0.3rem; color: #78350f; }
 
 /* "Tình hình nhập hàng": each order's own buttons and what they open. */
-.op-order .op-advice { margin: 0; color: #b91c1c; font-size: 0.85rem; }
-.op-order .op-close-hint { margin: 0; color: #475569; font-size: 0.85rem; }
-.op-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.op-toggle { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; padding: 0.25rem 0.7rem; color: #334155; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
-.op-toggle:hover { background: #f8fafc; }
-.op-toggle svg { transition: transform 0.15s; }
-.op-toggle.open { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
-.op-toggle.open svg { transform: rotate(180deg); }
-.op-links { display: inline-flex; flex-wrap: wrap; gap: 0.75rem; margin-left: auto; }
-.op-links a, .op-chart-link { display: inline-flex; align-items: center; gap: 0.2rem; color: #2563eb; font-size: 0.82rem; font-weight: 600; }
-.op-chart-link { border: 0; background: none; padding: 0; cursor: pointer; justify-self: start; }
-.op-panel { display: grid; gap: 0.5rem; border-radius: 0.6rem; background: #f8fafc; padding: 0.7rem 0.85rem; }
-.op-panel-line { margin: 0; color: #334155; font-size: 0.85rem; }
-.op-history-date { color: #64748b; font-size: 0.78rem; }
-.op-history-total { margin: 0; color: #334155; font-size: 0.85rem; }
-.op-panel .op-history { gap: 0.5rem; }
 
 /* "Vì sao đề xuất nhập X?": the days to cover, the sheet with a detail per part, and the quantity after the supplier's rules. */
 

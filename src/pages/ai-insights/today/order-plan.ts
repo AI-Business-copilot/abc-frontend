@@ -227,7 +227,10 @@ export function planAssumptions(result: StockProjectionResult | null | undefined
   if (!projection || !origin) return [];
   const inLine = projection.arrivals.filter((arrival) => arrival.qty > 0 && arrival.offset < projection.stock.length);
   const lines: string[] = [];
-  if (inLine.some((arrival) => arrival.overdue)) lines.push(`Đơn quá hẹn được tạm tính về sớm nhất ngày ${shortDate(addDays(origin, 1))}.`);
+  const guess = (code: string) => supply.incoming.some((order) => order.poCode === code && order.estimatedArrival);
+  if (inLine.some((arrival) => arrival.overdue && !guess(arrival.poCode))) lines.push(`Đơn quá ngày giao được tạm tính về sớm nhất ngày ${shortDate(addDays(origin, 1))}.`);
+  // Past an estimate only: no day was promised, so it is not called overdue.
+  if (inLine.some((arrival) => arrival.overdue && guess(arrival.poCode))) lines.push(`Đơn chưa có ngày giao đã qua ngày nhận ước tính; hệ thống tạm tính hàng về ngày ${shortDate(addDays(origin, 1))}.`);
   const guessed = new Set(inLine
     .filter((arrival) => !arrival.overdue && supply.incoming.some((order) => order.poCode === arrival.poCode && order.estimatedArrival))
     .map((arrival) => arrival.offset));

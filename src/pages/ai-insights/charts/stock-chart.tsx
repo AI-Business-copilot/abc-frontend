@@ -12,7 +12,8 @@ const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDi
 export function StockTooltip({ active, payload, orderQty, orderFrom, orderWhen = "hôm nay", unit }: { active?: boolean; payload?: Array<{ payload: StockRow }>; orderQty: number | null; orderFrom: string | null; orderWhen?: string | null; unit: string }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
-  const now = row.label === NOW_LABEL;
+  const now = row.origin !== undefined;
+  const today = row.origin === NOW_LABEL;
   // From the day the suggested order would arrive, only the stock with that order is shown; before it, only the stock as it stands.
   const assumed = !now && orderFrom !== null && row.withOrder !== null && row.day >= orderFrom;
   const start = assumed ? row.startWithOrder : row.startOfDay;
@@ -24,7 +25,7 @@ export function StockTooltip({ active, payload, orderQty, orderFrom, orderWhen =
   const short = sold !== null && row.demand !== null && row.demand - sold > 0.05;
   return (
     <div className="td-tooltip">
-      <strong>{now ? "Hôm nay" : `${weekday(row.day)}, ${shortDay(row.day)}`}</strong>
+      <strong>{now ? row.origin : `${weekday(row.day)}, ${shortDay(row.day)}`}</strong>
       {sold !== null && (
         <dl className="td-tooltip-day">
           <div><dt>Tồn đầu ngày</dt><dd>{fmt(start!)} {unit}</dd></div>
@@ -36,15 +37,15 @@ export function StockTooltip({ active, payload, orderQty, orderFrom, orderWhen =
       )}
       {assumed
         ? <p><i className="td-swatch order" /> {orderLineLabel(orderQty === null ? "theo gợi ý" : `${fmt(orderQty)} ${unit}`, orderWhen)}: <b>{fmt(row.withOrder!)} {unit}</b></p>
-        : <p><i className="td-swatch stock" /> {now ? "Tồn kho có thể bán hiện tại" : "Tồn có thể bán cuối ngày"}: <b>{fmt(row.stock)} {unit}</b></p>}
+        : <p><i className="td-swatch stock" /> {now ? (today ? "Tồn kho có thể bán hiện tại" : "Tồn kho có thể bán tại ngày bắt đầu") : "Tồn có thể bán cuối ngày"}: <b>{fmt(row.stock)} {unit}</b></p>}
       {row.arrivals.map((arrival) => <p className="td-tooltip-marker" key={arrival} style={{ color: TONES.good }}>● {arrival}</p>)}
     </div>
   );
 }
 
 /** The stock over the next days of a stock-risk alert: where it runs out, when goods come, and what the suggested order would change. */
-export function StockChart({ result, currentStock, unit = "cái" }: { result: StockProjectionResult; currentStock: number | null; unit?: string }) {
-  const model = useMemo(() => buildStockChart(result, currentStock, unit), [result, currentStock, unit]);
+export function StockChart({ result, currentStock, unit = "cái", estimated }: { result: StockProjectionResult; currentStock: number | null; unit?: string; estimated?: ReadonlySet<string> }) {
+  const model = useMemo(() => buildStockChart(result, currentStock, unit, undefined, estimated), [result, currentStock, unit, estimated]);
   if (!model) return null;
   const { rows, markers, shortage, laterShortages, safetyStock, withOrderQty } = model;
   const label = `Biểu đồ tồn kho có thể bán dự kiến. ${model.keyDates.join(" ")}`;

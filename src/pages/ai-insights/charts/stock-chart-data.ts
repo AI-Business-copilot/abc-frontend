@@ -23,6 +23,8 @@ export type StockRow = {
   /** The units arriving that day, without and with the order tried (that order lands on its own day). */
   received: number;
   receivedWithOrder: number | null;
+  /** On the first point only: what it stands for, "Hôm nay" or "Ngày bắt đầu dd/mm" (a projection counted from another day). */
+  origin?: string;
 };
 export interface StockChartModel {
   rows: StockRow[];
@@ -49,6 +51,8 @@ export interface StockChartModel {
 }
 
 export const NOW_LABEL = "Hôm nay";
+/** The first point of a projection counted from another day: its own date, never said as today. */
+export const originLabel = (start: string, today: string) => (start === today ? NOW_LABEL : `Ngày bắt đầu ${shortDay(start)}`);
 
 /** "hôm nay" when the projection starts today, "ngày dd/mm" otherwise; null without a first day. */
 export const orderWhenOf = (start: string | null | undefined, today: string) => (!start ? null : start === today ? "hôm nay" : `ngày ${shortDay(start)}`);
@@ -80,9 +84,21 @@ function isRangeAverage(demand: number[]) {
  * the days without stock, and the dates of the stockout, of each order and of a restock if an order were placed today.
  * The stock now comes from the live supply because the projection only holds the end of each day.
  */
-export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái", today = shopToday()): StockChartModel | null {
-  const projection: StockProjection | null | undefined = result?.projection;
-  if (!result || !projection || !result.startDate || projection.stock.length === 0) return null;
+/**
+ * `estimated`: codes of the orders with no delivery date recorded (their day is the system's estimate), so one past that
+ * estimate is not called late.
+ */
+export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái", today = shopToday(), estimated: ReadonlySet<string> = new Set()): StockChartModel | null {
+  const sent: StockProjection | null | undefined = result?.projection;
+  if (!result || !sent || !result.startDate || sent.stock.length === 0) return null;
+  // The lines of one order landing the same day are one delivery: one mark, one card, their quantities added.
+  const landing = new Map<string, StockProjection["arrivals"][number]>();
+  for (const arrival of sent.arrivals) {
+    const key = `${arrival.poCode}|${arrival.offset}`;
+    const seen = landing.get(key);
+    landing.set(key, seen ? { ...seen, qty: seen.qty + arrival.qty, overdue: seen.overdue || arrival.overdue } : arrival);
+  }
+  const projection: StockProjection = { ...sent, arrivals: [...landing.values()] };
   const start = result.startDate;
   // The walk starts from what can be sold now (the server's own start; the stock given, or worked back, from an older one).
   const first = projection.sellableStart ?? currentStock ?? projection.stock[0] + (projection.demand[0] ?? 0);
@@ -93,7 +109,9 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   const orderWhen = orderWhenOf(start, today);
   const ifOrdered = orderWhen ? `nếu đặt ${orderWhen}` : "theo phương án đặt thêm";
 
-  const rows: StockRow[] = [{ label: NOW_LABEL, day: start, stock: Math.max(0, first), withOrder: projection.withOrder ? Math.max(0, first) : null, demand: null, arrivals: [], writeOff: null, startOfDay: null, startWithOrder: null, received: 0, receivedWithOrder: null }];
+  const isToday = start === today;
+  const origin = originLabel(start, today);
+  const rows: StockRow[] = [{ label: origin, origin, day: start, stock: Math.max(0, first), withOrder: projection.withOrder ? Math.max(0, first) : null, demand: null, arrivals: [], writeOff: null, startOfDay: null, startWithOrder: null, received: 0, receivedWithOrder: null }];
   const withOrder = projection.withOrder;
   projection.stock.forEach((stock, offset) => {
     const arriving = projection.arrivals.filter((arrival) => arrival.offset === offset);
@@ -118,18 +136,25 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   const out = projection.stockoutOffset;
   const rescue = out === null ? undefined : projection.arrivals.find((arrival) => arrival.offset > out);
   const restockOffset = out === null ? null : rescue ? rescue.offset : projection.leadTimeDays;
-  const keyDates: string[] = [`Hôm nay còn ${fmt(first)} ${unit} có thể bán.`];
+  const keyDates: string[] = [isToday ? `Hôm nay còn ${fmt(first)} ${unit} có thể bán.` : `Tồn kho có thể bán tại ngày bắt đầu ${shortDay(start)}: ${fmt(first)} ${unit}.`];
+  // How the day of an order is counted: past the agreed day, past the system's estimate, or the estimate itself.
+  type Said = { due: string; estimate: string; guess: string; none: string };
+  const sayDay = (arrival: { poCode: string; overdue: boolean }, said: Said) => {
+    const guess = estimated.has(arrival.poCode);
+    return arrival.overdue ? (guess ? said.estimate : said.due) : guess ? said.guess : said.none;
+  };
 
   if (out !== null) {
     if (inRange(out)) markers.push({ key: labelOf(out), label: `Dự kiến hết hàng ${labelOf(out)}`, tone: "bad" });
-    keyDates.push(out === 0 ? "Có thể hết hàng ngay hôm nay." : `Dự kiến hết hàng ngày ${shortDay(dayOf(out))}.`);
+    keyDates.push(out === 0 ? (isToday ? "Có thể hết hàng ngay hôm nay." : `Có thể hết hàng ngay ngày bắt đầu ${shortDay(start)}.`) : `Dự kiến hết hàng ngày ${shortDay(dayOf(out))}.`);
   } else {
     keyDates.push(`Tồn đủ bán ít nhất ${projection.stock.length} ngày tới, còn khoảng ${fmt(projection.stock[last])} ${unit} vào ngày ${labelOf(last)}.`);
   }
   for (const arrival of projection.arrivals) {
     // The order code is long: it is in the tooltip of the day, not on the chart.
-    if (inRange(arrival.offset)) markers.push({ key: labelOf(arrival.offset), label: `Dự kiến nhận ${fmt(arrival.qty)} ${unit} từ đơn đã đặt${arrival.overdue ? " (quá hẹn)" : ""}`, tone: "good" });
-    keyDates.push(`${arrival.poCode}: ${fmt(arrival.qty)} ${unit} về ngày ${shortDay(dayOf(arrival.offset))}${arrival.overdue ? " (đã quá ngày giao, tạm tính ngày mai)" : ""}.`);
+    if (inRange(arrival.offset)) markers.push({ key: labelOf(arrival.offset), label: `Dự kiến nhận ${fmt(arrival.qty)} ${unit} từ đơn đã đặt${sayDay(arrival, { due: " (quá ngày giao)", estimate: " (đã qua ngày ước tính)", guess: "", none: "" })}`, tone: "good" });
+    const why = sayDay(arrival, { due: " (đã quá ngày giao, ngày về được tạm tính)", estimate: " (chưa ghi nhận ngày giao, đã qua ngày nhận ước tính; ngày về được tạm tính)", guess: " (ngày nhận ước tính)", none: "" });
+    keyDates.push(`${arrival.poCode}: ${fmt(arrival.qty)} ${unit} về ngày ${shortDay(dayOf(arrival.offset))}${why}.`);
   }
   // With no order that could still save the product, show when goods would come if one were placed today.
   if (!rescue && (out !== null || projection.withOrder)) {
@@ -155,7 +180,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   // The last day an order can still be placed for the goods to arrive before the stock runs out; only when no order is on its way.
   const orderByOffset = out !== null && !rescue ? out - projection.leadTimeDays : null;
   const milestones: Milestone[] = [
-    { key: "now", day: start, title: "Hôm nay", value: `Còn ${fmt(Math.max(0, first))} ${unit}`, note: orderByOffset !== null && orderByOffset <= 0 ? "Nên đặt hàng ngay" : undefined, tone: "now" },
+    { key: "now", day: start, title: isToday ? "Hôm nay" : "Ngày bắt đầu", value: `Còn ${fmt(Math.max(0, first))} ${unit}`, note: orderByOffset !== null && orderByOffset <= 0 ? "Nên đặt hàng ngay" : undefined, tone: "now" },
   ];
   if (orderByOffset !== null && orderByOffset > 0 && inRange(orderByOffset)) {
     milestones.push({ key: "order-by", day: dayOf(orderByOffset), title: "Hạn đặt hàng", note: "để hàng về kịp trước khi hết hàng", tone: "info" });
@@ -167,7 +192,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   }
   for (const arrival of projection.arrivals) {
     if (!inRange(arrival.offset)) continue;
-    milestones.push({ key: `arrival-${arrival.poCode}`, day: dayOf(arrival.offset), title: "Hàng đang về", value: `${fmt(arrival.qty)} ${unit}`, note: arrival.overdue ? "đơn đã quá ngày hẹn" : "theo đơn đã đặt", hint: `Đơn ${arrival.poCode}`, tone: "good" });
+    milestones.push({ key: `arrival-${arrival.poCode}`, day: dayOf(arrival.offset), title: "Hàng đang về", value: `${fmt(arrival.qty)} ${unit}`, note: sayDay(arrival, { due: "đơn đã quá ngày giao", estimate: "đã qua ngày nhận ước tính", guess: "ngày nhận ước tính", none: "theo đơn đã đặt" }), hint: `Đơn ${arrival.poCode}`, tone: "good" });
   }
   if (!rescue && (out !== null || projection.withOrder)) {
     const offset = projection.withOrder?.arrivalOffset ?? projection.leadTimeDays;

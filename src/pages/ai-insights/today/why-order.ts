@@ -216,6 +216,7 @@ function orderView(finding: Insight, projection: ProjectionState, trust: WhyTrus
 
 /** The status of an order on the way: past its day, without a day, or due on its day. */
 function orderStatus(po: SupplyView["incoming"][number]): { text: string; late: boolean } {
+  if (po.overdue && po.estimatedArrival) return { text: `Đã qua ngày nhận ước tính ${shortDate(po.arrivalDate)} · Chưa ghi nhận ngày giao`, late: true };
   if (po.overdue) return { text: `Đã quá ngày giao ${shortDate(po.arrivalDate)} · Chưa xác nhận ngày nhận mới`, late: true };
   if (po.estimatedArrival) return { text: `Chưa ghi nhận ngày giao hàng · Hệ thống ước tính nhận hàng ngày ${shortDate(po.arrivalDate)}`, late: true };
   return { text: `Dự kiến nhận ngày ${shortDate(po.arrivalDate)}`, late: false };

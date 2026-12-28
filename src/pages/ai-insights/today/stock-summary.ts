@@ -176,7 +176,10 @@ export function stockStoryParts(finding: Insight): string[] {
     const dated = firstDated(supply!);
     if (overdue) {
       // S2-06: an overdue date is not a date to plan on.
-      second = ` Đơn ${overdue.poCode} đã quá ngày hẹn${overdue.partlyReceived ? " và chưa nhận đủ hàng" : ""}, kiểm tra lại với nhà cung cấp.`;
+      // An order with no delivery day of its own was never promised for one: only its estimate is past.
+      second = overdue.estimatedArrival
+        ? ` Đơn ${overdue.poCode} chưa ghi nhận ngày giao và đã qua ngày nhận ước tính${overdue.partlyReceived ? ", chưa nhận đủ hàng" : ""}, kiểm tra lại với nhà cung cấp.`
+        : ` Đơn ${overdue.poCode} đã quá ngày giao${overdue.partlyReceived ? " và chưa nhận đủ hàng" : ""}, kiểm tra lại với nhà cung cấp.`;
     } else if (supply!.state === "ORDER_PARTIAL") {
       second = short
         ? ` Hàng đang về chưa đủ đáp ứng số bán dự kiến. ${short}${noMoney}${later}`
@@ -259,7 +262,7 @@ export function cardTodo(supply: SupplyView | null, unit = "cái"): string | nul
     case "ORDER_PARTIAL":
       return suggestion ? `Nên đặt thêm **${qtyText(suggestion.qty, unit)}**${when}` : "Chưa đủ số liệu để gợi ý lượng bổ sung";
     case "ORDER_LATE":
-      return overdue ? `Xác nhận lại ngày giao ${name}` : `Liên hệ nhà cung cấp để ${name} giao sớm hơn`;
+      return overdue ? `Xác nhận ${overdue.estimatedArrival ? "" : "lại "}ngày giao của ${name}` : `Liên hệ nhà cung cấp để ${name} giao sớm hơn`;
     case "ORDER_TIGHT":
       return "Theo dõi kế hoạch nhập đợt tiếp theo";
   }
@@ -320,7 +323,7 @@ export function actionStory(supply: SupplyView | null, unit = "cái", options: {
     case "ORDER_LATE": {
       const name = order ? `đơn ${order.poCode}` : "đơn đã đặt";
       const first = overdue
-        ? `Nên **liên hệ nhà cung cấp để xác nhận lại ngày giao** của ${name}.`
+        ? `Nên **liên hệ nhà cung cấp để xác nhận ${overdue.estimatedArrival ? "" : "lại "}ngày giao** của ${name}.`
         : `Nên **liên hệ nhà cung cấp để ${name} được giao sớm hơn**.`;
       // With another supplier for the product, buying the gap elsewhere is a real option (A-LATE-02, cheap form).
       const elsewhere = supply.supplierCount != null && supply.supplierCount >= 2 ? " Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." : "";
@@ -503,7 +506,16 @@ export function reasonLines(finding: Insight, detail: ForecastDetail | null, loa
     const overdue = firstOverdue(supply);
     const dated = firstDated(supply);
     if (overdue) {
-      lines.push({ key: "incoming", icon: "incoming", text: `Đơn ${overdue.poCode} đã quá ngày giao, chưa nhận đủ hàng.`, trust: { label: "Quá hẹn", tone: "limited" } });
+      const received = overdue.receivedQty ?? (overdue.partlyReceived ? 1 : null);
+      lines.push(overdue.estimatedArrival
+        ? { key: "incoming", icon: "incoming", text: `Đơn ${overdue.poCode} chưa ghi nhận ngày giao; ngày nhận ước tính ${shortDate(overdue.arrivalDate)} đã qua.`, trust: { label: "Chưa có lịch giao", tone: "limited" } }
+        : {
+          key: "incoming", icon: "incoming",
+          // Nothing in yet is not "not all in"; without the line's progress, only what is left is said.
+          text: received === null ? `Đơn ${overdue.poCode} đã quá ngày giao, còn ${q(overdue.qty)} chưa nhận.`
+            : received > 0 ? `Đơn ${overdue.poCode} đã quá ngày giao, chưa nhận đủ hàng.` : `Đơn ${overdue.poCode} đã quá ngày giao, chưa nhận được hàng.`,
+          trust: { label: "Quá ngày giao", tone: "limited" },
+        });
     } else if (!dated) {
       lines.push({ key: "incoming", icon: "incoming", text: `Đã đặt **${q(supply.onOrder)}** còn chờ nhận, nhưng chưa có ngày giao hàng dự kiến.`, trust: { label: "Chưa có lịch giao", tone: "limited" } });
     } else {

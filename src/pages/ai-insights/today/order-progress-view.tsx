@@ -2,138 +2,197 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { StockProjectionResult, SupplyView } from "@/api/ai-insights";
+import type { OrderReceipt, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
-import { ORDER_STATUS_LABELS, orderProgress, type OrderRow } from "./order-progress";
+import { CLOSE_HINT, ORDER_STATUS_LABELS, afterLanding, orderProgress, receiptTotal, type AfterView, type DoneRow, type OpenRow } from "./order-progress";
 import { qtyText } from "./stock-summary";
 import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
 
-const count = (value: number) => value.toLocaleString("vi-VN");
+const count = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
 /**
- * "Tình hình nhập hàng": the orders already placed, and nothing about what is still to order (that is "Kế hoạch nhập
- * hàng"). One line, a card per order still to come — its progress, when the rest is expected, and behind its own buttons
- * how long the stock lasts after it lands and what came in so far — then the orders done lately, folded. Nothing at all
- * when there is no order to show.
+ * "Tình hình nhập hàng": the orders actually placed for the product. A line on what is still to come, one card per order
+ * (the order, what is left, what came in of what was ordered and its day, said by where that day comes from), then once
+ * for all of them what the stock does after each delivery, and the orders done lately, folded. Nothing at all when there
+ * is no order to show.
  */
 export function OrderProgressBlock({ supply, unit, projection, onShowChart }: {
   supply: SupplyView; unit: string; projection: StockProjectionResult | null | undefined;
   /** Opens the stock chart of the alert, where it already is. */
   onShowChart?: () => void;
 }) {
-  const progress = orderProgress(supply, unit, projection);
+  const progress = orderProgress(supply, unit);
+  const after = progress.open.length ? afterLanding(supply, projection) : null;
+  const [afterOpen, setAfterOpen] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
   if (!progress.lead) return null;
   return (
     <SummaryBlock title="Tình hình nhập hàng">
-      <Spoken className="sb-lead" text={progress.lead} />
-      {progress.open.length > 0 && (
-        <ul aria-label="Các đơn đang chờ nhận" className="op-orders">
-          {progress.open.map((row) => <OrderCard key={row.poId} onShowChart={onShowChart} row={row} unit={unit} />)}
-        </ul>
-      )}
-      {progress.done.length > 0 && (
-        <div className="sb-guides">
-          <GuideRow description={progress.doneSummary ?? undefined} onToggle={() => setDoneOpen((value) => !value)} open={doneOpen} small title="Đơn đã hoàn tất gần đây">
-            <ul aria-label="Các đơn đã hoàn tất" className="op-orders">
-              {progress.done.map((row) => <OrderCard key={row.poId} row={row} unit={unit} />)}
-            </ul>
-            <p className="bd-modal-note">Chỉ hiển thị các đơn đã nhận đủ hoặc đã đóng có lần nhận hàng trong 14 ngày gần đây.</p>
-          </GuideRow>
+      <div className="ip">
+        <div className="ip-lead">
+          <p>{progress.lead}</p>
+          {progress.sub && <p className="ip-sub">{progress.sub}</p>}
         </div>
-      )}
+        {progress.open.length > 0 && (
+          <ul aria-label="Các đơn đang chờ nhận" className="ip-orders">
+            {progress.open.map((row) => <OpenCard key={row.key} row={row} unit={unit} />)}
+          </ul>
+        )}
+        {after?.kind === "mismatch" && (
+          <p className="ip-note">
+            {after.reason === "day"
+              ? "Chưa đủ căn cứ để dự kiến tình hình sau khi nhận hàng vì danh sách đơn và tồn kho dự kiến không cùng lần tính."
+              : "Danh sách đơn đang về chưa khớp với dữ liệu dùng để tính tồn kho dự kiến."}
+          </p>
+        )}
+        {(after?.kind === "groups" || progress.done.length > 0) && (
+          <div className="sb-guides">
+            {after?.kind === "groups" && (
+              <GuideRow description="Dự kiến hết hàng theo các đợt nhận" onToggle={() => setAfterOpen((value) => !value)} open={afterOpen} small title="Xem tình hình sau khi nhận hàng">
+                <AfterDetail after={after} onShowChart={onShowChart} unit={unit} />
+              </GuideRow>
+            )}
+            {progress.done.length > 0 && (
+              <GuideRow description={progress.doneSummary ?? undefined} onToggle={() => setDoneOpen((value) => !value)} open={doneOpen} small title="Đơn đã hoàn tất gần đây">
+                <ul aria-label="Các đơn đã hoàn tất" className="ip-done">
+                  {progress.done.map((row) => <DoneCard key={row.key} row={row} unit={unit} />)}
+                </ul>
+                <p className="ip-note">Chỉ hiển thị các đơn đã nhận đủ hoặc đã đóng có lần nhận hàng trong 14 ngày gần đây.</p>
+              </GuideRow>
+            )}
+          </div>
+        )}
+      </div>
     </SummaryBlock>
   );
 }
 
-type Panel = "after" | "history";
-
-/** One order: who and which, its status, how much came in, what is left and when; the rest behind its own buttons. */
-function OrderCard({ row, unit, onShowChart }: { row: OrderRow; unit: string; onShowChart?: () => void }) {
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const id = useId();
-  const percent = Math.round(row.progress * 100);
-  const toggle = (which: Panel) => setPanel((current) => (current === which ? null : which));
-  const button = (which: Panel, label: string) => (
-    <button aria-controls={`${id}-${which}`} aria-expanded={panel === which} className={`op-toggle${panel === which ? " open" : ""}`} onClick={() => toggle(which)} type="button">
-      {label} <ChevronDown aria-hidden="true" size={15} />
-    </button>
-  );
+/** The order, who it is from and the day it was placed, with the one status of its delivery day. */
+function OrderHead({ row }: { row: Pick<OpenRow, "poCode" | "supplierName" | "orderDate" | "status"> }) {
   return (
-    <li className={`op-order op-${row.status.toLowerCase()}`}>
-      <div className="op-order-head">
-        <div className="op-order-name">
-          <strong>{row.supplierName ?? row.poCode}</strong>
-          {row.supplierName && <small>{row.poCode}</small>}
-        </div>
-        <span className="op-status">{ORDER_STATUS_LABELS[row.status]}</span>
+    <div className="ip-head">
+      <div className="ip-name">
+        <p><strong>{row.poCode}</strong>{row.supplierName && <span> · {row.supplierName}</span>}</p>
+        {row.orderDate && <small>Đặt ngày {shortDate(row.orderDate)}</small>}
       </div>
-      <div className="op-progress">
-        <div className="op-progress-label">
-          <span>Đã nhận <b>{count(row.received)}/{qtyText(row.ordered, unit)}</b></span>
+      <span className={`ip-status ip-${row.status.toLowerCase()}`}>{ORDER_STATUS_LABELS[row.status]}</span>
+    </div>
+  );
+}
+
+function OpenCard({ row, unit }: { row: OpenRow; unit: string }) {
+  const [history, setHistory] = useState(false);
+  const id = useId();
+  const progress = row.received !== null && row.ordered !== null ? { value: count(row.received), unit: qtyText(row.ordered, unit) } : null;
+  return (
+    <li aria-label={row.poCode} className="ip-order">
+      <OrderHead row={row} />
+      <dl className="ip-figures">
+        <div className="main"><dt>Còn chờ nhận</dt><dd>{qtyText(row.remaining, unit)}</dd></div>
+        <div><dt>Đã nhận / Đã đặt</dt><dd className={progress ? undefined : "unknown"}>{progress ? `${progress.value}/${progress.unit}` : "Chưa xác định"}</dd></div>
+        <div>
+          <dt>{row.date.label}</dt>
+          <dd className={row.date.value === "Chưa xác định" ? "unknown" : undefined}>{row.date.value}</dd>
+          {row.date.note && <small>{row.date.note}</small>}
         </div>
-        <div
-          aria-label={`Đã nhận ${count(row.received)} trên ${qtyText(row.ordered, unit)}`}
-          aria-valuemax={row.ordered}
-          aria-valuemin={0}
-          aria-valuenow={row.received}
-          className="op-bar"
-          role="progressbar"
-        >
-          <i style={{ width: `${percent}%` }} />
-        </div>
-      </div>
-      <Spoken className="op-when" text={row.when} />
-      {row.advice && <p className="op-advice">{row.advice}</p>}
-      {row.closeHint && <p className="op-close-hint">Nếu nhà cung cấp không giao tiếp, hãy đóng phần giao thiếu để hệ thống tính lại nhu cầu nhập hàng.</p>}
-      <div className="op-actions">
-        {row.after.length > 0 && button("after", "Tình hình sau khi nhận hàng")}
-        {row.receipts.length > 0 && button("history", "Lịch sử nhận hàng")}
-        <span className="op-links">
-          {/* One way to the order page; for the rest to close short it says that is done there, not by this link. */}
-          <Link to={`/purchases/${row.poId}`}>{row.closeHint ? "Xem đơn để xử lý phần giao thiếu" : "Xem đơn"} <ArrowRight aria-hidden="true" size={14} /></Link>
-        </span>
-      </div>
-      {row.after.length > 0 && (
-        <div className="op-panel" hidden={panel !== "after"} id={`${id}-after`}>
-          {panel === "after" && <>
-            {row.after.map((line) => <Spoken className="op-panel-line" key={line} text={line} />)}
-            {onShowChart && <button className="op-chart-link" onClick={onShowChart} type="button">Xem tồn kho có thể bán dự kiến <ArrowRight aria-hidden="true" size={14} /></button>}
-          </>}
+      </dl>
+      {(row.advice || row.closeHint) && (
+        <div className="ip-todo">
+          {row.advice && <p>{row.advice}</p>}
+          {row.closeHint && <p>{CLOSE_HINT}</p>}
         </div>
       )}
-      {row.receipts.length > 0 && (
-        <div className="op-panel" hidden={panel !== "history"} id={`${id}-history`}>
-          {panel === "history" && <ReceiptHistory row={row} unit={unit} />}
-        </div>
-      )}
+      <CardActions history={history} id={id} onHistory={() => setHistory((value) => !value)} poCode={row.poCode} poId={row.poId} receipts={row.receipts} short={row.closeHint} />
+      {history && <ReceiptHistory id={id} poCode={row.poCode} receipts={row.receipts} received={row.received} unit={unit} />}
     </li>
   );
 }
 
-/** What came in for one order: each receipt with its day and quantity, and the total. */
-function ReceiptHistory({ row, unit }: { row: OrderRow; unit: string }) {
+function DoneCard({ row, unit }: { row: DoneRow; unit: string }) {
+  const [history, setHistory] = useState(false);
+  const id = useId();
   return (
-    <section aria-label={`Lịch sử nhận hàng ${row.poCode}`} className="op-history">
-      {row.orderDate && <small className="op-history-date">Đặt ngày {shortDate(row.orderDate)}</small>}
-      <table className="op-receipts">
-        <thead><tr><th>Ngày nhận</th><th>Phiếu nhập</th><th>Số lượng đã nhận</th></tr></thead>
+    <li aria-label={row.poCode} className="ip-done-order">
+      <OrderHead row={row} />
+      <p className="ip-done-line">{row.line}</p>
+      <CardActions history={history} id={id} onHistory={() => setHistory((value) => !value)} poCode={row.poCode} poId={row.poId} receipts={row.receipts} short={false} />
+      {history && <ReceiptHistory id={id} poCode={row.poCode} receipts={row.receipts} received={row.received} unit={unit} />}
+    </li>
+  );
+}
+
+/** One way to the order (for the rest to handle short, said so), and the receipts behind their own toggle. */
+function CardActions({ poId, poCode, receipts, short, history, onHistory, id }: {
+  poId: string; poCode: string; receipts: OrderReceipt[]; short: boolean; history: boolean; onHistory: () => void; id: string;
+}) {
+  return (
+    <div className="ip-actions">
+      {/* The visible words stay short; a screen reader's list of links says whose order each one opens. */}
+      <Link aria-label={short ? `Xem đơn ${poCode} để xử lý phần giao thiếu` : `Xem đơn ${poCode}`} className="ip-link" to={`/purchases/${poId}`}>
+        {short ? "Xem đơn để xử lý phần giao thiếu" : "Xem đơn"} <ArrowRight aria-hidden="true" size={14} />
+      </Link>
+      {receipts.length > 0 && (
+        <button aria-controls={`${id}-history`} aria-expanded={history} className={`ip-toggle${history ? " open" : ""}`} onClick={onHistory} type="button">
+          Xem lịch sử nhận hàng <ChevronDown aria-hidden="true" size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What came in for one order line: each receipt with its day and quantity, and what they add up to. */
+function ReceiptHistory({ poCode, receipts, received, unit, id }: { poCode: string; receipts: OrderReceipt[]; received: number | null; unit: string; id: string }) {
+  const total = receiptTotal(receipts, received);
+  return (
+    <section aria-label={`Lịch sử nhận hàng ${poCode}`} className="ip-history" id={`${id}-history`}>
+      <table className="ip-receipts">
+        <thead><tr><th>Ngày nhận</th><th>Phiếu nhập</th><th>Số đã nhận</th></tr></thead>
         <tbody>
-          {row.receipts.map((receipt, index) => (
+          {receipts.map((receipt, index) => (
             <tr key={`${receipt.code}-${index}`}><td>{shortDate(receipt.date)}</td><td>{receipt.code}</td><td>{qtyText(receipt.qty, unit)}</td></tr>
           ))}
         </tbody>
       </table>
-      <p className="op-history-total">Tổng đã nhận <strong>{qtyText(row.received, unit)}</strong></p>
+      <p className="ip-history-total"><span>{total.label}</span><strong>{qtyText(total.value, unit)}</strong></p>
     </section>
   );
 }
 
-/** For an overdue order already partly received: where to stop waiting for the rest. */
-export function CloseShortHint({ poId, poCode, className = "op-close-hint" }: { poId: string; poCode: string; className?: string }) {
+/** Behind "Xem tình hình sau khi nhận hàng": each day goods land in the projected stock, what lands, and what follows. */
+function AfterDetail({ after, unit, onShowChart }: { after: Extract<AfterView, { kind: "groups" }>; unit: string; onShowChart?: () => void }) {
+  return (
+    <div className="ip-after">
+      <p className="ip-note">Tính theo các đơn đã đặt, không tính đơn đang cân nhắc nhập thêm.</p>
+      {after.groups.map((group) => (
+        <section aria-label={`Ngày ${shortDate(group.day)}`} className="ip-group" key={group.day}>
+          {group.orders.length === 1 ? (
+            <>
+              <p className="ip-group-day">Ngày nhận dùng để tính: {shortDate(group.day)} · {qtyText(group.total, unit)}</p>
+              <p className="ip-group-po">{group.orders[0].poCode}</p>
+              {group.sentence && <p className="ip-group-source">{group.sentence}</p>}
+            </>
+          ) : (
+            <>
+              <p className="ip-group-day">Ngày {shortDate(group.day)} · Dự kiến nhận tổng {qtyText(group.total, unit)}</p>
+              <ul className="ip-group-orders">
+                {group.orders.map((order, index) => <li key={`${order.poCode}-${index}`}>{qtyText(order.qty, unit)} từ {order.poCode} · {order.source}</li>)}
+              </ul>
+            </>
+          )}
+          <Spoken className="ip-group-result" text={group.conclusion} />
+        </section>
+      ))}
+      {after.outside && <p className="ip-note">{after.outside}</p>}
+      {onShowChart && <button className="ip-chart-link" onClick={onShowChart} type="button">Xem biểu đồ tồn kho có thể bán <ArrowRight aria-hidden="true" size={16} /></button>}
+    </div>
+  );
+}
+
+/** On the alert card, for an order past its day already partly received: where to handle the rest, if it will not come. */
+export function CloseShortHint({ poId, poCode, className = "td-close-hint" }: { poId: string; poCode: string; className?: string }) {
   return (
     <p className={className}>
-      Nếu nhà cung cấp không giao tiếp, <Link to={`/purchases/${poId}`}>đóng phần giao thiếu của đơn {poCode}</Link> để dự kiến thiếu hàng được tính lại cho đúng.
+      Nếu nhà cung cấp xác nhận không giao phần còn lại, hãy <Link to={`/purchases/${poId}`}>xử lý phần giao thiếu của đơn {poCode}</Link> để hệ thống tính lại nhu cầu nhập.
     </p>
   );
 }

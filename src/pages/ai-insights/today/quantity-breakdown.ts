@@ -217,7 +217,9 @@ function sheetOf(supply: SupplyView, d: Record<string, unknown>, today: string |
     if (lotOut > 0) lines.push(`Trong kỳ này, dự kiến còn ${q(lotOut)} chưa bán hết khi đến mốc xử lý. Số này không được tính vào hàng có thể bán.`);
   }
   // An order past its day is counted as landing tomorrow (before or within the period): a guess, said as one.
-  if (today && supply.incoming.some((order) => order.overdue && order.qty > 0)) lines.push(`Đơn quá hẹn được tạm tính về sớm nhất ngày ${day(addDays(today, 1))}.`);
+  if (today && supply.incoming.some((order) => order.overdue && !order.estimatedArrival && order.qty > 0)) lines.push(`Đơn quá ngày giao được tạm tính về sớm nhất ngày ${day(addDays(today, 1))}.`);
+  // Past an estimate only: no day was promised, so it is not called overdue.
+  if (today && supply.incoming.some((order) => order.overdue && order.estimatedArrival && order.qty > 0)) lines.push(`Đơn chưa có ngày giao đã qua ngày nhận ước tính; hệ thống tạm tính hàng về ngày ${day(addDays(today, 1))}.`);
   // An order without the supplier's day lands on a day the system works out (the order day + the delivery time); said
   // only for those landing before the period ends, so in the stock counted. One day is named; several are said to be guesses.
   if (today) {

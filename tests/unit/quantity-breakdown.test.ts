@@ -138,7 +138,7 @@ describe("Vì sao đề xuất nhập X cái?", () => {
 
   it("says a guess about an overdue order and a shortage before landing only when there is one", () => {
     const overdue = quantityView(supply({ onOrder: 4, incoming: [{ poId: "p1", poCode: "PO-1", qty: 4, arrivalDate: "2026-12-20", overdue: true }] }), "cái", "2026-12-26")!.sheet!;
-    expect(overdue.have.lines).toEqual(["Đơn quá hẹn được tạm tính về sớm nhất ngày 27/12."]);
+    expect(overdue.have.lines).toEqual(["Đơn quá ngày giao được tạm tính về sớm nhất ngày 27/12."]);
     // Orders without the supplier's day: the day worked out, named when it is one; not said for one landing after the period.
     const guess = (arrivalDate: string, poCode = "PO-2") => ({ poId: poCode, poCode, qty: 5, arrivalDate, overdue: false, estimatedArrival: true });
     const one = quantityView(supply({ onOrder: 5, incoming: [guess("2027-01-02")] }), "cái", "2026-12-26")!.sheet!;
