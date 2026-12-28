@@ -115,7 +115,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
       <Params label="Phạm vi đo mức ảnh hưởng" rows={[
         ["Khuyến mãi, đổi giá bán", "Đo trên tổng 14 ngày tới"],
         ["Dịp lễ, ngày nghỉ", "Đo trên tổng 28 ngày tới"],
-        ["Không hiển thị", "Yếu tố làm dự báo đổi dưới 3%"],
+        ["Dưới 3%", "Chỉ ghi ở phần căn cứ, không đưa lên phần chính"],
       ]} />
     </>,
     body: <>

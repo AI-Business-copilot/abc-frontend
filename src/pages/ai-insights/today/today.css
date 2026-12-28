@@ -663,12 +663,34 @@
 .fc-weeks-table td { white-space: nowrap; }
 .fc-weeks-table th[scope="row"] .fc-recent { display: block; width: fit-content; margin: 0.2rem 0 0; }
 
-/* F2's first layer: the recent sales, the plan ahead and the shop's own adjustment, each under its own small title. */
-.fc-factor-section { display: grid; gap: 0.2rem; }
-.fc-factor-section + .fc-factor-section { margin-top: 0.6rem; }
-.fc-factor-section h5 { margin: 0; font-size: 0.85rem; font-weight: 600; }
-.fc-factor-section p { margin: 0; }
-.fc-factor-section .sb-link { justify-self: start; padding: 0; height: auto; }
+/* Block 2: the model's measured factors, then the adjustments applied, each a group under its own title. */
+.fc-factor-group { display: grid; gap: 8px; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
+.fc-factor-group + .fc-factor-group { margin-top: 16px; }
+.fc-factor-group h5 { margin: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.fc-factor-group p { margin: 0; }
+.fc-factor-group .sb-link { justify-self: start; padding: 0; height: auto; }
+.fc-factor-group + .sb-guides { margin-top: 16px; }
+.fc-factor-aside { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
+.fc-measured { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+.fc-measured > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
+.fc-measured > li:last-child { border-bottom: 0; }
+.fc-measured-name { display: grid; gap: 2px; min-width: 0; }
+.fc-measured-name strong { color: #0f172a; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.fc-measured-name span { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; overflow-wrap: anywhere; }
+.fc-measured-value { display: grid; justify-items: end; gap: 2px; text-align: right; white-space: nowrap; }
+.fc-measured-value b { color: #0f172a; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fc-measured-value span { color: #64748b; font-size: 0.8125rem; line-height: 1.125rem; }
+.fc-adjust-pair { display: grid; gap: 6px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f5f7fa; padding: 14px 16px; }
+.fc-adjust-pair dl { display: flex; align-items: flex-end; gap: 20px; margin: 0; }
+.fc-adjust-pair dl > div { display: grid; gap: 2px; }
+.fc-adjust-pair dt { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
+.fc-adjust-pair dd { margin: 0; color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-adjust-arrow { color: #64748b; font-size: 1.125rem; line-height: 1.75rem; }
+.fc-adjust-pair .fc-adjust-change { color: #0f172a; font-weight: 600; }
+.fc-adjust-pair .fc-adjust-source { color: #475569; }
+.fc-basis-table th:first-child { width: 46%; }
+.fc-basis-table td small { display: block; color: #64748b; font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; }
+.fc-basis-table td.fc-basis-none { color: #475569; white-space: normal; }
 
 /* F3: the period checked above the cards, the folded parts of the second layer, the line under "Dự báo đang dùng". */
 .fc-check-period { margin: 0; font-size: 0.85rem; color: var(--muted-foreground, #64748b); }
@@ -960,9 +982,6 @@ p.fc-day-limit { margin: 0; }
 .pl-chart-link:hover { text-decoration: underline; }
 .pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: #b91c1c; font-size: 0.88rem; }
 .pl-error p { margin: 0; }
-.fc-adjust-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.fc-adjust-badge { padding: 0.15rem 0.6rem; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.8rem; font-weight: 650; }
-.fc-sub { display: block; margin-top: 0.35rem; color: #334155; font-size: 0.88rem; }
 /* F5: the run's id whole, wrapping anywhere, with its copy button beside it. */
 .fc-run-id { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .fc-run-id code { font-size: 0.8rem; word-break: break-all; }

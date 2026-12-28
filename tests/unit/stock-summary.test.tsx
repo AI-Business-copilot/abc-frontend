@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { adjustView, checkMetrics, fewSalesNote, forecastFactors, forecastLimit, planText, recentLevel, metricCards, replayMetrics, replayWeeks, salesOutlook, shopTraits, technicalView, trustView, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
+import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, salesOutlook, shopTraits, technicalView, trustView, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import {
@@ -277,59 +277,6 @@ describe("the forecast tab in plain words", () => {
     expect(salesOutlook(forecast({}, {}, { history: [] })).message).toBe("Chưa đủ số liệu bán hàng thực tế để so sánh.");
   });
 
-  it("F2: the factors applied, the biggest first, a fallback method first, and a plain line when there is none", () => {
-    const detail = forecast({
-      drivers: [{ key: "closure", effect: -0.05 }, { key: "promotion", effect: 0.4, maxDiscount: 0.2, daysIn14: 5 }, { key: "events", effect: 0.12 }, { key: "weekday", effect: 0.01 }],
-      events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 22 }],
-      correction: { scale: 1.2, reason: "APPLIED", windows: 2, medianRatio: 1.3 },
-    } as Partial<Details>, {}, { closedRanges: [{ from: "2026-12-28", to: "2026-12-29", note: null }] });
-    const view = forecastFactors(detail);
-    // The model's factors only, each with the days it is measured on; the level correction is the adjustments' own part.
-    expect(view.cards.map((card) => [card.title, card.effect, card.days])).toEqual([
-      ["Khuyến mãi", 0.4, 14], ["Đêm Giáng sinh (24/12)", 0.12, 28], ["Lịch nghỉ của cửa hàng", -0.05, 28],
-    ]);
-    expect(view.cards[0]).toMatchObject({ points: ["Có chương trình giảm giá đến **20%** trong 5 ngày của kỳ dự báo."], source: "Mô hình AI" });
-    expect(view.cards[2]).toMatchObject({ points: ["Cửa hàng dự kiến nghỉ vào 28–29/12. Những ngày này không tính số bán."], source: "Lịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính" });
-    expect(view).toMatchObject({ byModel: true, method: "Mô hình AI (LightGBM)", reason: "Mặt hàng có đủ số liệu bán hàng để dùng mô hình AI." });
-    // Under 3%: no card, but a row of the table. An event without a share is not estimated: abc-ml's "under 3%" and "could not
-    // measure" look the same, so neither is claimed.
-    const small = forecastFactors(forecast({ drivers: [{ key: "promotion", effect: 0.01 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }] } as Partial<Details>));
-    expect(small.cards).toEqual([]);
-    expect(small.rows.map((row) => [row.title, row.effect, row.unmeasured ?? false])).toEqual([["Khuyến mãi", 0.01, false], ["Đêm Giáng sinh (24/12)", null, true]]);
-    // The 28-day mean measures nothing: its reason leads, and its event is not estimated either.
-    const fallback = forecastFactors(forecast({ selectionReason: "LOW_VOLUME", events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }] }));
-    expect(fallback).toMatchObject({ byModel: false, method: "Mức bán trung bình 28 ngày gần nhất", reason: "Mặt hàng bán không thường xuyên. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu." });
-    expect(fallback.rows.map((row) => [row.title, row.effect, row.unmeasured, row.days, row.source])).toEqual([["Đêm Giáng sinh (24/12)", null, true, null, "—"]]);
-    expect(forecastFactors(forecast({})).note).toBeNull();
-    expect(forecastFactors(forecast()).note).toBe("Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.");
-    expect(forecastFactors(null).note).toBe("Chưa có dự báo để giải thích.");
-  });
-
-  it("F2 adjustments: which kinds are applied, the 28 days' total change, each kind's when both are, and whether the level is corrected", () => {
-    const weekend = { adjustments: { weekday: [1, 1, 1, 1, 1, 1.5, 1.5] }, factorMultipliers: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 1.5 : 1)) } as Partial<Details>;
-    const rates = { dailyRates: Array.from({ length: 28 }, (_, i) => (i % 7 >= 5 ? 3 : 2)) };
-    // 64 with the factors against 56 without: +14%.
-    expect(adjustView(forecast(weekend, rates))).toEqual({
-      badge: "Tăng 14%", parts: [],
-      lines: ["Yếu tố của cửa hàng đang được áp dụng.", "Sau điều chỉnh, lượng bán dự kiến trong 28 ngày tăng 14% so với dự báo gốc.", "Chưa áp dụng Tự điều chỉnh mức bán."],
-    });
-    const both = adjustView(forecast({ ...weekend, correction: { scale: 0.7, reason: "APPLIED", windows: 3, medianRatio: 0.7 } } as Partial<Details>, rates))!;
-    expect(both.badge).toBe("Giảm 20%");
-    expect(both.parts).toEqual([{ label: "Tự điều chỉnh mức bán", value: "Giảm 30%" }, { label: "Yếu tố của cửa hàng", value: "Tăng 14%" }]);
-    expect(both.lines[0]).toBe("Tự điều chỉnh mức bán và Yếu tố của cửa hàng đang được áp dụng.");
-    // Days moved, the total kept: said as such, not as "under 1%".
-    const flat = { adjustments: { weekday: [1.2, 0.8, 1, 1, 1, 1, 1] }, factorMultipliers: Array.from({ length: 28 }, (_, i) => [1.2, 0.8, 1, 1, 1, 1, 1][i % 7]) } as Partial<Details>;
-    const flatRates = { dailyRates: Array.from({ length: 28 }, (_, i) => 2 * [1.2, 0.8, 1, 1, 1, 1, 1][i % 7]) };
-    expect(adjustView(forecast(flat, flatRates))!.lines[1]).toBe("Dự báo được điều chỉnh theo từng ngày, nhưng tổng số lượng dự kiến bán trong 28 ngày không đổi.");
-    // A total that only rounds to 0% is not "kept": the same limit as the adjustment tab's.
-    const nearRates = { dailyRates: flatRates.dailyRates.map((value, i) => (i === 0 ? value * 1.01 : value)) };
-    expect(adjustView(forecast(flat, nearRates))!.badge).toBe("Thay đổi dưới 1%");
-    expect(both.lines).toContain("Tổng mức điều chỉnh là kết quả kết hợp hai nhóm, không cộng trực tiếp hai tỷ lệ.");
-    expect(adjustView(forecast({}))).toEqual({ badge: null, lines: ["Chưa áp dụng điều chỉnh nào trong kỳ dự báo này."], parts: [] });
-    expect(adjustView(forecast())).toEqual({ badge: null, lines: ["Chưa có thông tin về điều chỉnh dự báo."], parts: [] });
-    expect(adjustView(null)).toBeNull();
-  });
-
   it("F3: the label of the alert tab, the check in weeks, the lean, and at most two notes", () => {
     const history = { items: [0, 7, 14].map((back, index) => ({
       id: `r${index}`, asOf: `2026-11-${String(25 - back).padStart(2, "0")}`, issuedAt: "", finishedAt: null, model: null, modelVersion: null,
@@ -485,9 +432,6 @@ describe("the forecast tab in plain words", () => {
     expect(technicalView(null).empty).toBe("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.");
     // Warnings said in another block are not repeated here; others are kept as they come.
     expect(technicalView(forecast({ warnings: ["PROMOTION_DEPTH_CLIPPED", "FALLBACK_INTERVALS_APPROXIMATE", "NEW_CODE"] } as Partial<Details>)).warnings).toEqual(["NEW_CODE"]);
-    expect(forecastFactors(forecast({ warnings: ["PROMOTION_DEPTH_CLIPPED"] } as Partial<Details>)).limits).toEqual([
-      "Mức giảm giá dự kiến vượt quá mức mô hình từng học. Dự báo chỉ tính đến mức giảm giá sâu nhất mà mô hình đã học.",
-    ]);
   });
 });
 
@@ -798,53 +742,6 @@ describe("the forecast compared with the usual days, and a large checked error",
     const view = trustView(off, replayMetrics(off, 2));
     // Nor is the lean: the check line says by how much the total was off already.
     expect([view.label, view.notes, view.more]).toEqual(["Cần lưu ý sai lệch", [], []]);
-  });
-
-  it("lays out F2's first layer: the remark on the two bases, the recent level, the plan ahead measured or not", () => {
-    const days = (units: number[]) => units.map((value, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: value }));
-    // Usual 10,9 for 28 days, the last 28 days 22 sold with 3 days out of stock: 0,9 a day against 0,4.
-    const events = [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }, { id: "tet", date: "2027-02-06", daysFromOrigin: 43 }];
-    const rising = forecast({ ...reference(10.9), stockoutDays28: 3, unknownStockoutDays28: 0, events }, { totals: { d7: 3.4, d14: 6.7, d28: 13.2 } }, { history: days([...Array(25).fill(0.88), 0, 0, 0]) });
-    const level = recentLevel(rising)!;
-    expect([level.significant, plain(level.text)]).toEqual([true, "Những ngày còn hàng trong 28 ngày qua, mặt hàng bán trung bình 0,9 cái/ngày, cao hơn mức bán ngày thường là 0,4 cái/ngày."]);
-    // Within 10%: not in the first layer, still worked out for the detail.
-    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 0, unknownStockoutDays28: 0 }, {}, { history: days(Array(28).fill(0.4)) }))).toMatchObject({ significant: false });
-    // "The days in stock" needs every one of the 28 days verified: not with days the ledger could not tell, nor on an older result.
-    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 3, unknownStockoutDays28: 2 }, {}, { history: days(Array(28).fill(0.4)) }))).toBeNull();
-    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 3 }, {}, { history: days(Array(28).fill(0.4)) }))).toBeNull();
-    // The Tết 43 days ahead is beyond the 28 days and left out; one measured event under 3% is named.
-    expect(planText(rising)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
-    expect(planText(forecast({}))).toBe("Không có khuyến mãi, dịp lễ hay ngày nghỉ trong kỳ dự báo.");
-    const closedDays = { closedRanges: [{ from: "2026-12-10", to: "2026-12-11", note: null }] };
-    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }, { key: "closure", effect: -0.02 }] } as Partial<Details>, {}, closedDays)))
-      .toBe("Không có dịp lễ trong kỳ dự báo. Trong các yếu tố đã đo được (khuyến mãi, lịch nghỉ 10–11/12), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.");
-    // Closed days without a share from the model: not estimated.
-    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }] } as Partial<Details>, {}, closedDays)))
-      .toBe("Không có dịp lễ trong kỳ dự báo. Khuyến mãi chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%). Kỳ dự báo có lịch nghỉ 10–11/12, nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của yếu tố này.");
-    // Not measured is not small.
-    expect(planText(forecast({ selectionReason: "LOW_VOLUME", events }))).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12). Hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
-    // Several events are measured together, so they are named as one item.
-    const two = [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }, { id: "new_year", date: "2027-01-01", daysFromOrigin: 29 }];
-    expect(planText(forecast({ drivers: [{ key: "promotion", effect: 0.01 }], events: two } as Partial<Details>, {}, { asOf: "2026-12-05" })))
-      .toBe("Không có ngày nghỉ trong kỳ dự báo. Khuyến mãi chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%). Kỳ dự báo có các dịp lễ Đêm Giáng sinh (24/12), Tết Dương lịch (01/01), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của các dịp này.");
-    // A result stored without abc-ml's measures: the same, nothing breaks.
-    const stored = forecast({ events: [two[0]], drivers: undefined } as unknown as Partial<Details>);
-    expect(planText(stored)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
-    expect(forecastFactors(stored).rows.map((row) => row.unmeasured)).toEqual([true]);
-    expect(planText(null)).toBeNull();
-  });
-
-  it("F2 note: only what the model reads beyond what is measured, when the forecast stands apart from a valid base", () => {
-    const cmp = (kind: "MORE" | "LESS" | "EQUAL") => ({ kind, share: null, text: "" });
-    const outlook = (past: ReturnType<typeof cmp> | null, usual: ReturnType<typeof cmp> | null) => ({ ...salesOutlook(forecast()), pastCompare: past, usual: usual ? { total: 10, compare: usual } : null });
-    const limit = "Mô hình còn dựa trên diễn biến bán hàng trước đây. Hệ thống chưa xác định riêng được mức ảnh hưởng của các thông tin này.";
-    expect(forecastLimit(outlook(cmp("EQUAL"), cmp("LESS")), true)).toBe(limit);
-    expect(forecastLimit(outlook(cmp("EQUAL"), cmp("EQUAL")), true)).toBeNull();
-    expect(forecastLimit(outlook(null, cmp("LESS")), false)).toBeNull();
-    expect(forecastLimit(outlook(null, null), true)).toBeNull();
-    // Sold over days out of stock: no base, so a gap from it never leads to the note.
-    const out = salesOutlook(forecast({ stockoutDays28: 10, unknownStockoutDays28: 0, reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 21, d14: 42, d28: 84 } } }, {}, { asOf: "2026-11-29" }));
-    expect(forecastLimit(out, true)).toBeNull();
   });
 
   it("weighs a large error against how much a product selling a few units a week swings by chance alone", () => {

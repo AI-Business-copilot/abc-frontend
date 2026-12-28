@@ -1,6 +1,5 @@
 import type { BehaviourDimension, ForecastDetail, ForecastFactors, ForecastHistory, ProductSegment, Reaction } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays } from "../charts/chart-utils";
-import { EVENT_NAMES, priceChangeText } from "../charts/forecast-explain";
 import { shopToday } from "../hide-utils";
 import { checkWeeks, comparable } from "../replenishment/forecast-check";
 import { LEAN_SHARE } from "../replenishment/forecast-methods";
@@ -8,7 +7,6 @@ import { buildDemandPlan, periodText, versusReference } from "./demand-table";
 import type { Explanation, Fact } from "./forecast-model";
 import { AVERAGE_REASON, checkVerdict, FEW_CHECKED_REASON, forecastTrust, FULL_CHECK_WEEKS, isLeanReason, LARGE_ERROR_REASON, LEAN_LARGE, leanVerdict, MIN_CHECK_WEEKS, qualityTone, SHORT_CHECK_REASON, TRUST_LABELS, type QualityTone } from "./stock-summary";
 import { fromPairs, replayMetrics, type CheckMetrics } from "./check-metrics";
-import { totalChangeWord } from "./adjust-summary";
 
 export { replayMetrics, replayWeeks, type CheckMetrics, type ReplayWeek } from "./check-metrics";
 
@@ -153,47 +151,7 @@ export const daySpan = (from: string, to: string) => `${dm(from)}–${dm(to)}`;
 
 /* ------------------------------------------------------------------ F2 */
 
-export interface FactorCard {
-  key: string;
-  title: string;
-  /** Signed share of the forecast it accounts for; null when it is not measured. */
-  effect: number | null;
-  /**
-   * In the forecast period but without a measure the view can trust: abc-ml sends an events share only from 3%, and nothing
-   * tells "measured, under 3%" from "could not be measured", so neither is claimed (until abc-ml sends the state).
-   */
-  unmeasured?: boolean;
-  points: string[];
-  /** The days the share is measured on: the next 14 (promotion, price) or 28 (events, closed days). */
-  days: 14 | 28 | null;
-  source: string;
-}
-
-export interface FactorView {
-  /** The factors that move the forecast by 3% or more, the biggest first (the view shows three). */
-  cards: FactorCard[];
-  /** Every factor the forecast has a figure for, small ones included, for the table. */
-  rows: FactorCard[];
-  note: string | null;
-  method: string | null;
-  byModel: boolean;
-  reason: string | null;
-  /** What the model could not read in full, said next to the promotion: a planned discount deeper than it learned. */
-  limits: string[];
-}
-
-/** Effects this small are not called a factor, as on the forecast's earlier explanation (and abc-ml's own floor). */
-const SMALL_EFFECT = 0.03;
-
-/** Why the 28-day mean is used instead of the model, as the block says it when it leads with the method. */
-const FALLBACK_TEXT: Record<string, string> = {
-  FEW_CLEAN_DAYS: "Dữ liệu có nhiều ngày hết hàng hoặc nghỉ bán. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
-  LOW_VOLUME: "Mặt hàng bán không thường xuyên. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
-  CALENDAR_UNSUPPORTED: "Chưa đủ dữ liệu về các dịp lễ sắp tới. Hệ thống hiện sử dụng mức bán trung bình gần đây để ước tính nhu cầu.",
-  BACKTEST_WORSE: "Phương pháp dự báo theo mức bán trung bình cho sai số thấp hơn khi kiểm chứng, nên được chọn cho lần dự báo này.",
-};
-
-/** Why the method in use was chosen, for the second layers. */
+/** Block 2 is `factor-block.ts`. Why the method in use was chosen, for the technical facts. */
 export const SELECTION_TEXT: Record<string, string> = {
   MODEL: "Mặt hàng có đủ số liệu bán hàng để dùng mô hình AI.",
   FEW_CLEAN_DAYS: "Có nhiều ngày hết hàng hoặc nghỉ bán gần đây nên số liệu chưa đủ ổn định cho mô hình AI.",
@@ -206,206 +164,6 @@ export function methodName(detail: ForecastDetail): string {
   const reason = detail.forecast.details?.selectionReason;
   const byModel = reason ? reason === "MODEL" : detail.forecast.model !== "MEAN_28";
   return byModel ? "Mô hình AI (LightGBM)" : "Mức bán trung bình 28 ngày gần nhất";
-}
-
-/**
- * The events of the 28 days ahead, by date, named with their day: "Tết Dương lịch (01/01)". Read by date: abc-ml counts
- * `daysFromOrigin` from the first forecast day, and also lists Tết up to three weeks past the window.
- */
-function eventNames(detail: ForecastDetail, limit = 28): string[] {
-  const details = detail.forecast.details;
-  if (!details || !detail.asOf) return [];
-  const first = addDays(detail.asOf, 1), last = addDays(detail.asOf, 28);
-  return (details.events ?? [])
-    .filter((event) => event.date && event.date >= first && event.date <= last)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, limit)
-    .map((event) => `${EVENT_NAMES[event.id] ?? event.id} (${dm(event.date)})`);
-}
-
-/** The closed periods that fall in the 28 days ahead. */
-function closedPeriods(detail: ForecastDetail): string[] {
-  if (!detail.asOf) return [];
-  const first = addDays(detail.asOf, 1), last = addDays(detail.asOf, 28);
-  return (detail.closedRanges ?? []).filter((range) => range.to >= first && range.from <= last).map((range) => periodText(range.from, range.to));
-}
-
-/**
- * F2: what the model weighed in this forecast, measured by taking each factor out and asking again (abc-ml: promotions and a
- * price change over the next 14 days, events and closed days over 28). The shop's adjustments and the method are said apart.
- */
-export function forecastFactors(detail: ForecastDetail | null): FactorView {
-  if (!detail || detail.status !== "OK" || !detail.asOf) return { cards: [], rows: [], note: "Chưa có dự báo để giải thích.", method: null, byModel: false, reason: null, limits: [] };
-  const details = detail.forecast.details;
-  const method = methodName(detail);
-  const byModel = method.startsWith("Mô hình AI");
-  if (!details) return { cards: [], rows: [], note: "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.", method, byModel, reason: null, limits: [] };
-  const reason = byModel ? SELECTION_TEXT.MODEL : FALLBACK_TEXT[details.selectionReason] ?? SELECTION_TEXT[details.selectionReason] ?? null;
-  const rows: FactorCard[] = [];
-
-  // Results stored before abc-ml sent its measures have none: nothing was measured then.
-  for (const driver of details.drivers ?? []) {
-    if (driver.key === "promotion") {
-      const points: string[] = [];
-      if (driver.maxDiscount && driver.daysIn14) points.push(`Có chương trình giảm giá đến **${pct(driver.maxDiscount)}** trong ${driver.daysIn14} ngày của kỳ dự báo.`);
-      if (driver.overlapDays) points.push(`Có ${driver.overlapDays} ngày khuyến mãi trùng dịp lễ. Mức ảnh hưởng của hai yếu tố được phân chia theo ước tính của hệ thống.`);
-      rows.push({ key: "promotion", title: "Khuyến mãi", effect: driver.effect, points, days: 14, source: "Mô hình AI" });
-    } else if (driver.key === "events") {
-      const names = eventNames(detail);
-      rows.push({
-        key: "events", title: names.length ? names.join(", ") : "Dịp lễ", effect: driver.effect,
-        points: [`Khi tính đến dịp lễ, mô hình dự báo lượng bán ${driver.effect > 0 ? "nhiều" : "ít"} hơn.`], days: 28, source: "Mô hình AI",
-      });
-    } else if (driver.key === "price") {
-      rows.push({
-        key: "price", title: "Đổi giá bán", effect: driver.effect,
-        points: [driver.priceChange ? `${priceChangeText(driver.priceChange, shopToday())}.` : "Giá bán của mặt hàng vừa thay đổi."], days: 14, source: "Mô hình AI",
-      });
-    } else if (driver.key === "closure") {
-      const periods = closedPeriods(detail);
-      rows.push({
-        key: "closure", title: "Lịch nghỉ của cửa hàng", effect: driver.effect,
-        points: [periods.length ? `Cửa hàng dự kiến nghỉ vào ${periods.join(", ")}. Những ngày này không tính số bán.` : "Những ngày cửa hàng nghỉ không tính số bán."],
-        days: 28, source: "Lịch nghỉ đã khai báo, mức ảnh hưởng do mô hình ước tính",
-      });
-    }
-  }
-  // Events of the 28 days without a share: not estimated, whatever the method (see `unmeasured`).
-  const names = eventNames(detail);
-  if (names.length && !rows.some((row) => row.key === "events")) {
-    rows.push({ key: "events", title: names.join(", "), effect: null, unmeasured: true, points: [], days: null, source: "—" });
-  }
-  rows.sort((a, b) => Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0));
-  const cards = rows.filter((row) => row.effect !== null && Math.abs(row.effect) >= SMALL_EFFECT);
-  const limits = (details.warnings ?? []).includes("PROMOTION_DEPTH_CLIPPED") ? [DEPTH_CLIPPED_TEXT] : [];
-  return { cards, rows, note: null, method, byModel, reason, limits };
-}
-
-export const MODEL_LIMIT = "Mô hình còn dựa trên diễn biến bán hàng trước đây. Hệ thống chưa xác định riêng được mức ảnh hưởng của các thông tin này.";
-
-/**
- * F2's note for the model when the forecast stands apart from a valid base (the bases themselves and how it stands against
- * them are said in the first block, not again here): it also reads the product's past sales in ways not measured apart. What
- * sold over days with stock-outs is no valid base, so it never leads to the note. Null otherwise.
- */
-export function forecastLimit(outlook: SalesOutlook, byModel: boolean): string | null {
-  const apart = [outlook.pastCompare, outlook.usual?.compare ?? null].some((compare) => compare && compare.kind !== "EQUAL");
-  return byModel && apart ? MODEL_LIMIT : null;
-}
-
-/** Recent sales this far from the usual level are said in the first layer; any gap is in the detail. */
-const RECENT_GAP = 0.1;
-
-export interface RecentLevel { recent: number; usual: number; share: number; significant: boolean; text: string }
-
-/** The last 28 days on the days in stock against the usual level, a day each; null without 28 days or a usual level. */
-export function recentLevel(detail: ForecastDetail | null, unit = "cái"): RecentLevel | null {
-  const usualTotal = detail?.forecast.details?.reference?.totals.d28;
-  const past = salesOutlook(detail).past;
-  // "The days in stock" only when each of the 28 days is verified either way.
-  const out = count(detail?.forecast.details?.stockoutDays28);
-  if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28 || out === null || count(detail?.forecast.details?.unknownStockoutDays28) !== 0) return null;
-  const inStock = past.days - out;
-  if (inStock <= 0) return null;
-  const recent = past.total / inStock;
-  const usual = usualTotal / 28;
-  const share = recent / usual - 1;
-  return {
-    recent, usual, share, significant: Math.abs(share) >= RECENT_GAP,
-    text: `Những ngày còn hàng trong 28 ngày qua, mặt hàng bán trung bình **${qty(recent, unit)}/ngày**, ${recent > usual ? "cao" : "thấp"} hơn mức bán ngày thường là **${qty(usual, unit)}/ngày**.`,
-  };
-}
-
-/** What the recent level says, in the detail, kept apart from any effect of a trend on the forecast. */
-export const RECENT_NOTE = "Đây là các mức bán dùng để tham khảo, không phải mức ảnh hưởng riêng của xu hướng bán hàng đối với dự báo.";
-
-const joinOr = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} hay ${items[items.length - 1]}`;
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * The plan of the 28 days ahead when nothing in it moves the forecast by 3%: what is not there, then what is there — a share
- * the model sent under 3% said as small, anything without a share as not estimated (never taken as small). Null without the
- * forecast's details.
- */
-export function planText(detail: ForecastDetail | null): string | null {
-  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
-  if (!detail?.asOf || !details) return null;
-  const byModel = methodName(detail).startsWith("Mô hình AI");
-  const drivers = details.drivers ?? [];
-  const sent = (key: string) => drivers.some((driver) => driver.key === key);
-  const promotion = sent("promotion");
-  const events = eventNames(detail);
-  const closed = closedPeriods(detail);
-  const absent = [!promotion && "khuyến mãi", !events.length && "dịp lễ", !closed.length && "ngày nghỉ"].filter((item): item is string => !!item);
-  // The events are measured together, so several are one item.
-  const eventItem = events.length > 1 ? `các dịp lễ ${events.join(", ")}` : events[0];
-  const closure = closed.length ? `lịch nghỉ ${closed.join(", ")}` : null;
-  const present = [promotion && "khuyến mãi", eventItem, closure].filter((item): item is string => !!item);
-  const lines: string[] = [];
-  if (absent.length) lines.push(`Không có ${joinOr(absent)} trong kỳ dự báo.`);
-  // Which of them the model sent a share for (under 3% here, else they would be cards); the rest are not estimated.
-  const measured = byModel ? [promotion && "khuyến mãi", sent("events") && eventItem, sent("closure") && closure].filter((item): item is string => !!item) : [];
-  const unmeasured = present.filter((item) => !measured.includes(item));
-  const of = (list: string[]) => list.length === 1 ? (list[0] === eventItem && events.length === 1 ? "dịp này" : list[0] === eventItem ? "các dịp này" : "yếu tố này")
-    : list.every((item) => item === eventItem) ? "các dịp này" : "các yếu tố này";
-  if (unmeasured.length && !byModel) lines.push(`Kỳ dự báo có ${unmeasured.join(", ")}. Hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${of(unmeasured)}.`);
-  if (measured.length === 1) lines.push(`${capital(measured[0])} chỉ ảnh hưởng nhẹ đến dự báo (dưới 3%).`);
-  else if (measured.length) lines.push(`Trong các yếu tố đã đo được (${measured.join(", ")}), chưa có yếu tố nào ảnh hưởng từ 3% trở lên.`);
-  if (unmeasured.length && byModel) lines.push(`Kỳ dự báo có ${unmeasured.join(", ")}, nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của ${of(unmeasured)}.`);
-  return lines.join(" ");
-}
-
-export interface AdjustView {
-  /** The total change on the right of the title; null when nothing is applied or it is not known. */
-  badge: string | null;
-  lines: string[];
-  /** Each kind's own change, when both are applied. */
-  parts: Array<{ label: string; value: string }>;
-}
-
-const changeWord = (share: number) => Math.abs(share) < 0.01 ? "Thay đổi dưới 1%" : `${share > 0 ? "Tăng" : "Giảm"} ${pct(share)}`;
-
-/**
- * F2's adjustments, apart from the model's factors: which of the level correction and the shop's factors are applied, what they
- * change the 28 days by together (each one's too when both are), and whether the level is corrected. The detail is the next tab.
- */
-export function adjustView(detail: ForecastDetail | null): AdjustView | null {
-  if (!detail || detail.status !== "OK" || !detail.asOf) return null;
-  const details = detail.forecast.details;
-  if (!details) return { badge: null, lines: ["Chưa có thông tin về điều chỉnh dự báo."], parts: [] };
-  const scale = details.correction?.reason === "APPLIED" && details.correction.scale !== 1 ? details.correction.scale : null;
-  const multipliers = details.factorMultipliers?.slice(0, 28);
-  const shopApplied = !!details.adjustments && !!multipliers?.some((value) => Math.abs(value - 1) > 0.005);
-  if (scale === null && !shopApplied) return { badge: null, lines: ["Chưa áp dụng điều chỉnh nào trong kỳ dự báo này."], parts: [] };
-  // The 28 days with the shop's factors against without them, as the forecast was served.
-  let shop: number | null = null;
-  if (shopApplied) {
-    const daily = detail.forecast.dailyRates?.slice(0, 28);
-    if (daily && daily.length === multipliers!.length && multipliers!.every((value) => value > 0)) {
-      const without = daily.reduce((sum, value, index) => sum + value / multipliers![index], 0);
-      shop = without > 0 ? daily.reduce((sum, value) => sum + value, 0) / without - 1 : null;
-    }
-  }
-  const names = [scale !== null && "Tự điều chỉnh mức bán", shopApplied && "Yếu tố của cửa hàng"].filter((name): name is string => !!name);
-  const lines = [`${names.join(" và ")} đang được áp dụng.`];
-  const total = shopApplied && shop === null ? null : (scale ?? 1) * (1 + (shop ?? 0)) - 1;
-  let badge: string | null = null;
-  if (total !== null) {
-    // The same words, on the same limits, as the adjustment tab's: "Tổng không đổi", "Thay đổi dưới 1%", "Tăng 12%".
-    badge = totalChangeWord(total);
-    if (badge === "Tổng không đổi") {
-      lines.push("Dự báo được điều chỉnh theo từng ngày, nhưng tổng số lượng dự kiến bán trong 28 ngày không đổi.");
-    } else if (badge === "Thay đổi dưới 1%") {
-      lines.push("Tổng số lượng dự kiến bán thay đổi không đáng kể (dưới 1%).");
-    } else {
-      lines.push(`Sau điều chỉnh, lượng bán dự kiến trong 28 ngày ${total > 0 ? "tăng" : "giảm"} ${pct(total)} so với dự báo gốc.`);
-    }
-  }
-  if (scale === null) lines.push("Chưa áp dụng Tự điều chỉnh mức bán.");
-  const parts = scale !== null && shopApplied && shop !== null
-    ? [{ label: "Tự điều chỉnh mức bán", value: changeWord(scale - 1) }, { label: "Yếu tố của cửa hàng", value: changeWord(shop) }] : [];
-  if (parts.length) lines.push("Tổng mức điều chỉnh là kết quả kết hợp hai nhóm, không cộng trực tiếp hai tỷ lệ.");
-  return { badge, lines, parts };
 }
 
 export const effectText = (effect: number) => signedPct(effect);

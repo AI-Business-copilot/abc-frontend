@@ -13,13 +13,14 @@ import { leanText } from "../replenishment/forecast-methods";
 import { adjustmentComment, bestMethodLine, checkedSpan, METHOD_CAUTION, methodChoiceNote, methodPeriod, productMethodRows, type Explanation, type Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
-  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, adjustView, effectText, forecastFactors, forecastLimit, planText, RECENT_NOTE, recentLevel, metricCards, replayMetrics, replayWeeks, daySpan, salesOutlook, technicalView, trustView,
-  type FactorCard, type MetricCard, type ReplayWeek, type SalesOutlook, type TechView,
+  CHECK_DAYS_EXPLAIN, CHECK_DAYS_NOTE, CHECK_SCOPE_NOTE, checkFacts, checkMetrics, effectText, metricCards, replayMetrics, replayWeeks, daySpan, salesOutlook, technicalView, trustView,
+  type MetricCard, type ReplayWeek, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
+import { APART, effectWords, factorBlock, LEGACY_NOTE, periodWords, type FactorBlock, type MeasuredRow } from "./factor-block";
 import { ExplainButton, ExplainPanel, ExplainRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 
 const CheckWeeksChart = lazy(() => import("../charts/check-weeks-chart").then((module) => ({ default: module.CheckWeeksChart })));
@@ -678,128 +679,118 @@ export function WeekdayTable({ groups }: { groups: WeekdayGroup[] }) {
   );
 }
 
-function FactorTable({ cards }: { cards: FactorCard[] }) {
+/** A measured share, neutral (a rise or a fall in sales is not good or bad here), with its period under it. */
+function MeasuredList({ rows }: { rows: MeasuredRow[] }) {
   return (
-    <div className="bd-table-wrap">
-      <table className="bd-table fc-factor-table">
-        <caption className="sr-only">Chi tiết từng yếu tố ảnh hưởng đến dự báo</caption>
-        <thead><tr><th>Yếu tố</th><th>Mức ảnh hưởng ước tính</th><th>Kỳ đo</th><th>Nguồn căn cứ</th></tr></thead>
-        <tbody>{cards.map((card) => (
-          <tr key={card.key}>
-            <th scope="row">{card.title}</th>
-            <td>{card.effect !== null ? <b className={`fc-effect-num ${card.effect >= 0 ? "up" : "down"}`}>{effectText(card.effect)}</b> : card.unmeasured ? "Chưa có ước tính riêng" : "Chưa xác định"}</td>
-            <td>{card.days === null ? "—" : `${card.days} ngày`}</td>
-            <td>{card.source}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-      {cards.some((card) => card.unmeasured) && <p className="bd-modal-note">Dấu “—” nghĩa là chưa có thông tin về phép đo tương ứng.</p>}
-    </div>
+    <ul aria-label="Ảnh hưởng do mô hình ước tính" className="fc-measured">
+      {rows.map((row) => (
+        <li key={row.key}>
+          <div className="fc-measured-name">
+            <strong>{row.title}</strong>
+            {row.context && <span>{row.context}</span>}
+          </div>
+          <div className="fc-measured-value">
+            <b>{effectWords(row.effect)}</b>
+            <span>Kỳ đo: {row.days} ngày</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** The recent level against the usual one, a day each, with their gap: in the detail even when the gap is small. */
-function RecentTable({ level, unit }: { level: NonNullable<ReturnType<typeof recentLevel>>; unit: string }) {
-  const perDay = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${unit}/ngày`;
-  const gap = Math.round(Math.abs(level.share) * 100);
+/** The second layer: every measured share (any size) with its exact period, then the factors without one. */
+function FactorBasis({ block }: { block: FactorBlock }) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <dl aria-label="Mức bán gần đây" className="fc-facts">
-        <div><dt>Mức bán gần đây, những ngày còn hàng</dt><dd>{perDay(level.recent)}</dd></div>
-        <div><dt>Mức bán ngày thường</dt><dd>{perDay(level.usual)}</dd></div>
-        <div><dt>Chênh lệch</dt><dd>{gap === 0 ? "Gần bằng" : `${level.share > 0 ? "Cao" : "Thấp"} hơn khoảng ${gap}%`}</dd></div>
-      </dl>
-      <p className="bd-modal-note">{RECENT_NOTE}</p>
+      <div className="fc-period-wrap">
+        <table className="fc-period-table fc-basis-table">
+          <caption className="sr-only">Căn cứ các yếu tố ảnh hưởng đến dự báo</caption>
+          <thead><tr><th scope="col">Yếu tố</th><th scope="col">Ảnh hưởng ước tính</th><th scope="col">Kỳ đo</th></tr></thead>
+          <tbody>
+            {block.measured.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">{row.title}{row.context && <small>{row.context}</small>}</th>
+                <td>{effectWords(row.effect)}{!row.significant && row.effect !== 0 && <small>Dưới 3%</small>}</td>
+                <td>{periodWords(row)}</td>
+              </tr>
+            ))}
+            {block.unmeasured.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">{row.title}{row.context && <small>{row.context}</small>}</th>
+                <td className="fc-basis-none">{row.state}</td>
+                <td className="fc-basis-none">Không có phép đo</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {block.overlap && <p className="fc-sub-note">{block.overlap}</p>}
+      {block.legacy && <p className="fc-sub-note">{LEGACY_NOTE}</p>}
+      {block.how.length > 0 && (
+        <div className="sb-guides fc-sub-guides">
+          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} small title="Xem cách ước tính ảnh hưởng">
+            {block.how.map((line) => <p key={line}>{line}</p>)}
+            <GuideLink section="yeu-to-anh-huong" small>Tìm hiểu về các yếu tố ảnh hưởng</GuideLink>
+          </GuideRow>
+        </div>
+      )}
     </>
   );
 }
 
 /**
- * What moves the forecast, told only as far as the system can: what the forecast means against the two bases (and that the
- * model reads more than is measured), the recent level when it is far off, the factors measured at 3% or more with the days
- * they are measured on, the shop's adjustments apart, then the detail and the method as rows (the method leads when it is
- * not the model, as it changes how the figures read).
+ * What moves the forecast, only as far as it is measured or applied: the factors the model measured at 3% or more, each with
+ * the days it is measured on, then what the adjustments did to the 28 days, then one row to the basis. The 28-day mean says
+ * why it is used instead. Nothing here explains the forecast against past sales: that is the first block's.
  */
-function FactorOverview({ detail, outlook, unit, onShowAdjust }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string; onShowAdjust?: () => void }) {
-  const [open, setOpen] = useState<Set<"detail" | "method">>(new Set());
-  const toggle = (row: "detail" | "method") => setOpen((rows) => {
-    const nextRows = new Set(rows);
-    if (nextRows.has(row)) nextRows.delete(row); else nextRows.add(row);
-    return nextRows;
-  });
-  const view = forecastFactors(detail);
-  const ready = detail?.status === "OK";
-  // The bases and how the forecast stands against them are the first block's; only what the model reads beyond them is here.
-  const limit = ready ? forecastLimit(outlook, view.byModel) : null;
-  const recent = recentLevel(detail, unit);
-  const plan = ready && !view.cards.length ? planText(detail) : null;
-  const adjust = adjustView(detail);
-  const methodBlock = view.method && (
-    <>
-      <Facts facts={[{ label: "Phương pháp dự báo", value: view.method }]} label="Phương pháp dự báo" />
-      {view.reason && <p>{view.reason}</p>}
-      <GuideLink section="mo-hinh-ai" small>Tìm hiểu phương pháp dự báo</GuideLink>
-    </>
-  );
+function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail | null; unit: string; onShowAdjust?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const block = factorBlock(detail, unit);
+  const adjust = block.adjust;
+  const showModel = block.byModel && (block.significant.length > 0 || block.status.length > 0);
   return (
     <>
-      {view.note && <p>{view.note}</p>}
-      {limit && <p className="fc-note">{limit}</p>}
-      {ready && !view.byModel && view.method && (
-        <section aria-label="Phương pháp dự báo" className="fc-factor-section">
-          <h5>Phương pháp dự báo: {view.method}</h5>
-          {view.reason && <><strong className="fc-sub">Vì sao dùng cách tính này?</strong><p>{view.reason}</p></>}
-          <GuideLink section="mo-hinh-ai" small>Tìm hiểu phương pháp dự báo</GuideLink>
-        </section>
+      {block.note && <p>{block.note}</p>}
+      {block.fallback && (
+        <div className="fc-factor-group">
+          <p>{block.fallback}</p>
+          {block.status.map((line) => <p key={line}>{line}</p>)}
+          <GuideLink section="phuong-phap-thay-the" small>Tìm hiểu phương pháp dự báo</GuideLink>
+        </div>
       )}
-      {recent?.significant && (
-        <section aria-label="Mức bán gần đây" className="fc-factor-section">
-          <h5>Mức bán gần đây</h5>
-          <Spoken text={recent.text} />
-        </section>
-      )}
-      {view.cards.length > 0 && (
-        <section aria-label="Các yếu tố ảnh hưởng đáng kể" className="fc-factor-section">
-          <h5>Các yếu tố ảnh hưởng đáng kể</h5>
-          <EffectCards items={view.cards.slice(0, 3).map((card) => ({ ...card, points: [...card.points, ...(card.days ? [`Mức ảnh hưởng ước tính trong ${card.days} ngày tới.`] : [])] }))} label="Yếu tố ảnh hưởng chính" />
-          <p className="bd-modal-note">Các mức ảnh hưởng được ước tính riêng, không cộng trực tiếp với nhau.</p>
-          {view.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
-        </section>
-      )}
-      {plan && (
-        <section aria-label="Khuyến mãi, dịp lễ và ngày nghỉ" className="fc-factor-section">
-          <h5>Khuyến mãi, dịp lễ và ngày nghỉ</h5>
-          <p>{plan}</p>
-          {!view.cards.length && view.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
+      {showModel && (
+        <section aria-label="Ảnh hưởng do mô hình ước tính" className="fc-factor-group">
+          <h5>Ảnh hưởng do mô hình ước tính</h5>
+          {block.significant.length > 0 && <MeasuredList rows={block.significant} />}
+          {block.status.map((line) => <p key={line}>{line}</p>)}
+          {block.apart && <p className="fc-factor-aside">{APART}</p>}
+          {block.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
         </section>
       )}
       {adjust && (
-        <section aria-label="Điều chỉnh dự báo" className="fc-factor-section">
-          <h5 className="fc-adjust-head">Điều chỉnh dự báo{adjust.badge && <b className="fc-adjust-badge">{adjust.badge}</b>}</h5>
-          {adjust.parts.length > 0 && (
-            <dl aria-label="Mức điều chỉnh của từng nhóm" className="fc-facts">
-              {adjust.parts.map((part) => <div key={part.label}><dt>{part.label}</dt><dd>{part.value}</dd></div>)}
-            </dl>
-          )}
-          {adjust.lines.map((line) => <p key={line}>{line}</p>)}
+        <section aria-label="Điều chỉnh đã áp dụng" className="fc-factor-group">
+          <h5>Điều chỉnh đã áp dụng</h5>
+          {adjust.pair ? (
+            <div className="fc-adjust-pair">
+              <dl>
+                <div><dt>Dự báo gốc 28 ngày</dt><dd>{adjust.pair.model}</dd></div>
+                <span aria-hidden="true" className="fc-adjust-arrow">→</span>
+                <div><dt>Sau điều chỉnh</dt><dd>{adjust.pair.served}</dd></div>
+              </dl>
+              <p className="fc-adjust-change">{adjust.change}</p>
+              {adjust.source && <p className="fc-adjust-source">{adjust.source}</p>}
+            </div>
+          ) : <p>{adjust.change}</p>}
           {onShowAdjust && <Button className="sb-link" onClick={onShowAdjust} size="sm" type="button" variant="link">Xem phần điều chỉnh →</Button>}
         </section>
       )}
-      {ready && (recent || view.rows.length > 0 || view.byModel) && (
+      {block.measured.length > 0 && (
         <div className="sb-guides">
-          {(recent || view.rows.length > 0) && (
-            <GuideRow description="Số liệu bán gần đây, mức ảnh hưởng và nguồn căn cứ" onToggle={() => toggle("detail")} open={open.has("detail")} title="Xem chi tiết các yếu tố">
-              {recent && <><h5>Mức bán gần đây</h5><RecentTable level={recent} unit={unit} /></>}
-              {view.rows.length > 0 && <>
-                <h5>Mức ảnh hưởng của từng yếu tố</h5>
-                <FactorTable cards={view.rows} />
-                <p className="bd-modal-note">Mức ảnh hưởng được ước tính bằng cách thay đổi từng yếu tố rồi tính lại dự báo. Khi khuyến mãi trùng dịp lễ, hệ thống ước tính và phân chia phần ảnh hưởng của hai yếu tố. Các tỷ lệ không cộng trực tiếp với nhau.</p>
-              </>}
-            </GuideRow>
-          )}
-          {view.byModel && (
-            <GuideRow description="Mô hình AI" onToggle={() => toggle("method")} open={open.has("method")} title="Phương pháp dự báo">{methodBlock}</GuideRow>
-          )}
+          <GuideRow description="Mức ảnh hưởng, kỳ đo và cách hệ thống ước tính" onToggle={() => setOpen((value) => !value)} open={open} title="Xem căn cứ các yếu tố">
+            <FactorBasis block={block} />
+          </GuideRow>
         </div>
       )}
     </>
@@ -976,7 +967,7 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", product
       </SummaryBlock>
 
       <SummaryBlock title="Yếu tố ảnh hưởng đến dự báo">
-        <FactorOverview detail={detail} onShowAdjust={onShowAdjust} outlook={outlook} unit={unit} />
+        <FactorOverview detail={detail} onShowAdjust={onShowAdjust} unit={unit} />
       </SummaryBlock>
 
       <SummaryBlock badge={trust.label ? { label: trust.label, tone: `q-${trust.tone}` } : undefined} title="Chất lượng dự báo">
