@@ -113,6 +113,14 @@ export type QuantityView = {
   sheet: QuantitySheet | null;
 };
 
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+/** A percentage as "19 trên 20", "9 trên 10", "97 trên 100". */
+export function outOf(pct: number): string {
+  const top = Math.round(pct * 10);
+  const divisor = gcd(top, 1000) || 1;
+  return `${top / divisor} trên ${1000 / divisor}`;
+}
+
 /** The reserve: what it is for, then, a step further, the level aimed at and the days it is worked out over. */
 function safetyOf(d: Record<string, unknown>, unit: string): QuantitySheet["safety"] {
   const q = (value: number) => `${fmt(value)} ${unit}`;
@@ -148,13 +156,17 @@ function safetyOf(d: Record<string, unknown>, unit: string): QuantitySheet["safe
   }
   const basisLines: string[] = [];
   if (level !== null) {
-    basisLines.push("Mức mục tiêu này dùng để xác định lượng dự phòng cho tình huống nhu cầu biến động. Đây không phải cam kết cửa hàng sẽ luôn đủ hàng.");
+    // The demand part is the level's quantile of the demand over those days less its mean: the level is the share of cases
+    // the model expects the reserve to cover.
+    const share = outOf(level);
+    basisLines.push(`Phần dự phòng do nhu cầu được tính với mục tiêu đáp ứng lượng bán trong khoảng ${share} trường hợp theo mô hình dự báo. Đây không phải bảo đảm cửa hàng sẽ luôn đủ hàng.`);
     // The level moves from the shop's only by the product's profit class (A one step up, C one step down).
     if (base !== null && level !== base) {
       const importance = d.importance;
+      const shop = `mức chung của cửa hàng (${fmt(base)}%)`;
       basisLines.push(level > base
-        ? importance === "A" ? "Mặt hàng thuộc nhóm mang lại nhiều lợi nhuận nên được đặt mức mục tiêu cao hơn mức chung của cửa hàng." : "Mức mục tiêu cao hơn mức chung của cửa hàng."
-        : importance === "C" ? "Mặt hàng thuộc nhóm mang lại ít lợi nhuận hơn nên được đặt mức mục tiêu thấp hơn mức chung của cửa hàng." : "Mức mục tiêu thấp hơn mức chung của cửa hàng.");
+        ? importance === "A" ? `Mặt hàng mang lại nhiều lợi nhuận nên có mức mục tiêu cao hơn ${shop}.` : `Mức này cao hơn ${shop}.`
+        : importance === "C" ? `Mặt hàng mang lại ít lợi nhuận nên có mức mục tiêu thấp hơn ${shop}.` : `Mức này thấp hơn ${shop}.`);
     }
   }
   return { value, lines, basis: facts.length ? { facts, lines: basisLines } : null };

@@ -567,6 +567,17 @@ describe("the day-by-day shortage (level C)", () => {
     expect(old.verdict).toBe("Có thể thiếu hàng khoảng 5 ngày");
   });
 
+  it("the card's timeline says a shortage that ends on an assumed day with that assumption (AOSOMIOX-L)", () => {
+    const item = finding({ supply: supply({
+      state: "ORDER_LATE", stockAvailable: 0, sellableStock: 0, onOrder: 20, gapDays: 1, restockSource: "OPEN_PO", restockInDays: 1,
+      incoming: [order({ qty: 20, arrivalDate: "2026-11-28", overdue: true })],
+      shortage: { now: summary([run(0, 0, 1), run(20, 27, 9)], true), ifOrdered: null, orderArrivalOffset: null },
+    }) });
+    const model = stockTimeline(item, { a: { label: "Hết hàng", days: 0 }, b: { label: "Hàng về chưa rõ", days: 1 }, short: true, verdict: "x" });
+    expect(model.verdict).toBe(`Nếu hàng về ngày 04/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 03/12. Nếu không đặt thêm, có thể thiếu tiếp từ 23/12`);
+    expect(model.verdict).not.toMatch(/khoảng \d+ ngày/);
+  });
+
   it("layer 2 lists the shortage in figures, and nothing when none is expected", () => {
     const item = finding({ supply: supply({ shortage: { now: summary([run(3, 27, 70)], true), ifOrdered: summary([run(3, 7, 14)]), orderArrivalOffset: 8 } }) });
     const result = { startDate: "2026-12-03", evaluatedAt: null, forecastAsOf: null, projection: { basis: "FORECAST" as const, stock: [7, 4, 1, 0], demand: [3, 3, 3, 3], withOrder: null, arrivals: [], stockoutOffset: 3, safetyStock: null, leadTimeDays: 8 } };

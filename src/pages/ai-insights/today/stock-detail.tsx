@@ -86,7 +86,15 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
           ))}
         </dl>
         {markLine && <p className="ov-note">{markLine}</p>}
-        {warning && <p className="ov-warning"><AlertTriangle aria-hidden="true" size={16} /> <span>{warning}</span></p>}
+        {warning && (
+          <div className="ov-warning" role="note">
+            <AlertTriangle aria-hidden="true" size={16} />
+            <div>
+              <p className="ov-warning-title">{warning.title}</p>
+              {warning.lines.map((line) => <p key={line}>{line}</p>)}
+            </div>
+          </div>
+        )}
         {lines.map((line) => <Spoken className="sb-lead" key={line} text={line} />)}
         <ActionCardView
           actions={actions} card={card} item={supply ? null : item} primary={supply ? null : view.primary}
@@ -630,7 +638,7 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
         </div>
         {terms && <p className="pl-terms">{terms}</p>}
         {warnings.length > 0 && <ul aria-label="Lưu ý về số lượng" className="pl-warnings">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-        {tried && <p className="pl-tried">Số đang thử không chuyển sang trang Nhập hàng. Bạn có thể sửa lại số lượng ở đó trước khi tạo đơn.</p>}
+        {tried && <p className="pl-tried">Số đang thử chỉ dùng để xem trước. Trang Nhập hàng vẫn sử dụng số lượng đề xuất của hệ thống.</p>}
       </section>
       {projection.loading ? <p className="bd-modal-note" role="status">Đang tính kế hoạch theo số lượng bạn chọn…</p>
         : projection.error ? (

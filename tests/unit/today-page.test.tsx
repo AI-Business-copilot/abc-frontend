@@ -514,7 +514,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect([...within(opening).getByLabelText("Tồn kho và ngày hết hàng").querySelectorAll(":scope > div")].map((figure) => figure.textContent)).toEqual([
     "Tồn kho có thể bán10 cái", "Dự kiến hết hàng06/12Sau 3 ngày, nếu không nhập thêm",
   ]);
-  expect(sentence(opening, ".ov-warning")).toBe(" Có thể thiếu hàng khoảng 5 ngày.");
+  expect(sentence(opening, ".ov-warning")).toBe("Có thể thiếu hàng khoảng 5 ngày.");
   expect([...opening.querySelectorAll(":scope > .sb-body > .sb-lead")].map((lead) => lead.textContent)).toEqual(["Chưa có hàng đang về."]);
   expect(block(dialog, "Đề xuất nhập hàng").getByText("22 cái")).toHaveClass("ov-qty");
   expect(dialog.getByRole("region", { name: "Đề xuất nhập hàng" })).toHaveTextContent("Đề xuất nhập hàng22 cáiĐặt chậm nhất ngày 04/12.Nhà cung cấpNhà cung cấp AChi phí dự kiến440.000 đNhập hàng");
@@ -665,7 +665,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect([...within(reserve).getByLabelText("Căn cứ tính dự phòng").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
     "Mức đáp ứng mục tiêu90%", "Thời gian tính rủi ro14 ngàyGồm 7 ngày giao hàng và 7 ngày giữa các lần đặt.",
   ]);
-  expect(reserve).toHaveTextContent("Mức mục tiêu này dùng để xác định lượng dự phòng cho tình huống nhu cầu biến động. Đây không phải cam kết cửa hàng sẽ luôn đủ hàng.");
+  expect(reserve).toHaveTextContent("Phần dự phòng do nhu cầu được tính với mục tiêu đáp ứng lượng bán trong khoảng 9 trên 10 trường hợp theo mô hình dự báo. Đây không phải bảo đảm cửa hàng sẽ luôn đủ hàng.");
   expect(within(reserve).getByRole("link", { name: "Tìm hiểu cách tính tồn kho dự phòng" })).toHaveAttribute("href", "/app/forecast-guide#ton-kho-du-phong");
   // Closing the reserve takes its basis with it.
   fireEvent.click(within(sheet).getByRole("button", { name: /^Tồn kho dự phòng/ }));
@@ -718,7 +718,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   fireEvent.change(qtyInput, { target: { value: "30" } });
   expect(option.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Số lượng đặt chưa đúng bội số 12 cái."]);
   expect(option.getByText("Chi phí nhập dự kiến").parentElement).toHaveTextContent("4.800.000 đNhà cung cấp ANhiều hơn 960.000 đ so với đề xuất");
-  expect(option.getByText("Số đang thử không chuyển sang trang Nhập hàng. Bạn có thể sửa lại số lượng ở đó trước khi tạo đơn.")).toBeInTheDocument();
+  expect(option.getByText("Số đang thử chỉ dùng để xem trước. Trang Nhập hàng vẫn sử dụng số lượng đề xuất của hệ thống.")).toBeInTheDocument();
   const tried = plan.getByRole("region", { name: "Kết quả của phương án" });
   expect(within(tried).getByRole("heading", { name: "Kết quả của phương án 30 cái" })).toBeInTheDocument();
   // 30 lands on 10/12 (27) and is under 10,6 on 16/12, ordered 7 days before; empty on 19/12.

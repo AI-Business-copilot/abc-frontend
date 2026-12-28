@@ -157,6 +157,10 @@ describe("Vì sao cần nhập hàng? — nothing on the way", () => {
     expect(whyOrderView(finding(supply()), ready, { stale: false, doubt: "Số bán gần đây tăng giảm thất thường.", average: false }).alerts).toEqual([
       { tone: "warn", text: "Dự báo nhu cầu còn hạn chế. Số bán gần đây tăng giảm thất thường." },
     ]);
+    // A large miss: what it means for the dates, its percentage left to the forecast tab.
+    expect(whyOrderView(finding(supply()), ready, { stale: false, doubt: "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng 73%).", average: false }).alerts).toEqual([
+      { tone: "warn", text: "Dự báo bán hàng còn sai lệch lớn. Các mốc dự kiến có thể thay đổi." },
+    ]);
     expect(whyOrderView(finding(supply()), ready, { stale: false, doubt: null, average: true }).notes).toContain("Nhu cầu được tính theo mức bán trung bình gần đây.");
   });
 });

@@ -3,7 +3,7 @@ import { addDays } from "../charts/chart-utils";
 import { readDay } from "../supply/supply-text";
 import { shortDate } from "./describe-finding";
 import { leadSourceOf, leadTimeOf, stockoutFigure } from "./stock-overview";
-import { TIGHT_TEXT, orderBy, qtyText, runDates, sellableNow, shortageRuns, stockFacts } from "./stock-summary";
+import { LARGE_ERROR_REASON, TIGHT_TEXT, orderBy, qtyText, runDates, sellableNow, shortageRuns, stockFacts } from "./stock-summary";
 
 /**
  * "Vì sao cần nhập hàng?" (tab 1, round 2, `abc-backend/tmp/ABC_Dot2_Tab1_01_Vi_sao_can_nhap_hang_Thiet_ke.md`): whether
@@ -51,6 +51,8 @@ const arrivalOffset = (arrivalDate: string, today: string) => Math.max(1, dayDif
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const span = (run: ShortagePeriod) => run.toOffset - run.fromOffset + 1;
 const range = (from: string, to: string) => (from === to ? shortDate(from) : `${shortDate(from)}–${shortDate(to)}`);
+
+export const LARGE_ERROR_ALERT = "Dự báo bán hàng còn sai lệch lớn. Các mốc dự kiến có thể thay đổi.";
 
 export const WAITING_NOTES = [
   "Hàng được tính là nhận vào đầu ngày; thời gian chờ tính từ hôm nay đến hết ngày trước ngày nhận.",
@@ -114,6 +116,8 @@ function waitingDetail(window: WaitWindow, unit: string): WhyWaiting {
 function trustAlerts(trust: WhyTrust): WhyAlert[] {
   const alerts: WhyAlert[] = [];
   if (trust.stale) alerts.push({ tone: "warn", text: STALE_TEXT });
+  // A large miss is said by what it means for the dates; its figure is the forecast tab's to explain.
+  else if (trust.doubt?.startsWith(LARGE_ERROR_REASON)) alerts.push({ tone: "warn", text: LARGE_ERROR_ALERT });
   else if (trust.doubt) alerts.push({ tone: "warn", text: `Dự báo nhu cầu còn hạn chế. ${trust.doubt}` });
   return alerts;
 }

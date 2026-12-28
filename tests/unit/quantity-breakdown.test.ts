@@ -101,16 +101,21 @@ describe("Vì sao đề xuất nhập X cái?", () => {
     expect(base.basis).toEqual({
       facts: [{ label: "Mức đáp ứng mục tiêu", value: "90%" }, { label: "Thời gian tính rủi ro", value: "12 ngày", note: "Gồm 5 ngày giao hàng và 7 ngày giữa các lần đặt." }],
       // The shop's own level: nothing said about it.
-      lines: ["Mức mục tiêu này dùng để xác định lượng dự phòng cho tình huống nhu cầu biến động. Đây không phải cam kết cửa hàng sẽ luôn đủ hàng."],
+      lines: ["Phần dự phòng do nhu cầu được tính với mục tiêu đáp ứng lượng bán trong khoảng 9 trên 10 trường hợp theo mô hình dự báo. Đây không phải bảo đảm cửa hàng sẽ luôn đủ hàng."],
     });
     // TONERCANBA: class A, 95% against the shop's 90%, 4 + 7 days.
     const toner = quantityView(denXl({ safetyStock: 8.8, serviceLevelPct: 95, importance: "A", leadTimeDays: 4, landsInDays: 4, safetyWindowDays: 11 }), "chai", "2026-12-28")!.sheet!.safety;
     expect(toner.lines).toEqual(["Lượng này giúp cửa hàng có hàng dự trữ khi bán nhiều hơn dự kiến hoặc hàng về trễ."]);
     expect(toner.basis?.facts[1]).toEqual({ label: "Thời gian tính rủi ro", value: "11 ngày", note: "Gồm 4 ngày giao hàng và 7 ngày giữa các lần đặt." });
-    expect(toner.basis?.lines.at(-1)).toBe("Mặt hàng thuộc nhóm mang lại nhiều lợi nhuận nên được đặt mức mục tiêu cao hơn mức chung của cửa hàng.");
-    expect(quantityView(denXl({ serviceLevelPct: 85, importance: "C" }))!.sheet!.safety.basis?.lines.at(-1)).toBe("Mặt hàng thuộc nhóm mang lại ít lợi nhuận hơn nên được đặt mức mục tiêu thấp hơn mức chung của cửa hàng.");
+    // The level said by what it means, at the product's own level.
+    expect(toner.basis?.lines).toEqual([
+      "Phần dự phòng do nhu cầu được tính với mục tiêu đáp ứng lượng bán trong khoảng 19 trên 20 trường hợp theo mô hình dự báo. Đây không phải bảo đảm cửa hàng sẽ luôn đủ hàng.",
+      "Mặt hàng mang lại nhiều lợi nhuận nên có mức mục tiêu cao hơn mức chung của cửa hàng (90%).",
+    ]);
+    expect(quantityView(denXl({ serviceLevelPct: 85, importance: "C" }))!.sheet!.safety.basis?.lines.at(-1)).toBe("Mặt hàng mang lại ít lợi nhuận nên có mức mục tiêu thấp hơn mức chung của cửa hàng (90%).");
+    expect(["80", "97", "99"].map((level) => quantityView(denXl({ serviceLevelPct: Number(level), baseServiceLevelPct: Number(level) }))!.sheet!.safety.basis?.lines[0].match(/khoảng (.+?) trường hợp/)?.[1])).toEqual(["4 trên 5", "97 trên 100", "99 trên 100"]);
     // A level above the shop's that the class does not account for: said as it is, with no cause.
-    expect(quantityView(denXl({ serviceLevelPct: 95, baseServiceLevelPct: 92 }))!.sheet!.safety.basis?.lines.at(-1)).toBe("Mức mục tiêu cao hơn mức chung của cửa hàng.");
+    expect(quantityView(denXl({ serviceLevelPct: 95, baseServiceLevelPct: 92 }))!.sheet!.safety.basis?.lines.at(-1)).toBe("Mức này cao hơn mức chung của cửa hàng (92%).");
     // Late deliveries counted in it.
     expect(quantityView(denXl({ safetyLeadTimePart: 1.2 }))!.sheet!.safety.lines[1]).toBe("Mức dự phòng này có tính đến những lần giao hàng trễ trước đây.");
     // The owner's minimum decided it: the two numbers, no level or days of the model's.

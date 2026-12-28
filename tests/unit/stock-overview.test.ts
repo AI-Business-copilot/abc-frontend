@@ -73,9 +73,42 @@ describe("the opening of a stock alert", () => {
     expect(leadSourceOf(finding(supply()))).toBeNull();
   });
 
+  it("never puts a shortage worked out on an assumed day first without saying it is assumed (AOSOMIOX-L)", () => {
+    // Read on 26/12: the order was due 21/12, the projection counts it landing tomorrow (27/12); out today.
+    const overdue = { ...order, poCode: "PO261214-002", arrivalDate: "2026-12-21", overdue: true };
+    const run = (from: string, to: string, fromOffset: number, toOffset: number) => ({ from, to, fromOffset, toOffset, units: 0.6 });
+    const out = supply({
+      state: "ORDER_LATE", stockAvailable: 0, sellableStock: 0, onOrder: 20, hasOverdueOrder: true, incoming: [overdue], restockSource: "OPEN_PO", restockInDays: 1, gapDays: 1,
+      shortage: { now: { periods: [run("2026-12-26", "2026-12-26", 0, 0), run("2027-01-24", "2027-01-30", 29, 35)], beyondHorizon: true }, ifOrdered: null },
+    } as Partial<SupplyView>);
+    expect(overviewLines(finding(out))).toEqual({
+      warning: {
+        title: "Hiện không còn hàng có thể bán",
+        lines: [
+          "Đơn đang chờ đã quá ngày giao và chưa xác nhận ngày nhận mới.",
+          "Nếu hàng về ngày 27/12 như hệ thống tạm tính, cửa hàng có thể thiếu hàng trong ngày 26/12. Nếu hàng về muộn hơn, thời gian thiếu hàng có thể kéo dài.",
+        ],
+      },
+      lines: ["Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ 24/01."],
+    });
+    // Several orders on an assumed day: one schedule, not the whole risk on one order; a run of days said as such.
+    const two = supply({
+      state: "ORDER_LATE", stockAvailable: 2, sellableStock: 2, onOrder: 30, incoming: [{ ...order, arrivalDate: "2026-12-29", estimatedArrival: true }, { ...order, poCode: "PO-2", qty: 10, arrivalDate: "2026-12-29", estimatedArrival: true }], restockSource: "OPEN_PO", restockInDays: 3, gapDays: 2,
+      shortage: { now: { periods: [run("2026-12-27", "2026-12-28", 1, 2)], beyondHorizon: false }, ifOrdered: null },
+    } as Partial<SupplyView>);
+    expect(overviewLines(finding(two)).warning).toEqual({ title: "Có nguy cơ thiếu hàng trước khi nhận hàng", lines: [
+      "Các đơn đang chờ chưa có ngày nhận chắc chắn.",
+      "Nếu hàng về ngày 29/12 theo lịch nhận hàng hệ thống tạm tính, cửa hàng có thể thiếu hàng từ 27/12 đến 28/12. Nếu hàng về muộn hơn, thời gian thiếu hàng có thể kéo dài.",
+    ] });
+    // No dates for the shortage: no number of days.
+    const bare = supply({ state: "ORDER_LATE", stockAvailable: 0, sellableStock: 0, onOrder: 20, incoming: [overdue], restockSource: "OPEN_PO", restockInDays: 1, gapDays: 1 });
+    expect(overviewLines(finding(bare)).warning?.lines[1]).toBe("Hệ thống tạm tính hàng về ngày 27/12, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.");
+    expect(JSON.stringify(overviewLines(finding(bare)))).not.toMatch(/khoảng \d+ ngày/);
+  });
+
   it("flags the shortage first and tells a late order by its date", () => {
     const late = overviewLines(finding(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order], gapDays: 3 })));
-    expect(late).toEqual({ warning: "Có thể thiếu hàng khoảng 3 ngày.", lines: ["Hàng đang về dự kiến nhận ngày 03/01, sau thời điểm hết hàng."] });
+    expect(late).toEqual({ warning: { title: "Có thể thiếu hàng khoảng 3 ngày.", lines: [] }, lines: ["Hàng đang về dự kiến nhận ngày 03/01, sau thời điểm hết hàng."] });
     expect(overviewLines(finding(supply()))).toEqual({ warning: null, lines: ["Chưa có hàng đang về."] });
     expect(overviewLines(finding(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] }))).lines[1]).toBe(
       "Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.",

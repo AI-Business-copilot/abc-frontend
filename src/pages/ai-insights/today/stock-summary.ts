@@ -82,6 +82,21 @@ const firstArrival = (supply: SupplyView) => byArrival(supply)[0] ?? null;
 export const firstDated = (supply: SupplyView) => byArrival(supply).find((po) => !po.overdue && !po.estimatedArrival) ?? null;
 export const firstOverdue = (supply: SupplyView) => byArrival(supply).find((po) => po.overdue) ?? null;
 
+const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * The orders that end the first shortage, when their day is only assumed (past their day, or never given one), with the
+ * day the server counts them landing (a late one tomorrow at the earliest). Null when the goods that end it have a day of
+ * their own, or the server did not say which goods end it.
+ */
+export function assumedLanding(supply: SupplyView): { day: string; orders: SupplyView["incoming"] } | null {
+  const today = readDay(supply);
+  if (supply.restockSource !== "OPEN_PO" || supply.restockInDays === null || !today) return null;
+  const orders = supply.incoming.filter((po) => po.qty > 0 && (po.overdue || po.estimatedArrival)
+    && Math.max(1, dayDiff(today, po.arrivalDate.slice(0, 10))) === supply.restockInDays);
+  return orders.length ? { day: addDays(today, supply.restockInDays), orders } : null;
+}
+
 /** "ngày 11/12", or "sau khoảng 8 ngày" when only the number of days is known. */
 const arrivalWhen = (date: string | null, inDays: number | null) => (date ? `ngày ${shortDate(date)}` : inDays !== null ? `sau khoảng ${days(inDays)}` : null);
 const coverSpan = (supply: SupplyView) => (supply.coverDays ? `trong ${days(supply.coverDays)} tới` : "trong thời gian tới");

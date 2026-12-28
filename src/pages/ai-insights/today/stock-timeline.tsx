@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { Insight } from "@/api/ai-insights";
 import { shopToday } from "../hide-utils";
 import { shortDate, type CompareBar } from "./describe-finding";
-import { runDates, shortageRuns } from "./stock-summary";
+import { assumedLanding, runDates, shortageRuns } from "./stock-summary";
 
 /** One stretch of the timeline, in days from today; `to` is the day after the last one. */
 export type TimelineSegment = { from: number; to: number; kind: "stock" | "short" | "later" };
@@ -91,7 +91,13 @@ export function stockTimeline(finding: Insight, bar: CompareBar, options: Timeli
 
   const days = gapRun ? gapRun.toOffset - gapRun.fromOffset + 1 : null;
   const fine = !gap && !bar.short && !laterRun;
-  const verdict = gapRun && days !== null ? `Có thể thiếu hàng khoảng ${dayCount(days)} (${runDates(gapRun)})` : fine && okVerdict ? okVerdict : bar.verdict;
+  // A shortage that ends on a day only assumed for the goods on the way (an order past its day, or without one) is said
+  // with that assumption, never as a number of days that holds whatever happens.
+  const landing = finding.supply && finding.supply.onOrder > 0 ? assumedLanding(finding.supply) : null;
+  const period = gapRun ? (gapRun.from === gapRun.to ? `trong ngày ${shortDate(gapRun.from)}` : `từ ${shortDate(gapRun.from)} đến ${shortDate(gapRun.to)}`) : null;
+  const verdict = landing && (gapRun || bar.short)
+    ? period ? `Nếu hàng về ngày ${shortDate(landing.day)} như hệ thống tạm tính, có thể thiếu hàng ${period}` : "Chưa xác định được thời gian thiếu hàng vì ngày nhận hàng chưa chắc chắn"
+    : gapRun && days !== null ? `Có thể thiếu hàng khoảng ${dayCount(days)} (${runDates(gapRun)})` : fine && okVerdict ? okVerdict : bar.verdict;
   return {
     span, segments, marks, rows: Math.max(...marks.map((mark) => mark.row)) + 1,
     short: Boolean(gap) || bar.short || Boolean(laterRun),

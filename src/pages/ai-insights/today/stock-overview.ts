@@ -1,7 +1,7 @@
 import type { Insight, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
 import { orderRounding } from "./quantity-breakdown";
-import { TIGHT_TEXT, actionStory, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
+import { TIGHT_TEXT, actionStory, assumedLanding, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
 
 /**
  * The opening of a stock alert (tab 1, part 1 of the layering in `abc-backend/tmp/ABC_Tab1_Canh_bao_va_xu_ly_Phan_tang_UI_Phan_1.md`):
@@ -70,10 +70,40 @@ export function overviewMarkLine(finding: Insight): string | null {
   return supply ? markSentence(supply, unit) : null;
 }
 
+/** The red box of the opening: the risk in a few words, then, when it rests on an assumption, what it assumes. */
+export type OverviewWarning = { title: string; lines: string[] };
+
+/**
+ * The shortage that rests on a day only assumed for the goods on the way: what is so now, why the day is not sure, and the
+ * shortage if the goods come on the day the projection counts them, never as if that day were promised.
+ */
+function assumedWarning(empty: boolean, landing: NonNullable<ReturnType<typeof assumedLanding>>, gapRun: ReturnType<typeof stockFacts>["gapRun"]): OverviewWarning {
+  const [only] = landing.orders;
+  const cause = landing.orders.length > 1 ? "Các đơn đang chờ chưa có ngày nhận chắc chắn."
+    : only.overdue && !only.estimatedArrival ? "Đơn đang chờ đã quá ngày giao và chưa xác nhận ngày nhận mới."
+      : only.overdue ? "Đơn đang chờ chưa có ngày giao và đã qua ngày nhận ước tính."
+        : "Đơn đang chờ chưa có ngày giao; ngày nhận đang được ước tính.";
+  const day = shortDate(landing.day);
+  const assumption = landing.orders.length > 1 ? `Nếu hàng về ngày ${day} theo lịch nhận hàng hệ thống tạm tính` : `Nếu hàng về ngày ${day} như hệ thống tạm tính`;
+  const outcome = gapRun
+    ? `${assumption}, cửa hàng có thể thiếu hàng ${gapRun.from === gapRun.to ? `trong ngày ${shortDate(gapRun.from)}` : `từ ${shortDate(gapRun.from)} đến ${shortDate(gapRun.to)}`}. Nếu hàng về muộn hơn, thời gian thiếu hàng có thể kéo dài.`
+    : `Hệ thống tạm tính hàng về ngày ${day}, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.`;
+  return { title: empty ? "Hiện không còn hàng có thể bán" : "Có nguy cơ thiếu hàng trước khi nhận hàng", lines: [cause, outcome] };
+}
+
 /** The shortage to flag (null when none), then the goods on the way and what they leave uncovered. */
-export function overviewLines(finding: Insight): { warning: string | null; lines: string[] } {
-  const { supply, gap, gapRun, laterRun } = stockFacts(finding);
-  const warning = gap !== null && gap > 0 ? `Có thể thiếu hàng khoảng ${days(gap)}${gapRun ? ` (${runDates(gapRun)})` : ""}.` : null;
+export function overviewLines(finding: Insight): { warning: OverviewWarning | null; lines: string[] } {
+  const { supply, gap, gapRun, laterRun, sellable } = stockFacts(finding);
+  const short = gap !== null && gap > 0;
+  const landing = supply && supply.onOrder > 0 ? assumedLanding(supply) : null;
+  if (supply && landing && (short || sellable === 0)) {
+    // The box says why the day is not sure; what the goods on the way leave uncovered later follows as before.
+    return {
+      warning: assumedWarning(sellable === 0, landing, gapRun),
+      lines: laterRun ? [`Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ ${shortDate(laterRun.from)}.`] : [],
+    };
+  }
+  const warning: OverviewWarning | null = short ? { title: `Có thể thiếu hàng khoảng ${days(gap!)}${gapRun ? ` (${runDates(gapRun)})` : ""}.`, lines: [] } : null;
   if (!supply) return { warning, lines: ["Chưa xác định được số hàng đang về."] };
   if (supply.onOrder <= 0) return { warning, lines: ["Chưa có hàng đang về."] };
 

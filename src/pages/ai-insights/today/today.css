@@ -527,7 +527,7 @@
 .td-order-line { margin: 0; color: #475569; font-size: 0.78rem; }
 .td-close-hint { margin: 0; color: #92400e; font-size: 0.78rem; }
 .td-close-hint a { color: inherit; font-weight: 600; text-decoration: underline; }
-.sb-stamp { padding: 0 0.25rem; }
+.sb-stamp { border: 0; padding: 0 0.25rem; }
 
 /* "Đi đến cảnh báo": the card the owner was sent to stands out for a few seconds. */
 .td-card.is-focused { outline: 3px solid #3b82f6; outline-offset: 2px; box-shadow: 0 0 0 8px rgb(59 130 246 / 0.18); animation: td-focus-pulse 1.2s ease-in-out 2; }
@@ -818,8 +818,11 @@ p.fc-day-limit { margin: 0; }
 .ov-figures dd strong { color: #0f172a; font-size: 1.35rem; font-weight: 750; line-height: 1.2; }
 .ov-figures dd small { color: #5f6b7a; font-size: 0.8rem; line-height: 1.4; }
 .ov-figures.small dd strong { font-size: 1.1rem; }
-.ov-warning { display: flex; align-items: flex-start; gap: 0.45rem; border: 1px solid #fecaca; border-radius: 0.7rem; background: #fef2f2; padding: 0.6rem 0.8rem; color: #b91c1c; font-size: 0.9rem; font-weight: 650; }
-.ov-warning svg { flex: none; margin-top: 0.15rem; }
+.ov-warning { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; padding: 14px 16px; color: #334155; font-size: 14px; line-height: 21px; }
+.ov-warning svg { flex: none; margin-top: 2px; color: #b91c1c; }
+.ov-warning > div { display: grid; gap: 4px; min-width: 0; }
+.ov-warning p { margin: 0; }
+.ov-warning .ov-warning-title { color: #b91c1c; font-weight: 600; }
 .ov-action { display: grid; gap: 0.5rem; border: 1px solid #0f4c3a33; border-left: 4px solid #0f4c3a; border-radius: 0.8rem; background: #f6fbf9; padding: 0.95rem 1.1rem; }
 .ov-action h5 { margin: 0; color: #0f4c3a; font-size: 0.8rem; font-weight: 750; letter-spacing: 0.03em; text-transform: uppercase; }
 .ov-qty { color: #0f172a; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
