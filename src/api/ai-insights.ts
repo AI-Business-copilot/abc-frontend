@@ -375,6 +375,27 @@ export type BacktestWeek = {
   /** Only when the forecast as served was scored. */
   served?: number;
 };
+/**
+ * One kind of factor as abc-ml measured it, any size: MEASURED with its effect (0 is a real 0); NOT_MEASURED when it is there
+ * but has no valid effect (NO_BASE; METHOD: the forecast is not the model's); ABSENT when checked and not in the forecast's
+ * days. A kind left out of the list was not checked.
+ */
+export type FactorMeasurement = {
+  key: "promotion" | "events" | "closure" | "price";
+  status: "MEASURED" | "NOT_MEASURED" | "ABSENT";
+  reason?: "NO_BASE" | "METHOD";
+  effect?: number;
+  /** The measured days from the first forecast day: 14 for promotion and price, 28 for events and closure. */
+  days: number;
+  from: string;
+  to: string;
+  maxDiscount14?: number;
+  daysIn14?: number;
+  daysIn28?: number;
+  overlapDays?: number;
+  closedDays?: number;
+  priceChange?: { date: string; from: number; to: number };
+};
 export type ForecastDetails = {
   /** Days of the last 28 that ended out of stock; absent from older forecasts. */
   stockoutDays28?: number;
@@ -405,6 +426,8 @@ export type ForecastDetails = {
   adjustments?: ForecastAdjustments;
   /** What each of the 28 days was multiplied by for them (1 = nothing). */
   factorMultipliers?: number[];
+  /** Every kind of factor as measured, any size; absent from older forecasts. */
+  factorMeasurements?: FactorMeasurement[];
   /** The weekday part of those, rescaled for this product so each week keeps the model's total; absent from older services. */
   weekdayMultipliers?: number[];
   /** The ranges as the forecast service gave them, when the shop's own calibration moved `quantiles`. */
