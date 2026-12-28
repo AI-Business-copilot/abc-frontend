@@ -240,18 +240,18 @@ describe("the forecast tab in plain words", () => {
   it("F1: the 28 days ahead first, then each base on its own, with the range and the notes that change how they read", () => {
     // The 28 days right before the forecast (it starts on 03/12), with no day out of stock.
     const before = { history: Array.from({ length: 28 }, (_, i) => ({ day: addDays("2026-11-05", i), units: 2 })) };
-    const outlook = salesOutlook(forecast({ stockoutDays28: 0 }, {}, before));
+    const outlook = salesOutlook(forecast({ stockoutDays28: 0, unknownStockoutDays28: 0 }, {}, before));
     expect(outlook.past).toMatchObject({ days: 28, total: 56, perDay: 2 });
     expect(outlook.next).toMatchObject({ days: 28, total: 84, perDay: 3, from: "2026-12-03", to: "2026-12-30" });
     expect(outlook.pastCompare).toEqual({ kind: "MORE", share: 0.5, text: "Dự kiến nhiều hơn 50%" });
     expect(outlook).toMatchObject({ usual: null, range: null, stale: null, stockout: null, stockoutDays: 0, closed: null, approximate: false, message: null });
     // Days out of stock, or not known not to be, or another window: what sold is shown but not set against the forecast.
-    const out = salesOutlook(forecast({ stockoutDays28: 10 }, {}, before));
+    const out = salesOutlook(forecast({ stockoutDays28: 10, unknownStockoutDays28: 0 }, {}, before));
     expect([out.pastCompare, out.stockoutDays, out.stockout]).toEqual([null, 10, "Có 10 ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế."]);
     expect(salesOutlook(forecast({}, {}, before)).pastCompare).toBeNull();
-    expect(salesOutlook(forecast({ stockoutDays28: 0 })).pastCompare).toBeNull();
+    expect(salesOutlook(forecast({ stockoutDays28: 0, unknownStockoutDays28: 0 })).pastCompare).toBeNull();
     // Both bases at once, each against the forecast on its own: within 10% is "about the same", by the same rule as before.
-    const usual = salesOutlook(forecast({ stockoutDays28: 0, reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 20, d14: 40, d28: 80 } } }, {}, before));
+    const usual = salesOutlook(forecast({ stockoutDays28: 0, unknownStockoutDays28: 0, reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 20, d14: 40, d28: 80 } } }, {}, before));
     expect(usual.usual).toEqual({ total: 80, compare: { kind: "EQUAL", share: null, text: "Dự kiến gần bằng" } });
     expect(usual.pastCompare?.text).toBe("Dự kiến nhiều hơn 50%");
     const above = salesOutlook(forecast({ reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 30, d14: 60, d28: 120 } } }));
@@ -265,7 +265,7 @@ describe("the forecast tab in plain words", () => {
     expect(salesOutlook(forecast({}, {}, { stale: true })).pastStart).toBe(true);
     expect(salesOutlook(forecast()).pastStart).toBe(false);
     // A base of 0 gives no share and no verdict, and a history shorter than 28 days is not set against 28 days ahead.
-    expect(salesOutlook(forecast({ stockoutDays28: 0 }, {}, { history: before.history.map((point) => ({ ...point, units: 0 })) })).pastCompare).toBeNull();
+    expect(salesOutlook(forecast({ stockoutDays28: 0, unknownStockoutDays28: 0 }, {}, { history: before.history.map((point) => ({ ...point, units: 0 })) })).pastCompare).toBeNull();
     expect(salesOutlook(forecast({ reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 0, d14: 0, d28: 0 } } }, { totals: { d7: 0.2, d14: 0.4, d28: 0.8 } })).usual).toEqual({ total: 0, compare: null });
     const young = salesOutlook(forecast({}, {}, { history: Array.from({ length: 10 }, (_, i) => ({ day: `2026-11-${String(i + 20).padStart(2, "0")}`, units: 2 })) }));
     expect(young.past).toMatchObject({ days: 10, total: 20 });
@@ -776,12 +776,12 @@ describe("Tình hình nhập hàng", () => {
 describe("the forecast compared with the usual days, and a large checked error", () => {
   const reference = (d28: number) => ({ reference: { method: "WEEKDAY_MEAN" as const, daily: [], totals: { d7: d28 / 4, d14: d28 / 2, d28 } } });
   it("sets the forecast against what sold and the usual sales each on its own, and says the days out of stock without blaming the gap on them", () => {
-    const out = salesOutlook(forecast({ ...reference(175), stockoutDays28: 6 }, { totals: { d7: 32, d14: 64, d28: 127.6 } }, { asOf: "2026-11-29" }));
+    const out = salesOutlook(forecast({ ...reference(175), stockoutDays28: 6, unknownStockoutDays28: 0 }, { totals: { d7: 32, d14: 64, d28: 127.6 } }, { asOf: "2026-11-29" }));
     // What sold over days out of stock is no base: only the usual sales are compared.
     expect([out.pastCompare, out.usual?.compare?.text]).toEqual([null, "Dự kiến ít hơn 27%"]);
     expect(out.stockout).toBe("Có 6 ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.");
     // Sold 22 in the last 28 days, 13,2 ahead, usual 10,9: less than lately, yet more than usual; shares from the figures shown.
-    const hoodie = salesOutlook(forecast({ ...reference(10.86), stockoutDays28: 0 }, { totals: { d7: 3.4, d14: 6.7, d28: 13.24 } }, { asOf: "2026-11-28", history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: index < 22 ? 1 : 0 })) }));
+    const hoodie = salesOutlook(forecast({ ...reference(10.86), stockoutDays28: 0, unknownStockoutDays28: 0 }, { totals: { d7: 3.4, d14: 6.7, d28: 13.24 } }, { asOf: "2026-11-28", history: Array.from({ length: 28 }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: index < 22 ? 1 : 0 })) }));
     expect([hoodie.pastCompare?.text, hoodie.usual?.compare?.text, hoodie.usual?.total]).toEqual(["Dự kiến ít hơn 40%", "Dự kiến nhiều hơn 21%", 10.86]);
   });
   it("does not call a forecast reliable when its checked weeks were off by half of what sold or more", () => {
@@ -804,11 +804,14 @@ describe("the forecast compared with the usual days, and a large checked error",
     const days = (units: number[]) => units.map((value, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, units: value }));
     // Usual 10,9 for 28 days, the last 28 days 22 sold with 3 days out of stock: 0,9 a day against 0,4.
     const events = [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 21 }, { id: "tet", date: "2027-02-06", daysFromOrigin: 43 }];
-    const rising = forecast({ ...reference(10.9), stockoutDays28: 3, events }, { totals: { d7: 3.4, d14: 6.7, d28: 13.2 } }, { history: days([...Array(25).fill(0.88), 0, 0, 0]) });
+    const rising = forecast({ ...reference(10.9), stockoutDays28: 3, unknownStockoutDays28: 0, events }, { totals: { d7: 3.4, d14: 6.7, d28: 13.2 } }, { history: days([...Array(25).fill(0.88), 0, 0, 0]) });
     const level = recentLevel(rising)!;
     expect([level.significant, plain(level.text)]).toEqual([true, "Những ngày còn hàng trong 28 ngày qua, mặt hàng bán trung bình 0,9 cái/ngày, cao hơn mức bán ngày thường là 0,4 cái/ngày."]);
     // Within 10%: not in the first layer, still worked out for the detail.
-    expect(recentLevel(forecast({ ...reference(10.9) }, {}, { history: days(Array(28).fill(0.4)) }))).toMatchObject({ significant: false });
+    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 0, unknownStockoutDays28: 0 }, {}, { history: days(Array(28).fill(0.4)) }))).toMatchObject({ significant: false });
+    // "The days in stock" needs every one of the 28 days verified: not with days the ledger could not tell, nor on an older result.
+    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 3, unknownStockoutDays28: 2 }, {}, { history: days(Array(28).fill(0.4)) }))).toBeNull();
+    expect(recentLevel(forecast({ ...reference(10.9), stockoutDays28: 3 }, {}, { history: days(Array(28).fill(0.4)) }))).toBeNull();
     // The Tết 43 days ahead is beyond the 28 days and left out; one measured event under 3% is named.
     expect(planText(rising)).toBe("Không có khuyến mãi hay ngày nghỉ trong kỳ dự báo. Kỳ dự báo có Đêm Giáng sinh (24/12), nhưng hệ thống chưa có ước tính riêng về mức ảnh hưởng của dịp này.");
     expect(planText(forecast({}))).toBe("Không có khuyến mãi, dịp lễ hay ngày nghỉ trong kỳ dự báo.");
@@ -840,7 +843,7 @@ describe("the forecast compared with the usual days, and a large checked error",
     expect(forecastLimit(outlook(null, cmp("LESS")), false)).toBeNull();
     expect(forecastLimit(outlook(null, null), true)).toBeNull();
     // Sold over days out of stock: no base, so a gap from it never leads to the note.
-    const out = salesOutlook(forecast({ stockoutDays28: 10, reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 21, d14: 42, d28: 84 } } }, {}, { asOf: "2026-11-29" }));
+    const out = salesOutlook(forecast({ stockoutDays28: 10, unknownStockoutDays28: 0, reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 21, d14: 42, d28: 84 } } }, {}, { asOf: "2026-11-29" }));
     expect(forecastLimit(out, true)).toBeNull();
   });
 

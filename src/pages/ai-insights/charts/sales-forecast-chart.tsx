@@ -107,7 +107,7 @@ function DayChart({ rows, today, stale, unit }: { rows: Row[]; today: string; st
  * there (each bar the sum of its own days), else by day; the owner can switch to the days in the same place. The note on
  * stock-outs is said here too, as the chart alone cannot tell a day out of stock from a day without a sale.
  */
-export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái", stale = false, stockoutDays = null }: {
+export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái", stale = false, stockoutDays = null, unknownDays = null }: {
   history: Array<{ day: string; units: number }>;
   daily: number[] | null | undefined;
   asOf: string | null;
@@ -118,6 +118,8 @@ export function SalesForecastChart({ history, daily, asOf, today, closed = [], u
   stale?: boolean;
   /** Stock-out days in the 28 days of history the forecast counted, when it says. */
   stockoutDays?: number | null;
+  /** Days of those 28 the ledger could not verify; null when the forecast does not say. */
+  unknownDays?: number | null;
 }) {
   const bars = useMemo(() => weekBars(history, daily, asOf, closed), [history, daily, asOf, closed]);
   const rows = useMemo(() => salesForecastRows(history, daily, asOf, closed), [history, daily, asOf, closed]);
@@ -128,7 +130,7 @@ export function SalesForecastChart({ history, daily, asOf, today, closed = [], u
   const hasActual = rows.some((row) => row.actual !== null);
   // The count is of the 28 days before the forecast: said only when the chart shows those very days.
   const outNote = stockoutDays !== null && stockoutDays > 0 && asOf && history.length > 0 && history[history.length - 1].day === asOf
-    ? `Có ${stockoutDays} ngày hết hàng trong kỳ lịch sử. Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán.` : null;
+    ? `Có ${unknownDays === 0 ? "" : "ít nhất "}${stockoutDays} ngày hết hàng trong kỳ lịch sử. Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán.` : null;
   return (
     <figure className="td-chart fc-sales-chart">
       <div className="fc-chart-head">

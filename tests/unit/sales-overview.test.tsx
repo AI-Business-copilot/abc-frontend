@@ -5,7 +5,7 @@ import type { ForecastDetail, StockProjectionResult } from "@/api/ai-insights";
 import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import { SalesForecastChart } from "@/pages/ai-insights/charts/sales-forecast-chart";
 import { shopToday } from "@/pages/ai-insights/hide-utils";
-import { salesOutlook } from "@/pages/ai-insights/today/forecast-summary";
+import { historyNote, salesOutlook } from "@/pages/ai-insights/today/forecast-summary";
 import { basesDescription, isCountUnit, rangeDetailText, rangeText, salesBases, salesBlock, shownQty, shownText, waitContext, waitContextText, weekBars } from "@/pages/ai-insights/today/sales-overview";
 import type { WaitWindow } from "@/pages/ai-insights/today/why-order";
 
@@ -75,7 +75,7 @@ describe("the overview's figures, rounded for reading only", () => {
 
 describe("the bases the 28 days are held against", () => {
   it("GIAYSNEA-42: more than what sold over the 28 days before, about the same as the usual sales", () => {
-    const shoe = detail({ d7: 2.5, d14: 5, d28: 10 }, { ...usual(2.43, 4.87, 9.73), stockoutDays28: 0 }, { history: history([...Array(20).fill(0), ...Array(8).fill(1)]) });
+    const shoe = detail({ d7: 2.5, d14: 5, d28: 10 }, { ...usual(2.43, 4.87, 9.73), stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history([...Array(20).fill(0), ...Array(8).fill(1)]) });
     const bases = salesBases(shoe, salesOutlook(shoe), "đôi")!;
     expect(bases).toEqual({
       title: "Đối chiếu dự báo 28 ngày (28/12–24/01)", expected: "10 đôi",
@@ -87,7 +87,7 @@ describe("the bases the 28 days are held against", () => {
   });
 
   it("AOSOMIOX-L: what sold over days out of stock keeps its figure and the reason, with no verdict; the usual base stays", () => {
-    const shirt = detail({ d7: 5.3, d14: 10.6, d28: 21.3 }, { ...usual(5.31, 10.61, 21.22), stockoutDays28: 10 }, { history: history([...Array(8).fill(0), ...Array(20).fill(1)]) });
+    const shirt = detail({ d7: 5.3, d14: 10.6, d28: 21.3 }, { ...usual(5.31, 10.61, 21.22), stockoutDays28: 10, unknownStockoutDays28: 0 }, { history: history([...Array(8).fill(0), ...Array(20).fill(1)]) });
     const bases = salesBases(shirt, salesOutlook(shirt), "cái")!;
     expect(bases.past).toEqual({ label: "Đã bán trong 28 ngày trước kỳ dự báo", value: "20 cái", compare: null, note: "Có 10 ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế." });
     expect(bases.usual?.compare).toBe("Dự kiến gần bằng");
@@ -95,9 +95,9 @@ describe("the bases the 28 days are held against", () => {
   });
 
   it("says a short history with its days, a base of 0 without a share, drops a missing base, and gives none without either", () => {
-    const young = detail({ d7: 7, d14: 14, d28: 28 }, { stockoutDays28: 0 }, { history: history(Array(10).fill(1)) });
+    const young = detail({ d7: 7, d14: 14, d28: 28 }, { stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history(Array(10).fill(1)) });
     expect(salesBases(young, salesOutlook(young), "cái")!.past).toEqual({ label: "Đã bán trong 10 ngày (18/12–27/12)", value: "10 cái", compare: null, note: null });
-    const none = detail({ d7: 1, d14: 2, d28: 4 }, { ...usual(0, 0, 0), stockoutDays28: 0 }, { history: history(Array(28).fill(0)) });
+    const none = detail({ d7: 1, d14: 2, d28: 4 }, { ...usual(0, 0, 0), stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history(Array(28).fill(0)) });
     const zero = salesBases(none, salesOutlook(none), "cái")!;
     expect([zero.past?.value, zero.past?.compare, zero.usual?.value, zero.usual?.compare]).toEqual(["0 cái", null, "0 cái", null]);
     // Stock-out days not known: the figure, no verdict.
@@ -106,6 +106,31 @@ describe("the bases the 28 days are held against", () => {
     const bare = detail({ d7: 7, d14: 14, d28: 28 }, {}, { history: [] });
     expect(salesBases(bare, salesOutlook(bare), "cái")).toBeNull();
     expect(basesDescription(null)).toEqual({ detail: "Số lượng theo từng kỳ", bases: null });
+  });
+});
+
+describe("whether what sold can be held against the forecast, by what is verified of its days", () => {
+  const base = (details: Partial<Details>) => {
+    const item = detail({ d7: 2.5, d14: 5, d28: 10 }, { ...usual(2.43, 4.87, 9.73), ...details }, { history: history([...Array(20).fill(0), ...Array(8).fill(1)]) });
+    return salesBases(item, salesOutlook(item), "đôi")!.past!;
+  };
+  it("compares only when every one of the 28 days is verified in stock", () => {
+    expect(base({ stockoutDays28: 0, unknownStockoutDays28: 0 })).toMatchObject({ compare: "Dự kiến nhiều hơn 25%", note: null });
+    expect(base({ stockoutDays28: 0, unknownStockoutDays28: 3 })).toMatchObject({ compare: null, note: "Có 3 ngày chưa xác định tình trạng hết hàng, nên chưa đủ căn cứ để đối chiếu." });
+    expect(base({ stockoutDays28: 10, unknownStockoutDays28: 0 })).toMatchObject({ compare: null, note: "Có 10 ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế." });
+    expect(base({ stockoutDays28: 10, unknownStockoutDays28: 2 })).toMatchObject({ compare: null, note: "Có ít nhất 10 ngày hết hàng trong kỳ này. Số bán ghi nhận có thể thấp hơn nhu cầu thực tế." });
+    // An older result without the count of days not verified is not taken as all verified.
+    expect(base({ stockoutDays28: 0 })).toMatchObject({ compare: null, note: "Chưa đủ thông tin về tình trạng hết hàng trong kỳ để đối chiếu." });
+    expect(base({ stockoutDays28: 10 })).toMatchObject({ compare: null, note: "Có ít nhất 10 ngày hết hàng trong kỳ này. Số bán ghi nhận có thể thấp hơn nhu cầu thực tế." });
+    expect(base({})).toMatchObject({ compare: null, note: "Chưa đủ thông tin về tình trạng hết hàng trong kỳ để đối chiếu." });
+  });
+  it("says only the days out of stock beside a history shorter than 28 days, which is never compared", () => {
+    expect([historyNote(0, 18, false), historyNote(null, null, false), historyNote(2, 18, false)]).toEqual([null, null, "Có ít nhất 2 ngày hết hàng trong kỳ này. Số bán ghi nhận có thể thấp hơn nhu cầu thực tế."]);
+  });
+  it("says at least on the chart while some days are not verified", () => {
+    const item = detail({ d7: 4, d14: 9, d28: 18 });
+    render(<SalesForecastChart asOf={ASOF} daily={item.forecast.dailyRates} history={history(Array(56).fill(1))} stockoutDays={10} today="2026-12-28" unknownDays={null} unit="cái" />);
+    expect(screen.getByText(/^Có ít nhất 10 ngày hết hàng trong kỳ lịch sử\./)).toBeInTheDocument();
   });
 });
 
@@ -129,7 +154,7 @@ describe("the chart by week", () => {
 
   it("opens by week, switches to the days in the same place, and says what the chart cannot tell about stock-outs", () => {
     const base = detail({ d7: 4.3134, d14: 9.0339, d28: 18.3379 });
-    render(<SalesForecastChart asOf={ASOF} daily={base.forecast.dailyRates} history={history(Array(56).fill(1))} stale={false} stockoutDays={10} today="2026-12-28" unit="cái" />);
+    render(<SalesForecastChart asOf={ASOF} daily={base.forecast.dailyRates} history={history(Array(56).fill(1))} stale={false} stockoutDays={10} today="2026-12-28" unit="cái" unknownDays={0} />);
     expect(screen.getByRole("img", { name: "Biểu đồ tổng số lượng bán thực tế và dự báo theo từng 7 ngày, đơn vị cái." })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Theo tuần" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Có 10 ngày hết hàng trong kỳ lịch sử. Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán.")).toBeInTheDocument();

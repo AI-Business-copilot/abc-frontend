@@ -157,9 +157,7 @@ export function salesBases(detail: ForecastDetail | null, outlook: SalesOutlook,
     const before = past.to === detail.asOf;
     const label = past.days >= 28 && before ? "Đã bán trong 28 ngày trước kỳ dự báo"
       : before ? `Đã bán trong ${past.days} ngày (${daySpan(past.from, past.to)})` : `Đã bán ${daySpan(past.from, past.to)}`;
-    const note = outlook.stockoutDays !== null && outlook.stockoutDays > 0
-      ? `Có ${outlook.stockoutDays} ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.` : null;
-    pastLine = { label, value: qty(past.total, unit), compare: outlook.pastCompare?.text ?? null, note };
+    pastLine = { label, value: qty(past.total, unit), compare: outlook.pastCompare?.text ?? null, note: outlook.stockout };
   }
   const usualLine: BaseLine | null = usual
     ? { label: "Mức bán ngày thường (ước tính cho 28 ngày)", value: qty(usual.total, unit), compare: usual.compare?.text ?? null, note: null } : null;

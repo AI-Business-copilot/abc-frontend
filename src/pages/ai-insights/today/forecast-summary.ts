@@ -61,6 +61,8 @@ export interface SalesOutlook {
   stockout: string | null;
   /** Stock-out days in the 28 days of history (as the forecast counted them); null when the forecast does not say. */
   stockoutDays: number | null;
+  /** Days of those 28 whose stock the ledger could not verify; null when the forecast does not say (older results). */
+  unknownDays: number | null;
   /** The closed days the forecast counts no sales on. */
   closed: { periods: string[]; text: string } | null;
 }
@@ -83,7 +85,7 @@ function compareWith(next: number, base: number): SalesComparison | null {
 export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const empty: SalesOutlook = {
     state: "NONE", message: "Chưa có dự báo bán hàng cho mặt hàng này.", past: null, next: null, pastCompare: null, usual: null, range: null,
-    approximate: false, pastStart: false, stale: null, stockout: null, stockoutDays: null, closed: null,
+    approximate: false, pastStart: false, stale: null, stockout: null, stockoutDays: null, unknownDays: null, closed: null,
   };
   if (!detail) return empty;
   const recent = detail.history.slice(-HISTORY_DAYS);
@@ -98,12 +100,12 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const details = detail.forecast.details;
   const total = detail.forecast.totals.d28;
   const next: SalesPeriod = { days: 28, from: addDays(detail.asOf, 1), to: addDays(detail.asOf, 28), total, perDay: total / 28 };
-  const counted = details?.stockoutDays28;
-  const stockoutDays = typeof counted === "number" && Number.isFinite(counted) ? counted : null;
-  // A shorter history, another window or sales held down by stock-outs (or not known not to be) is never set against the
-  // 28 days ahead: its figure is shown as it is.
+  const stockoutDays = count(details?.stockoutDays28);
+  const unknownDays = count(details?.unknownStockoutDays28);
+  // A shorter history, another window or sales held down by stock-outs (or not verified not to be, day by day) is never set
+  // against the 28 days ahead: its figure is shown as it is.
   const before = !!past && past.days >= 28 && past.to === detail.asOf;
-  const pastCompare = past && before && stockoutDays === 0 ? compareWith(total, past.total) : null;
+  const pastCompare = past && before && stockoutDays === 0 && unknownDays === 0 ? compareWith(total, past.total) : null;
   const reference = details?.reference?.totals.d28;
   const usual = typeof reference === "number" ? { total: reference, compare: compareWith(total, reference) } : null;
 
@@ -112,8 +114,8 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
   const high = band ? Math.round(band.p90) : null;
   const range = low !== null && high !== null && high > low ? { low, high } : null;
 
-  const stockout = stockoutDays !== null && stockoutDays > 0 && past
-    ? `Có ${stockoutDays} ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.` : null;
+  // The counts are of the 28 days right before the forecast: said only beside that very window.
+  const stockout = past && past.to === detail.asOf ? historyNote(stockoutDays, unknownDays, past.days >= 28) : null;
   const plan = buildDemandPlan(detail);
   const periods = (plan?.closed ?? []).map((period) => periodText(period.from, period.to));
   const closed = periods.length ? { periods, text: `Dự báo đã tính đến lịch nghỉ của cửa hàng: ${periods.join(", ")}.` } : null;
@@ -123,8 +125,27 @@ export function salesOutlook(detail: ForecastDetail | null): SalesOutlook {
     approximate: !!details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE"),
     pastStart: !!detail.stale && next.from < shopToday(),
     stale: detail.stale ? { title: "Dự báo chưa cập nhật", text: "Nên phân tích lại trước khi quyết định nhập hàng." } : null,
-    stockout, stockoutDays, closed,
+    stockout, stockoutDays, unknownDays, closed,
   };
+}
+
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+
+/**
+ * Why what sold before the forecast is not set against it, beside that base: days out of stock ("at least" while some days
+ * are not verified), days not verified, or nothing known of them. Null when every day is verified in stock. For a history
+ * shorter than 28 days, which is never compared, only days out of stock are said.
+ */
+export function historyNote(out: number | null, unknown: number | null, full: boolean): string | null {
+  if (out !== null && out > 0) {
+    return unknown === 0
+      ? `Có ${out} ngày hết hàng trong kỳ này, nên số bán ghi nhận có thể thấp hơn nhu cầu thực tế.`
+      : `Có ít nhất ${out} ngày hết hàng trong kỳ này. Số bán ghi nhận có thể thấp hơn nhu cầu thực tế.`;
+  }
+  if (!full) return null;
+  if (out === 0 && unknown !== null && unknown > 0) return `Có ${unknown} ngày chưa xác định tình trạng hết hàng, nên chưa đủ căn cứ để đối chiếu.`;
+  if (out === 0 && unknown === 0) return null;
+  return "Chưa đủ thông tin về tình trạng hết hàng trong kỳ để đối chiếu.";
 }
 
 /** The days of a period, short: "25/12–21/01". */
@@ -281,8 +302,10 @@ export interface RecentLevel { recent: number; usual: number; share: number; sig
 export function recentLevel(detail: ForecastDetail | null, unit = "cái"): RecentLevel | null {
   const usualTotal = detail?.forecast.details?.reference?.totals.d28;
   const past = salesOutlook(detail).past;
-  if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28) return null;
-  const inStock = past.days - (detail?.forecast.details?.stockoutDays28 ?? 0);
+  // "The days in stock" only when each of the 28 days is verified either way.
+  const out = count(detail?.forecast.details?.stockoutDays28);
+  if (typeof usualTotal !== "number" || usualTotal <= 0 || !past || past.days < 28 || out === null || count(detail?.forecast.details?.unknownStockoutDays28) !== 0) return null;
+  const inStock = past.days - out;
   if (inStock <= 0) return null;
   const recent = past.total / inStock;
   const usual = usualTotal / 28;

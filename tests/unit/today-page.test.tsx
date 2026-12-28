@@ -478,7 +478,7 @@ it("opens the evidence with the sales chart, related problems and no internal fi
   // Stock-out days are not known: what sold is shown, with no verdict against it.
   const pastBase = openGuide(openGuide(sales, "Xem số liệu chi tiết và đối chiếu"), "Xem các mốc so sánh");
   expect([...pastBase.getByLabelText(/^Đối chiếu dự báo 28 ngày/).querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
-    "Dự kiến bán56 cái", "Đã bán trong 28 ngày trước kỳ dự báo27 cái",
+    "Dự kiến bán56 cái", "Đã bán trong 28 ngày trước kỳ dự báo27 cáiChưa đủ thông tin về tình trạng hết hàng trong kỳ để đối chiếu.",
   ]);
   const salesChart = openGuide(sales, "Xem biểu đồ bán hàng");
   expect(await salesChart.findByRole("img", { name: "Biểu đồ số lượng bán thực tế theo ngày, đơn vị cái." }, { timeout: 15000 })).toBeInTheDocument();
@@ -624,7 +624,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
         quantiles: { d7: { p05: 9, p10: 11, p25: 15, p50: 19, p75: 23, p90: 28, p95: 32 }, d14: { p05: 18, p10: 20, p25: 24, p50: 29, p75: 36, p90: 42, p95: 45 }, d28: { p05: 36, p10: 39, p25: 47, p50: 57, p75: 66, p90: 75, p95: 80 } },
         drivers: [{ key: "closure", effect: -0.16 }], events: [{ id: "christmas", date: "2026-12-24", daysFromOrigin: 20 }, { id: "tet", date: dayFromToday(43), daysFromOrigin: 43 }], selectionReason: "MODEL", warnings: [],
         backtest: { count: 4, model: { wape: 0.092, bias: 0.092 }, mean28: { wape: 0.056 } },
-        reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 15, d14: 30, d28: 60 } }, stockoutDays28: 0,
+        reference: { method: "WEEKDAY_MEAN", daily: [], totals: { d7: 15, d14: 30, d28: 60 } }, stockoutDays28: 0, unknownStockoutDays28: 0,
       } },
     history: Array.from({ length: 28 }, (_, index) => ({ day: new Date(Date.UTC(2026, 10, 6 + index)).toISOString().slice(0, 10), units: 2 })),
     closedRanges: [{ from: "2026-12-15", to: "2026-12-18", note: "Nghỉ kiểm kê kho" }],

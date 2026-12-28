@@ -442,7 +442,7 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
               <Suspense fallback={loadingChart}>
                 <SalesForecastChart
                   asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
-                  stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit}
+                  stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit} unknownDays={outlook.unknownDays}
                 />
               </Suspense>
             </GuideRow>

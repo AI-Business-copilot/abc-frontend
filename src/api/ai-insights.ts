@@ -378,6 +378,8 @@ export type BacktestWeek = {
 export type ForecastDetails = {
   /** Days of the last 28 that ended out of stock; absent from older forecasts. */
   stockoutDays28?: number;
+  /** Days of the same 28 whose stock could not be verified either way (or not reached by the history); absent from older forecasts. */
+  unknownStockoutDays28?: number;
   quantiles: Record<"d7" | "d14" | "d28", QuantileBand> | null;
   drivers: ForecastDriver[];
   events: Array<{ id: string; date: string; daysFromOrigin: number }>;
