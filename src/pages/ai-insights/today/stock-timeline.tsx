@@ -15,6 +15,8 @@ export type StockTimelineModel = {
   marks: TimelineMark[];
   rows: number;
   short: boolean;
+  /** The shortage ends on a day only assumed for the goods on the way: the verdict is said as a condition. */
+  assumed: boolean;
   verdict: string;
 };
 
@@ -96,12 +98,16 @@ export function stockTimeline(finding: Insight, bar: CompareBar, options: Timeli
   const landing = finding.supply && finding.supply.onOrder > 0 ? assumedLanding(finding.supply) : null;
   const period = gapRun ? (gapRun.from === gapRun.to ? `trong ngày ${shortDate(gapRun.from)}` : `từ ${shortDate(gapRun.from)} đến ${shortDate(gapRun.to)}`) : null;
   const verdict = landing && (gapRun || bar.short)
-    ? period ? `Nếu hàng về ngày ${shortDate(landing.day)} như hệ thống tạm tính, có thể thiếu hàng ${period}` : "Chưa xác định được thời gian thiếu hàng vì ngày nhận hàng chưa chắc chắn"
+    ? period ? `Nếu hàng về ngày ${shortDate(landing.day)} như hệ thống tạm tính, có thể thiếu hàng ${period}` : "Ngày nhận hàng chỉ là tạm tính nên chưa xác định được thời gian thiếu hàng"
     : gapRun && days !== null ? `Có thể thiếu hàng khoảng ${dayCount(days)} (${runDates(gapRun)})` : fine && okVerdict ? okVerdict : bar.verdict;
   return {
     span, segments, marks, rows: Math.max(...marks.map((mark) => mark.row)) + 1,
     short: Boolean(gap) || bar.short || Boolean(laterRun),
-    verdict: laterRun ? `${verdict}. Nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}` : verdict,
+    assumed: Boolean(landing && (gapRun || bar.short)),
+    // Under an assumed day the later run rests on it as well: "sau đó" ties it to the same goods.
+    verdict: laterRun
+      ? landing && (gapRun || bar.short) ? `${verdict}; sau đó, nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}` : `${verdict}. Nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}`
+      : verdict,
   };
 }
 
@@ -143,7 +149,7 @@ export function StockTimeline({ finding, bar, options }: { finding: Insight; bar
         {model.segments.some((segment) => segment.kind === "short") && <li className="td-tl-short">Thiếu hàng</li>}
         {model.segments.some((segment) => segment.kind === "later") && <li className="td-tl-later">Thiếu tiếp nếu không đặt thêm</li>}
       </ul>
-      <p className={`td-verdict ${model.short ? "bad" : "good"}`}><Icon aria-hidden="true" size={14} /> {model.verdict}</p>
+      <p className={`td-verdict ${model.short ? "bad" : "good"}${model.assumed ? " assumed" : ""}`}><Icon aria-hidden="true" size={14} /> {model.verdict}</p>
     </div>
   );
 }

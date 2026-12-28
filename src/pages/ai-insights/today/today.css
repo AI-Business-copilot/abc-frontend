@@ -166,6 +166,9 @@
 .td-verdict { display: flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.76rem; font-weight: 650; }
 .td-verdict.good { color: #166534; }
 .td-verdict.bad { color: #b91c1c; }
+/* A shortage said under an assumed day: the icon marks the risk, the sentence reads as plain text. */
+.td-verdict.assumed { align-items: flex-start; color: #334155; font-size: 0.8125rem; font-weight: 400; line-height: 1.45; }
+.td-verdict.assumed svg { flex: none; margin-top: 0.15rem; color: #b91c1c; }
 /* Stock-risk timeline: today on the left, the stock in green, the empty-shelf days in red; each label sits under its mark. */
 .td-tl-track { position: relative; height: 0.75rem; margin: 0.35rem 0.4rem 0; border-radius: 999px; background: #e2e8f0; }
 .td-tl-track i { position: absolute; top: 0; bottom: 0; }

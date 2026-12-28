@@ -574,7 +574,9 @@ describe("the day-by-day shortage (level C)", () => {
       shortage: { now: summary([run(0, 0, 1), run(20, 27, 9)], true), ifOrdered: null, orderArrivalOffset: null },
     }) });
     const model = stockTimeline(item, { a: { label: "Hết hàng", days: 0 }, b: { label: "Hàng về chưa rõ", days: 1 }, short: true, verdict: "x" });
-    expect(model.verdict).toBe(`Nếu hàng về ngày 04/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 03/12. Nếu không đặt thêm, có thể thiếu tiếp từ 23/12`);
+    expect(model.verdict).toBe(`Nếu hàng về ngày 04/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 03/12; sau đó, nếu không đặt thêm, có thể thiếu tiếp từ 23/12`);
+    expect(model.assumed).toBe(true);
+    expect(plain(stockStory(item))).toBe("Đã hết hàng. Đơn PO-1 đã quá ngày giao, kiểm tra lại với nhà cung cấp.");
     expect(model.verdict).not.toMatch(/khoảng \d+ ngày/);
   });
 

@@ -15,6 +15,13 @@ describe("supplyHeadline", () => {
     expect(supplyHeadline(supply())).toBe("Chưa có đơn nhập nào đang về.");
     expect(supplyHeadline(supply({ state: "ORDER_PARTIAL", onOrder: 10, suggestion }))).toBe("Đã đặt 10 sản phẩm nhưng chưa đủ; nên nhập thêm 14.");
     expect(supplyHeadline(supply({ state: "ORDER_LATE", onOrder: 40, gapDays: 4 }))).toContain("có thể thiếu hàng khoảng 4 ngày");
+    // An order past its day, counted for tomorrow: the gap only with that assumption, and no days without its dates.
+    const overdue = { poId: "po", poCode: "PO-1", qty: 40, arrivalDate: "2026-11-28", overdue: true };
+    const late = { state: "ORDER_LATE" as const, onOrder: 40, gapDays: 1, restockSource: "OPEN_PO", restockInDays: 1, incoming: [overdue] };
+    expect(supplyHeadline(supply({ ...late, shortage: { now: { periods: [{ from: "2026-12-03", to: "2026-12-03", fromOffset: 0, toOffset: 0, units: 1 }], beyondHorizon: false }, ifOrdered: null } } as Partial<SupplyView>))).toBe(
+      "Đã đặt 40 sản phẩm nhưng chưa có ngày nhận chắc chắn; nếu hàng về ngày 04/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 03/12. Hãy xác nhận ngày giao với nhà cung cấp.",
+    );
+    expect(supplyHeadline(supply(late))).toBe("Đã đặt 40 sản phẩm nhưng chưa có ngày nhận chắc chắn; ngày nhận hàng chỉ là tạm tính nên chưa xác định được thời gian thiếu hàng. Hãy xác nhận ngày giao với nhà cung cấp.");
     expect(supplyHeadline(supply({ state: "ORDER_TIGHT", onOrder: 40 }))).toBe("Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.");
     expect(supplyHeadline(supply({ state: "COVERED", coveredBy: "ORDER", onOrder: 40 }))).toBe("Hàng đang về (40 sản phẩm) đã đủ cho thời gian tới.");
     expect(supplyHeadline(supply({ state: "COVERED", coveredBy: "STOCK" }))).toBe("Tồn kho hiện đủ cho thời gian tới.");
@@ -108,6 +115,8 @@ describe("when to order", () => {
       "Đã trễ: tồn chỉ đủ khoảng 3 ngày nhưng hàng mới về sau khoảng 7 ngày, nên dù đặt hôm nay vẫn có thể thiếu hàng khoảng 4 ngày. Hãy hỏi nhà cung cấp có giao nhanh hơn được không.",
     );
     expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: 3, gapDays: 0 }))).toBeNull();
+    // The gap before an order on the way whose day is only assumed: not the new order's, so no days said for it.
+    expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: 3, gapDays: 4, restockSource: "OPEN_PO", restockInDays: 1, onOrder: 5, incoming: [{ poId: "p", poCode: "PO-1", qty: 5, arrivalDate: "2026-11-28", overdue: true }] }))).toBeNull();
     expect(lateOrderNote(supply({ suggestion: late, stockoutInDays: null, gapDays: 4 }))).toBeNull();
     expect(lateOrderNote(supply({ suggestion: { ...late, orderByDate: "2026-12-05" }, stockoutInDays: 3, gapDays: 4 }))).toBeNull();
   });

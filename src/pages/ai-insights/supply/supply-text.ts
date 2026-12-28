@@ -1,4 +1,5 @@
 import type { IncomingOrder, SupplyState, SupplyView } from "@/api/ai-insights";
+import { addDays } from "../charts/chart-utils";
 import { formatDate, type FindingAction } from "../today/describe-finding";
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -39,7 +40,12 @@ export function supplyHeadline(supply: SupplyView, compact = false): string {
     case "NEEDS_ORDER":
       return "Chưa có đơn nhập nào đang về.";
     case "ORDER_LATE":
+    {
+      // A gap that ends on a day only assumed is said with that assumption, never as a number of days that holds anyway.
+      const assumed = compact ? null : assumedGap(supply);
+      if (assumed) return `Đã đặt ${onOrder} sản phẩm nhưng chưa có ngày nhận chắc chắn; ${assumed}. Hãy xác nhận ngày giao với nhà cung cấp.`;
       return `Đã đặt ${onOrder} sản phẩm nhưng hàng về sau ngày dự kiến hết hàng${!compact && supply.gapDays ? `, có thể thiếu hàng khoảng ${fmt(supply.gapDays)} ngày` : ""}. Hãy xác nhận ngày giao với nhà cung cấp.`;
+    }
     case "ORDER_PARTIAL":
       return `Đã đặt ${onOrder} sản phẩm nhưng chưa đủ${!compact && more ? `; nên nhập thêm ${more}` : ""}.`;
     case "ORDER_TIGHT":
@@ -47,6 +53,32 @@ export function supplyHeadline(supply: SupplyView, compact = false): string {
     case "COVERED":
       return supply.coveredBy === "ORDER" ? `Hàng đang về (${onOrder} sản phẩm) đã đủ cho thời gian tới.` : "Tồn kho hiện đủ cho thời gian tới.";
   }
+}
+
+const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const dm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+/**
+ * The orders that end the first shortage, when their day is only assumed (past their day, or never given one), with the
+ * day the server counts them landing (a late one tomorrow at the earliest). Null when the goods that end it have a day of
+ * their own, or the server did not say which goods end it.
+ */
+export function assumedLanding(supply: SupplyView): { day: string; orders: SupplyView["incoming"] } | null {
+  const today = readDay(supply);
+  if (supply.restockSource !== "OPEN_PO" || supply.restockInDays === null || !today) return null;
+  const orders = supply.incoming.filter((po) => po.qty > 0 && (po.overdue || po.estimatedArrival)
+    && Math.max(1, dayDiff(today, po.arrivalDate.slice(0, 10))) === supply.restockInDays);
+  return orders.length ? { day: addDays(today, supply.restockInDays), orders } : null;
+}
+
+/** The gap of an order on the way said with the day it is only assumed to land; null when that day is a real one. */
+function assumedGap(supply: SupplyView): string | null {
+  const landing = assumedLanding(supply);
+  if (!landing) return null;
+  const run = supply.gapDays !== null && supply.gapDays > 0 ? supply.shortage?.now.periods[0] ?? null : null;
+  return run
+    ? `nếu hàng về ngày ${dm(landing.day)} như hệ thống tạm tính, có thể thiếu hàng ${run.from === run.to ? `trong ngày ${dm(run.from)}` : `từ ${dm(run.from)} đến ${dm(run.to)}`}`
+    : "ngày nhận hàng chỉ là tạm tính nên chưa xác định được thời gian thiếu hàng";
 }
 
 /** What to consider doing, by state. */
@@ -126,6 +158,8 @@ export function lateOrderNote(supply: SupplyView): string | null {
   const { gapDays, stockoutInDays } = supply;
   const lead = suggestion.leadTimeDays;
   if (gapDays === null || gapDays <= 0 || stockoutInDays === null || lead === null) return null;
+  // The gap is the one before an order on the way whose day is only assumed: it is not the new order's, and not sure.
+  if (assumedLanding(supply)) return null;
   return `Đã trễ: tồn chỉ đủ khoảng ${fmt(stockoutInDays)} ngày nhưng hàng mới về sau khoảng ${fmt(lead)} ngày, nên dù đặt hôm nay vẫn có thể thiếu hàng khoảng ${fmt(gapDays)} ngày. Hãy hỏi nhà cung cấp có giao nhanh hơn được không.`;
 }
 
