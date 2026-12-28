@@ -1,6 +1,8 @@
 import type { ForecastDetail, InsightType, Insight, ShortagePeriod, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays, demandSummary } from "../charts/chart-utils";
-import { readDay } from "../supply/supply-text";
+import { TIGHT_TEXT, readDay } from "../supply/supply-text";
+
+export { TIGHT_TEXT };
 import { shortDate, stockDates } from "./describe-finding";
 import { TYPE_LABELS } from "./labels";
 import type { EvidenceTone } from "./stock-evidence";
@@ -45,13 +47,16 @@ export function stockFacts(finding: Insight) {
   // What can be sold now: lots at or past their handling mark are left out (older servers only send the stock).
   const sellable = supply ? supply.sellableNow ?? supply.stockAvailable : num(m, "sellableNow") ?? stock;
   const rate = salesPace(finding);
-  const out = supply?.stockoutInDays ?? num(m, "stockoutInDays") ?? num(m, "daysOfCover");
+  const walked = supply?.stockoutInDays ?? num(m, "stockoutInDays");
+  // The stock-out day of the walk counts the orders landing before it; the days of cover (stock ÷ average) count none.
+  const outCountsOrders = walked !== null;
+  const out = walked ?? num(m, "daysOfCover");
   const ruleGap = supply?.gapDays ?? num(m, "gapDays");
   const { gapRun, laterRun } = shortageRuns(supply);
   // The day-by-day walk gives the dates of the gap; the rule's day count stays the fallback for older servers.
   const gap = gapRun ? runSpan(gapRun) : ruleGap;
   const { stockoutDate, restockDate, restockDays } = stockDates(supply, m, num(m, "restockInDays") ?? num(m, "leadTimeDays"));
-  return { supply, stock, sellable, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit: unitOf(finding) };
+  return { supply, stock, sellable, rate, out, outCountsOrders, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit: unitOf(finding) };
 }
 
 const runSpan = (run: ShortagePeriod) => run.toOffset - run.fromOffset + 1;
@@ -121,7 +126,7 @@ export function markText(atMark: number, ahead: number, unit = "cái"): string |
 
 export function stockStoryParts(finding: Insight): string[] {
   // The story is about what can be sold; the stock on hand only tells apart "out" from "nothing left that can be sold".
-  const { supply, stock: onHand, sellable: stock, rate, out, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = stockFacts(finding);
+  const { supply, stock: onHand, sellable: stock, rate, out, outCountsOrders, gap, gapRun, laterRun, stockoutDate, restockDate, restockDays, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
 
   if (supply?.state === "COVERED") {
@@ -147,11 +152,15 @@ export function stockStoryParts(finding: Insight): string[] {
       : `${empty}, nhưng chưa đủ số liệu để đánh giá ảnh hưởng đến việc bán hàng.`;
   } else if (!selling || out === null) first = `${inStock}, nhưng chưa đủ số liệu để biết khi nào bán hết.`;
   else if (out === 0) first = `${inStock}, dự kiến **bán hết ngay hôm nay**.`;
-  else {
-    // With goods on the way the day is only when today's stock runs out, not when the shop runs out.
-    const span = `**${days(out)}**${stockoutDate ? `, tức ${ordered ? "đến" : "vào"} ngày **${shortDate(stockoutDate)}**` : ""}`;
-    first = ordered ? `${inStock}, dự kiến đủ bán trong ${span}.` : `${inStock}, dự kiến bán hết trong ${span}.`;
-  }
+  else if (!outCountsOrders) {
+    // Days of cover (the stock ÷ the recent average): no date beside them, the one sent comes from the day-by-day walk.
+    first = `${inStock}. Hàng có thể bán hiện tại ước tính đủ bán trong **${days(out)}**, theo mức bán gần đây.`;
+  } else if (ordered) {
+    // The walk's day counts the goods on the way landing before it.
+    first = stockoutDate
+      ? `${inStock}. Dự kiến hết hàng ngày **${shortDate(stockoutDate)}** nếu không đặt thêm. Đã tính hàng đang về.`
+      : `${inStock}. Hàng có thể bán trong kho và hàng đang về dự kiến đủ bán trong **${days(out)}** tới.`;
+  } else first = `${inStock}, dự kiến bán hết trong **${days(out)}**${stockoutDate ? `, tức vào ngày **${shortDate(stockoutDate)}**` : ""}.`;
 
   // How long the shelf stays empty and what it may cost; the money is left out when it is not known (or not to be shown).
   const loss = finding.valueAtRisk !== null && finding.valueAtRisk > 0 ? `, bỏ lỡ khoảng **${dong(finding.valueAtRisk)} doanh thu**` : "";
@@ -179,7 +188,7 @@ export function stockStoryParts(finding: Insight): string[] {
     } else {
       const late = supply!.state === "ORDER_LATE" || (stockoutDate !== null && dated.arrivalDate.slice(0, 10) > stockoutDate.slice(0, 10));
       if (late) second = ` Hàng dự kiến về ngày ${shortDate(dated.arrivalDate)}, sau thời điểm hết hàng.${short ? ` ${short}${noMoney}` : ""}${later}`;
-      else if (supply!.state === "ORDER_TIGHT") second = ` Hàng dự kiến về ngày ${shortDate(dated.arrivalDate)}, sát thời điểm hết hàng. Nếu giao trễ, cửa hàng có thể không còn hàng để bán.`;
+      else if (supply!.state === "ORDER_TIGHT") second = ` Hàng dự kiến về ngày ${shortDate(dated.arrivalDate)}. ${TIGHT_TEXT}`;
       else second = ` Hàng dự kiến về ngày ${shortDate(dated.arrivalDate)}.${short ? ` ${short}${noMoney}` : ""}${later}`;
     }
   } else if (stock === 0) {
@@ -252,7 +261,7 @@ export function cardTodo(supply: SupplyView | null, unit = "cái"): string | nul
     case "ORDER_LATE":
       return overdue ? `Xác nhận lại ngày giao ${name}` : `Liên hệ nhà cung cấp để ${name} giao sớm hơn`;
     case "ORDER_TIGHT":
-      return `Theo dõi tiến độ giao ${name}`;
+      return "Theo dõi kế hoạch nhập đợt tiếp theo";
   }
 }
 
@@ -321,7 +330,7 @@ export function actionStory(supply: SupplyView | null, unit = "cái", options: {
       return `${first}${elsewhere} Ngoài ra, ${more.charAt(0).toLowerCase()}${more.slice(1)}${caution}`;
     }
     case "ORDER_TIGHT":
-      return `Nên **theo dõi tiến độ giao của ${order ? `đơn ${order.poCode}` : "đơn đã đặt"}** để đảm bảo hàng về đúng hẹn.`;
+      return "Nên **theo dõi kế hoạch nhập đợt tiếp theo**.";
   }
 }
 

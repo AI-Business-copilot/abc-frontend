@@ -15,7 +15,7 @@ describe("supplyHeadline", () => {
     expect(supplyHeadline(supply())).toBe("Chưa có đơn nhập nào đang về.");
     expect(supplyHeadline(supply({ state: "ORDER_PARTIAL", onOrder: 10, suggestion }))).toBe("Đã đặt 10 sản phẩm nhưng chưa đủ; nên nhập thêm 14.");
     expect(supplyHeadline(supply({ state: "ORDER_LATE", onOrder: 40, gapDays: 4 }))).toContain("có thể thiếu hàng khoảng 4 ngày");
-    expect(supplyHeadline(supply({ state: "ORDER_TIGHT", onOrder: 40 }))).toContain("còn sát");
+    expect(supplyHeadline(supply({ state: "ORDER_TIGHT", onOrder: 40 }))).toBe("Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.");
     expect(supplyHeadline(supply({ state: "COVERED", coveredBy: "ORDER", onOrder: 40 }))).toBe("Hàng đang về (40 sản phẩm) đã đủ cho thời gian tới.");
     expect(supplyHeadline(supply({ state: "COVERED", coveredBy: "STOCK" }))).toBe("Tồn kho hiện đủ cho thời gian tới.");
   });

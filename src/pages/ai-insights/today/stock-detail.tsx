@@ -9,19 +9,18 @@ import { readDay, supplyActions, supplyStamp } from "../supply/supply-text";
 import { shopToday } from "../hide-utils";
 import { GoToAlert, OtherSignals, Replenishment, StockChart, fmt } from "./detail-parts";
 import { describeFinding, formatDate, valueNote, type FindingAction } from "./describe-finding";
-import { afterOrderFigures, quantityExplanation, rateBasis } from "./stock-evidence";
+import { afterOrderFigures, quantityExplanation } from "./stock-evidence";
 import { OrderProgressBlock } from "./order-progress-view";
 import { nextOrderIfOrdered, withPlannedOrder } from "./next-order";
 import { MARK_NOTE, takesOutAtMark, nextBatch, planFromOrders, planOutcome, planWarnings, thisBatch, type Batch } from "./order-plan";
-import { StockTimeline } from "./stock-timeline";
-import { AVERAGE_REASON, doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, salesPace, sellableNow, shortageFacts, stockStoryParts, unitOf } from "./stock-summary";
-import { actionCard, leadSourceOf, leadTimeOf, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard } from "./stock-overview";
+import { STALE_TEXT, whyOrderView, type WhyScenario } from "./why-order";
+import { doubtsQuantity, forecastTrust, otherProblems, qtyText, rateTrust, sellableNow, shortageFacts, unitOf } from "./stock-summary";
+import { actionCard, overviewFigures, overviewLines, overviewMarkLine, whyRow, type ActionCard } from "./stock-overview";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
-import { demandSummary } from "../charts/chart-utils";
-import { lateOrderTiming, quantityBreakdown, reorderPointCheck, type Fact, type QuantityBreakdown } from "./quantity-breakdown";
+import { quantityBreakdown, reorderPointCheck, type Fact, type QuantityBreakdown } from "./quantity-breakdown";
 
-type Row = "why" | "chart" | "forecast" | "reorder" | "qty" | "plan";
+type Row = "why" | "chart" | "waiting" | "reorder" | "qty" | "plan";
 type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown; reload?: () => void };
 
 /**
@@ -87,8 +86,8 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         <div className="sb-guides">
           <GuideRow description={why.description} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
             <WhyDetail
-              chartId={chartId} chartOpen={open.has("chart")} finding={finding} forecast={forecast} numbersOpen={open.has("forecast")}
-              onChart={() => toggle("chart")} onNumbers={() => toggle("forecast")} onReorder={() => toggle("reorder")} onShowForecast={onShowForecast}
+              chartId={chartId} chartOpen={open.has("chart")} doubtSaid={card.kind === "order" && lowConfidence} finding={finding} forecast={forecast}
+              onChart={() => toggle("chart")} onReorder={() => toggle("reorder")} onShowForecast={onShowForecast} onWaiting={() => toggle("waiting")} waitingOpen={open.has("waiting")}
               planQty={planQty} projection={projection} reorderOpen={open.has("reorder")}
             />
           </GuideRow>
@@ -155,101 +154,109 @@ function ActionCardView({ card, actions, item, primary }: { card: ActionCard; ac
 }
 
 /**
- * "Vì sao cần nhập hàng?": the pace of sales with how far the forecast can be trusted, the delivery time with where it comes
- * from, the timeline, then the stock chart and the forecast. These are the grounds of the alert, each where it is read.
+ * "Vì sao cần nhập hàng?": whether what can be sold lasts until goods ordered now arrive (the delivery time, the demand of
+ * the waiting days, the day they land and the day the stock runs out), or, with goods on the way, the order the risk rests
+ * on; then the walk of the waiting days, the reorder point, the stock chart and the forecast tab, each behind its own row.
  */
-function WhyDetail({ finding, forecast, projection, planQty, chartOpen, onChart, numbersOpen, onNumbers, reorderOpen, onReorder, chartId, onShowForecast }: {
+function WhyDetail({ finding, forecast, projection, planQty, chartOpen, onChart, waitingOpen, onWaiting, reorderOpen, onReorder, chartId, onShowForecast, doubtSaid }: {
   finding: Insight; forecast: { data: ForecastDetail | null | undefined; loading: boolean }; projection: Projection; planQty?: number;
-  chartOpen: boolean; onChart: () => void; numbersOpen: boolean; onNumbers: () => void; reorderOpen: boolean; onReorder: () => void;
+  chartOpen: boolean; onChart: () => void; waitingOpen: boolean; onWaiting: () => void; reorderOpen: boolean; onReorder: () => void;
   chartId: string; onShowForecast: () => void;
+  /** The action card already says the forecast behind the quantity is limited: not said again here. */
+  doubtSaid: boolean;
 }) {
   const detail = forecast.data ?? null;
-  const trust = rateTrust(finding, detail, forecast.loading);
-  const history = detail ? demandSummary(detail.history, null) : null;
-  const leadSource = leadSourceOf(finding);
-  // The method is said under the figure, so its reason is not repeated beside it.
-  const method = trust.kind === "method";
-  const note = method && trust.note === AVERAGE_REASON ? trust.others.find((reason) => reason !== AVERAGE_REASON) ?? null : trust.note;
-  const extra = trust.others.filter((reason) => reason !== note && !(method && reason === AVERAGE_REASON));
-  // "Chi tiết số liệu dự báo": what sold lately and the limits not said beside the label.
-  const numbers = [
-    ...(history && history.days > 0 ? [`Trong ${history.days} ngày qua đã bán được ${fmt(history.total)} ${unitOf(finding)}.`] : []),
-    ...extra,
-  ];
-  const { supply } = finding;
-  const unit = unitOf(finding);
-  const view = describeFinding(finding);
-  const rate = salesPace(finding);
-  const lead = leadTimeOf(finding);
-  const covered = supply?.state === "COVERED";
-  const ordered = (supply?.onOrder ?? 0) > 0;
-  // Why order now, said here as the grounds of the timing (not of the quantity).
-  const late = lateOrderTiming(supply);
-  const reorder = reorderPointCheck(supply, unit);
+  const shown = rateTrust(finding, detail, forecast.loading);
+  const trust = forecastTrust(detail, finding.metrics, forecast.loading);
+  const view = whyOrderView(finding, projection, {
+    stale: shown.kind === "status",
+    doubt: !doubtSaid && doubtsQuantity(trust) && trust.basis === "FORECAST" ? trust.reasons[0] ?? null : null,
+    average: trust.basis === "AVERAGE",
+  });
+  const waiting = view.waiting ?? view.more?.waiting ?? null;
+  const reorder = view.kind === "order" || view.more ? reorderPointCheck(finding.supply, unitOf(finding)) : null;
   return (
-    <>
-      <dl aria-label="Tốc độ bán và thời gian giao hàng" className="ov-figures small">
-        <div>
-          <dt>Dự kiến bán trung bình</dt>
-          <dd>
-            <strong>{rate !== null && rate > 0 ? `${qtyText(rate, unit)}/ngày` : "Chưa có tốc độ bán"}</strong>
-            {rate !== null && rate > 0 && <small>{method ? "Dựa trên mức bán trung bình gần đây" : rateBasis(finding)}</small>}
-            {trust.kind === "none" && <small>Chưa có dự báo</small>}
-            {trust.kind === "quality" && <span className={`td-badge q-${trust.quality}`}>{trust.trust.label}</span>}
-          </dd>
+    <div className="wo">
+      {view.empty && <p className="wo-empty">{view.empty}</p>}
+      {view.order && (
+        <div className="wo-order">
+          {view.order.label && <small>{view.order.label}</small>}
+          <strong>{view.order.title}</strong>
+          {view.order.lines.map((line) => <span className={line.late ? "late" : undefined} key={line.text}>{line.text}</span>)}
         </div>
-        <div>
-          {/* With an order on the way, the delivery time is the one a new order would take, not the days left to wait. */}
-          <dt>{ordered ? "Thời gian giao hàng nếu đặt mới" : "Thời gian giao hàng"}</dt>
-          <dd><strong>{lead === null ? "Chưa rõ" : `${fmt(lead)} ngày`}</strong>{lead !== null && leadSource && <small>{leadSource}</small>}</dd>
-        </div>
-      </dl>
-      {/* The data not being fresh is a warning about the figures, not a grade of the forecast. */}
-      {trust.kind === "status" && (
-        <p className="ov-status" role="note">
-          <Clock aria-hidden="true" size={15} />
-          <span><strong>Dữ liệu chưa cập nhật</strong> Số liệu sử dụng để dự báo có thể chưa phản ánh tình hình bán hàng mới nhất.</span>
+      )}
+      <WhyScenarioBlock projection={projection} scenario={view} />
+      {view.more && <WhyScenarioBlock more projection={projection} scenario={view.more} />}
+      {view.alerts.map((alert) => (
+        <p className={`wo-alert ${alert.tone}`} key={alert.text} role="note">
+          {alert.text === STALE_TEXT
+            ? <><Clock aria-hidden="true" size={16} /><span><strong>Dữ liệu chưa cập nhật</strong> {alert.text}</span></>
+            : <><AlertTriangle aria-hidden="true" size={16} /><span>{alert.text}</span></>}
         </p>
-      )}
-      {note && <p className="ov-note">{note}</p>}
-      {numbers.length > 0 && (
-        <div className="sb-guides">
-          <GuideRow onToggle={onNumbers} open={numbersOpen} small title="Chi tiết số liệu dự báo">
-            <ul className="sb-points">{numbers.map((line) => <li key={line}>{line}</li>)}</ul>
-          </GuideRow>
-        </div>
-      )}
-      {covered && stockStoryParts(finding).map((part) => <Spoken className="sb-lead" key={part} text={part} />)}
-      {!covered && view.bar && (
-        <>
-          {!ordered && <h6 className="ov-sub">Nếu đặt hàng hôm nay</h6>}
-          {/* A delivery to come is an estimate, so the verdict keeps "Dự kiến" with or without an order on the way. */}
-          <StockTimeline bar={view.bar} finding={finding} options={{ okVerdict: "Dự kiến nhận hàng kịp trước khi hết hàng.", ifOrderedToday: !ordered }} />
-          {/* Beside the day it dates: the supplier has not confirmed a new day, the system only assumes tomorrow. */}
-          {supply?.hasOverdueOrder && <p className="ov-note">Đơn đã quá ngày hẹn: khi tính, hệ thống tạm giả định hàng về sớm nhất vào ngày mai.</p>}
-        </>
-      )}
-      {late && <p className="sp-late">{late}</p>}
-      {reorder && (
-        <>
-          <p className="ov-note">{reorder.text}</p>
-          <div className="sb-guides">
-            <GuideRow onToggle={onReorder} open={reorderOpen} small title="Xem mức cần đặt hàng">
-              <p>{reorder.what}</p>
-              <FactList facts={reorder.facts} label="Mức cần đặt hàng" />
-              <p className="bd-modal-note">{reorder.note}</p>
-            </GuideRow>
-          </div>
-        </>
-      )}
+      ))}
       <div className="sb-guides">
-        <GuideRow description="Biểu đồ tồn kho trong 28 ngày tới" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho có thể bán dự kiến">
+        {waiting && (
+          <GuideRow onToggle={onWaiting} open={waitingOpen} small title="Xem nhu cầu và lượng hàng trước khi nhận">
+            <p className="wo-range">{waiting.range}</p>
+            <dl aria-label="Nhu cầu và lượng hàng trước khi nhận" className="wo-sheet">
+              {waiting.rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+              <div className="result"><dt>{waiting.result.label}</dt><dd>{waiting.result.value}</dd></div>
+            </dl>
+            {waiting.extra.length > 0 && (
+              <dl aria-label="Nhu cầu chưa được đáp ứng" className="wo-sheet">
+                {waiting.extra.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+              </dl>
+            )}
+            {waiting.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
+          </GuideRow>
+        )}
+        {reorder && (
+          <GuideRow description="Hàng hiện có và đang về đã chạm hoặc thấp hơn mức cần đặt hàng" onToggle={onReorder} open={reorderOpen} small title="Xem mức cần đặt hàng">
+            <p>{reorder.what}</p>
+            <FactList facts={reorder.facts} label="Mức cần đặt hàng" />
+            <p className="bd-modal-note">{reorder.note}</p>
+          </GuideRow>
+        )}
+        <GuideRow description="Diễn biến tồn kho và nguy cơ thiếu hàng" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho có thể bán dự kiến">
           <WhatDetail finding={finding} planQty={planQty} projection={projection} />
         </GuideRow>
         <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={onShowForecast} title="Xem chi tiết dự báo bán hàng" />
       </div>
+    </div>
+  );
+}
+
+/** One scenario of "Vì sao cần nhập hàng?": its figures, dates, conclusion and notes. */
+function WhyScenarioBlock({ scenario, projection, more }: { scenario: WhyScenario; projection: Projection; more?: boolean }) {
+  const content = (
+    <>
+      {(scenario.scenario || scenario.figures.length > 0) && (
+        <div className="wo-group">
+          {scenario.scenario && <h6 className="wo-scenario">{scenario.scenario}</h6>}
+          {scenario.figures.length > 0 && (
+            <dl aria-label={scenario.figuresLabel} className="wo-figures">
+              {scenario.figures.map((figure) => (
+                <div key={figure.label}><dt>{figure.label}</dt><dd><strong>{figure.value}</strong>{figure.note && <small>{figure.note}</small>}</dd></div>
+              ))}
+            </dl>
+          )}
+          {scenario.failed && projection.error && projection.reload ? (
+            <Button className="wo-retry" onClick={projection.reload} size="sm" type="button" variant="outline">Thử lại</Button>
+          ) : null}
+        </div>
+      )}
+      {scenario.dates.length > 0 && (
+        <dl aria-label="Mốc ngày dự kiến" className="wo-dates">
+          {scenario.dates.map((date) => <div key={date.label}><dt>{date.label}</dt><dd><strong>{date.value}</strong>{date.note && <small>{date.note}</small>}</dd></div>)}
+        </dl>
+      )}
+      {scenario.conclusion && (scenario.conclusion.tone === "danger"
+        ? <p className="wo-alert danger" role="note"><AlertTriangle aria-hidden="true" size={16} /><span>{scenario.conclusion.text}</span></p>
+        : <Spoken className="wo-conclusion" text={scenario.conclusion.text} />)}
+      {scenario.notes.length > 0 && <div className="wo-notes">{scenario.notes.map((note) => <p key={note}>{note}</p>)}</div>}
     </>
   );
+  return more ? <div className="wo-more">{content}</div> : content;
 }
 
 /** Behind "Xem tồn kho dự kiến": the projected stock, the shortage in figures (even without a chart) and when the alert was first raised. */

@@ -67,6 +67,12 @@ describe("dong", () => {
 describe("stockStory (K1, S-1 to S-3)", () => {
   it("S1-01 + S2-01: the day it runs out, when an order placed today lands, the shortage and the sales it may cost", () => {
     expect(plain(stockStory(finding()))).toBe("Hiện còn 10 cái trong kho, dự kiến bán hết trong 3 ngày, tức vào ngày 06/12. Nếu đặt hàng hôm nay, hàng dự kiến về ngày 11/12. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    // The first sentence goes by where its days come from: the walk with the orders, without its day, or the stock ÷ the recent pace.
+    const noDay = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], stockoutDate: null }) });
+    expect(plain(stockStory(noDay))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán trong kho và hàng đang về dự kiến đủ bán trong 3 ngày tới\./);
+    const cover = finding({ metrics: { stockAvailable: 10, dailyRate: 3, daysOfCover: 3 }, supply: supply({ stockoutInDays: null, stockoutDate: null }) });
+    expect(plain(stockStory(cover))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán hiện tại ước tính đủ bán trong 3 ngày, theo mức bán gần đây\./);
+    expect(plain(stockStory(cover))).not.toMatch(/06\/12/);
     expect(stockStory(finding())).toContain("dự kiến bán hết trong **3 ngày**, tức vào ngày **06/12**");
     // K1 in the modal: the stock and the day it sells out, then whether goods come in time, as two paragraphs.
     expect(stockStoryParts(finding()).map(plain)).toEqual([
@@ -91,7 +97,13 @@ describe("stockStory (K1, S-1 to S-3)", () => {
 
   it("S2-04 to S2-08: orders that fall short, come late, are overdue, have no date or come just in time", () => {
     const partial = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()] }) });
-    expect(plain(stockStory(partial))).toBe("Hiện còn 10 cái trong kho, dự kiến đủ bán trong 3 ngày, tức đến ngày 06/12. Hàng đang về chưa đủ đáp ứng số bán dự kiến. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    expect(plain(stockStory(partial))).toBe("Hiện còn 10 cái trong kho. Dự kiến hết hàng ngày 06/12 nếu không đặt thêm. Đã tính hàng đang về. Hàng đang về chưa đủ đáp ứng số bán dự kiến. Cửa hàng có thể thiếu hàng khoảng 5 ngày, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    // The first sentence goes by where its days come from: the walk with the orders, without its day, or the stock ÷ the recent pace.
+    const noDay = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], stockoutDate: null }) });
+    expect(plain(stockStory(noDay))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán trong kho và hàng đang về dự kiến đủ bán trong 3 ngày tới\./);
+    const cover = finding({ metrics: { stockAvailable: 10, dailyRate: 3, daysOfCover: 3 }, supply: supply({ stockoutInDays: null, stockoutDate: null }) });
+    expect(plain(stockStory(cover))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán hiện tại ước tính đủ bán trong 3 ngày, theo mức bán gần đây\./);
+    expect(plain(stockStory(cover))).not.toMatch(/06\/12/);
     expect(plain(stockStory(finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, gapDays: 0, incoming: [order()] }) }))))
       .toMatch(/Hàng đang về vẫn đủ bán trong thời gian gần, nhưng chưa đủ cho nhu cầu dự kiến trong thời gian tiếp theo\.$/);
     const late = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 40, incoming: [order({ arrivalDate: "2026-12-09" })] }) });
@@ -101,13 +113,20 @@ describe("stockStory (K1, S-1 to S-3)", () => {
     const guessed = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 40, incoming: [order({ estimatedArrival: true })] }) });
     expect(plain(stockStory(guessed))).toMatch(/Chưa xác định được khi nào hàng có thể về/);
     const tight = finding({ supply: supply({ state: "ORDER_TIGHT", onOrder: 40, gapDays: 0, incoming: [order()] }) });
-    expect(plain(stockStory(tight))).toMatch(/Hàng dự kiến về ngày 05\/12, sát thời điểm hết hàng\. Nếu giao trễ, cửa hàng có thể không còn hàng để bán\.$/);
+    expect(plain(stockStory(tight))).toMatch(/Hàng dự kiến về ngày 05\/12\. Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo\.$/);
+    expect(plain(stockStory(tight))).not.toMatch(/sát|giao trễ/);
   });
 
   it("S1-02 to S1-06 and S2-03: out today, gone, unknown stock or pace", () => {
     expect(plain(stockStory(finding({ supply: supply({ stockoutInDays: 0 }) })))).toMatch(/^Hiện còn 10 cái trong kho, dự kiến bán hết ngay hôm nay\./);
     expect(plain(stockStory(finding({ supply: supply({ stockAvailable: 0, stockoutInDays: 0 }) }))))
       .toBe("Đã hết hàng, trong khi mỗi ngày thường bán khoảng 3 cái. Nếu đặt hàng hôm nay, cửa hàng có thể phải chờ thêm 5 ngày mới có hàng bán, bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    // The first sentence goes by where its days come from: the walk with the orders, without its day, or the stock ÷ the recent pace.
+    const noDay = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], stockoutDate: null }) });
+    expect(plain(stockStory(noDay))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán trong kho và hàng đang về dự kiến đủ bán trong 3 ngày tới\./);
+    const cover = finding({ metrics: { stockAvailable: 10, dailyRate: 3, daysOfCover: 3 }, supply: supply({ stockoutInDays: null, stockoutDate: null }) });
+    expect(plain(stockStory(cover))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán hiện tại ước tính đủ bán trong 3 ngày, theo mức bán gần đây\./);
+    expect(plain(stockStory(cover))).not.toMatch(/06\/12/);
     expect(plain(stockStory(finding({ metrics: {}, supply: supply({ stockAvailable: 0, dailyRate: null }) })))).toMatch(/^Đã hết hàng, nhưng chưa đủ số liệu để đánh giá ảnh hưởng đến việc bán hàng\./);
     expect(stockStory(finding({ supply: null, metrics: {} }))).toBe("Chưa xác định được số hàng còn trong kho.");
     expect(plain(stockStory(finding({ metrics: { stockAvailable: 10 }, supply: supply({ dailyRate: null, stockoutInDays: null }) })))).toMatch(/^Hiện còn 10 cái trong kho, nhưng chưa đủ số liệu để biết khi nào bán hết\./);
@@ -130,7 +149,7 @@ describe("cardTodo and actionStory (K3)", () => {
     expect(cardTodo(supply())).toBe("Chưa đủ số liệu để gợi ý số lượng");
     expect(cardTodo(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order()] }))).toBe("Liên hệ nhà cung cấp để đơn PO-1 giao sớm hơn");
     expect(cardTodo(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order({ overdue: true })] }))).toBe("Xác nhận lại ngày giao đơn PO-1");
-    expect(cardTodo(supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order()] }))).toBe("Theo dõi tiến độ giao đơn PO-1");
+    expect(cardTodo(supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order()] }))).toBe("Theo dõi kế hoạch nhập đợt tiếp theo");
     expect(cardTodo(supply({ state: "COVERED" }))).toBeNull();
     expect(cardTodo(null)).toBeNull();
   });
@@ -160,7 +179,7 @@ describe("cardTodo and actionStory (K3)", () => {
     // Late and short at once: both actions.
     expect(plain(actionStory(supply({ state: "ORDER_LATE", onOrder: 10, incoming: [order()], suggestion: suggestion() }))))
       .toBe("Nên liên hệ nhà cung cấp để đơn PO-1 được giao sớm hơn. Ngoài ra, nên đặt thêm 22 cái từ Nhà cung cấp A, chi phí dự kiến 440.000 đ. Đặt chậm nhất ngày 05/12.");
-    expect(plain(actionStory(supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order()] })))).toBe("Nên theo dõi tiến độ giao của đơn PO-1 để đảm bảo hàng về đúng hẹn.");
+    expect(plain(actionStory(supply({ state: "ORDER_TIGHT", onOrder: 10, incoming: [order()] })))).toBe("Nên theo dõi kế hoạch nhập đợt tiếp theo.");
     expect(plain(actionStory(supply({ state: "COVERED", coverDays: 12 })))).toBe("Chưa cần nhập thêm hàng trong 12 ngày tới.");
     expect(actionStory(null)).toBe("Chưa đủ thông tin để gợi ý nhập hàng. Hãy kiểm tra tồn kho và các đơn nhập đang chờ nhận.");
   });
@@ -510,6 +529,12 @@ describe("the day-by-day shortage (level C)", () => {
   it("S-2 names the shortage dates from the walk when nothing is on the way", () => {
     const item = finding({ supply: supply({ shortage: { now: summary([run(3, 27, 70)], true), ifOrdered: summary([run(3, 7, 14)]), orderArrivalOffset: 8 } }) });
     expect(plain(stockStory(item))).toContain("Cửa hàng có thể thiếu hàng khoảng 5 ngày (06/12–10/12), bỏ lỡ khoảng 1.250.000 đ doanh thu.");
+    // The first sentence goes by where its days come from: the walk with the orders, without its day, or the stock ÷ the recent pace.
+    const noDay = finding({ supply: supply({ state: "ORDER_PARTIAL", onOrder: 10, incoming: [order()], stockoutDate: null }) });
+    expect(plain(stockStory(noDay))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán trong kho và hàng đang về dự kiến đủ bán trong 3 ngày tới\./);
+    const cover = finding({ metrics: { stockAvailable: 10, dailyRate: 3, daysOfCover: 3 }, supply: supply({ stockoutInDays: null, stockoutDate: null }) });
+    expect(plain(stockStory(cover))).toMatch(/^Hiện còn 10 cái trong kho\. Hàng có thể bán hiện tại ước tính đủ bán trong 3 ngày, theo mức bán gần đây\./);
+    expect(plain(stockStory(cover))).not.toMatch(/06\/12/);
   });
 
   it("a late order that is also too small: the gap first, then the later shortage it leaves", () => {

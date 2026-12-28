@@ -26,13 +26,13 @@ const suggestion = (overrides: Record<string, unknown> = {}) => ({
 const order = { poId: "po", poCode: "PO-1", qty: 20, arrivalDate: "2027-01-03", overdue: false };
 
 describe("the opening of a stock alert", () => {
-  it("dates the sell-out by the stock alone, and says so when goods are on the way", () => {
+  it("dates the stock-out by the walk, which counts the goods on the way landing before it", () => {
     expect(overviewFigures(finding(supply()))).toEqual([
       { label: "Tồn kho có thể bán", value: "15 cái", note: null },
       { label: "Dự kiến hết hàng", value: "10/01", note: "Sau 15 ngày, nếu không nhập thêm" },
     ]);
     expect(overviewFigures(finding(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] })))[1]).toEqual(
-      { label: "Dự kiến bán hết hàng hiện có", value: "10/01", note: "Sau 15 ngày, chưa tính hàng đang về" },
+      { label: "Dự kiến hết hàng", value: "10/01", note: "Sau 15 ngày, nếu không đặt thêm · Đã tính hàng đang về" },
     );
   });
 
@@ -78,7 +78,7 @@ describe("the opening of a stock alert", () => {
     expect(late).toEqual({ warning: "Có thể thiếu hàng khoảng 3 ngày.", lines: ["Hàng đang về dự kiến nhận ngày 03/01, sau thời điểm hết hàng."] });
     expect(overviewLines(finding(supply()))).toEqual({ warning: null, lines: ["Chưa có hàng đang về."] });
     expect(overviewLines(finding(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] }))).lines[1]).toBe(
-      "Hàng dự kiến về sát thời điểm hết hàng. Nếu giao trễ, cửa hàng có thể không còn hàng để bán.",
+      "Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.",
     );
   });
 
@@ -98,7 +98,7 @@ describe("the opening of a stock alert", () => {
 
   it("asks the first row's question that fits where the product stands", () => {
     expect(["NEEDS_ORDER", "ORDER_PARTIAL", "COVERED", "ORDER_LATE", "ORDER_TIGHT"].map((state) => whyRow(supply({ state } as Partial<SupplyView>)).title)).toEqual([
-      "Vì sao cần nhập hàng?", "Vì sao cần nhập thêm?", "Vì sao chưa cần nhập thêm?", "Vì sao có nguy cơ thiếu hàng?", "Vì sao cần theo dõi đơn hàng?",
+      "Vì sao cần nhập hàng?", "Vì sao cần nhập thêm?", "Vì sao chưa cần nhập thêm?", "Vì sao có nguy cơ thiếu hàng?", "Vì sao cần theo dõi kế hoạch nhập hàng?",
     ]);
     expect(whyRow(supply({ state: "COVERED" })).description).toBe("Xem nhu cầu bán và lượng hàng dự kiến có");
   });

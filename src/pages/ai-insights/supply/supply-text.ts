@@ -3,11 +3,17 @@ import { formatDate, type FindingAction } from "../today/describe-finding";
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
+/**
+ * ORDER_TIGHT: the goods on the way all land before the stock runs out, but that day (counting them) is not far past the
+ * time a new order takes. Said wherever the state is explained, without claiming the order on the way lands late.
+ */
+export const TIGHT_TEXT = "Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.";
+
 export const SUPPLY_STATE_LABELS: Record<SupplyState, string> = {
   NEEDS_ORDER: "Chưa đặt hàng",
   ORDER_LATE: "Đơn hàng về trễ",
   ORDER_PARTIAL: "Đơn hàng chưa đủ",
-  ORDER_TIGHT: "Hàng về sát ngày hết",
+  ORDER_TIGHT: "Cần theo dõi kế hoạch nhập hàng",
   COVERED: "Đã đủ hàng",
 };
 
@@ -37,7 +43,7 @@ export function supplyHeadline(supply: SupplyView, compact = false): string {
     case "ORDER_PARTIAL":
       return `Đã đặt ${onOrder} sản phẩm nhưng chưa đủ${!compact && more ? `; nên nhập thêm ${more}` : ""}.`;
     case "ORDER_TIGHT":
-      return `Đã đặt ${onOrder} sản phẩm; hàng về trước ngày hết nhưng còn sát. Hãy theo dõi ngày giao.`;
+      return TIGHT_TEXT;
     case "COVERED":
       return supply.coveredBy === "ORDER" ? `Hàng đang về (${onOrder} sản phẩm) đã đủ cho thời gian tới.` : "Tồn kho hiện đủ cho thời gian tới.";
   }
@@ -49,7 +55,7 @@ export function supplyTodo(state: SupplyState): string {
     case "NEEDS_ORDER": return "Kiểm tra tồn và cân nhắc nhập thêm";
     case "ORDER_LATE": return "Giục nhà cung cấp giao sớm hoặc cân nhắc nhập thêm từ nơi khác";
     case "ORDER_PARTIAL": return "Cân nhắc nhập thêm phần còn thiếu";
-    case "ORDER_TIGHT": return "Theo dõi ngày giao hàng của đơn đang về";
+    case "ORDER_TIGHT": return "Theo dõi kế hoạch nhập đợt tiếp theo";
     case "COVERED": return "Chưa cần nhập thêm lúc này";
   }
 }

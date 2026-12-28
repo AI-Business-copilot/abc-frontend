@@ -993,3 +993,43 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fc-trait-adjust + .fc-trait-adjust { border-top: 1px dashed #e2e8f0; margin-top: 0.4rem; }
 .fc-trait-adjust-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
 .fc-factor-state.none { background: #f1f5f9; color: #475569; }
+
+/* "Vì sao cần nhập hàng?" (round 2): the delivery time and the demand of the waiting days, the two days, one conclusion. */
+.wo { display: grid; gap: 16px; color: #334155; }
+.wo p { margin: 0; }
+.wo-group { display: grid; gap: 10px; }
+.wo-more { display: grid; gap: 16px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.wo-empty { color: #991b1b; font-size: 14px; line-height: 22px; font-weight: 600; }
+.wo-scenario { margin: 0; color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 700; }
+.wo-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.wo-figures > div { display: grid; align-content: start; gap: 4px; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 12px 14px; }
+.wo-figures dt { color: #475569; font-size: 13px; line-height: 19px; font-weight: 600; }
+.wo-figures dd { display: grid; gap: 2px; margin: 0; }
+.wo-figures dd strong { color: #0f172a; font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wo-figures dd small, .wo-dates dd small { color: #475569; font-size: 13px; line-height: 20px; }
+.wo-retry { justify-self: start; }
+.wo-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; padding: 0 2px; }
+.wo-dates > div { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.wo-dates dt { color: #475569; font-size: 13px; line-height: 19px; font-weight: 600; }
+.wo-dates dd { display: grid; gap: 2px; margin: 0; }
+.wo-dates dd strong { color: #0f172a; font-size: 20px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wo-conclusion { color: #334155; font-size: 14px; line-height: 22px; }
+.wo-conclusion strong { color: #0f172a; font-weight: 600; }
+.wo-notes { display: grid; gap: 6px; color: #475569; font-size: 13px; line-height: 20px; }
+.wo-order { display: grid; gap: 4px; color: #0f172a; font-size: 14px; line-height: 21px; }
+.wo-order strong { font-weight: 650; }
+.wo-order small { color: #475569; font-size: 13px; line-height: 19px; font-weight: 600; }
+.wo-order span { color: #475569; font-size: 13px; line-height: 20px; }
+.wo-order span.late { justify-self: start; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; padding: 4px 10px; color: #92400e; }
+.wo-alert { display: flex; align-items: flex-start; gap: 8px; border: 1px solid; border-radius: 8px; padding: 12px; font-size: 14px; line-height: 22px; }
+.wo-alert svg { flex: none; margin-top: 3px; }
+.wo-alert.warn { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.wo-alert.warn strong { margin-right: 4px; }
+.wo-alert.danger { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.wo-range { color: #475569; font-size: 13px; line-height: 20px; }
+.wo-sheet { display: grid; gap: 8px; margin: 0; font-size: 14px; line-height: 21px; }
+.wo-sheet > div { display: flex; justify-content: space-between; gap: 12px; }
+.wo-sheet dt { color: #475569; }
+.wo-sheet dd { margin: 0; color: #0f172a; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wo-sheet > div.result { border-top: 1px solid #e2e8f0; padding-top: 8px; }
+.wo-sheet > div.result dt { color: #0f172a; font-weight: 600; }

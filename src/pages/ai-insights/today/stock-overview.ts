@@ -1,6 +1,6 @@
 import type { Insight, SupplyView } from "@/api/ai-insights";
 import { shortDate } from "./describe-finding";
-import { actionStory, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
+import { TIGHT_TEXT, actionStory, firstDated, firstOverdue, orderBy, qtyText, markSentence, reasonLines, runDates, sellableNow, stockFacts, tooLate } from "./stock-summary";
 
 /**
  * The opening of a stock alert (tab 1, part 1 of the layering in `abc-backend/tmp/ABC_Tab1_Canh_bao_va_xu_ly_Phan_tang_UI_Phan_1.md`):
@@ -15,7 +15,7 @@ export type OverviewFigure = { label: string; value: string; note: string | null
 
 /** "Tồn kho có thể bán" and, beside it, the day the stock is expected to sell out (or that it is enough, or already out). */
 export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigure] {
-  const { supply, stock, sellable, rate, out, stockoutDate, unit } = stockFacts(finding);
+  const { supply, stock, sellable, unit } = stockFacts(finding);
   const q = (value: number) => qtyText(value, unit);
   // Read live it is what can be sold now, the figure the day of running out and the order are worked from; the goods at
   // their handling mark are said in one line under it (`overviewMarkLine`). Otherwise it is the last analysis' figure.
@@ -35,17 +35,32 @@ export function overviewFigures(finding: Insight): [OverviewFigure, OverviewFigu
   if (stock === 0) return [now, { label: "Tình trạng", value: "Đã hết hàng", note: null }];
   // Goods still on the shelf, none of which may be sold any more.
   if (sellable === 0) return [now, { label: "Tình trạng", value: "Không còn hàng có thể bán", note: null }];
+  return [now, stockoutFigure(finding)];
+}
+
+/**
+ * The day the stock is expected to run out, said by what it counts. The stock-out day of the walk counts the orders that
+ * land before it: with goods on the way it is the day the shop runs out unless more is ordered. The days of cover of an
+ * older read count the stock alone: then only the days are said, since the date sent beside them comes from the walk.
+ */
+export function stockoutFigure(finding: Insight): OverviewFigure {
+  const { supply, stock, rate, out, outCountsOrders, stockoutDate } = stockFacts(finding);
   if (stock === null || rate === null || rate <= 0 || out === null) {
-    return [now, { label: "Dự kiến hết hàng", value: "Chưa xác định", note: "Chưa đủ số liệu để dự kiến ngày hết hàng" }];
+    return { label: "Dự kiến hết hàng", value: "Chưa xác định", note: "Chưa đủ số liệu để dự kiến ngày hết hàng" };
   }
-  // With goods on the way the day is only when today's stock sells out, not when the shop runs out.
   const ordered = (supply?.onOrder ?? 0) > 0;
-  const condition = ordered ? "chưa tính hàng đang về" : "nếu không nhập thêm";
-  return [now, {
-    label: ordered ? "Dự kiến bán hết hàng hiện có" : "Dự kiến hết hàng",
+  // Days of cover count the stock alone at the recent average: only the days, never the walk's date beside them.
+  if (!outCountsOrders) {
+    return ordered
+      ? { label: "Dự kiến bán hết hàng hiện có", value: out === 0 ? "Hôm nay" : `Sau ${days(out)}`, note: "Chưa tính hàng đang về" }
+      : { label: "Dự kiến hết hàng", value: out === 0 ? "Hôm nay" : `Sau ${days(out)}`, note: "Theo mức bán gần đây, nếu không nhập thêm" };
+  }
+  const condition = ordered ? "nếu không đặt thêm · Đã tính hàng đang về" : "nếu không nhập thêm";
+  return {
+    label: "Dự kiến hết hàng",
     value: stockoutDate ? shortDate(stockoutDate) : out === 0 ? "Hôm nay" : `Sau ${days(out)}`,
     note: stockoutDate && out > 0 ? `Sau ${days(out)}, ${condition}` : capital(condition),
-  }];
+  };
 }
 
 /** Under the figures: the goods already at their handling mark and those expected to reach it unsold; null for none. */
@@ -66,7 +81,7 @@ export function overviewLines(finding: Insight): { warning: string | null; lines
   if (supply.state === "ORDER_LATE" && !firstOverdue(supply) && dated) lines.push(`Hàng đang về dự kiến nhận ngày ${shortDate(dated.arrivalDate)}, sau thời điểm hết hàng.`);
   else lines.push(reasonLines(finding, null).find((line) => line.key === "incoming")!.text);
 
-  if (supply.state === "ORDER_TIGHT") lines.push("Hàng dự kiến về sát thời điểm hết hàng. Nếu giao trễ, cửa hàng có thể không còn hàng để bán.");
+  if (supply.state === "ORDER_TIGHT") lines.push(TIGHT_TEXT);
   else if (laterRun) lines.push(warning ? `Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ ${shortDate(laterRun.from)}.` : `Nếu không đặt thêm, có thể **thiếu hàng từ ${shortDate(laterRun.from)}**.`);
   else if (supply.state === "ORDER_PARTIAL" && !warning) lines.push("Hàng đang về vẫn đủ bán trong thời gian gần, nhưng chưa đủ cho nhu cầu dự kiến trong thời gian tiếp theo.");
   return { warning, lines };
@@ -135,7 +150,7 @@ export function whyRow(supply: SupplyView | null): { title: string; description:
     case "ORDER_PARTIAL": return { title: "Vì sao cần nhập thêm?", description: "Xem căn cứ dự kiến hết hàng" };
     case "COVERED": return { title: "Vì sao chưa cần nhập thêm?", description: "Xem nhu cầu bán và lượng hàng dự kiến có" };
     case "ORDER_LATE": return { title: "Vì sao có nguy cơ thiếu hàng?", description: "Xem căn cứ dự kiến hết hàng" };
-    case "ORDER_TIGHT": return { title: "Vì sao cần theo dõi đơn hàng?", description: "Xem căn cứ dự kiến hết hàng" };
+    case "ORDER_TIGHT": return { title: "Vì sao cần theo dõi kế hoạch nhập hàng?", description: "Xem căn cứ dự kiến hết hàng" };
     default: return { title: "Vì sao cần nhập hàng?", description: "Xem căn cứ dự kiến hết hàng" };
   }
 }
