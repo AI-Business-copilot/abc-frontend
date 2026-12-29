@@ -34,9 +34,8 @@ export function fromPairs(kind: CheckMetrics["kind"], pairs: Array<{ predicted: 
   };
 }
 
-/** One past week the method in use was re-run on: the 7 days after its last known day, its forecast and what sold. */
 /** One re-run week: the forecast and what sold, both over its `days` scored days (out of stock days left out). */
-export interface ReplayWeek { from: string; to: string; days: number; predicted: number; actual: number }
+export interface ReplayWeek { from: string; to: string; days: number | null; predicted: number; actual: number }
 
 function servedScore(detail: ForecastDetail | null) {
   const served = detail?.status === "OK" ? detail.forecast.details?.backtest?.served : undefined;
@@ -55,7 +54,7 @@ export function replayWeeks(detail: ForecastDetail | null): ReplayWeek[] {
   const sorted = [...weeks].sort((a, b) => a.asOf.localeCompare(b.asOf));
   const asServed = !!servedScore(detail) && sorted.every((week) => typeof week.served === "number");
   return sorted.map((week) => ({
-    from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? 7, actual: week.actual,
+    from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? null, actual: week.actual,
     predicted: asServed ? week.served! : byModel ? week.model : week.mean28,
   }));
 }

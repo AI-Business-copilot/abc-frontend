@@ -7,7 +7,7 @@ export type GuideSection =
   | "du-bao" | "du-bao-goc" | "mo-hinh-ai" | "du-lieu-dau-vao" | "yeu-to-anh-huong" | "lich-su-nhom-hang" | "phuong-phap-thay-the" | "khoang-du-bao" | "muc-ban-ngay-thuong"
   | "dieu-chinh" | "nguyen-tac-dieu-chinh" | "muc-ban" | "yeu-to-cua-hang"
   | "thu-trong-tuan" | "chu-ky-thang" | "khuyen-mai" | "dip-le" | "khuyen-mai-dip-le" | "dieu-chinh-khoang-du-bao"
-  | "kiem-chung" | "cach-do-sai-so" | "quy-trinh-kiem-chung" | "chat-luong-du-bao"
+  | "kiem-chung" | "cach-do-sai-so" | "quy-trinh-kiem-chung" | "so-sanh-phuong-phap" | "chat-luong-du-bao"
   | "ung-dung" | "canh-bao-het-hang" | "so-luong-de-xuat-nhap" | "ton-kho-du-phong" | "thuat-ngu";
 
 export const GUIDE_PATH = "/app/forecast-guide";

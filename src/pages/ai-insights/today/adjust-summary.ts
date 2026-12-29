@@ -163,7 +163,8 @@ export function appliedDays(detail: ForecastDetail | null): Record<string, strin
 
 /** One past scored week with the forecast before and after the shop's adjustments of that time. */
 export interface AdjustWeek {
-  from: string; to: string; days: number; actual: number;
+  /** The days of the week scored; null when the result did not keep them (never taken as 7). */
+  from: string; to: string; days: number | null; actual: number;
   /** The method in use alone: the AI model, or the 28-day mean. */
   base: number;
   /** The forecast as served that week: the base with the level correction and the shop's factors of that time. */
@@ -203,7 +204,7 @@ export function adjustWeeks(detail: ForecastDetail | null): AdjustWeek[] {
     const scale = decision ? (decision.reason === "APPLIED" ? decision.scale : 1) : null;
     const shop = scale !== null && base > 0 && byModel ? served / (base * scale) - 1 : null;
     const adjusted = base > 0 ? Math.abs(served / base - 1) >= SAME_WEEK : served > 0;
-    return { from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? 7, actual: week.actual, base, served, scale, shop, adjusted, byModel, decision: decision ?? null };
+    return { from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? null, actual: week.actual, base, served, scale, shop, adjusted, byModel, decision: decision ?? null };
   });
 }
 

@@ -809,13 +809,15 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(how.getByText(/^Các mức ảnh hưởng ở đây không giải thích toàn bộ kết quả dự báo/)).toBeInTheDocument();
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Cần theo dõi thêm")).toHaveClass("td-badge");
-  // Four weeks of six: worth watching, and said to be only a hint, though the error is small.
-  expect(trust.getByText(/^Kiểm tra dự báo 7 ngày trên 4 tuần/)).toHaveClass("fc-check-period");
-  // Only the share is known (no weekly figures): said in one line, the lean in its own.
-  expect(trust.getByText(/^Tỷ lệ sai số khoảng/)).toHaveTextContent("Tỷ lệ sai số khoảng 9% so với số bán thực tế.");
-  expect(trust.getByRole("region", { name: "Xu hướng sai lệch" })).toHaveTextContent("Tổng lượng dự báo cao hơn số bán thực tế khoảng 9% trong các tuần được kiểm tra.");
-  expect(trust.getByText("Kết quả mới được kiểm tra trên 4 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
-  expect(trust.getByRole("article", { name: "Xu hướng sai lệch (Bias)" })).toHaveTextContent("Tổng lượng dự báo cao hơn tổng số bán thực tế khoảng 9%. Cần lưu ý nguy cơ dự báo thừa nếu tình trạng này tiếp diễn.");
+  // Four weeks of six: worth watching for the short check alone, though the error is small.
+  expect(trust.getByText("Kiểm tra lại dự báo 7 ngày · 4 tuần")).toHaveClass("fq-scope");
+  expect(trust.getByText("Kỳ kiểm tra còn ngắn, cần theo dõi thêm.")).toBeInTheDocument();
+  // Only the shares are kept (no weekly figures): no totals, no weeks, no MAE; the shares are behind their own row.
+  expect(trust.queryByText("Tổng dự báo khi kiểm tra")).not.toBeInTheDocument();
+  expect(trust.queryByText(/Mức lệch trung bình mỗi tuần kiểm tra/)).not.toBeInTheDocument();
+  expect(trust.queryByRole("button", { name: /Xem kết quả kiểm tra từng tuần/ })).not.toBeInTheDocument();
+  const shares = openGuide(trust, "Xem chỉ số và phạm vi kiểm tra");
+  expect([...shares.getByRole("region", { name: "Chỉ số kiểm tra" }).querySelectorAll("dd")].map((cell) => cell.textContent)).toEqual(["Chưa xác định", "9,2%", "Cao hơn 9%"]);
 
   // The exact figures deeper down, said once to be rounded above.
   const salesRow = openGuide(outlook, "Xem số liệu chi tiết và đối chiếu");
@@ -1091,7 +1093,9 @@ it("still shows the alert when no forecast exists for the product", async () => 
   expect(await dialog.findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Chưa có dự báo")).toHaveClass("td-badge");
-  expect(trust.getByText("Chưa có dự báo cho mặt hàng này nên chưa thể đánh giá.")).toBeInTheDocument();
+  expect(trust.getByText("Chưa có dự báo cho mặt hàng này nên chưa có kết quả kiểm tra.")).toBeInTheDocument();
+  // No forecast: no figures and no rows that would open on nothing.
+  expect(trust.queryAllByRole("button")).toHaveLength(0);
   expect(dialog.getByText("Chưa có dự báo để giải thích các yếu tố ảnh hưởng.")).toBeInTheDocument();
   expect(dialog.getByText("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.")).toBeInTheDocument();
 });
@@ -1536,47 +1540,38 @@ it("shows how past forecasts compared with sales, and the correction they led to
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
-  // The first layer gives the verdict from the weeks already compared; the table is behind the block's icon.
+  // No re-run weeks: the forecasts that were given are the check, named as such, with their own MAE and no totals worked out.
   const trust = within(await dialog.findByRole("region", { name: "Chất lượng dự báo" }));
-  expect(await trust.findByText("Kiểm tra dự báo 7 ngày trên 2 tuần · 16/11–29/11/2026")).toHaveClass("fc-check-period");
-  // The two figures in units, then the lean in words.
-  expect(trust.getByLabelText("Kết quả kiểm tra dự báo")).toHaveTextContent("Bán trung bình mỗi tuần6 cáiDự báo lệch trung bình mỗi tuần2,5 cái");
-  // Above what sold in both weeks, by 42%: the warning of the label, headed, with the weeks it rests on.
+  expect(await trust.findByText("Đối chiếu dự báo 7 ngày đã đưa ra · 2 tuần · 16/11–29/11/2026")).toHaveClass("fq-scope");
+  expect(trust.queryByText("Tổng dự báo khi kiểm tra")).not.toBeInTheDocument();
+  expect(trust.getByText(/^Mức lệch trung bình mỗi tuần kiểm tra/)).toHaveTextContent("Mức lệch trung bình mỗi tuần kiểm tra: 2,5 cái.");
+  // Above what sold in both weeks: the warning of the label, said once with its weeks, then that the check is short.
   expect(trust.getByText("Cần lưu ý sai lệch")).toHaveClass("td-badge", "q-off");
-  expect(trust.getByRole("region", { name: "Có xu hướng dự báo cao hơn thực tế" })).toHaveTextContent(
-    "Có xu hướng dự báo cao hơn thực tếDự báo cao hơn thực tế ở 2 trong 2 tuần. Tổng lượng dự báo cao hơn số bán thực tế khoảng 42%.Cần lưu ý nguy cơ đánh giá nhu cầu quá cao nếu tình trạng này tiếp diễn.",
-  );
-  // The few-sales note does not soften the warning on the first layer: it is said under the measures instead.
-  expect(trust.getByText(/^Tỷ lệ sai số là/)).toHaveClass("fc-note");
-  expect(trust.getByText(/^Tỷ lệ sai số là/).closest("details")).not.toBeNull();
-  expect(trust.getByText("Kết quả mới được kiểm tra trên 2 tuần nên chỉ mang tính tham khảo.")).toBeInTheDocument();
+  expect(trust.getByText(/^Dự báo/, { selector: "p.fq-line" })).toHaveTextContent("Dự báo cao hơn thực tế ở 2/2 tuần được kiểm tra.");
+  expect(trust.getByText("Kỳ kiểm tra còn ngắn.")).toBeInTheDocument();
+  expect(trust.queryByText(/tình trạng này tiếp diễn/)).not.toBeInTheDocument();
+  expect(trust.queryByText(/^Tỷ lệ sai số là/)).not.toBeInTheDocument();
   // The forecast tab only points to the correction; the card is in the tab of the shop's adjustments.
   const factors = within(dialog.getByRole("region", { name: "Yếu tố ảnh hưởng đến dự báo" }));
   // Without the days to total, only what is known to be applied; no pair worked back from the scale.
   expect(factors.getByRole("region", { name: "Điều chỉnh đã áp dụng" }).textContent).toBe("Điều chỉnh đã áp dụngĐang áp dụng Tự điều chỉnh mức bán.Xem phần điều chỉnh →");
-  const metrics = block(dialog, "Chất lượng dự báo");
-  expect(trust.getByRole("article", { name: "Tỷ lệ sai số (WAPE)" })).toHaveTextContent("41,7%");
-  expect(trust.getByRole("article", { name: "Mức lệch trung bình (MAE)" })).toHaveTextContent("2,5 cái/tuần");
-  // The check names the product it was run on, and each measure opens what it is, what for and how.
-  expect(metrics.getByText("Mặt hàng được kiểm tra").nextElementSibling).toHaveTextContent("Áo thử (DEMO-A)");
-  expect(metrics.getByText(/^Kết quả này chỉ cho biết dự báo 7 ngày của riêng mặt hàng đang xem/)).toHaveTextContent("không phải đánh giá chức năng dự báo của cả cửa hàng");
-  // Which days count is said in bold, and what makes a day count opens behind its icon.
-  expect(metrics.getByText(/^Không tính những ngày hết hàng/, { selector: "strong" })).toBeInTheDocument();
-  fireEvent.click(metrics.getByRole("button", { name: "Giải thích: Ngày đủ điều kiện" }));
-  expect(metrics.getByRole("region", { name: "Giải thích: Ngày đủ điều kiện" })).toHaveTextContent(/cuối ngày mặt hàng vẫn còn hàng/);
-  const why = metrics.getByRole("button", { name: "Giải thích: Tỷ lệ sai số (WAPE)" });
-  fireEvent.click(why);
-  expect(metrics.getByRole("region", { name: "Giải thích: Tỷ lệ sai số (WAPE)" })).toHaveTextContent(/tổng mức lệch 20 cái thì tỷ lệ sai số là 20%/);
-  fireEvent.click(metrics.getByRole("button", { name: "Giải thích: Xu hướng sai lệch (Bias)" }));
-  expect(metrics.queryByRole("region", { name: "Giải thích: Tỷ lệ sai số (WAPE)" })).not.toBeInTheDocument();
-  expect(metrics.getByRole("region", { name: "Giải thích: Xu hướng sai lệch (Bias)" })).toHaveTextContent(/đánh giá nhu cầu quá cao/);
-  const section = within(await dialog.findByRole("region", { name: "Đối chiếu dự báo với thực tế" }));
+  // The forecasts that were given open under their own name, never called a re-run.
+  expect(trust.queryByRole("button", { name: /Xem kết quả kiểm tra từng tuần/ })).not.toBeInTheDocument();
+  const given = openGuide(trust, "Đối chiếu dự báo đã đưa ra với thực tế");
+  const section = within(await given.findByRole("region", { name: "Đối chiếu dự báo với thực tế" }));
   expect(await section.findByText(/Dự báo hiện tại đã được điều chỉnh giảm khoảng 30% vì 2 tuần gần đây liên tiếp bán thấp hơn dự báo gốc/)).toBeInTheDocument();
   const table = within(section.getByRole("table", { name: /Dự báo 7 ngày và số thực bán của từng tuần/ }));
   expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
     ["16/11/2026 – 22/11/2026", "10", "6", "cao hơn 67%", ""],
     ["23/11/2026 – 29/11/2026", "7 (gốc 10)", "6", "cao hơn 17%", "Đã điều chỉnh −30%"],
   ]);
+  // The measures of those weeks, in one list; the re-run's day rules are not said of them.
+  const measures = openGuide(given, "Xem chỉ số và phạm vi kiểm tra");
+  expect([...measures.getByRole("region", { name: "Chỉ số kiểm tra" }).querySelectorAll("dd")].map((cell) => cell.textContent)).toEqual(["2,5 cái/tuần kiểm tra", "41,7%", "Cao hơn 42%"]);
+  expect(measures.getByText("Khi số bán ít, chênh lệch vài cái có thể tạo ra tỷ lệ sai số và sai lệch tổng lượng rất lớn.")).toBeInTheDocument();
+  expect(measures.getByRole("region", { name: "Phạm vi kiểm tra" })).toHaveTextContent(/^Phạm vi kiểm traKết quả chỉ áp dụng cho dự báo 7 ngày của mặt hàng này/);
+  expect(measures.queryByText(/ít nhất 4 ngày/)).not.toBeInTheDocument();
+  expect(measures.getByRole("link", { name: "Tìm hiểu cách hệ thống kiểm tra dự báo" })).toHaveAttribute("href", "/app/forecast-guide#quy-trinh-kiem-chung");
   expect(mocks.api.forecastHistory).toHaveBeenCalled();
 
   // A link to another tab opens it from the start of the dialog, not at the depth the link was read at.
@@ -1624,22 +1619,44 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
   await dialog.findByRole("region", { name: "Chất lượng dự báo" });
   const metrics = block(dialog, "Chất lượng dự báo");
-  const section = within(metrics.getByRole("region", { name: "Kiểm tra lại dự báo từng tuần" }));
-  const table = within(section.getByRole("table", { name: /Số thực bán, dự báo gốc và dự báo sau điều chỉnh của từng tuần được kiểm tra/ }));
-  // Six columns: what sold first, each forecast with how it stood against it under it, then the change all together.
-  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần kiểm tra", "Số ngày", "Thực bán", "Dự báo gốc", "Sau điều chỉnh", "Tổng mức điều chỉnh"]);
+  // Layer 1: what was checked, the forecast and the sales of those weeks summed over their scored days, the official MAE.
+  expect(metrics.getByText("Kiểm tra lại dự báo 7 ngày · 2 tuần · 22/11–05/12/2026")).toHaveClass("fq-scope");
+  expect(metrics.getByRole("group", { name: "Kết quả kiểm tra dự báo" })).toHaveTextContent("Tổng dự báo khi kiểm tra20 cáiTổng thực bán20 cáiMức lệch trung bình mỗi tuần kiểm tra: 1 cái.");
+  expect(metrics.getByText("Kỳ kiểm tra còn ngắn, cần theo dõi thêm.")).toBeInTheDocument();
+  // Two rows only, closed; no guide link on the first layer.
+  expect(metrics.getAllByRole("button", { expanded: false }).map((button) => button.textContent)).toEqual(["Xem kết quả kiểm tra từng tuầnDự báo và thực bán của từng tuần"]);
+  expect(metrics.queryByRole("link")).not.toBeInTheDocument();
+  const section = openGuide(metrics, "Xem kết quả kiểm tra từng tuần");
+  const table = within(section.getByRole("table", { name: "Dự báo kiểm tra lại và số thực bán của từng tuần được kiểm tra" }));
+  // Five columns: the forecast in use only, what sold, and the gap in units; nothing of the adjustments (Tab 3 keeps them).
+  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần kiểm tra", "Ngày được tính", "Dự báo kiểm tra lại", "Thực bán", "Chênh lệch"]);
+  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["29/11–05/12", "5/7", "11", "10", "Cao hơn 1"],
+    ["22–28/11", "—", "9", "10", "Thấp hơn 1"], // an older week: its days not kept, never taken as 7
+  ]);
+  expect(section.getByText("Đơn vị: cái")).toBeInTheDocument();
+  expect(section.getByText(/^Bảng chỉ hiển thị những tuần đủ điều kiện kiểm tra/)).toBeInTheDocument();
+  expect(section.getByText("Kết quả này chưa lưu số ngày được tính của từng tuần.")).toBeInTheDocument();
+  expect(section.queryByText(/Dự báo gốc|Sau điều chỉnh|Chưa rõ nguồn điều chỉnh|Bắt đầu/)).not.toBeInTheDocument();
+  expect(section.queryByRole("button", { name: "Xem phần điều chỉnh →" })).not.toBeInTheDocument();
+  // The chart and the measures stay closed until asked for; the chart has the two series only.
+  const chart = openGuide(section, "Xem biểu đồ kết quả kiểm tra");
+  expect(await chart.findByRole("img", { name: "Biểu đồ so sánh dự báo kiểm tra lại và số thực bán của 2 tuần được kiểm tra." })).toBeInTheDocument();
+  expect(chart.getByText("Dự báo", { selector: ".td-chart-legend span" })).toBeInTheDocument();
+  const measures = openGuide(section, "Xem chỉ số và phạm vi kiểm tra");
+  expect([...measures.getByRole("region", { name: "Chỉ số kiểm tra" }).querySelectorAll("dd")].map((cell) => cell.textContent)).toEqual(["1 cái/tuần kiểm tra", "10%", "Bằng nhau"]);
+  expect(measures.getByRole("region", { name: "Phạm vi kiểm tra" })).toHaveTextContent("Mỗi tuần cần ít nhất 4 ngày đủ điều kiện để được kiểm tra.");
+  // Closing the weeks closes what opened under them.
+  fireEvent.click(metrics.getByRole("button", { name: /^Xem kết quả kiểm tra từng tuần/ }));
+  fireEvent.click(metrics.getByRole("button", { name: /^Xem kết quả kiểm tra từng tuần/ }));
+  expect(metrics.getByRole("button", { name: /^Xem biểu đồ kết quả kiểm tra/ })).toHaveAttribute("aria-expanded", "false");
+  expect(metrics.queryByRole("region", { name: "Đối chiếu dự báo với thực tế" })).not.toBeInTheDocument();
+  // No simple methods scored: no comparison row that would open on one method.
+  expect(metrics.queryByRole("button", { name: /So sánh các phương pháp dự báo/ })).not.toBeInTheDocument();
   const weekRows = [
     ["29/11–05/12Bắt đầu tự điều chỉnh mức bán", "5/7", "10", "12Cao hơn 20%", "11Cao hơn 10%", "−8%Tự điều chỉnh mức bán ×1,2Yếu tố của cửa hàng −24%Xem căn cứ"],
-    ["22–28/11Đã điều chỉnh từ trước", "7/7", "10", "8Thấp hơn 20%", "9Thấp hơn 10%", "+13%Yếu tố của cửa hàng"], // an older forecast: whole weeks
+    ["22–28/11Đã điều chỉnh từ trước", "—", "10", "8Thấp hơn 20%", "9Thấp hơn 10%", "+13%Yếu tố của cửa hàng"], // an older forecast: its days not kept, never taken as 7
   ];
-  expect(await section.findByRole("img", { name: "Biểu đồ so sánh dự báo gốc, dự báo sau điều chỉnh và số thực bán của 2 tuần được kiểm tra." })).toBeInTheDocument();
-  expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual(weekRows);
-  expect(metrics.getByText("Không tính những ngày hết hàng hoặc chưa rõ tồn kho. Chỉ kiểm tra những tuần có ít nhất 4 ngày đủ điều kiện.")).toBeInTheDocument();
-  // The weeks show what the adjustments did, so the way on is to the adjustment tab.
-  expect(section.queryByRole("link", { name: /lịch sử dự báo/ })).not.toBeInTheDocument();
-  expect(section.getByRole("button", { name: "Xem phần điều chỉnh →" })).toBeInTheDocument();
-  expect(metrics.queryByRole("region", { name: "Đối chiếu dự báo với thực tế" })).not.toBeInTheDocument();
-  expect(metrics.queryByRole("region", { name: "Tự điều chỉnh mức bán" })).not.toBeInTheDocument();
   // Today's decision against its four conditions, the weeks it read and, behind the icon, how it works: in the adjustment tab.
   fireEvent.click(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" }));
   await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" });

@@ -394,7 +394,7 @@ export function forecastTrust(detail: ForecastDetail | null, metrics: Record<str
   }
   const selection = detail.forecast.details?.selectionReason;
   const average = (selection !== undefined && selection !== "MODEL") || detail.forecast.model === "MEAN_28";
-  if (selection === "LOW_VOLUME") reasons.push("Mặt hàng không bán đều mỗi ngày nên khó dự báo chính xác.");
+  if (selection === "LOW_VOLUME") reasons.push(LOW_VOLUME_REASON);
   else if (average) reasons.push("Hệ thống đang tính theo mức bán trung bình gần đây.");
   const history = demandSummary(detail.history, null);
   if (history.days > 0 && history.days < HISTORY_DAYS) reasons.push(`Mặt hàng mới có số liệu bán của ${days(history.days)}.`);
@@ -453,6 +453,8 @@ const QUALITY_TONES: Record<string, QualityTone> = { [TRUST_LABELS.GOOD]: "clear
 /** The colour of a label; gray for any other (not checked enough, loading, no forecast). */
 export const qualityTone = (label: string | null): QualityTone => (label && QUALITY_TONES[label]) || "neutral";
 /** The reason a pace counted from the recent average gives; said as the method under the figure instead. */
+/** Why a slow seller is hard to forecast: the reason its 28-day mean is used, already said by block 2 beside the method. */
+export const LOW_VOLUME_REASON = "Mặt hàng không bán đều mỗi ngày nên khó dự báo chính xác.";
 export const AVERAGE_REASON = "Hệ thống đang tính theo mức bán trung bình gần đây.";
 
 /**

@@ -370,9 +370,9 @@ describe("the forecast tab in plain words", () => {
     expect(replayMetrics(mixed)).toMatchObject({ wape: 0.2, mae: 2 });
     expect(replayMetrics(forecast())).toBeNull();
     // The week table under the cards lists those same weeks, oldest first, each the 7 days after its last known day and the
-    // days of them scored (7 from an older forecast, which scored whole weeks only).
+    // days of them scored (unknown, never taken as 7, from an older forecast that did not keep them).
     expect(replayWeeks(scored)).toEqual([
-      { from: "2026-11-19", to: "2026-11-25", days: 7, predicted: 9, actual: 10 },
+      { from: "2026-11-19", to: "2026-11-25", days: null, predicted: 9, actual: 10 },
       { from: "2026-11-26", to: "2026-12-02", days: 6, predicted: 11, actual: 10 },
     ]);
     expect(replayWeeks(mixed).map((week) => week.predicted)).toEqual([8, 12]);

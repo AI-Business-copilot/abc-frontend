@@ -178,7 +178,7 @@ export const effectText = (effect: number) => signedPct(effect);
  */
 export function checkMetrics(detail: ForecastDetail | null, history: ForecastHistory | null | undefined): CheckMetrics | null {
   const weeks = comparable(checkWeeks(history));
-  const published = fromPairs("PUBLISHED", weeks.map((week) => ({ predicted: week.predicted, actual: week.actual ?? 0 })), weeks[0]?.from ?? null, weeks[weeks.length - 1]?.to ?? null);
+  const published = fromPairs("PUBLISHED", weeks.map((week) => ({ predicted: week.predicted, actual: week.actual })), weeks[0]?.from ?? null, weeks[weeks.length - 1]?.to ?? null);
   if (published && published.wape !== null) return published;
   return replayMetrics(detail, 2);
 }

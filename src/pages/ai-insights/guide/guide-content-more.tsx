@@ -306,13 +306,19 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         ["Làm mượt mũ (SES)", "Mốc cho mặt hàng có mức bán thay đổi dần"],
         ["Croston-SBA", "Mốc cho mặt hàng bán lẻ tẻ"],
       ]} />
+      <h3>Bảng của từng mặt hàng</h3>
+      <ul>
+        <li>Nằm trong mục <strong>So sánh các phương pháp dự báo</strong> của khối Chất lượng dự báo. Các phương pháp được chấm trên cùng những tuần và cùng những ngày đủ điều kiện của riêng mặt hàng đó, xếp từ tỷ lệ sai số thấp đến cao.</li>
+        <li>Chỉ hiện khi có ít nhất 2 phương pháp tính được tỷ lệ sai số. Mức bán ngày thường, SES và Croston-SBA chỉ dùng để đối chiếu, không dùng để dự báo.</li>
+      </ul>
+      <h3>Bảng tổng hợp của cửa hàng</h3>
       <ul>
         <li>Chỉ tính mặt hàng có ít nhất 2 tuần được kiểm tra và đủ kết quả của mọi phương pháp, để mọi hàng trong bảng dựa trên cùng dữ liệu.</li>
         <li>Sai số được cộng theo số bán: mặt hàng bán nhiều có trọng số lớn hơn mặt hàng bán ít.</li>
         <li>Từng mặt hàng cũng được so với Mức bán ngày thường: chênh dưới 5 điểm phần trăm thì coi là tương đương.</li>
         <li>Bảng chỉ hiện khi có ít nhất 5 mặt hàng, vì với vài mặt hàng kết quả dễ bị một mặt hàng quyết định.</li>
       </ul>
-      <p>Bảng nằm trong mục <strong>So sánh các phương pháp dự báo</strong> ở tab Dự báo bán hàng.</p>
+      <p>Bảng tổng hợp nằm trong phần <strong>Đối chiếu dự báo với thực tế</strong>, mục <strong>So sánh với các phương pháp dự báo khác</strong>.</p>
     </>,
     related: ["quy-trinh-kiem-chung", "muc-ban-ngay-thuong", "wape"],
   },

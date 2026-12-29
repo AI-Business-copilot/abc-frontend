@@ -4,6 +4,7 @@ import type { ForecastHistory, ReplenishmentItem, ReplenishmentSupplierOption } 
 import { checkSentence, checkWeeks, comparable, correctionSentence, deviationText, summarizeCheck, weekNote } from "@/pages/ai-insights/replenishment/forecast-check";
 import { cartLines, groupBySupplier, lineWarnings, quantityForSupplier, roundOrderQty, violatesSupplierTerms } from "@/pages/ai-insights/replenishment/cart";
 import { explainReplenishment, incomingOrders } from "@/pages/ai-insights/replenishment/explain-replenishment";
+import { checkMetrics } from "@/pages/ai-insights/today/forecast-summary";
 
 const details = {
   dailyRate: 3, forecast14: 40, leadTimeDays: 5, leadTimeSource: "SUPPLIER", reviewPeriodDays: 3, protectionDays: 8, safetyStock: 6,
@@ -113,6 +114,17 @@ describe("forecast check", () => {
     const weeks = checkWeeks(history(w("2026-11-01", 10, 10), w("2026-11-03", 11, 10), w("2026-11-08", 10, 12, { status: "STOCKOUT" }), w("2026-11-15", 10, 11), w("2026-11-22", 10, null, { status: "PENDING" })));
     expect(weeks.map((week) => week.from)).toEqual(["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22"]);
     expect(comparable(weeks).map((week) => week.from)).toEqual(["2026-11-01", "2026-11-15"]);
+  });
+
+  it("never takes sales that are not known as 0: a dash in the table, no gap, left out of the error and of the measures", () => {
+    // A finished week whose sales were not read (null), and one that really sold nothing (0).
+    const weeks = checkWeeks(history(w("2026-11-01", 10, 8), w("2026-11-08", 9, null), w("2026-11-15", 4, 0)));
+    expect(comparable(weeks).map((week) => [week.from, week.actual])).toEqual([["2026-11-01", 8], ["2026-11-15", 0]]);
+    expect(deviationText(9, null)).toBe("—");
+    // The error counts the two known weeks only: |10-8| + |4-0| over 8 sold.
+    expect(summarizeCheck(weeks)?.errorPct).toBeCloseTo(75);
+    expect(summarizeCheck(weeks)?.count).toBe(2);
+    expect(checkMetrics(null, history(w("2026-11-01", 10, 8), w("2026-11-08", 9, null), w("2026-11-15", 4, 0)))).toMatchObject({ kind: "PUBLISHED", weeks: 2, mae: 3, wape: 0.75 });
   });
 
   it("measures the error and the lean, and how much better the correction made it", () => {

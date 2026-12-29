@@ -52,14 +52,17 @@ export function checkWeeks(history: ForecastHistory | null | undefined): CheckWe
   return kept.reverse();
 }
 
-/** The weeks that really measure the forecast: finished, with stock that did not run out, and not already started when it was made. */
-export const comparable = (weeks: readonly CheckWeek[]) => weeks.filter((week) => week.status === "COMPARABLE" && week.actual !== null);
+/**
+ * The weeks that really measure the forecast: finished, with stock that did not run out, and not already started when it was made.
+ * A week whose sales are not known is never one of them: it is not taken as a week that sold nothing.
+ */
+export const comparable = (weeks: readonly CheckWeek[]) => weeks.filter((week): week is CheckWeek & { actual: number } => week.status === "COMPARABLE" && week.actual !== null);
 
 export function summarizeCheck(weeks: readonly CheckWeek[]): CheckSummary | null {
   const used = comparable(weeks);
-  const actual = used.reduce((sum, week) => sum + (week.actual ?? 0), 0);
+  const actual = used.reduce((sum, week) => sum + week.actual, 0);
   if (!used.length || actual <= 0) return null;
-  const miss = (pick: (week: CheckWeek) => number) => used.reduce((sum, week) => sum + Math.abs(pick(week) - (week.actual ?? 0)), 0) / actual * 100;
+  const miss = (pick: (week: CheckWeek) => number) => used.reduce((sum, week) => sum + Math.abs(pick(week) - week.actual), 0) / actual * 100;
   const predicted = used.reduce((sum, week) => sum + week.predicted, 0);
   return {
     count: used.length, errorPct: miss((week) => week.predicted), rawErrorPct: miss((week) => week.raw),

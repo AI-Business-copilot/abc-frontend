@@ -466,10 +466,12 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
   "quy-trinh-kiem-chung": {
     quick: <p>Mỗi mã hàng được dự báo lại cho các tuần đã qua, chỉ với dữ liệu có trước tuần đó, rồi so với số bán thật.</p>,
     body: <ul>
-      <li>Mỗi mã hàng được <strong>dự báo lại cho 6 tuần đã qua</strong>.</li>
+      <li>Mỗi mã hàng được <strong>dự báo lại cho tối đa 6 tuần đã qua</strong>, mỗi lần một kỳ 7 ngày.</li>
       <li>Ngày hết hàng hoặc chưa rõ tồn kho bị loại khỏi cả dự báo lẫn số bán. Tuần còn dưới 4 ngày dùng được thì bỏ qua.</li>
       <li>Dự báo đang dùng được so với các cách đơn giản (trung bình 28 ngày, trung bình theo thứ, SES, Croston) trên cùng những ngày đó.</li>
       <li>Dự báo đang dùng được chấm với các điều chỉnh của đúng thời điểm mỗi tuần, chỉ học từ những tuần trước đó, nên không tuần nào được chấm bằng điều đã học từ chính nó.</li>
+      <li>Kết quả chỉ nói về dự báo 7 ngày của từng mặt hàng, không dùng để đánh giá dự báo 14 hoặc 28 ngày hay cả cửa hàng.</li>
+      <li>Trong khối <em>Chất lượng dự báo</em>, mục <strong>Xem kết quả kiểm tra từng tuần</strong> cho thấy dự báo kiểm tra lại và số bán của từng tuần; mục <strong>Xem chỉ số và phạm vi kiểm tra</strong> nằm trong đó cho thấy MAE, WAPE và Bias.</li>
     </ul>,
   },
   "chat-luong-du-bao": {
