@@ -1,5 +1,6 @@
 import type { BacktestWeek, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, IntervalStratum, PastDecision } from "@/api/ai-insights";
-import { factorDetail, stateLabel, type FactorRow, type FactorState } from "../replenishment/forecast-factors";
+import { factorDetail, type FactorRow } from "../replenishment/forecast-factors";
+import { trackedStatus, trackedStatusLabel, type TrackedStatus } from "./tracked-status";
 import type { TraitCard } from "./forecast-summary";
 import { addDays } from "../charts/chart-utils";
 import { periodText } from "./demand-table";
@@ -32,23 +33,6 @@ export function adjustmentNames(adjustments: ForecastAdjustments | undefined): s
     if (when(entry)) names.push(`khuyến mãi trùng ${GROUP_NAMES[group]}`);
   }
   return names;
-}
-
-type CountedState = FactorState | "CHECK";
-const STATE_ORDER: CountedState[] = ["IN_USE", "NO_CHANGE", "NOT_HELPFUL", "CHECK", "WAITING"];
-const STATE_WORDS: Record<CountedState, string> = {
-  IN_USE: "đang dùng", NO_CHANGE: "không cần chỉnh", NOT_HELPFUL: "chưa dùng", CHECK: "đang chờ kiểm chứng", WAITING: "đang chờ dữ liệu",
-};
-const countedState = (row: FactorRow): CountedState => (row.state === "WAITING" && row.waitingFor === "CHECK" ? "CHECK" : row.state);
-
-/** The factors the system keeps track of, counted by state: "Hệ thống theo dõi 9 điều chỉnh: 2 đang dùng, …". */
-export function factorCountLine(rows: FactorRow[]): string | null {
-  if (!rows.length) return null;
-  const parts = STATE_ORDER.flatMap((state) => {
-    const count = rows.filter((row) => countedState(row) === state).length;
-    return count ? [state === "IN_USE" ? `**${count} ${STATE_WORDS[state]}**` : `${count} ${STATE_WORDS[state]}`] : [];
-  });
-  return `Hệ thống đang theo dõi ${rows.length} mục điều chỉnh: ${parts.join(", ")}.`;
 }
 
 /* ------------------------------------------------------------------ before and after */
@@ -198,68 +182,38 @@ export function weeksInOneYear(weeks: ReadonlyArray<{ from: string; to: string }
   return new Set(weeks.flatMap((week) => [week.from.slice(0, 4), week.to.slice(0, 4)])).size <= 1;
 }
 
-/* ------------------------------------------------------------------ layout of the tab */
-
-/** A kind of factor: its rows, its line, and the same line in parts, each with its state so it wears the state's colour. */
-export interface FactorGroup { key: string; title: string; rows: FactorRow[]; summary: string; parts: Array<{ state: CountedState; text: string }> }
-
-const GROUPS: Array<{ key: string; title: string; has: (key: string) => boolean }> = [
-  { key: "level", title: "Tự điều chỉnh mức bán", has: (key) => key === "LEVEL" },
-  { key: "cycle", title: "Đặc điểm theo chu kỳ", has: (key) => key === "WEEKDAY" || key === "MONTH_CYCLE" },
-  { key: "promotion", title: "Khuyến mãi", has: (key) => key === "PROMOTION" },
-  { key: "event", title: "Dịp lễ", has: (key) => key.startsWith("EVENT-") },
-  { key: "promo-event", title: "Khuyến mãi trong dịp lễ", has: (key) => key.startsWith("PROMO_EVENT-") },
-  { key: "interval", title: "Khoảng dự báo", has: (key) => key.startsWith("INTERVAL-") },
-];
-
-/** A row's state as counted and filtered: a factor that only awaits its check is apart from one awaiting data. */
-export const rowState = countedState;
-
-/** The states in the order the tab counts them, with their names. */
-export const COUNTED_STATES = STATE_ORDER.map((state) => ({ state, label: STATE_WORDS[state].charAt(0).toUpperCase() + STATE_WORDS[state].slice(1) }));
-
-/** How many of the rows stand in each state, the empty states left out. */
-export function stateCounts(rows: FactorRow[]): Array<{ state: CountedState; label: string; count: number }> {
-  return COUNTED_STATES.map((entry) => ({ ...entry, count: rows.filter((row) => countedState(row) === entry.state).length })).filter((entry) => entry.count > 0);
-}
-
-/**
- * The factors by kind, each with a line that sums it up: its state when it holds one row, its states counted when more.
- * Kinds without a row are left out.
- */
-export function factorGroups(rows: FactorRow[]): FactorGroup[] {
-  return GROUPS.flatMap((group) => {
-    const own = rows.filter((row) => group.has(row.key));
-    if (!own.length) return [];
-    const counts = stateCounts(own);
-    const parts = own.length === 1 ? [{ state: counts[0].state, text: counts[0].label }]
-      : counts.map((entry) => ({ state: entry.state, text: `${entry.count} ${STATE_WORDS[entry.state]}` }));
-    return [{ key: group.key, title: group.title, rows: own, summary: parts.map((part) => part.text).join(" · "), parts }];
-  });
-}
+/* ------------------------------------------------------------------ the tracked adjustments */
 
 /** The two purposes the tracked adjustments serve: the forecast's quantity, or only the range around it. */
 export const isRangeRow = (row: Pick<FactorRow, "key">) => row.key.startsWith("INTERVAL-");
 
-/** The groups of one purpose, in the order of `factorGroups`. */
-export const purposeGroups = (rows: FactorRow[], range: boolean) => factorGroups(rows.filter((row) => isRangeRow(row) === range));
-
-
 export const NO_FORECAST_TEXT = "Chưa có dự báo để xác định";
 export const OTHER_METHOD_TEXT = "Không áp dụng với phương pháp đang dùng";
 
+/** The windows of the forecast whose range the shop's calibration of one kind of week moved: "7 ngày", "14 ngày"; null when it cannot be told. */
+export function movedWindows(detail: ForecastDetail | null, stratum: IntervalStratum): string[] | null {
+  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
+  if (!details || details.selectionReason !== "MODEL") return null;
+  const { quantiles, serviceQuantiles, intervalStrata } = details;
+  if (!quantiles || !serviceQuantiles || !intervalStrata) return null;
+  const sides = ["p05", "p10", "p25", "p75", "p90", "p95"] as const;
+  return (["d7", "d14", "d28"] as const)
+    .filter((key) => intervalStrata[key] === stratum && quantiles[key] && serviceQuantiles[key] && sides.some((side) => quantiles[key][side] !== serviceQuantiles[key][side]))
+    .map((key) => `${key.slice(1)} ngày`);
+}
+
 /**
- * Whether a tracked adjustment moves this forecast, read off the forecast alone: its days ("Cả 28 ngày", "2 ngày (05–06/01)"),
- * none in this period, unknown days, or not at all. The range calibration has no days: it is said to apply only when the
- * forecast keeps the range as the service gave it, which it does only when the calibration moved it.
+ * Whether a tracked adjustment moves this forecast, read off the forecast alone, never off the state of the newest measurement
+ * (which may be of another analysis): its days ("Cả 28 ngày", "2 ngày (05–06/01)"), none in this period, unknown days, or not
+ * sent at all. The range calibration has no days: it is said to apply only when the forecast keeps the range as the service
+ * gave it, which it does only when the calibration moved it.
  */
 export function appliedText(row: FactorRow, detail: ForecastDetail | null): string {
   if (!detail || detail.status !== "OK") return NO_FORECAST_TEXT;
-  if (row.state !== "IN_USE") return "Không áp dụng";
   const details = detail.forecast.details;
   // The level is multiplied onto every day, whichever way the forecast was made.
-  if (row.key === "LEVEL") { const scale = appliedScale(detail); return scale !== null && !isOne(scale) ? `Cả ${DAYS} ngày` : "Chưa xác định"; }
-  if (!details) return "Chưa xác định";
+  if (row.key === "LEVEL") { const scale = appliedScale(detail); return scale === null ? UNKNOWN_DAYS : isOne(scale) ? "Chưa áp dụng" : `Cả ${DAYS} ngày`; }
+  if (!details) return UNKNOWN_DAYS;
   if (details.selectionReason !== "MODEL") return OTHER_METHOD_TEXT;
   if (isRangeRow(row)) {
     const { quantiles, serviceQuantiles, intervalStrata } = details;
@@ -274,11 +228,30 @@ export function appliedText(row: FactorRow, detail: ForecastDetail | null): stri
     return moved ? "Đã điều chỉnh khoảng có thể bán" : "Khoảng không thay đổi trong kỳ này";
   }
   const days = appliedDays(detail)?.[row.key];
-  if (days === undefined) return "Chưa xác định";
+  // Not among the factors this forecast was sent. `adjustments` is the request abc-ml got, kept whole (after any resend), so a
+  // factor missing from it was not sent and cannot have applied. The day multipliers alone are a product of every part and
+  // never tell a factor was left out; without `adjustments` it is not known.
+  if (days === undefined) return details.adjustments !== undefined ? "Không áp dụng" : UNKNOWN_DAYS;
   if (days === NO_DAYS) return NO_DAYS_SHORT;
   if (days === UNKNOWN_DAYS) return "Chưa xác định ngày áp dụng";
   if (days === PARTIAL_DAYS) return PARTIAL_DAYS;
   return days.startsWith("Cả ") ? days : shopItemDays(days);
+}
+
+/**
+ * What this forecast's own request to abc-ml carried for a factor row (`adjustments`, kept whole), for a model forecast;
+ * undefined when it carried nothing for it or the record is not there.
+ */
+export function sentValue(key: string, detail: ForecastDetail | null): number | number[] | undefined {
+  const details = detail?.status === "OK" ? detail.forecast.details : undefined;
+  const sent = details?.selectionReason === "MODEL" ? details.adjustments : undefined;
+  if (!sent) return undefined;
+  if (key === "WEEKDAY") return sent.weekday;
+  if (key === "MONTH_CYCLE") return sent.month_cycle;
+  if (key === "PROMOTION") return sent.promotion;
+  const match = /^(EVENT|PROMO_EVENT)-(\w+)-(BUILDUP|AFTER)$/.exec(key);
+  if (!match) return undefined;
+  return (match[1] === "EVENT" ? sent.events : sent.overlaps)?.[match[2] as EventGroup]?.[match[3] === "BUILDUP" ? "buildup" : "after"];
 }
 
 /** One tracked adjustment of the same days as a trait of the sales history, as block D shows it under the trait. */
@@ -286,7 +259,7 @@ export interface TraitAdjustment {
   /** The tracked row's key, for the link to its place in block C; null when no such adjustment is tracked. */
   key: string | null;
   label: string;
-  /** The state as block C names it ("Đang dùng", "Đang chờ kiểm chứng"…), or "Chưa có thông tin điều chỉnh tương ứng". */
+  /** The state as block C names it ("Đủ điều kiện sử dụng", "Chờ kiểm chứng"…), or "Chưa có thông tin điều chỉnh tương ứng". */
   state: string;
   stateClass: string;
   value: { label: string; main: string } | null;
@@ -312,6 +285,9 @@ function adjustmentRole(row: FactorRow, figure: string, applies: boolean, period
   return "Mức điều chỉnh này đã được tính nhưng chưa đạt yêu cầu sử dụng.";
 }
 
+/** Block D's state badges keep their colours. */
+const STATE_CLASSES: Record<TrackedStatus, string> = { READY: "in_use", NO_CHANGE: "no_change", NOT_USED: "not_helpful", DATA: "waiting", CHECK: "waiting", UNKNOWN: "none" };
+
 export const NO_ADJUSTMENT_TEXT = "Chưa có thông tin điều chỉnh tương ứng";
 export const AFTER_NOTE = "Đặc điểm lịch sử ở trên chỉ phản ánh giai đoạn trước và trong dịp. Điều chỉnh sau dịp được đánh giá riêng.";
 
@@ -332,8 +308,12 @@ export function traitAdjustments(card: Pick<TraitCard, "key" | "change">, rows: 
     const row = rows.find((entry) => entry.key === want.key);
     if (!row) continue;
     const period = appliedText(row, detail);
-    const applies = row.state === "IN_USE" && (period.startsWith("Cả ") || /^\d+ ngày/.test(period));
-    const value = factorDetail(row, applies)?.value ?? null;
+    // Applied with the figure shown only when this forecast was sent that same figure; another one is not called applied.
+    const sent = sentValue(row.key, detail);
+    const applies = row.state === "IN_USE" && (period.startsWith("Cả ") || /^\d+ ngày/.test(period))
+      && typeof sent === "number" && typeof row.factor?.value === "number" && Math.abs(sent - row.factor.value) <= 1e-6;
+    // Named as block C names it: the figure accepted, not taken for what this forecast's days were multiplied by.
+    const value = factorDetail(row, false)?.value ?? null;
     const shown = value && value.main !== "Không đổi" ? { label: value.label, main: value.sub ? `${value.main} · ${value.sub}` : value.main } : null;
     const compare = want.measured && card.change !== null && value && value.main !== "Không đổi"
       ? [
@@ -345,42 +325,12 @@ export function traitAdjustments(card: Pick<TraitCard, "key" | "change">, rows: 
       ].join(" ")
       : null;
     out.push({
-      key: row.key, label: row.label, state: stateLabel(row), stateClass: rowState(row).toLowerCase(), value: shown,
+      key: row.key, label: row.label, state: trackedStatusLabel(row), stateClass: STATE_CLASSES[trackedStatus(row)], value: shown,
       period: row.state === "IN_USE" || !ready ? period : null, compare, note: want.measured ? null : AFTER_NOTE, link: want.link,
     });
   }
   if (!out.length) out.push({ key: null, label: promotion ? "Khuyến mãi" : "Điều chỉnh của dịp này", state: NO_ADJUSTMENT_TEXT, stateClass: "none", value: null, period: null, compare: null, note: null, link: null });
   return out;
-}
-
-/** Why the forecast's level was or was not corrected, short, for block C's row: the status beside it already says whether. */
-interface LevelCard { on: boolean; result: string | null; text: string | null }
-function levelCard(correction: ForecastCorrection | undefined): LevelCard {
-  if (!correction) return { on: false, result: null, text: "Chưa có số liệu đối chiếu để xác định mức điều chỉnh phù hợp." };
-  if (correction.reason === "APPLIED") {
-    const up = correction.scale > 1;
-    // The weeks the direction was judged on are the newest valid ones, not the last weeks of the calendar.
-    return {
-      on: true, result: `${up ? "Tăng" : "Giảm"} ${Math.round(Math.abs(correction.scale - 1) * 100)}%`,
-      // The weeks judged on one side are `recent`; `windows` only counts the valid weeks, never that all of them leaned alike.
-      text: `${correction.recent ? `Trong ${correction.recent} tuần đối chiếu gần nhất, số bán ở những ngày thường đều` : "Các tuần đối chiếu gần đây có số bán ở ngày thường"} ${up ? "cao" : "thấp"} hơn dự báo gốc, nên hệ thống ${up ? "tăng" : "giảm"} mức dự báo của mặt hàng.`,
-    };
-  }
-  const text = {
-    NOT_ENOUGH_WINDOWS: correction.modelSince
-      ? `Mô hình dự báo vừa được cập nhật. Cần ít nhất ${LEVEL_RULE.minWeeks} tuần đối chiếu theo phiên bản mới.`
-      : `Chưa có đủ ${LEVEL_RULE.minWeeks} tuần hợp lệ để đối chiếu số bán với dự báo.`,
-    INCONSISTENT: `Các tuần đối chiếu gần nhất chưa cùng bán cao hơn hoặc cùng bán thấp hơn dự báo trên ${Math.round(LEVEL_RULE.deviation * 100)}%.`,
-    WITHIN_NOISE: "Mức lệch chung vẫn nằm trong mức dao động thường gặp của số bán.",
-    SMALL_DEVIATION: `Mức cần điều chỉnh dưới ${Math.round(LEVEL_RULE.deadband * 100)}%, nên hệ thống chưa thay đổi mức dự báo.`,
-  }[correction.reason];
-  return { on: false, result: null, text };
-}
-
-/** The level's row in Tab 3, short: its value when applied and why; its basis is in the first block. */
-export function levelDetail(correction: ForecastCorrection | undefined): { value: string | null; text: string } {
-  const card = levelCard(correction);
-  return { value: card.result && correction ? `${card.result} · ×${correction.scale.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}` : null, text: card.text ?? "" };
 }
 
 /* ------------------------------------------------------------------ one day of the calendar */
@@ -476,6 +426,13 @@ const LEVEL_REASONS: Record<Exclude<ForecastCorrection["reason"], "APPLIED">, st
   WITHIN_NOISE: "Sai lệch vẫn nằm trong mức dao động thường gặp của số bán.",
   SMALL_DEVIATION: "Mức cần điều chỉnh còn nhỏ.",
 };
+
+/** Why the level was or was not corrected, by the decision kept with the forecast: the words of block A, for block C too. */
+export function levelReason(correction: ForecastCorrection): string {
+  if (correction.reason === "APPLIED") return `Ở ngày thường, số bán các tuần đối chiếu gần đây ${correction.scale > 1 ? "cao" : "thấp"} hơn dự báo gốc.`;
+  if (correction.reason === "NOT_ENOUGH_WINDOWS" && correction.modelSince) return "Cần thêm tuần đối chiếu theo phiên bản mô hình mới.";
+  return LEVEL_REASONS[correction.reason] ?? "Chưa đủ thông tin để xác định mức điều chỉnh.";
+}
 
 /** The level correction as a row: its share when applied and the side the weeks sold on, else why not, by the stored reason. */
 function levelRow(correction: ForecastCorrection | undefined, scale: number | null): AdjustRow {

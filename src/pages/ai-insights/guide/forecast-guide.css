@@ -148,3 +148,4 @@
 .fg-page .fc-factor-state.not_helpful { background: #fef3c7; color: #92400e; }
 .fg-page .fc-factor-state.check { background: #f5f3ff; color: #5b21b6; }
 .fg-page .fc-factor-state.waiting { background: #f1f5f9; color: #475569; }
+.fg-page .fc-factor-state.none { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }

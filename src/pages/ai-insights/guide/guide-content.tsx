@@ -19,7 +19,7 @@ const TERMS: Array<[string, string]> = [
   ["Yếu tố ảnh hưởng", "Thứ làm dự báo tăng hay giảm mà mô hình tự tính, như khuyến mãi sắp tới hay ngày nghỉ. Phần trăm là dự báo thay đổi bao nhiêu khi bỏ yếu tố đó ra."],
   ["Điều chỉnh theo cửa hàng", "Phần hệ thống tự sửa thêm sau khi so dự báo trước đây với số bán thật của chính cửa hàng."],
   ["Hệ số", "Con số nhân vào dự báo. ×1,2 là tăng 20% so với trước khi áp hệ số đó; ×1 là không đổi."],
-  ["Đang dùng / áp vào kỳ này", "Một điều chỉnh đang dùng chỉ đổi dự báo vào những ngày nó áp vào. Ví dụ điều chỉnh khuyến mãi đang dùng nhưng 28 ngày tới không có khuyến mãi thì không đổi gì."],
+  ["Được sử dụng / áp vào kỳ này", "Một điều chỉnh đã qua kiểm chứng chỉ đổi dự báo vào những ngày nó áp vào. Ví dụ điều chỉnh khuyến mãi đã qua kiểm chứng nhưng 28 ngày tới không có khuyến mãi thì không đổi gì."],
   ["Dữ liệu hợp lệ", "Những ngày, tuần hay đợt đủ điều kiện để học và kiểm tra: còn hàng, cửa hàng mở, đã có dự báo trước đó. Không phải mọi ngày cửa hàng mở đều được tính."],
   ["Tỷ lệ sai số (WAPE)", "Tổng phần dự báo lệch so với số bán thật, chia cho tổng số bán thật. 20% nghĩa là cứ bán 100 cái thì dự báo lệch khoảng 20 cái."],
   ["Mức cải thiện sai số", "Sai số giảm bao nhiêu phần so với trước khi điều chỉnh. Từ 24% xuống 21,6% là giảm 10% (tức 2,4 điểm phần trăm)."],
@@ -226,7 +226,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
       <Formula>{"sai số = Σ |bán thật − dự báo| ÷ Σ bán thật\nđạt khi: sai số sau điều chỉnh < sai số trước × 0,95"}</Formula>
       <Params label="Quy tắc chung của các điều chỉnh" rows={[
         ["Độ lệch tối thiểu", "|H − 1| từ 5% trở lên, nếu không là Không cần chỉnh"],
-        ["Mức giảm sai số tối thiểu", "5% (tương đối), cả khi kiểm tra riêng và khi tính chung"],
+        ["Mức giảm sai số yêu cầu", "Hơn 5% (tương đối), cả khi kiểm tra riêng và khi tính chung"],
         ["Dữ liệu kiểm tra tối thiểu", "40 ngày-sản phẩm"],
         ["Thứ tự xét", "Thứ → chu kỳ tháng → khuyến mãi → dịp lễ → khuyến mãi trùng dịp"],
         ["Tích các hệ số một ngày", "×0,5 đến ×2"],
@@ -236,18 +236,28 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
       <p>Các điều chỉnh <strong>không thay mô hình</strong> đoán khuyến mãi hay dịp lễ; chúng chỉ sửa phần mô hình còn đoán lệch ở cửa hàng này. Mọi điều chỉnh đều theo ba nguyên tắc:</p>
       <ol>
         <li><strong>Ít bằng chứng thì chỉnh ít.</strong> Bằng chứng được đếm theo số tuần hoặc số đợt, không theo số mã hàng, vì các mã hàng bán cùng ngày chịu chung một hoàn cảnh.</li>
-        <li><strong>Phải qua hai lần kiểm tra.</strong> Điều chỉnh học từ dữ liệu cũ, rồi thử trên những tuần, tháng hoặc đợt mới nhất. Nó chỉ được dùng khi làm sai số giảm ít nhất 5% trên chính những ngày nó áp vào, và vẫn giảm ít nhất 5% khi tính chung với các điều chỉnh đang dùng.</li>
+        <li><strong>Phải qua hai lần kiểm tra.</strong> Điều chỉnh học từ dữ liệu cũ, rồi thử trên những tuần, tháng hoặc đợt mới nhất. Nó chỉ đủ điều kiện sử dụng khi làm sai số giảm hơn 5% trên dữ liệu được giữ riêng để kiểm chứng, và vẫn giảm hơn 5% khi tính chung với các điều chỉnh đã được chọn trước nó.</li>
         <li><strong>Có giới hạn</strong> để không chỉnh quá tay.</li>
       </ol>
       <p>Mỗi điều chỉnh có một trong các trạng thái:</p>
       <ul className="fg-states">
-        <li><span className="fc-factor-state in_use">Đang dùng</span> đã qua cả hai lần kiểm tra.</li>
-        <li><span className="fc-factor-state no_change">Không cần chỉnh</span> dự báo đã sát, độ lệch dưới 5%.</li>
-        <li><span className="fc-factor-state not_helpful">Chưa dùng</span> chỉnh thử không làm dự báo sát hơn, hoặc không sát hơn khi tính chung với các điều chỉnh đang dùng.</li>
-        <li><span className="fc-factor-state check">Đang chờ kiểm chứng</span> đã đủ dữ liệu để học, đang chờ đủ tuần hoặc đợt mới nhất để thử.</li>
-        <li><span className="fc-factor-state waiting">Đang chờ dữ liệu</span> chưa đủ số tuần, số tháng hoặc số đợt.</li>
+        <li><span className="fc-factor-state in_use">Đủ điều kiện sử dụng</span> đã qua cả hai lần kiểm tra. Riêng tự điều chỉnh mức bán: đã đủ điều kiện theo đối chiếu số bán của chính mặt hàng.</li>
+        <li><span className="fc-factor-state no_change">Không cần chỉnh</span> mức cần điều chỉnh dưới 5%, nên giữ nguyên dự báo.</li>
+        <li><span className="fc-factor-state not_helpful">Chưa sử dụng</span> chỉnh thử không làm sai số giảm đủ mức yêu cầu, hoặc không đạt khi tính chung với các điều chỉnh đã được chọn. Tự điều chỉnh mức bán hiện <em>Chưa áp dụng</em> khi sai lệch giữa các tuần chưa đủ nhất quán.</li>
+        <li><span className="fc-factor-state check">Chờ kiểm chứng</span> đã đủ dữ liệu để học, nhưng chưa đủ dữ liệu được giữ riêng để kiểm chứng.</li>
+        <li><span className="fc-factor-state waiting">Chờ dữ liệu</span> chưa đủ số tuần, số tháng, số đợt hoặc số dịp để học.</li>
+        <li><span className="fc-factor-state none">Chưa xác định</span> kết quả đang xem chưa có thông tin để xác định trạng thái.</li>
       </ul>
-      <p><strong>Đang dùng chưa chắc đã áp vào kỳ dự báo đang xem.</strong> Điều chỉnh khuyến mãi chỉ áp vào ngày có khuyến mãi, điều chỉnh dịp lễ chỉ áp vào những ngày quanh dịp. Cột "28 ngày tới" trong tab điều chỉnh cho biết từng điều chỉnh có áp vào mã hàng đang xem hay không.</p>
+      <p><strong>Đủ điều kiện sử dụng chưa chắc đã áp vào kỳ dự báo đang xem.</strong> Điều chỉnh khuyến mãi chỉ áp vào ngày có khuyến mãi, điều chỉnh dịp lễ chỉ áp vào những ngày quanh dịp. Cột "Áp dụng trong kỳ" của mục Các điều chỉnh hệ thống theo dõi cho biết từng điều chỉnh có áp vào dự báo của mặt hàng đang xem hay không, đọc từ chính bản dự báo đó.</p>
+      <Callout kind="note" title="Tên trạng thái trên trang Gợi ý nhập hàng">
+        <Table head={["Tab Điều chỉnh theo cửa hàng", "Trang Gợi ý nhập hàng"]} label="Tên trạng thái tương ứng" rows={[
+          ["Đủ điều kiện sử dụng", "Đang dùng"],
+          ["Không cần chỉnh", "Không cần chỉnh"],
+          ["Chưa sử dụng", "Chưa dùng"],
+          ["Chờ dữ liệu", "Đang chờ dữ liệu"],
+          ["Chờ kiểm chứng", "Đang chờ kiểm chứng"],
+        ]} />
+      </Callout>
       <p>Điều chỉnh khuyến mãi và dịp lễ được đo theo nhóm mã hàng phản ứng giống nhau (ví dụ "các sản phẩm bán tăng mạnh dịp tặng quà"), nên mã hàng mới vẫn được hưởng điều chỉnh của nhóm.</p>
     </>,
   },
@@ -318,16 +328,16 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
       <h3>5. Khi nào hệ thống sử dụng điều chỉnh?</h3>
       <p>Hệ thống không tự động sử dụng mọi mức điều chỉnh học được từ dữ liệu.</p>
       <p>Trước khi sử dụng, điều chỉnh phải có đủ dữ liệu và được kiểm tra trên các tuần mới nhất được giữ riêng.</p>
-      <Table head={["Trạng thái", "Ý nghĩa"]} label="Trạng thái của điều chỉnh thứ trong tuần" rows={[
-        [<span className="fc-factor-state in_use">Đang dùng</span>, "Đủ dữ liệu và kết quả kiểm tra cho thấy điều chỉnh giúp giảm sai số đủ mức yêu cầu."],
-        [<span className="fc-factor-state no_change">Không cần chỉnh</span>, "Đủ dữ liệu nhưng mức cần điều chỉnh quá nhỏ."],
-        [<span className="fc-factor-state not_helpful">Chưa dùng</span>, "Đủ dữ liệu để học, nhưng kết quả kiểm tra riêng hoặc kiểm tra chung không đạt yêu cầu."],
-        [<span className="fc-factor-state check">Đang chờ kiểm chứng</span>, "Đã đủ dữ liệu để học nhưng chưa đủ dữ liệu gần nhất để kiểm tra."],
-        [<span className="fc-factor-state waiting">Đang chờ dữ liệu</span>, "Chưa có đủ dữ liệu để xác định đặc điểm bán hàng theo thứ."],
+      <Table head={["Trường hợp", "Hệ thống làm gì"]} label="Các trường hợp của điều chỉnh thứ trong tuần" rows={[
+        ["Đủ dữ liệu, kiểm tra riêng và kiểm tra chung đều đạt yêu cầu", "Sử dụng điều chỉnh."],
+        ["Đủ dữ liệu nhưng mức cần điều chỉnh dưới 5%", "Giữ nguyên dự báo."],
+        ["Đủ dữ liệu để học, nhưng kiểm tra riêng hoặc kiểm tra chung không đạt yêu cầu", "Chưa sử dụng điều chỉnh."],
+        ["Đủ dữ liệu để học nhưng chưa đủ dữ liệu gần nhất để kiểm tra", "Chờ kiểm chứng."],
+        ["Chưa đủ dữ liệu để xác định đặc điểm bán hàng theo thứ", "Chờ thêm dữ liệu."],
       ]} />
       <p><strong>Ví dụ về kết quả kiểm tra</strong></p>
       <Table head={["Trước điều chỉnh", "Sau điều chỉnh", "Mức cải thiện"]} label="Ví dụ kết quả kiểm tra" numeric={[0, 1, 2]} rows={[["15%", "11%", "Giảm sai số khoảng 27%"]]} />
-      <p>Kết quả đạt yêu cầu giảm sai số ít nhất 5% ở lần kiểm tra này.</p>
+      <p>Kết quả đạt yêu cầu sai số giảm hơn 5% ở lần kiểm tra này.</p>
       <p>Điều chỉnh còn cần đạt yêu cầu khi kiểm tra chung với các yếu tố khác trước khi được sử dụng.</p>
       <p>Việc một điều chỉnh đạt yêu cầu kiểm tra không có nghĩa là mọi dự báo trong tương lai đều sẽ sát hơn. Hệ thống tiếp tục đánh giá lại khi có thêm dữ liệu.</p>
 
@@ -366,7 +376,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
         ["Giới hạn hệ số", "×0,7–×1,3"],
         ["Dữ liệu kiểm tra giữ riêng", "2 tuần gần nhất"],
         ["Ngưỡng bỏ qua điều chỉnh nhỏ", "Dưới 5%"],
-        ["Mức giảm sai số yêu cầu", "Ít nhất 5%"],
+        ["Mức giảm sai số yêu cầu", "Hơn 5% (tương đối)"],
       ]} />
       <p>Một lượt mặt hàng-tuần là một mặt hàng có dữ liệu hợp lệ trong một tuần. Ví dụ 5 mặt hàng trong 8 tuần tạo ra tối đa 40 lượt mặt hàng-tuần.</p>
       <h4>Xác định độ lệch theo thứ</h4>

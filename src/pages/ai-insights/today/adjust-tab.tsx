@@ -1,14 +1,14 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
-import { factorDetail, factorRows, rowGuide, rowGuideLabel, stateLabel, type FactorDetail, type FactorRow } from "../replenishment/forecast-factors";
-import {
-  adjustOverview, appliedText, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState, stateCounts, traitAdjustments,
-} from "./adjust-summary";
+import { factorRows, type FactorRow } from "../replenishment/forecast-factors";
+import { adjustOverview, traitAdjustments } from "./adjust-summary";
+import { snapshotNote, trackedPurposes } from "./tracked-factors";
+import { TrackedFactorsView, type RowAsk } from "./tracked-factors-view";
 import { AppliedAdjustments } from "./adjust-overview";
 import { EffectCards } from "./forecast-tab";
 import { weeklyCheck } from "./weekly-check";
@@ -27,9 +27,6 @@ const TRAITS_NOTE = "Đây là đặc điểm được ước tính từ lịch 
 /** The cards layer 1 shows; the rest are in the detail. */
 const TRAIT_CARDS = 4;
 
-/** A tracked row block D asks block C to open; `n` counts the asks, so the same row can be asked again. */
-type RowAsk = { key: string; n: number } | null;
-
 /**
  * The tab "Điều chỉnh theo cửa hàng": what the shop's own history changed in this forecast (A), every adjustment the
  * system keeps track of and where each stands (B), and what the sales history shows, for reference only (C).
@@ -37,7 +34,7 @@ type RowAsk = { key: string; n: number } | null;
 export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
 }) {
-  const factors = useLoad<ForecastFactorsResult | null>(() => aiInsightsApi.forecastFactors().catch(() => null), []);
+  const factors = useLoad<ForecastFactorsResult>(() => aiInsightsApi.forecastFactors(), []);
   // Each ask from block C opens layer 1's level basis and scrolls to it.
   const [levelAsk, setLevelAsk] = useState(0);
   const [rowAsk, setRowAsk] = useState<RowAsk>(null);
@@ -46,9 +43,9 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   const correction = ready ? detail.forecast.details?.correction : undefined;
   const overview = adjustOverview(detail, unit);
   const rows = factors.data?.factors ? factorRows(factors.data.factors, correction, variantId) : [];
-  const groups = factorGroups(rows);
+  const purposes = trackedPurposes(rows, detail, factors.data?.factors, variantId);
   const traits = shopTraits(factors.data?.factors, variantId);
-  const askRow = (key: string) => setRowAsk((value) => ({ key, n: (value?.n ?? 0) + 1 }));
+  const askRow = (key: string | null) => setRowAsk((value) => ({ key, n: (value?.n ?? 0) + 1 }));
   const check = weeklyCheck(detail, unit);
   const viewKey = `${variantId}:${detail?.run?.id ?? ""}:${detail?.asOf ?? ""}`;
   const levelLink = overview && ready && correction ? () => setLevelAsk((value) => value + 1) : null;
@@ -60,7 +57,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
           ? (
             <AppliedAdjustments
               correction={correction} detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk}
-              onShowTracked={() => { if (overview.idle[0]) askRow(overview.idle[0]); else goTo(TRACKED_ID); }} overview={overview} unit={unit}
+              onShowTracked={() => (purposes.length ? askRow(overview.idle[0] ?? null) : goTo(TRACKED_ID))} overview={overview} unit={unit}
             />
           )
           : <p>Chưa có dự báo để xác định các điều chỉnh đang áp dụng.</p>}
@@ -75,11 +72,18 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
       )}
 
       <div id={TRACKED_ID}>
-      <SummaryBlock title="Các điều chỉnh hệ thống theo dõi">
-        {factors.loading ? <p className="bd-modal-note" role="status">Đang tải…</p>
-          : groups.length ? <TrackedFactors ask={rowAsk} detail={detail} onLevelBasis={levelLink} rows={rows} />
-            : <p>Cửa hàng chưa có đủ lần phân tích để đo các điều chỉnh.</p>}
-      </SummaryBlock>
+        <SummaryBlock className="tf-block" title="Các điều chỉnh hệ thống theo dõi">
+          {factors.loading ? <p className="bd-modal-note" role="status">Đang tải thông tin điều chỉnh…</p>
+            : factors.error ? (
+              <p className="tf-error" role="alert">
+                Chưa tải được thông tin các điều chỉnh.{" "}
+                <Button className="sb-link" onClick={factors.reload} size="sm" type="button" variant="link">Thử lại</Button>
+              </p>
+            )
+              : purposes.length && factors.data?.factors
+                ? <TrackedFactorsView ask={rowAsk} detail={detail} key={`${viewKey}:${factors.data.measuredBy ?? ""}`} note={snapshotNote(factors.data.measuredBy, detail)} onLevelBasis={levelLink} purposes={purposes} />
+                : <p>Chưa có kết quả học và kiểm chứng các điều chỉnh để hiển thị.</p>}
+        </SummaryBlock>
       </div>
 
       <SummaryBlock title="Đặc điểm bán hàng trong lịch sử">
@@ -88,205 +92,6 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
       </SummaryBlock>
 
       <GuideLink section="dieu-chinh">Tìm hiểu cách hệ thống tự điều chỉnh</GuideLink>
-    </div>
-  );
-}
-
-type Shared = { detail: ForecastDetail | null; onLevelBasis: (() => void) | null };
-
-const PURPOSES = [
-  { range: false, title: "Điều chỉnh số lượng dự báo", text: "Những điều chỉnh có thể làm tăng, giảm hoặc phân bổ lại lượng bán dự kiến." },
-  { range: true, title: "Điều chỉnh khoảng có thể bán", text: "Điều chỉnh khoảng lượng bán thấp và cao có thể xảy ra, không làm thay đổi số lượng dự báo chính." },
-] as const;
-
-const SCOPE_NOTE = "Tự điều chỉnh mức bán dựa trên việc đối chiếu dự báo với số bán thực tế của riêng mặt hàng này. Các yếu tố của cửa hàng được học từ toàn cửa hàng hoặc nhóm mặt hàng có phản ứng tương đồng, không nhất thiết thuộc cùng danh mục.";
-
-/**
- * Every adjustment the system keeps track of. Layer 1 counts them by purpose and by state; the list opens below, by purpose
- * then kind, and a state's count opens it filtered to that state's rows (the same list, never a second one).
- */
-function TrackedFactors({ rows, detail, onLevelBasis, ask }: Shared & { rows: FactorRow[]; ask: RowAsk }) {
-  const [filter, setFilter] = useState<ReturnType<typeof rowState> | null>(null);
-  const [open, setOpen] = useState(false);
-  // An ask from block D: the whole list, the row's fold and detail open, scrolled to.
-  useEffect(() => {
-    if (!ask) return;
-    setFilter(null);
-    setOpen(true);
-    const timer = window.setTimeout(() => document.querySelector(`[data-row="${ask.key}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-    return () => window.clearTimeout(timer);
-  }, [ask]);
-  const asked = ask && rows.some((row) => row.key === ask.key) ? ask : null;
-  const counts = stateCounts(rows);
-  const shown = filter ? rows.filter((row) => rowState(row) === filter) : rows;
-  const range = rows.filter(isRangeRow).length;
-  const pick = (state: ReturnType<typeof rowState>) => { setFilter((value) => (value === state ? null : state)); setOpen(true); };
-  return (
-    <>
-      <p>Hệ thống đang theo dõi {rows.length} mục điều chỉnh.</p>
-      <ul aria-label="Các mục điều chỉnh theo mục đích" className="fc-purpose-counts">
-        <li><strong>{rows.length - range}</strong><span>Điều chỉnh số lượng dự báo</span></li>
-        {range > 0 && <li><strong>{range}</strong><span>Điều chỉnh khoảng có thể bán</span></li>}
-      </ul>
-      <div aria-label="Lọc theo trạng thái" className="fc-state-counts" role="group">
-        {counts.map((entry) => (
-          <button aria-pressed={filter === entry.state} className={`fc-state-count ${entry.state.toLowerCase()}`} key={entry.state} onClick={() => pick(entry.state)} type="button">
-            <strong>{entry.count}</strong><span>{entry.label}</span>
-          </button>
-        ))}
-      </div>
-      <p className="bd-modal-note">Chọn một trạng thái để xem các điều chỉnh tương ứng.</p>
-      <GuideRow description="Điều kiện sử dụng, phạm vi học và kết quả kiểm chứng" onToggle={() => setOpen((value) => !value)} open={open} title="Xem tất cả các điều chỉnh">
-        {filter && (
-          <p className="fc-filter-note">
-            Đang lọc: {counts.find((entry) => entry.state === filter)?.label}.{" "}
-            <Button className="sb-link" onClick={() => setFilter(null)} size="sm" type="button" variant="link">Bỏ lọc</Button>
-          </p>
-        )}
-        {PURPOSES.map((purpose) => {
-          const own = shown.filter((row) => isRangeRow(row) === purpose.range);
-          if (!own.length) return null;
-          return (
-            <section aria-label={purpose.title} className="fc-purpose" key={purpose.title}>
-              <h5>{purpose.title} <small>{own.length} mục</small></h5>
-              <p className="bd-modal-note">{purpose.text}</p>
-              {!purpose.range && <p className="bd-modal-note">{SCOPE_NOTE}</p>}
-              <div className="fc-folds">
-                {purposeGroups(own, purpose.range).map((group) => {
-                  const holds = asked !== null && group.rows.some((row) => row.key === asked.key);
-                  // Opened again with each ask, so the asked row's fold and detail are open whatever was closed since.
-                  const key = `${group.key}-${filter ?? "all"}-${holds ? asked.n : 0}`;
-                  const table = <FactorRowsTable detail={detail} initial={holds ? asked.key : null} onLevelBasis={onLevelBasis} rows={group.rows} />;
-                  return group.rows.length === 1
-                  // A kind of one adjustment needs no fold: its row already says its name.
-                  ? <div key={key}>{table}</div>
-                  : (
-                    <details className="fc-fold" key={key} open={filter !== null || holds}>
-                      <summary>
-                        <span className="fc-fold-text"><strong>{group.title}</strong><small aria-label={group.summary} className="fc-fold-states">{group.parts.map((part) => <span className={`fc-factor-state ${part.state.toLowerCase()}`} key={part.state}>{part.text}</span>)}</small></span>
-                      </summary>
-                      <div className="fc-fold-body">{table}</div>
-                    </details>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </GuideRow>
-      <p className="bd-modal-note">Mỗi điều chỉnh chỉ được sử dụng khi đạt các điều kiện tương ứng. Những điều chỉnh chưa đủ điều kiện sẽ tiếp tục được theo dõi và đánh giá lại.</p>
-      <GuideLink section="nguyen-tac-dieu-chinh" small>Tìm hiểu cách hệ thống học và kiểm chứng các điều chỉnh</GuideLink>
-    </>
-  );
-}
-
-/** What a period text says about whether the adjustment moves this forecast: days, or the range. */
-const moves = (text: string) => text.startsWith("Cả ") || /^\d+ ngày/.test(text) || text === "Đã điều chỉnh khoảng có thể bán";
-
-/** One table of tracked adjustments: a short row each, its detail opening under it by the icon. */
-function FactorRowsTable({ rows, detail, onLevelBasis, initial = null }: Shared & { rows: FactorRow[]; initial?: string | null }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(initial ? [initial] : []));
-  const id = useId();
-  const flip = (key: string) => setOpen((value) => { const next = new Set(value); if (!next.delete(key)) next.add(key); return next; });
-  return (
-    <div className="bd-table-wrap">
-      <table className="bd-table fc-factor-table">
-        <caption className="sr-only">Các yếu tố có thể điều chỉnh dự báo và trạng thái của từng yếu tố</caption>
-        <thead><tr><th>Yếu tố điều chỉnh</th><th>Phạm vi học</th><th>Trạng thái</th><th>Áp dụng trong kỳ</th></tr></thead>
-        {rows.map((row) => {
-          const label = row.label;
-          const period = appliedText(row, detail);
-          const shown = open.has(row.key);
-          const panel = `${id}-${row.key}`;
-          return (
-            <tbody className={`fc-factor-item${shown ? " open" : ""}`} data-row={row.key} key={row.key}>
-              <tr>
-                <th scope="row">
-                  <span className="fc-factor-name">
-                    <button aria-controls={panel} aria-expanded={shown} aria-label={`${shown ? "Ẩn" : "Xem"} chi tiết: ${label}`} className="sb-toggle fc-row-toggle"
-                      onClick={() => flip(row.key)} title={shown ? "Ẩn chi tiết" : "Xem chi tiết"} type="button">
-                      <ChevronDown aria-hidden="true" size={16} />
-                    </button>
-                    <span>{label}</span>
-                  </span>
-                </th>
-                <td>{row.scope}</td>
-                <td><span className={`fc-factor-state ${rowState(row).toLowerCase()}`}>{stateLabel(row)}</span></td>
-                <td>{period}</td>
-              </tr>
-              {shown && (
-                <tr className="fc-factor-detail" id={panel}>
-                  <td colSpan={4}>
-                    {row.key === "LEVEL"
-                      ? <LevelRowDetail onLevelBasis={onLevelBasis} row={row} />
-                      : <RowDetail detail={factorDetail(row, row.state === "IN_USE" && moves(period))} period={row.state === "IN_USE" ? period : null} row={row} />}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          );
-        })}
-      </table>
-    </div>
-  );
-}
-
-/** The level's row: its value when applied and why, short; the conditions and weeks are in layer 1's basis, one link away. */
-function LevelRowDetail({ row, onLevelBasis }: { row: FactorRow; onLevelBasis: (() => void) | null }) {
-  const level = levelDetail(row.correction);
-  return (
-    <div className="fc-row-detail">
-      {level.value && <div className="fc-detail-value"><span>Mức điều chỉnh đang áp dụng</span><strong>{level.value}</strong></div>}
-      <p>{level.text}</p>
-      {onLevelBasis && <Button className="sb-link" onClick={onLevelBasis} size="sm" type="button" variant="link">Xem căn cứ tự điều chỉnh mức bán →</Button>}
-    </div>
-  );
-}
-
-/** A shop factor's or range's detail, part by part: why, its value, its checks or the data it waits for, the guide. */
-function RowDetail({ row, detail, period }: { row: FactorRow; detail: FactorDetail | null; period: string | null }) {
-  if (!detail) return null;
-  const facts = period ? [...detail.facts, { label: "Áp dụng trong kỳ dự báo", value: period }] : detail.facts;
-  return (
-    <div className="fc-row-detail">
-      <p>{detail.lead}</p>
-      {detail.value && (
-        <div className="fc-detail-value"><span>{detail.value.label}</span><strong>{detail.value.main}</strong>{detail.value.sub && <small>{detail.value.sub}</small>}</div>
-      )}
-      {facts.length > 0 && (
-        <dl className="fc-detail-facts">{facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
-      )}
-      {detail.checks.map((check) => (
-        <section aria-label={check.title} className="fc-detail-check" key={check.title}>
-          <h6>{check.title}{check.scope && <small>{check.scope}</small>}</h6>
-          <dl className="fc-detail-facts">
-            <div><dt>{check.labels[0]}</dt><dd>{check.before}</dd></div>
-            <div><dt>{check.labels[1]}</dt><dd>{check.after}</dd></div>
-          </dl>
-          {check.hint && <p className="bd-modal-note">{check.hint}</p>}
-          <p>
-            <span className={`fc-factor-state ${check.passed ? "in_use" : "not_helpful"}`}>{check.passed ? "Đạt yêu cầu kiểm chứng" : "Chưa đạt yêu cầu kiểm chứng"}</span>{" "}
-            {check.note}
-          </p>
-        </section>
-      ))}
-      {detail.progress && (
-        <section aria-label={detail.progress.title} className="fc-detail-check">
-          <h6>{detail.progress.title}</h6>
-          <ul className="fc-progress">
-            {detail.progress.rows.map((item) => (
-              <li key={item.label}>
-                <span className="fc-progress-head"><span>{item.label}</span><strong>{item.value}</strong><span className={`fc-factor-state ${item.met ? "in_use" : "waiting"}`}>{item.met ? "Đã đủ" : "Chưa đủ"}</span></span>
-                {item.share !== null && <span aria-hidden="true" className="fc-progress-bar"><span style={{ width: `${Math.round(item.share * 100)}%` }} /></span>}
-                <small>{item.hint}</small>
-              </li>
-            ))}
-          </ul>
-          {detail.progress.note && <p className="bd-modal-note">{detail.progress.note}</p>}
-        </section>
-      )}
-      {detail.notes.map((note) => <p className="bd-modal-note" key={note}>{note}</p>)}
-      <GuideLink section={rowGuide(row.key)} small>{rowGuideLabel(row.key)}</GuideLink>
     </div>
   );
 }

@@ -199,10 +199,10 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
     related: ["pham-vi-du-lieu", "kiem-tra-dieu-chinh"],
   },
   "kiem-tra-dieu-chinh": {
-    quick: <p>Một điều chỉnh học được chưa dùng ngay. Nó phải làm sai số giảm ít nhất 5% trên dữ liệu mới nhất được giữ riêng, và vẫn giảm ít nhất 5% khi tính chung với các điều chỉnh đang dùng.</p>,
+    quick: <p>Một điều chỉnh học được chưa dùng ngay. Nó phải làm sai số giảm hơn 5% trên dữ liệu mới nhất được giữ riêng, và vẫn giảm hơn 5% khi tính chung với các điều chỉnh đã được chọn.</p>,
     body: <>
       <h3>Kiểm tra riêng</h3>
-      <p>Hệ thống học lại điều chỉnh chỉ từ dữ liệu cũ, rồi thử trên phần mới nhất được giữ riêng. Sai số với điều chỉnh phải thấp hơn sai số khi không có nó ít nhất 5%.</p>
+      <p>Hệ thống học lại điều chỉnh chỉ từ dữ liệu cũ, rồi thử trên phần mới nhất được giữ riêng. Sai số khi có điều chỉnh phải giảm hơn 5% (tương đối) so với khi không có nó.</p>
       <Table head={["Điều chỉnh", "Dữ liệu giữ riêng để thử"]} label="Dữ liệu giữ riêng của từng điều chỉnh" rows={[
         ["Thứ trong tuần", "2 tuần gần nhất"],
         ["Chu kỳ tháng", "2 tháng hợp lệ gần nhất"],
@@ -210,7 +210,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         ["Khoảng có thể bán", "Khoảng 25% số tuần mới nhất, ít nhất 30 mã hàng-tuần"],
       ]} />
       <h3>Kiểm tra chung</h3>
-      <p>Một điều chỉnh có ích khi đứng riêng vẫn có thể trùng với điều chỉnh khác. Vì vậy hệ thống thử thêm nó vào cùng các điều chỉnh đang dùng: tổng sai số vẫn phải giảm ít nhất 5%.</p>
+      <p>Một điều chỉnh có ích khi đứng riêng vẫn có thể trùng với điều chỉnh khác. Vì vậy hệ thống thử thêm nó vào cùng các điều chỉnh đang dùng: tổng sai số vẫn phải giảm hơn 5%.</p>
       <Callout kind="example" title="Ví dụ">
         <p>Trên 2 tuần giữ riêng, sai số là 24% khi chưa có hệ số thứ trong tuần và 21,6% khi có. Sai số giảm 10% (tức 2,4 điểm phần trăm), lớn hơn mức yêu cầu 5%: đạt kiểm tra riêng.</p>
       </Callout>
@@ -218,11 +218,11 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         <p>Nếu hệ số chỉ lệch khỏi ×1 dưới 5%, hệ thống không cần kiểm tra mà ghi là Không cần chỉnh.</p>
       </Callout>
     </>,
-    formula: <Formula>{"sai số = Σ |bán thật − dự báo| ÷ Σ bán thật\nđạt khi: sai số sau < sai số trước × 0,95\nkhoảng có thể bán: sai số phân vị phải giảm ít nhất 1%"}</Formula>,
+    formula: <Formula>{"sai số = Σ |bán thật − dự báo| ÷ Σ bán thật\nđạt khi: sai số sau < sai số trước × 0,95\nkhoảng có thể bán: đạt khi sai số phân vị sau < sai số phân vị trước × 0,99 (giảm hơn 1%)"}</Formula>,
     related: ["trang-thai-dieu-chinh", "nguyen-tac-dieu-chinh"],
   },
   "trang-thai-dieu-chinh": {
-    quick: <p>Mỗi điều chỉnh luôn ở một trong năm trạng thái. Chỉ điều chỉnh ở trạng thái Đang dùng mới làm thay đổi dự báo, và chỉ vào những ngày nó áp vào.</p>,
+    quick: <p>Mỗi điều chỉnh luôn ở một trong năm trạng thái. Chỉ điều chỉnh đã qua kiểm chứng mới làm thay đổi dự báo, và chỉ vào những ngày nó áp vào.</p>,
     body: <>
       <Table head={["Trạng thái", "Ý nghĩa", "Hệ thống làm gì tiếp"]} label="Năm trạng thái của điều chỉnh" rows={[
         [<span className="fc-factor-state in_use">Đang dùng</span>, "Đã qua cả kiểm tra riêng và kiểm tra chung.", "Áp vào dự báo; đánh giá lại sau mỗi lần phân tích."],
@@ -232,9 +232,9 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
         [<span className="fc-factor-state waiting">Đang chờ dữ liệu</span>, "Chưa đủ số tuần, tháng hoặc đợt tối thiểu.", "Chờ thêm dữ liệu."],
       ]} />
       <Callout kind="note" title="Lưu ý">
-        <p>Chưa dùng không phải là lỗi. Hệ thống từ chối một điều chỉnh chưa đủ hiệu quả là để dự báo không bị chỉnh sai.</p>
+        <p>Một điều chỉnh chưa được sử dụng không phải là lỗi. Hệ thống từ chối một điều chỉnh chưa đủ hiệu quả là để dự báo không bị chỉnh sai.</p>
       </Callout>
-      <p>Trạng thái của từng điều chỉnh nằm trong mục <strong>Các điều chỉnh hệ thống theo dõi</strong> ở tab Điều chỉnh theo cửa hàng. Bấm vào một thẻ đếm trạng thái để lọc danh sách theo trạng thái đó.</p>
+      <p>Trạng thái của từng điều chỉnh nằm trong mục <strong>Các điều chỉnh hệ thống theo dõi</strong> ở tab Điều chỉnh theo cửa hàng. Mở một danh sách rồi chọn trạng thái để lọc. Tab này gọi Đang dùng là Đủ điều kiện sử dụng, Chưa dùng là Chưa sử dụng; xem bảng đối chiếu trong bài Nguyên tắc điều chỉnh.</p>
     </>,
     related: ["kiem-tra-dieu-chinh", "nguyen-tac-dieu-chinh"],
   },
@@ -251,7 +251,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
       ["Cần tối thiểu", "60 mã hàng-tuần trọn vẹn cho mỗi loại tuần"],
       ["Co rút", "Mức neo 60 mã hàng-tuần"],
       ["Kiểm tra", "Khoảng 25% số tuần mới nhất, ít nhất 30 mã hàng-tuần"],
-      ["Đạt khi", "Sai số phân vị (pinball) giảm ít nhất 1%"],
+      ["Đạt khi", "Sai số phân vị (pinball) giảm hơn 1% (tương đối)"],
       ["Bỏ qua nếu", "Mọi hệ số lệch khỏi ×1 dưới 5%"],
       ["Giới hạn", "×0,5 đến ×2,5 khoảng cách tới số dự báo ở giữa"],
     ]} />,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { AFTER_NOTE, KEPT_TEXT, NO_ADJUSTMENT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, traitAdjustments, adjustmentNames, adjustOverview, adjustWeeks, appliedDays, dayBreakdowns, appliedText, levelDetail, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, soldAgainstText, decisionCorrection, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { AFTER_NOTE, KEPT_TEXT, NO_ADJUSTMENT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, traitAdjustments, adjustmentNames, adjustOverview, adjustWeeks, appliedDays, dayBreakdowns, appliedText, levelReason, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, weekBasisLines, soldAgainstText, decisionCorrection, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import { appliedFactors, EVENT_WINDOWS, shareText } from "@/pages/ai-insights/today/applied-factors";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
@@ -16,7 +16,6 @@ const forecast = (details: Partial<Details> | null, daily?: number[]): ForecastD
   },
   history: [],
 } as ForecastDetail);
-const plain = (text: string | null) => text?.replaceAll("**", "") ?? null;
 
 /**
  * The day multipliers as abc-ml builds them (`day_multipliers`, abcml/serving/adjustments.py) for a flat model forecast: the
@@ -107,16 +106,6 @@ describe("the tab of the shop's own adjustments", () => {
     expect(waiting.shop).toMatchObject({ value: "Chưa áp dụng", text: "Không có ngày phù hợp trong kỳ dự báo này.", open: false });
     expect(waiting.idle).toEqual(["EVENT-shopping_day-BUILDUP"]);
     expect(adjustOverview(null, "cái")).toBeNull();
-  });
-
-  it("counts the adjustments kept track of by where each stands", () => {
-    const row = (state: FactorRow["state"]): FactorRow => ({ key: state, label: "", scope: "", state, text: "" });
-    expect(plain(factorCountLine([row("IN_USE"), row("WAITING"), row("WAITING"), row("NOT_HELPFUL")])))
-      .toBe("Hệ thống đang theo dõi 4 mục điều chỉnh: 1 đang dùng, 1 chưa dùng, 2 đang chờ dữ liệu.");
-    expect(factorCountLine([])).toBeNull();
-    const check: FactorRow = { ...row("WAITING"), key: "CHECK", waitingFor: "CHECK" };
-    expect(plain(factorCountLine([row("IN_USE"), check, row("WAITING")])))
-      .toBe("Hệ thống đang theo dõi 3 mục điều chỉnh: 1 đang dùng, 1 đang chờ kiểm chứng, 1 đang chờ dữ liệu.");
   });
 
   // 03/12 to 30/12/2026, 03/12 a Thursday; Christmas (25/12) moves 15–27/12 before and in it, 28/12–03/01 after.
@@ -211,6 +200,11 @@ describe("the tab of the shop's own adjustments", () => {
     const cancelDays = appliedFactors(forecast({ adjustments: cancel, factorMultipliers: mlMultipliers("2026-12-02", cancel, plan, christmas), plannedDiscounts: plan, events: christmas }));
     expect(cancelDays.days![12].parts).toBeNull();
     expect(cancelDays.days![12].total).toBeCloseTo(1, 9);
+    // Blocks C and D read the same days: a day that cannot be told is never read as not applied.
+    const tracked = (key: string, details: Partial<Details>) => appliedText({ key, label: "", scope: "", state: "IN_USE", text: "" }, forecast(details));
+    expect(tracked("PROMOTION", { adjustments: capped, factorMultipliers: mlMultipliers("2026-12-02", capped, plan, christmas), plannedDiscounts: plan, events: christmas })).toBe("Chưa xác định ngày áp dụng");
+    expect(tracked("PROMOTION", { adjustments: cancel, factorMultipliers: mlMultipliers("2026-12-02", cancel, plan, christmas), plannedDiscounts: plan, events: christmas })).toBe("Chưa xác định ngày áp dụng");
+    expect(tracked("EVENT-gift-BUILDUP", { adjustments: cancel, factorMultipliers: mlMultipliers("2026-12-02", cancel, plan, christmas), plannedDiscounts: plan, events: christmas })).toBe(PARTIAL_DAYS);
     // A factor on every day of every week that abc-ml did not apply: the weekly rescale is worked out by its rule from the
     // forecast as served, never fitted, so it does not soak the factor up and the days stay unknown.
     const weekday = [1.1, 1, 1, 1, 1, 1, 0.9];
@@ -226,9 +220,11 @@ describe("the tab of the shop's own adjustments", () => {
     expect(applied({ calibrationScale: 0.75, correction: { scale: 0.7, reason: "APPLIED", windows: 4, medianRatio: 0.6 } }).value).toBe("Giảm 25%");
     // Moved although the decision kept says not: its value, no reason made up.
     expect(applied({ calibrationScale: 0.9, correction: { scale: 1, reason: "INCONSISTENT", windows: 4, medianRatio: 0.9 } })).toEqual({ value: "Giảm 10%", text: null, on: true, open: false });
-    // `windows` counts the valid weeks only; the weeks judged on one side are `recent`.
-    expect(levelDetail({ scale: 0.7, reason: "APPLIED", windows: 6, medianRatio: 0.3 }).text).toBe("Các tuần đối chiếu gần đây có số bán ở ngày thường thấp hơn dự báo gốc, nên hệ thống giảm mức dự báo của mặt hàng.");
-    expect(levelDetail({ scale: 0.7, reason: "APPLIED", windows: 6, medianRatio: 0.3, recent: 3 }).text).toBe("Trong 3 tuần đối chiếu gần nhất, số bán ở những ngày thường đều thấp hơn dự báo gốc, nên hệ thống giảm mức dự báo của mặt hàng.");
+    // Block C's reason is block A's, from the decision kept; `windows` is never read as weeks that all leaned one way.
+    expect(levelReason({ scale: 0.7, reason: "APPLIED", windows: 6, medianRatio: 0.3 })).toBe("Ở ngày thường, số bán các tuần đối chiếu gần đây thấp hơn dự báo gốc.");
+    expect(levelReason({ scale: 1, reason: "INCONSISTENT", windows: 6, medianRatio: 1.2 })).toBe("Sai lệch giữa các tuần chưa đủ nhất quán để tự điều chỉnh.");
+    expect(levelReason({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 1, medianRatio: null })).toBe("Chưa đủ 2 tuần hợp lệ để đối chiếu.");
+    expect(levelReason({ scale: 1, reason: "NOT_ENOUGH_WINDOWS", windows: 0, medianRatio: null, modelSince: "2026-12-01" })).toBe("Cần thêm tuần đối chiếu theo phiên bản mô hình mới.");
   });
 
   it("keeps a day to the limits as the service does, and says what the factors made before them", () => {
@@ -298,39 +294,32 @@ describe("the checked weeks, short", () => {
   });
 
 
-  it("counts and groups the factors kept track of, by purpose", () => {
-    const row = (key: string, state: FactorRow["state"], label = key): FactorRow => ({ key, label, scope: "", state, text: "" });
-    const rows = [
-      row("LEVEL", "NOT_HELPFUL"), row("WEEKDAY", "IN_USE", "Thứ trong tuần"), row("MONTH_CYCLE", "WAITING"),
-      row("PROMOTION", "IN_USE", "Khuyến mãi"), { ...row("EVENT-TET", "WAITING"), waitingFor: "CHECK" as const }, row("INTERVAL-7", "IN_USE"),
-    ];
-    expect(stateCounts(rows).map((entry) => [entry.label, entry.count])).toEqual([["Đang dùng", 3], ["Chưa dùng", 1], ["Đang chờ kiểm chứng", 1], ["Đang chờ dữ liệu", 1]]);
-    expect(factorGroups(rows).map((group) => [group.title, group.summary])).toEqual([
-      ["Tự điều chỉnh mức bán", "Chưa dùng"],
-      ["Đặc điểm theo chu kỳ", "1 đang dùng · 1 đang chờ dữ liệu"],
-      ["Khuyến mãi", "Đang dùng"],
-      ["Dịp lễ", "Đang chờ kiểm chứng"],
-      ["Khoảng dự báo", "Đang dùng"],
-    ]);
-    // The two purposes: the forecast's quantity, and only the range around it.
-    expect(purposeGroups(rows, true).map((group) => group.title)).toEqual(["Khoảng dự báo"]);
-    expect(purposeGroups(rows, false).map((group) => group.title)).not.toContain("Khoảng dự báo");
-  });
-
   it("says whether each tracked adjustment applies in this forecast, from the forecast alone", () => {
     const row = (key: string, state: FactorRow["state"] = "IN_USE"): FactorRow => ({ key, label: key, scope: "", state, text: "" });
     const modelAdjustments = { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6], promotion: 0.9 };
     const model = forecast({ adjustments: modelAdjustments, factorMultipliers: mlMultipliers("2026-12-02", modelAdjustments), plannedDiscounts: Array(28).fill(0), calibrationScale: 0.8, correction: { scale: 0.8, reason: "APPLIED", windows: 3, medianRatio: 0.8 } });
     expect(appliedText(row("WEEKDAY"), null)).toBe(NO_FORECAST_TEXT);
-    expect(appliedText(row("WEEKDAY", "NOT_HELPFUL"), model)).toBe("Không áp dụng");
+    // Read off the forecast, not the newest measurement: a factor no longer in use was still sent to this forecast.
+    expect(appliedText(row("WEEKDAY", "NOT_HELPFUL"), model)).toBe("Cả 28 ngày");
+    expect(appliedText(row("MONTH_CYCLE", "NOT_HELPFUL"), model)).toBe("Không áp dụng");
+    // Without what the forecast was sent nor its day multipliers, not sent cannot be told.
+    expect(appliedText(row("MONTH_CYCLE", "NOT_HELPFUL"), forecast({}))).toBe("Chưa xác định");
+    // The day multipliers alone are a product of every part: a factor not found in them is not known to be left out.
+    expect(appliedText(row("MONTH_CYCLE"), forecast({ factorMultipliers: model.forecast.details!.factorMultipliers, plannedDiscounts: Array(28).fill(0) }))).toBe("Chưa xác định");
+    expect(appliedText(row("EVENT-tet-BUILDUP"), forecast({ factorMultipliers: Array(28).fill(1) }))).toBe("Chưa xác định");
+    // What was sent kept, but not the parts to place it by day: sent, its days not known.
+    expect(appliedText(row("EVENT-gift-BUILDUP"), forecast({ adjustments: { events: { gift: { buildup: 1.3 } } } }))).toBe("Chưa xác định ngày áp dụng");
+    // The level not applied, as block A says it.
+    expect(appliedText(row("LEVEL", "NOT_HELPFUL"), forecast({ correction: { scale: 1, reason: "INCONSISTENT", windows: 4, medianRatio: 1.2 } }))).toBe("Chưa áp dụng");
+    expect(appliedText(row("LEVEL"), forecast({}))).toBe("Chưa xác định");
     expect(appliedText(row("LEVEL"), model)).toBe("Cả 28 ngày");
     expect(appliedText(row("WEEKDAY"), model)).toBe("Cả 28 ngày");
     // No discount planned in the window: the promotion factor has no day; without the plan or the day multipliers, unknown.
     expect(appliedText(row("PROMOTION"), model)).toBe("Không có ngày phù hợp");
     expect(appliedText(row("PROMOTION"), forecast({ ...model.forecast.details, plannedDiscounts: undefined }))).toBe("Chưa xác định ngày áp dụng");
     expect(appliedText(row("WEEKDAY"), forecast({ adjustments: modelAdjustments }))).toBe("Chưa xác định ngày áp dụng");
-    // In use, but nothing in this forecast says it was sent.
-    expect(appliedText(row("EVENT-tet-BUILDUP"), model)).toBe("Chưa xác định");
+    // In use, but this forecast was not sent it (it keeps what it was sent): not applied.
+    expect(appliedText(row("EVENT-tet-BUILDUP"), model)).toBe("Không áp dụng");
     // Friday and Saturday only (the week's total kept, so no rescale), the other days left alone.
     expect(appliedText(row("WEEKDAY"), forecast({ adjustments: { weekday: [1, 1, 1, 1, 0.8, 1.2, 1] }, factorMultipliers: mlMultipliers("2026-12-02", { weekday: [1, 1, 1, 1, 0.8, 1.2, 1] }) }))).toBe("8 ngày (04–05/12, 11–12/12, 18–19/12, 25–26/12)");
     // The recent average: the level still applies, the shop's factors do not.
@@ -395,6 +384,12 @@ describe("block D: the adjustments of a trait's days", () => {
     const used = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], applied)[0];
     expect([used.period, used.compare]).toEqual(["2 ngày (03–04/12)",
       "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là điều chỉnh bổ sung được áp dụng vào dự báo. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
+    // The forecast was sent another figure (made before the measurement): the accepted one is never called applied.
+    const older = forecast({ adjustments: { promotion: 0.9 }, factorMultipliers: [0.9, 0.9, ...Array(26).fill(1)], plannedDiscounts: [0.1, 0.1, ...Array(26).fill(0)] });
+    const other = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], older)[0];
+    expect(other.period).toBe("2 ngày (03–04/12)");
+    expect(other.compare).toContain("Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng.");
+    expect(other.compare).not.toContain("được áp dụng vào dự báo");
     // The recent average: in use, yet not applied by the method; said so beside the eligible figure.
     const average = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], forecast({ selectionReason: "LOW_VOLUME", adjustments: { promotion: 0.85 } }))[0];
     expect([average.period, average.compare]).toEqual([OTHER_METHOD_TEXT,
