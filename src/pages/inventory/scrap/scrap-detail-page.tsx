@@ -60,6 +60,14 @@ export function ScrapDetailPage() {
           <Link className="text-sm font-semibold text-[#0f4c3a] hover:underline" to="/inventory/scrap">
             ← Danh sách phiếu hủy
           </Link>
+          {order?.lotItemId && (
+            <Link
+              className="text-sm font-semibold text-[#0f4c3a] hover:underline"
+              to={`/inventory/lots?focus=${encodeURIComponent(order.lotItemId)}`}
+            >
+              Xem lô hàng
+            </Link>
+          )}
 
           {loading && !order ? (
             <div className="flex justify-center py-16"><Spinner className="h-8 w-8 text-[#0f4c3a]" /></div>

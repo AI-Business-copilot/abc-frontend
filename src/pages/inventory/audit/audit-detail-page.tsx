@@ -275,14 +275,6 @@ export function AuditDetailPage() {
           </Alert>
         )}
 
-        {audit.status === 'DRAFT' && (
-          <Alert className="bg-slate-50 border-slate-200 text-slate-700 text-sm">
-            Đây là đợt kiểm kê nháp: nhân viên chưa thấy, nhưng các lô/SKU trong đợt đã bị khoá để F08
-            không lập phiếu hủy. Bạn có thể thêm, xoá dòng và xoá cả đợt cho tới khi bấm "Bắt đầu kiểm
-            kê"; xoá dòng sẽ mở khoá lô tương ứng.
-          </Alert>
-        )}
-
         {audit.status === 'IN_PROGRESS' && can('inventory.audit.approve_item') && (
           <Alert className="bg-emerald-50 border-emerald-200 text-emerald-800 text-sm">
             Duyệt từng dòng bên dưới. Đợt kiểm kê sẽ được áp dụng vào tồn kho ngay khi dòng cuối cùng được

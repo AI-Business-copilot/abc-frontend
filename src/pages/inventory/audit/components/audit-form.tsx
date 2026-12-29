@@ -34,25 +34,22 @@ function flattenCategories(
   return rows;
 }
 
-const SCOPE_OPTIONS: { value: AuditScopeType; label: string; hint: string }[] = [  {
+const SCOPE_OPTIONS: { value: AuditScopeType; label: string }[] = [
+  {
     value: 'FULL_STORE',
     label: 'Toàn cửa hàng',
-    hint: 'Tự sinh dòng cho mọi lô hàng còn tồn kho (bỏ qua lô đã hủy hàng và lô đang cách ly).',
   },
   {
     value: 'CATEGORY',
     label: 'Theo danh mục',
-    hint: 'Tự sinh dòng cho mọi lô hàng của danh mục (kèm danh mục con), bỏ qua lô đã hủy hàng và lô đang cách ly.',
   },
   {
     value: 'SHELF',
     label: 'Theo kệ',
-    hint: 'Tự sinh dòng cho mọi lô hàng đang nằm trong ô kệ đã chọn, bỏ qua lô đã hủy hàng và lô đang cách ly.',
   },
   {
     value: 'MANUAL',
     label: 'Tự chọn dòng kiểm kê',
-    hint: 'Bạn tự chọn mặt hàng, SKU và lô cần kiểm kê. Chọn mặt hàng mà không chọn SKU thì lấy hết SKU và lô của mặt hàng đó.',
   },
 ];
 
@@ -168,8 +165,6 @@ export function AuditForm({
     }
   };
 
-  const scopeHint = SCOPE_OPTIONS.find((option) => option.value === scopeType)?.hint;
-
   return (
     <Card className="p-6">
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -196,7 +191,6 @@ export function AuditForm({
               </option>
             ))}
           </select>
-          {scopeHint && <p className="mt-1 text-xs text-gray-500">{scopeHint}</p>}
         </div>
 
         {scopeType === 'CATEGORY' && (
