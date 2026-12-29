@@ -650,10 +650,6 @@
 .fc-guide-link.small { font-size: 0.85rem; margin-top: 0.5rem; }
 .fc-row-guide { display: block; font-size: 0.78rem; font-weight: 400; color: #0f4c3a; text-decoration: underline; margin-top: 0.15rem; }
 
-/* The weekly table of the adjustment tab: figures stay on one line, the week's tag goes under its dates. */
-.fc-weeks-table td { white-space: nowrap; }
-.fc-weeks-table th[scope="row"] .fc-recent { display: block; width: fit-content; margin: 0.2rem 0 0; }
-
 /* Block 2: the model's measured factors, then the adjustments applied, each a group under its own title. */
 .fc-factor-group { display: grid; gap: 8px; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 /* The block's body already spaces its parts by 12px: 16px between the groups, 12px before the row to the basis. */
@@ -694,17 +690,6 @@
 .fc-fold-text small { font-size: 0.8rem; color: #64748b; }
 .fc-fold-body { padding: 0 0.9rem 0.85rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem; }
 .fc-fold .fc-fold { margin-top: 0.6rem; }
-/* The checked weeks: each figure with how it stood against what sold right under it. */
-.fc-week-value { display: block; }
-.fc-week-sub { display: block; font-size: 0.75rem; font-weight: 400; color: #64748b; }
-.fc-weeks-chart { margin-bottom: 0.75rem; }
-@media (max-width: 560px) {
-  .fc-weeks-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .fc-weeks-table, .fc-weeks-table tbody, .fc-weeks-table tr, .fc-weeks-table th, .fc-weeks-table td { display: block; width: 100%; }
-  .fc-weeks-table tr { margin-bottom: 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 0.4rem 0.6rem; }
-  .fc-weeks-table td { display: flex; justify-content: space-between; gap: 0.75rem; text-align: right; border: 0; padding: 0.25rem 0; }
-  .fc-weeks-table td::before { content: attr(data-label); color: #64748b; text-align: left; }
-}
 
 /* The shop's weekday factors, weekdays with the same one together. */
 .fc-level-status h5 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; }
@@ -722,8 +707,7 @@
 .fc-state-count:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
 
 /* A checked week's basis, opened under its row: its level decision, the conditions and the weeks it was read from. */
-.fc-basis-toggle { height: auto; padding: 0; margin-top: 0.15rem; font-size: 0.75rem; justify-content: flex-start; }
-.fc-weeks-table tr.fc-basis-row > td { background: #f8fafc; padding: 0.75rem; }
+.wc-table tr.fc-basis-row > td { background: #f8fafc; padding: 0.75rem; white-space: normal; }
 .fc-basis { display: grid; gap: 0.75rem; text-align: left; }
 .fc-basis h6 { margin: 0; font-size: 0.9rem; font-weight: 700; }
 .fc-basis-part { display: grid; gap: 0.3rem; }
@@ -736,12 +720,6 @@
 
 /* One day of the calendar, part by part, under the calendar. */
 
-/* The adjustment tab's layer 1: the 28 days before and after, then the two kinds of adjustment side by side. */
-.fc-overview-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.5rem; padding: 0.6rem 0.8rem; border-radius: 0.6rem; background: #f8fafc; }
-.fc-overview-totals > div { display: grid; gap: 0.1rem; }
-.fc-overview-totals span { font-size: 0.78rem; color: #64748b; }
-.fc-overview-totals strong { font-size: 1.1rem; color: #0f172a; }
-.fc-overview-totals p { margin: 0; font-weight: 600; color: #334155; }
 /* The state counts wear the colours of their states in the table. */
 .fc-state-count.in_use { background: #f0fdf4; border-color: #bbf7d0; }
 .fc-state-count.in_use strong, .fc-state-count.in_use span { color: #166534; }
@@ -896,20 +874,8 @@
 .pl-error p { margin: 0; }
 /* F5: the run's id whole, wrapping anywhere, with its copy button beside it. */
 
-/* Layer 1 of "Điều chỉnh đang áp dụng": the window on its own line, the cards one under the other so their details have room. */
-.fc-overview-totals p.fc-overview-period { flex-basis: 100%; font-weight: 400; font-size: 0.8rem; color: #64748b; }
 tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 
-/* Tab 3 weekly check, layer 1: the two error shares, then the verdict and the side of the sales, each on its own line. */
-.fc-check-totals p.fc-check-verdict, .fc-check-totals p.fc-check-line, .fc-check-side { flex-basis: 100%; }
-.fc-check-totals p.fc-check-line { font-weight: 400; }
-.fc-check-side { display: grid; gap: 0.2rem; padding-top: 0.4rem; border-top: 1px dashed #e2e8f0; }
-.fc-check-side dl { margin: 0; display: grid; gap: 0.15rem; max-width: 22rem; }
-.fc-check-side dl > div { display: flex; justify-content: space-between; gap: 0.75rem; }
-.fc-check-side dt { color: #475569; }
-.fc-check-side dd { margin: 0; font-weight: 600; color: #0f172a; }
-.fc-weeks-detail { display: grid; gap: 0.5rem; }
-.fc-weeks-detail p { margin: 0; }
 
 /* Tab 3 block C: tracked adjustments by purpose, short rows, each detail part by part. */
 .fc-purpose-counts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.25rem 0 0.5rem; padding: 0; list-style: none; }
@@ -1216,3 +1182,53 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .aa-day-parts li { display: flex; justify-content: space-between; gap: 0.75rem; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; }
 .aa-day-parts li small { margin-left: 0.375rem; color: #64748b; }
 @media (prefers-reduced-motion: reduce) { .aa-chevron { transition: none; } }
+
+/* Tab 3 block B, "Kết quả kiểm tra từng tuần": the scope, one box of figures in units with the verdict, one row to the weeks. */
+.sb.wc-block { gap: 0.75rem; padding: 1.25rem; border-radius: 0.75rem; }
+.wc-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: #0f172a; }
+.wc-block > .sb-body { gap: 0; }
+.wc { display: grid; grid-template-columns: minmax(0, 1fr); }
+.wc p { margin: 0; }
+.wc-scope { display: grid; margin-bottom: 0.625rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-box { border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #f8fafc; padding: 0.9375rem; }
+.wc-box-title { margin-bottom: 0.5rem !important; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; }
+.wc-grid { display: grid; gap: 1rem; margin: 0; }
+.wc-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wc-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wc-grid > div { display: grid; grid-template-rows: auto auto auto; align-content: start; min-width: 0; }
+.wc-grid dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-grid dd { margin: 0; color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wc-grid dd.wc-gap { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; }
+.wc-verdict { display: grid; gap: 0.375rem; margin-top: 0.75rem; border-top: 1px solid #e2e8f0; padding-top: 0.75rem; }
+.wc-verdict-text { color: #334155; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.wc-limit, .wc-note, .wc-sub { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-note { margin-top: 0.5rem !important; }
+.wc-none { display: grid; gap: 0.375rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
+.wc > .sb-guide { margin-top: 0.75rem; }
+.wc-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
+.wc-notes { display: grid; gap: 0.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-table thead th { background: #f8fafc; font-size: 0.8125rem; line-height: 1.1875rem; vertical-align: bottom; }
+.wc-table th.wc-group { text-align: center; border-bottom: 1px solid #e2e8f0; }
+.wc-table th, .wc-table td { padding: 0.625rem 0.625rem; font-variant-numeric: tabular-nums; }
+.wc-table .num { text-align: right; }
+.wc-table tr.wc-compared > th, .wc-table tr.wc-compared > td { background: #f8fafc; }
+.wc-table tr.wc-compared .wc-result { font-weight: 600; color: #0f172a; }
+.wc-table th[scope="row"] { white-space: nowrap; }
+.wc-mark { display: block; color: #475569; font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; white-space: normal; }
+.wc-result { display: block; }
+.wc-basis-toggle { display: inline-flex; align-items: center; min-height: 1.5rem; margin-top: 0.125rem; border: 0; background: transparent; padding: 0; color: #0f4c3a; font-size: 0.8125rem; line-height: 1.25rem; text-decoration: underline; cursor: pointer; }
+.wc-basis-toggle:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; }
+.wc-detail .sb-guide { border-radius: 0.5rem; background: #fff; }
+.wc-detail .sb-guide-row { padding: 0.625rem 0.75rem; }
+.wc-detail .sb-guide-text strong { font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.wc-detail .sb-guide-panel { padding: 0.75rem; }
+.wc-chart { margin: 0; }
+.wc-swatch { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; vertical-align: middle; }
+.wc-measures { display: grid; gap: 0.75rem; }
+.wc-mtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.wc-mtable caption { caption-side: top; text-align: left; padding-bottom: 0.375rem; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.wc-mtable th, .wc-mtable td { border-bottom: 1px solid #e2e8f0; padding: 0.5rem 0.625rem; text-align: right; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; color: #0f172a; }
+.wc-mtable thead th { background: #f8fafc; color: #475569; font-size: 0.8125rem; line-height: 1.1875rem; }
+.wc-mtable th[scope="row"] { text-align: left; color: #475569; font-size: 0.8125rem; font-weight: 400; }
+.wc-table .fc-check-state { font-size: 0.75rem; line-height: 1.125rem; }
+.wc-defs { display: grid; gap: 0.125rem; margin: 0; padding-left: 1.1rem; list-style: disc; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }

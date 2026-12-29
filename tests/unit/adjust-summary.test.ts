@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { AFTER_NOTE, KEPT_TEXT, NO_ADJUSTMENT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, traitAdjustments, adjustCaution, adjustmentNames, adjustOverview, adjustWeeks, adjustWeeksLead, appliedDays, dayBreakdowns, appliedText, levelDetail, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, weekChangeText, weekMark, weekSources, soldAgainstText, decisionCorrection, weekGapText, weekSpan, weeksCheck, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { AFTER_NOTE, KEPT_TEXT, NO_ADJUSTMENT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, traitAdjustments, adjustmentNames, adjustOverview, adjustWeeks, appliedDays, dayBreakdowns, appliedText, levelDetail, factorCountLine, factorGroups, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, purposeGroups, stateCounts, weekBasisLines, soldAgainstText, decisionCorrection, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import { appliedFactors, EVENT_WINDOWS, shareText } from "@/pages/ai-insights/today/applied-factors";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
@@ -256,105 +256,27 @@ describe("the tab of the shop's own adjustments", () => {
     } as Partial<Details>);
     const weeks = adjustWeeks(detail);
     expect(weeks.map((item) => [item.from, item.adjusted])).toEqual([["2026-11-12", false], ["2026-11-19", true], ["2026-11-26", true]]);
-    expect(weekSources(weeks[0])).toEqual([]);
-    expect(weekSources(weeks[1])).toEqual(["Yếu tố của cửa hàng"]);
-    // 26 = 20 × 1,2 × 1,083: the level part and the shop's factors are told apart.
-    expect(weekSources(weeks[2])).toEqual(["Tự điều chỉnh mức bán ×1,2", "Yếu tố của cửa hàng +8%"]);
-    expect([0, 1, 2].map((index) => weekMark(weeks, index))).toEqual([null, "Bắt đầu điều chỉnh", "Bắt đầu tự điều chỉnh mức bán"]);
-    expect(adjustWeeksLead(weeks).map(plain)).toEqual(["Trong các tuần được kiểm tra, dự báo bắt đầu được điều chỉnh từ tuần 19–25/11."]);
-    // Whether that came closer is the weekly check's, above the table.
-    expect(weeksCheck(weeks)).toMatchObject({ title: "Kiểm tra trên 2 tuần có thay đổi tổng dự báo (trong số 3 tuần được kiểm tra)", before: 22, after: 4 });
-    expect(adjustWeeksLead(adjustWeeks(forecast({ backtest: { count: 1, model: { wape: 0.3 }, mean28: null, weeks: [week("2026-11-25", 20, 20, 18)] } } as Partial<Details>)))).toEqual([]);
-    // Adjusted once, then left alone: not "from week X on".
-    expect(adjustWeeksLead(adjustWeeks(forecast({ backtest: { count: 3, model: { wape: 0.3 }, mean28: null, weeks: [week("2026-11-11", 20, 20, 15), week("2026-11-18", 20, 23, 25), week("2026-11-25", 20, 20, 21)] } } as Partial<Details>))).map(plain)[0])
-      .toBe("Trong các tuần được kiểm tra, dự báo bắt đầu được điều chỉnh từ tuần 19–25/11. Từ đó, 1/2 tuần có tổng dự báo thay đổi từ 1% trở lên.");
     // A model week whose total held may still have been moved day by day: only the total is said to have held.
     const held = adjustWeeks(forecast({ backtest: { count: 1, model: { wape: 0.3 }, mean28: null, weeks: [week("2026-11-25", 20, 20, 18)] },
       correction: { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1, past: [{ asOf: "2026-11-25", scale: 1, reason: "INCONSISTENT" }] } } as Partial<Details>))[0];
-    expect(weekChangeText(held)).toBe("Tổng không đổi");
     expect(weekBasisLines(held)[1]).toBe("Tuần này không áp dụng tự điều chỉnh mức bán. Tổng dự báo của tuần không thay đổi sau điều chỉnh.");
-    expect(weekChangeText({ ...held, byModel: false })).toBe("Không chỉnh");
     // A total moved by 0,5%: left out of the check (under 1%), but not called unchanged.
     const slight = { ...held, base: 20, served: 20.1 };
     expect(slight.adjusted).toBe(false);
-    expect(weekChangeText(slight)).toBe("Thay đổi dưới 1%");
     expect(weekBasisLines(slight)[1]).toBe("Tuần này không áp dụng tự điều chỉnh mức bán. Tổng dự báo của tuần thay đổi dưới 1%.");
-    expect(weeksCheck([slight]).text).toBe("Tổng dự báo theo tuần không thay đổi sau điều chỉnh.");
     expect(weekBasisLines({ ...held, byModel: false })[1]).toBe("Tuần này không áp dụng tự điều chỉnh mức bán hay điều chỉnh theo các yếu tố của cửa hàng.");
-    // Older forecasts without the served forecast on every week: no table.
+    // The served forecast missing on a week: no list (block B reads the weeks on its own, week by week).
     expect(adjustWeeks(forecast({ backtest: { count: 1, model: { wape: 0.3 }, mean28: null, weeks: [{ ...week("2026-11-25", 20, 20, 18), served: undefined }] } } as Partial<Details>))).toEqual([]);
   });
 });
 
 describe("the checked weeks, short", () => {
-  it("notes in layer 1 when the checked weeks say the adjustments took the forecast further from what sold", () => {
-    const week = (served: number, base: number, actual: number) => ({ from: "2026-12-20", to: "2026-12-26", days: 7, actual, base, served, scale: 0.7, shop: 0, adjusted: served !== base, byModel: false, decision: null });
-    expect(adjustCaution([week(5.5, 7.9, 16), week(3.6, 5.2, 11)])).toBe("Trong 2 tuần được kiểm tra, tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
-    expect(adjustCaution([week(5.5, 7.9, 16), week(5.2, 5.2, 11)])).toBe("Tính chung 1 tuần có điều chỉnh (trong số 2 tuần được kiểm tra), tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
-    // Closer after adjusting, or the same once rounded: no note.
-    expect(adjustCaution([week(9, 7.9, 10)])).toBeNull();
-    expect(adjustCaution([])).toBeNull();
-  });
-
-  it("sums up the weekly check: error shares before and after, the verdict, and the side of the sales", () => {
-    const week = (served: number, base: number, actual: number, more: object = {}) => ({ from: "2026-12-20", to: "2026-12-26", days: 7, actual, base, served, scale: served === base ? 1 : 0.7, shop: 0, adjusted: served !== base, byModel: true, decision: null, ...more });
-    // Every week adjusted: "có điều chỉnh"; further from what sold, and on the low side.
-    expect(weeksCheck([week(5.5, 7.9, 16), week(3.6, 5.2, 11)])).toEqual({
-      title: "Kiểm tra trên 2 tuần có điều chỉnh", text: null, before: 51, after: 66,
-      verdict: "Dự báo lệch nhiều hơn sau điều chỉnh.", change: "Tỷ lệ sai số tăng 15 điểm phần trăm khi tính chung các tuần có điều chỉnh.",
-      single: null, side: { base: "Thấp hơn 51%", served: "Thấp hơn 66%" },
-    });
-    // One week of two changed its total, by the model: another may have been adjusted day by day only, so only the total is claimed.
-    expect(weeksCheck([week(12, 10, 13), week(10, 10, 9)])).toEqual({
-      title: "Kiểm tra trên 1 tuần có thay đổi tổng dự báo (trong số 2 tuần được kiểm tra)", text: null, before: 23, after: 8,
-      verdict: "Dự báo sát thực tế hơn sau điều chỉnh.", change: "Tỷ lệ sai số giảm 15 điểm phần trăm trong tuần có thay đổi tổng dự báo.",
-      single: "Kết quả mới phản ánh một tuần có thay đổi tổng dự báo, chưa đủ để đánh giá hiệu quả lâu dài.",
-      side: { base: "Thấp hơn 23%", served: "Thấp hơn 8%" },
-    });
-    // The recent average is never moved day by day: the unchanged week had no adjustment.
-    expect(weeksCheck([week(12, 10, 13, { byModel: false }), week(10, 10, 9, { byModel: false })]).title).toBe("Kiểm tra trên 1 tuần có điều chỉnh (trong số 2 tuần được kiểm tra)");
-    // Different shares that round alike are "almost" the same; truly equal ones are the same.
-    expect(weeksCheck([week(110.4, 90, 100)])).toMatchObject({ before: 10, after: 10, verdict: "Sai số gần như không đổi sau điều chỉnh.", change: null, side: { base: "Thấp hơn 10%", served: "Cao hơn 10%" } });
-    expect(weeksCheck([week(12, 8, 10)])).toMatchObject({ before: 20, after: 20, verdict: "Sai số không đổi sau điều chỉnh.", change: null });
-    expect(weeksCheck([week(10.2, 9.8, 10)]).side).toEqual({ base: "Gần bằng (lệch dưới 5%)", served: "Gần bằng (lệch dưới 5%)" });
-    // Nothing sold on the adjusted weeks: no share is made up.
-    expect(weeksCheck([week(3, 4, 0), week(5, 5, 6)])).toMatchObject({ before: null, after: null, text: "Chưa tính được tỷ lệ sai số vì các tuần có điều chỉnh không có số bán." });
-    // No total changed: with the model the days may still have been moved; with the recent average and no level, nothing was.
-    expect(weeksCheck([week(5, 5, 6), week(4, 4, 3)])).toMatchObject({ title: null, before: null, text: "Tổng dự báo theo tuần không thay đổi sau điều chỉnh." });
-    expect(weeksCheck([week(5, 5, 6, { byModel: false }), week(4, 4, 3, { byModel: false })]).text).toBe("Không có điều chỉnh nào được áp dụng trong các tuần được kiểm tra.");
-    expect(weeksCheck([week(5, 5, 6, { byModel: false, scale: null })]).text).toBe("Tổng dự báo theo tuần không thay đổi sau điều chỉnh.");
-    expect(weeksCheck([]).title).toBeNull();
-    // The caution in layer 1 reads the same weeks and names them alike.
-    expect(adjustCaution([week(5.5, 7.9, 16), week(5.2, 5.2, 11)])).toBe("Tính chung 1 tuần có thay đổi tổng dự báo (trong số 2 tuần được kiểm tra), tỷ lệ sai số tăng từ 51% lên 66% sau điều chỉnh.");
-  });
-
   it("drops the year when the weeks share one, and the month when a week does", () => {
     expect(weekSpan("2026-12-18", "2026-12-24")).toBe("18–24/12");
     expect(weekSpan("2026-11-27", "2026-12-03")).toBe("27/11–03/12");
     expect(weekSpan("2026-12-28", "2027-01-03", true)).toBe("28/12/2026–03/01/2027");
     expect(weeksInOneYear([{ from: "2026-12-18", to: "2026-12-24" }])).toBe(true);
     expect(weeksInOneYear([{ from: "2026-12-28", to: "2027-01-03" }])).toBe(false);
-  });
-
-  it("says how each forecast stood against what sold, and what the adjustments changed all together", () => {
-    expect([weekGapText(2.1, 2), weekGapText(2.9, 7), weekGapText(2, 2), weekGapText(3, 0)]).toEqual(["Cao hơn 5%", "Thấp hơn 59%", "Sát thực tế", "—"]);
-    const week = { from: "2026-12-11", to: "2026-12-17", days: 7, actual: 7, base: 2.9, served: 3.5, scale: 1.2, shop: 0.01, adjusted: true, byModel: false, decision: null };
-    expect([weekChangeText(week), weekSources(week)]).toEqual(["+21%", ["Tự điều chỉnh mức bán ×1,2", "Yếu tố của cửa hàng +1%"]]);
-    expect([weekChangeText({ ...week, shop: 0 }), weekSources({ ...week, shop: 0 })]).toEqual(["+21%", ["Tự điều chỉnh mức bán ×1,2"]]);
-    expect(weekSources({ ...week, scale: null, shop: null })).toEqual(["Chưa rõ nguồn điều chỉnh"]);
-    expect([weekChangeText({ ...week, adjusted: false, served: 2.9 }), weekSources({ ...week, adjusted: false, served: 2.9 })]).toEqual(["Không chỉnh", []]);
-  });
-
-  it("marks where the adjusting started or stopped, never calling the first week checked its start", () => {
-    const base = { from: "", to: "", days: 7, actual: 5, base: 3, served: 3, scale: 1, shop: 0, adjusted: false, byModel: false, decision: null };
-    const level = { ...base, served: 2.1, scale: 0.7, adjusted: true };
-    expect(weekMark([level, level], 0)).toBe("Đã điều chỉnh từ trước");
-    expect(weekMark([level, base], 1)).toBe("Dừng tự điều chỉnh mức bán");
-    expect(weekMark([{ ...base, scale: null }, { ...level, scale: null }], 1)).toBe("Bắt đầu điều chỉnh");
-    expect(weekMark([level, level], 1)).toBeNull();
-    expect(adjustWeeksLead([level, level]).map(plain)[0]).toBe("Mặt hàng này đã được tự điều chỉnh mức bán từ trước khoảng thời gian kiểm tra.");
-    const shop = { ...base, served: 3.3, shop: 0.1, adjusted: true, from: "2026-11-27", to: "2026-12-03" };
-    expect(adjustWeeksLead([shop]).map(plain)[0]).toBe("Dự báo đã được điều chỉnh từ trước tuần 27/11 – 03/12. Căn cứ điều chỉnh nằm ở các tuần trước đó.");
   });
 
   it("tells a week's basis: its level decision, where the rest came from, and the earlier weeks it read", () => {

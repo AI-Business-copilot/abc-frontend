@@ -1,10 +1,9 @@
-import type { EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, IntervalStratum, PastDecision } from "@/api/ai-insights";
+import type { BacktestWeek, EventGroup, ForecastAdjustments, ForecastCorrection, ForecastDetail, IntervalStratum, PastDecision } from "@/api/ai-insights";
 import { factorDetail, stateLabel, type FactorRow, type FactorState } from "../replenishment/forecast-factors";
 import type { TraitCard } from "./forecast-summary";
 import { addDays } from "../charts/chart-utils";
 import { periodText } from "./demand-table";
 import { LEVEL_RULE } from "./level-correction";
-import { LEAN_SHARE } from "../replenishment/forecast-methods";
 import { appliedFactors, appliedScale, daysText, GROUP_NAMES, HORIZON_DAYS, shareText, type AppliedFactors, type DayFactor } from "./applied-factors";
 
 /**
@@ -110,62 +109,41 @@ export interface AdjustWeek {
 const SAME_WEEK = 0.01;
 
 /**
+ * Whether the adjustments changed a week's total by 1% or more: the one rule of the weekly check. From a base of 0, any
+ * forecast above 0 counts as changed (there is no share to read).
+ */
+export const totalChanged = (base: number, served: number) => (base > 0 ? Math.abs(served / base - 1) >= SAME_WEEK : served > 0);
+
+/** Whether a week's total came out exactly as the base forecast, beyond rounding noise. */
+export const totalHeld = (base: number, served: number) => (base > 0 ? Math.abs(served / base - 1) < 1e-6 : served === 0);
+
+/** A checked week with all three figures, as `adjustWeeks` reads it; `past` are the level decisions kept with the forecast. */
+export function adjustWeek(week: BacktestWeek & { served: number }, byModel: boolean, past: readonly PastDecision[] | undefined): AdjustWeek {
+  const base = byModel ? week.model : week.mean28;
+  const served = week.served;
+  const decision = past?.find((entry) => entry.asOf === week.asOf);
+  const scale = decision ? (decision.reason === "APPLIED" ? decision.scale : 1) : null;
+  const shop = scale !== null && base > 0 && byModel ? served / (base * scale) - 1 : null;
+  return {
+    from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? null, actual: week.actual, base, served, scale, shop,
+    adjusted: totalChanged(base, served), byModel, decision: decision ?? null,
+  };
+}
+
+/**
  * The weeks the forecast was checked on, oldest first, with the forecast before and after the adjustments of each week's
- * time, so the owner sees how far it was off and from which week it was adjusted. Empty when the forecast as served was
- * not scored on every week (older forecasts).
+ * time. Empty when the forecast as served was not scored on every week (older forecasts).
  */
 export function adjustWeeks(detail: ForecastDetail | null): AdjustWeek[] {
   const details = detail?.status === "OK" ? detail.forecast.details : undefined;
   const weeks = details?.backtest?.weeks;
   if (!details || !weeks?.length || !weeks.every((week) => typeof week.served === "number")) return [];
   const byModel = details.selectionReason === "MODEL";
-  const past = details.correction?.past;
-  return [...weeks].sort((a, b) => a.asOf.localeCompare(b.asOf)).map((week) => {
-    const base = byModel ? week.model : week.mean28;
-    const served = week.served!;
-    const decision = past?.find((entry) => entry.asOf === week.asOf);
-    const scale = decision ? (decision.reason === "APPLIED" ? decision.scale : 1) : null;
-    const shop = scale !== null && base > 0 && byModel ? served / (base * scale) - 1 : null;
-    const adjusted = base > 0 ? Math.abs(served / base - 1) >= SAME_WEEK : served > 0;
-    return { from: addDays(week.asOf, 1), to: addDays(week.asOf, 7), days: week.days ?? null, actual: week.actual, base, served, scale, shop, adjusted, byModel, decision: decision ?? null };
-  });
+  return [...weeks].sort((a, b) => a.asOf.localeCompare(b.asOf)).map((week) => adjustWeek(week as BacktestWeek & { served: number }, byModel, details.correction?.past));
 }
-
-const share = (value: number) => `${value > 0 ? "+" : "−"}${Math.round(Math.abs(value) * 100)}%`;
-
-/** Whether a week's total came out exactly as the base forecast, beyond rounding noise. */
-const totalHeld = (week: AdjustWeek) => (week.base > 0 ? Math.abs(week.served / week.base - 1) < 1e-6 : week.served === 0);
 
 const times = (value: number) => `×${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
-const levelMoved = (week: AdjustWeek) => week.scale !== null && week.scale !== 1;
 const shopMoved = (week: AdjustWeek) => week.shop !== null && Math.abs(week.shop) >= SAME_WEEK;
-
-/**
- * Where a week's change came from, one line each, under its total: "Tự điều chỉnh mức bán ×0,7", "Yếu tố của cửa hàng", both
- * (then with the shop's share), or "Chưa rõ nguồn điều chỉnh" when the week's level decision is not known. Empty when not adjusted.
- */
-export function weekSources(week: AdjustWeek): string[] {
-  if (!week.adjusted) return [];
-  if (week.scale === null) return ["Chưa rõ nguồn điều chỉnh"];
-  const lines: string[] = [];
-  if (levelMoved(week)) lines.push(`Tự điều chỉnh mức bán ${times(week.scale)}`);
-  if (shopMoved(week)) lines.push(lines.length ? `Yếu tố của cửa hàng ${share(week.shop!)}` : "Yếu tố của cửa hàng");
-  return lines.length ? lines : ["Chưa rõ nguồn điều chỉnh"];
-}
-
-/**
- * The mark under a week's dates, oldest first at `index`: the level correction starting or stopping when both weeks' decisions
- * are known, else the forecast starting to be adjusted; the oldest week, adjusted, was so from before the weeks checked.
- */
-export function weekMark(weeks: readonly AdjustWeek[], index: number): string | null {
-  const week = weeks[index], before = weeks[index - 1];
-  if (!before) return week.adjusted ? "Đã điều chỉnh từ trước" : null;
-  if (before.scale !== null && week.scale !== null) {
-    if (!levelMoved(before) && levelMoved(week)) return "Bắt đầu tự điều chỉnh mức bán";
-    if (levelMoved(before) && !levelMoved(week)) return "Dừng tự điều chỉnh mức bán";
-  }
-  return !before.adjusted && week.adjusted ? "Bắt đầu điều chỉnh" : null;
-}
 
 /** A past decision as the level correction it was, when it carries what it was read from; null for older analyses. */
 export function decisionCorrection(decision: PastDecision | null): ForecastCorrection | null {
@@ -192,7 +170,7 @@ export function weekBasisLines(week: AdjustWeek): string[] {
     ? (shopMoved(week) ? "Tuần này dự báo được điều chỉnh theo mức bán của mặt hàng và các yếu tố của cửa hàng." : null)
     : shopMoved(week) ? "Tuần này không áp dụng tự điều chỉnh mức bán. Phần thay đổi so với dự báo gốc đến từ các yếu tố của cửa hàng."
       : !week.adjusted
-        ? !totalHeld(week) ? "Tuần này không áp dụng tự điều chỉnh mức bán. Tổng dự báo của tuần thay đổi dưới 1%."
+        ? !totalHeld(week.base, week.served) ? "Tuần này không áp dụng tự điều chỉnh mức bán. Tổng dự báo của tuần thay đổi dưới 1%."
           : week.byModel ? "Tuần này không áp dụng tự điều chỉnh mức bán. Tổng dự báo của tuần không thay đổi sau điều chỉnh."
             : "Tuần này không áp dụng tự điều chỉnh mức bán hay điều chỉnh theo các yếu tố của cửa hàng."
         : null;
@@ -204,116 +182,6 @@ export function soldAgainstText(ratio: number | null): string {
   if (ratio === null) return "—";
   const gap = Math.round(Math.abs(ratio - 1) * 100);
   return `${Math.round(ratio * 100)}% — ${gap === 0 ? "Bằng dự báo" : `${ratio > 1 ? "Cao hơn" : "Thấp hơn"} ${gap}%`}`;
-}
-
-/** The share the forecasts were off by over the weeks, by units sold (WAPE); null without sales. */
-function offShare(weeks: AdjustWeek[], pick: (week: AdjustWeek) => number): number | null {
-  const sold = weeks.reduce((sum, week) => sum + week.actual, 0);
-  return sold > 0 ? weeks.reduce((sum, week) => sum + Math.abs(pick(week) - week.actual), 0) / sold : null;
-}
-
-/**
- * The line above the weekly table: from which week the forecast was adjusted within the weeks checked. Whether that brought
- * it closer is said by `weeksCheck`, above the table. Empty when no week's total changed.
- */
-export function adjustWeeksLead(weeks: AdjustWeek[]): string[] {
-  if (!weeks.length) return [];
-  const first = weeks.find((week) => week.adjusted);
-  const span = (week: AdjustWeek) => periodText(week.from, week.to);
-  if (!first) return [];
-  const scored = weeks.filter((week) => week.adjusted);
-  const fromFirst = weeks.slice(weeks.indexOf(first));
-  // "From week X" only when every week since was adjusted; otherwise how many of them were.
-  // The other weeks may still have moved by less than 1%: nothing is said of them.
-  const since = scored.length === fromFirst.length ? "" : ` Từ đó, **${scored.length}/${fromFirst.length} tuần** có tổng dự báo thay đổi từ 1% trở lên.`;
-  // The level correction is named when it is what started; the change is then known to be its.
-  const byLevel = levelMoved(first);
-  const lines = [first === weeks[0]
-    ? byLevel
-      ? `Mặt hàng này đã được tự điều chỉnh mức bán từ trước khoảng thời gian kiểm tra.${since}`
-      : `Dự báo đã được điều chỉnh từ trước tuần **${span(first)}**. Căn cứ điều chỉnh nằm ở các tuần trước đó.${since}`
-    : byLevel
-      ? `Hệ thống bắt đầu tự điều chỉnh mức bán của mặt hàng này từ tuần **${span(first)}**.${since}`
-      : `Trong các tuần được kiểm tra, dự báo bắt đầu được điều chỉnh từ tuần **${span(first)}**.${since}`];
-  return lines;
-}
-
-/** The weeks counted by the check: those whose total the adjustments changed, and how they are named. */
-function scoredWeeks(weeks: readonly AdjustWeek[]) {
-  const scored = weeks.filter((week) => week.adjusted);
-  // Named "có điều chỉnh" only when no other week can hide one: every week changed, or none could be moved day by day.
-  const sure = scored.length === weeks.length || weeks.every((week) => !week.byModel);
-  return { scored, noun: sure ? "có điều chỉnh" : "có thay đổi tổng dự báo" };
-}
-
-/** Units forecast over units sold, in words: "Thấp hơn 28%", "Cao hơn 12%", or near equal below Tab 2's 5%. */
-function sideText(forecast: number, sold: number): string {
-  const share = (forecast - sold) / sold;
-  if (Math.abs(share) < LEAN_SHARE) return "Gần bằng (lệch dưới 5%)";
-  return `${share > 0 ? "Cao hơn" : "Thấp hơn"} ${Math.round(Math.abs(share) * 100)}%`;
-}
-
-export interface WeeksCheck {
-  /** "Kiểm tra trên 6 tuần có điều chỉnh"; null when no week's total changed. */
-  title: string | null;
-  /** The one sentence said instead of the figures: no week changed, or the changed weeks sold nothing. */
-  text: string | null;
-  /** The error shares before and after, in whole percent; null when they cannot be read. */
-  before: number | null;
-  after: number | null;
-  verdict: string | null;
-  change: string | null;
-  /** That one week says little, when only one was counted. */
-  single: string | null;
-  /** The forecast's total against what sold, before and after. */
-  side: { base: string; served: string } | null;
-}
-
-/**
- * The summary of the weekly check: on the weeks whose total the adjustments changed, the error share of the forecast before
- * and after (the same figures as the caution in layer 1), whether that came closer, and on which side of the sales each was.
- * It is the effect of all the adjustments together, not of the level correction alone.
- */
-export function weeksCheck(weeks: AdjustWeek[]): WeeksCheck {
-  const empty: WeeksCheck = { title: null, text: null, before: null, after: null, verdict: null, change: null, single: null, side: null };
-  if (!weeks.length) return empty;
-  const { scored, noun } = scoredWeeks(weeks);
-  if (!scored.length) {
-    // Without the model, nothing could have moved the days; with it, the weekday factor may have, unseen in the totals.
-    const none = weeks.every((week) => !week.byModel && week.scale === 1);
-    return { ...empty, text: none ? "Không có điều chỉnh nào được áp dụng trong các tuần được kiểm tra." : "Tổng dự báo theo tuần không thay đổi sau điều chỉnh." };
-  }
-  const title = scored.length === weeks.length
-    ? `Kiểm tra trên ${scored.length} tuần ${noun}`
-    : `Kiểm tra trên ${scored.length} tuần ${noun} (trong số ${weeks.length} tuần được kiểm tra)`;
-  const before = offShare(scored, (week) => week.base), after = offShare(scored, (week) => week.served);
-  if (before === null || after === null) return { ...empty, title, text: "Chưa tính được tỷ lệ sai số vì các tuần có điều chỉnh không có số bán." };
-  const from = Math.round(before * 100), to = Math.round(after * 100);
-  const verdict = Math.abs(after - before) < 1e-9 ? "Sai số không đổi sau điều chỉnh."
-    : from === to ? "Sai số gần như không đổi sau điều chỉnh."
-      : to < from ? "Dự báo sát thực tế hơn sau điều chỉnh." : "Dự báo lệch nhiều hơn sau điều chỉnh.";
-  const where = scored.length === 1 ? `trong tuần ${noun}` : `khi tính chung các tuần ${noun}`;
-  const change = from === to ? null : `Tỷ lệ sai số ${to > from ? "tăng" : "giảm"} ${Math.abs(to - from)} điểm phần trăm ${where}.`;
-  const sold = scored.reduce((sum, week) => sum + week.actual, 0);
-  const total = (pick: (week: AdjustWeek) => number) => scored.reduce((sum, week) => sum + pick(week), 0);
-  return {
-    title, text: null, before: from, after: to, verdict, change,
-    single: scored.length === 1 ? `Kết quả mới phản ánh một tuần ${noun}, chưa đủ để đánh giá hiệu quả lâu dài.` : null,
-    side: { base: sideText(total((week) => week.base), sold), served: sideText(total((week) => week.served), sold) },
-  };
-}
-
-/**
- * The note in layer 1 when the checked weeks say the adjustments took the forecast further from what sold: "Trong 6 tuần được
- * kiểm tra, tỷ lệ sai số tăng từ 51% lên 62% sau điều chỉnh." Null when they did not, or the shares read the same rounded.
- */
-export function adjustCaution(weeks: AdjustWeek[]): string | null {
-  // The same weeks and shares as the weekly check below, so the two never disagree.
-  const check = weeksCheck(weeks);
-  if (check.before === null || check.after === null || check.after <= check.before) return null;
-  const { scored, noun } = scoredWeeks(weeks);
-  const span = scored.length === weeks.length ? `Trong ${weeks.length} tuần được kiểm tra` : `Tính chung ${scored.length} tuần ${noun} (trong số ${weeks.length} tuần được kiểm tra)`;
-  return `${span}, tỷ lệ sai số tăng từ ${check.before}% lên ${check.after}% sau điều chỉnh.`;
 }
 
 /** A checked week, short: "18–24/12" or "27/11–03/12"; the year is added only when the weeks span more than one. */
@@ -328,23 +196,6 @@ export function weekSpan(from: string, to: string, withYear = false): string {
 /** Whether every week lies in one calendar year, so their dates can go without it. */
 export function weeksInOneYear(weeks: ReadonlyArray<{ from: string; to: string }>): boolean {
   return new Set(weeks.flatMap((week) => [week.from.slice(0, 4), week.to.slice(0, 4)])).size <= 1;
-}
-
-/** How the forecast of a week stood against what sold, for the line under its value: "Cao hơn 5%", "Sát thực tế". */
-export function weekGapText(predicted: number, actual: number | null): string {
-  if (actual === null || actual <= 0) return "—";
-  const ratio = (predicted - actual) / actual;
-  if (Math.abs(ratio) < 0.03) return "Sát thực tế";
-  return `${ratio > 0 ? "Cao hơn" : "Thấp hơn"} ${Math.round(Math.abs(ratio) * 100)}%`;
-}
-
-/** What the adjustments changed a week's forecast by, all together: "+21%", or "Không chỉnh". */
-export function weekChangeText(week: AdjustWeek): string {
-  if (week.adjusted) return share(week.served / week.base - 1);
-  // Under 1% the week is left out of the check, but its total did move: only a total that truly held is called unchanged.
-  if (!totalHeld(week)) return "Thay đổi dưới 1%";
-  // A model week may have been moved day by day with the same total: only that the total held is said.
-  return week.byModel ? "Tổng không đổi" : "Không chỉnh";
 }
 
 /* ------------------------------------------------------------------ layout of the tab */

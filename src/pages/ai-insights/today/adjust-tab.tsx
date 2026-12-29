@@ -7,10 +7,12 @@ import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "
 import { useLoad } from "@/pages/purchases/shared";
 import { factorDetail, factorRows, rowGuide, rowGuideLabel, stateLabel, type FactorDetail, type FactorRow } from "../replenishment/forecast-factors";
 import {
-  adjustOverview, adjustWeeks, appliedText, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState, stateCounts, traitAdjustments,
+  adjustOverview, appliedText, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState, stateCounts, traitAdjustments,
 } from "./adjust-summary";
 import { AppliedAdjustments } from "./adjust-overview";
-import { AdjustWeeks, EffectCards } from "./forecast-tab";
+import { EffectCards } from "./forecast-tab";
+import { weeklyCheck } from "./weekly-check";
+import { WeeklyCheckView } from "./weekly-check-view";
 import { effectText, shopTraits, type TraitCard } from "./forecast-summary";
 import { GuideLink } from "./guide-link";
 import { GuideRow, SummaryBlock } from "./summary-block";
@@ -47,7 +49,8 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   const groups = factorGroups(rows);
   const traits = shopTraits(factors.data?.factors, variantId);
   const askRow = (key: string) => setRowAsk((value) => ({ key, n: (value?.n ?? 0) + 1 }));
-  const weeks = adjustWeeks(detail);
+  const check = weeklyCheck(detail, unit);
+  const viewKey = `${variantId}:${detail?.run?.id ?? ""}:${detail?.asOf ?? ""}`;
   const levelLink = overview && ready && correction ? () => setLevelAsk((value) => value + 1) : null;
 
   return (
@@ -63,10 +66,10 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
           : <p>Chưa có dự báo để xác định các điều chỉnh đang áp dụng.</p>}
       </SummaryBlock>
 
-      {weeks.length > 0 && (
+      {check && (
         <div id={WEEKS_ID}>
-          <SummaryBlock title="Kết quả kiểm tra từng tuần">
-            <AdjustWeeks detail={detail} unit={unit} />
+          <SummaryBlock className="wc-block" title="Kết quả kiểm tra từng tuần">
+            <WeeklyCheckView check={check} key={viewKey} unit={unit} />
           </SummaryBlock>
         </div>
       )}

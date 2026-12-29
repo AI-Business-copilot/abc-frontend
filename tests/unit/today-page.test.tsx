@@ -1663,8 +1663,8 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   // No simple methods scored: no comparison row that would open on one method.
   expect(metrics.queryByRole("button", { name: /So sánh các phương pháp dự báo/ })).not.toBeInTheDocument();
   const weekRows = [
-    ["29/11–05/12Bắt đầu tự điều chỉnh mức bán", "5/7", "10", "12Cao hơn 20%", "11Cao hơn 10%", "−8%Tự điều chỉnh mức bán ×1,2Yếu tố của cửa hàng −24%Xem căn cứ"],
-    ["22–28/11Đã điều chỉnh từ trước", "—", "10", "8Thấp hơn 20%", "9Thấp hơn 10%", "+13%Yếu tố của cửa hàng"], // an older forecast: its days not kept, never taken as 7
+    ["29/11–05/12Bắt đầu tự điều chỉnh mức bán", "5/7", "12", "11", "10", "Lệch ít hơn 1Xem căn cứ"],
+    ["22–28/11", "—", "8", "9", "10", "Lệch ít hơn 1"], // an older forecast: its days not kept, never taken as 7; its decision kept alone, no basis
   ];
   // Today's decision against its four conditions, the weeks it read and, behind the icon, how it works: in the adjustment tab.
   fireEvent.click(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" }));
@@ -1675,21 +1675,40 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   expect(dialog.queryByRole("region", { name: "Mức bán của mặt hàng" })).not.toBeInTheDocument();
   // The same weeks, open in the adjustment tab, with from which week the forecast was adjusted.
   const weeksBlock = within(dialog.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
-  // Layer 1: the error shares before and after, the verdict and the side of the sales; the weeks open by name.
-  expect(weeksBlock.getByRole("group", { name: "Sai số trước và sau điều chỉnh" })).toHaveTextContent(
-    "Kiểm tra trên 2 tuần có điều chỉnhSai số dự báo gốc20%Sai số sau điều chỉnh10%Dự báo sát thực tế hơn sau điều chỉnh."
-    + "Tỷ lệ sai số giảm 10 điểm phần trăm khi tính chung các tuần có điều chỉnh."
-    + "So với số bán thực tếDự báo gốcGần bằng (lệch dưới 5%)Sau điều chỉnhGần bằng (lệch dưới 5%)",
+  // Layer 1: the weeks compared, the mean gap before and after in units, one verdict; no share; one row to the weeks.
+  expect(weeksBlock.getByText("So sánh 2 tuần được kiểm tra có tổng dự báo thay đổi từ 1% trở lên.")).toBeInTheDocument();
+  expect(weeksBlock.getByRole("group", { name: "Mức lệch trước và sau điều chỉnh" })).toHaveTextContent(
+    "Mức lệch trung bình mỗi tuầnTrước điều chỉnh2 cáiSau điều chỉnh1 cáiSau điều chỉnh, dự báo lệch ít hơn khoảng 1 cái mỗi tuần.",
   );
+  expect(weeksBlock.queryByText(/WAPE|Tỷ lệ sai số|Bias|Mức chênh được tính/)).not.toBeInTheDocument();
   expect(weeksBlock.queryByRole("table")).not.toBeInTheDocument();
-  expect(weeksBlock.getByRole("button", { name: /Xem biểu đồ kết quả kiểm tra/ })).toBeInTheDocument();
-  fireEvent.click(weeksBlock.getByRole("button", { name: /Xem kết quả của từng tuần/ }));
-  expect(weeksBlock.getByText(/^Dự báo đã được điều chỉnh từ trước tuần/)).toHaveTextContent("Dự báo đã được điều chỉnh từ trước tuần 22–28/11. Căn cứ điều chỉnh nằm ở các tuần trước đó.");
-  expect(weeksBlock.getByText(/^Tỷ lệ sai số: cộng mức lệch/)).toBeInTheDocument();
-  expect(weeksBlock.getByRole("link", { name: "Tìm hiểu cách kiểm tra lại dự báo" })).toBeInTheDocument();
-  expect(within(weeksBlock.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual(weekRows);
+  expect(weeksBlock.getAllByRole("button").map((button) => button.textContent)).toEqual(["Xem kết quả từng tuầnSố liệu trước và sau điều chỉnh"]);
+  const weeksRow = weeksBlock.getByRole("button", { name: /^Xem kết quả từng tuần/ });
+  fireEvent.click(weeksRow);
+  expect(weeksBlock.getByText(/^Các tuần được kiểm tra lại bằng dữ liệu có trước từng tuần/)).toBeInTheDocument();
+  expect(weeksBlock.getByText("Khi so sánh mức lệch trước và sau điều chỉnh, chỉ tính các tuần có tổng dự báo thay đổi từ 1% trở lên.")).toBeInTheDocument();
+  expect(weeksBlock.getByText("Kết quả này chưa lưu số ngày được tính của một số tuần.")).toBeInTheDocument();
+  expect(weeksBlock.getByRole("link", { name: "Tìm hiểu cách kiểm tra lại dự báo" })).toHaveAttribute("href", "/app/forecast-guide#quy-trinh-kiem-chung");
+  const weeksTable = within(weeksBlock.getByRole("table"));
+  expect(weeksTable.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tuần", "Ngày được tính", "Số lượng (cái)", "Kết quả so sánh", "Dự báo gốc", "Sau điều chỉnh", "Thực bán"]);
+  expect(weeksTable.getAllByRole("row").slice(2).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual(weekRows);
+  // The chart and the measures, closed under the weeks; the measures on the weeks compared.
+  const chartRow = weeksBlock.getByRole("button", { name: /^Xem biểu đồ theo tuần/ });
+  fireEvent.click(chartRow);
+  expect(await weeksBlock.findByRole("img", { name: "Biểu đồ cột so sánh dự báo gốc, dự báo sau điều chỉnh và số thực bán của 2 tuần được kiểm tra, đơn vị cái." })).toBeInTheDocument();
+  fireEvent.click(weeksBlock.getByRole("button", { name: /^Xem chỉ số đánh giá/ }));
+  const weekMeasures = within(weeksBlock.getByRole("table", { name: "Chỉ số trên 2 tuần có tổng dự báo thay đổi từ 1% trở lên" }));
+  expect(weekMeasures.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
+    ["Mức lệch trung bình mỗi tuần (MAE, cái)", "2 cái", "1 cái"], ["Tỷ lệ sai số (WAPE)", "20%", "10%"], ["Sai lệch tổng lượng (Bias)", "Bằng nhau", "Bằng nhau"],
+  ]);
+  expect(weeksBlock.queryByRole("table", { name: /^Tính trên cả/ })).not.toBeInTheDocument();
+  // Closing the weeks closes what opened under them.
+  fireEvent.click(weeksRow);
+  fireEvent.click(weeksRow);
+  expect(weeksBlock.getByRole("button", { name: /^Xem biểu đồ theo tuần/ })).toHaveAttribute("aria-expanded", "false");
+  expect(weeksBlock.getByRole("button", { name: /^Xem chỉ số đánh giá/ })).toHaveAttribute("aria-expanded", "false");
   // A week's basis opens under it: its decision, the four conditions and the earlier weeks it read.
-  fireEvent.click(weeksBlock.getByRole("button", { name: "Xem căn cứ" }));
+  fireEvent.click(weeksBlock.getByRole("button", { name: "Xem căn cứ điều chỉnh tuần 29/11–05/12" }));
   const basis = within(weeksBlock.getByRole("region", { name: "Căn cứ điều chỉnh tuần 29/11–05/12" }));
   expect(basis.getByText(/^Số bán trong các tuần trước liên tục cao hơn dự báo/)).toHaveTextContent("Dự báo tuần này được tăng thêm 20% (×1,2) theo mức bán của mặt hàng.");
   expect(basis.getByText("Tuần này dự báo được điều chỉnh theo mức bán của mặt hàng và các yếu tố của cửa hàng.")).toBeInTheDocument();
@@ -1698,7 +1717,7 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   expect(within(basis.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
     ["20–26/11", "5/7", "4", "6", "150% — Cao hơn 50%"], ["13–19/11", "7/7", "4", "5", "125% — Cao hơn 25%"],
   ]);
-  fireEvent.click(weeksBlock.getByRole("button", { name: "Thu gọn" }));
+  fireEvent.click(weeksBlock.getByRole("button", { name: "Thu gọn căn cứ điều chỉnh tuần 29/11–05/12" }));
   expect(weeksBlock.queryByRole("region", { name: /Căn cứ điều chỉnh tuần/ })).not.toBeInTheDocument();
   // Today's own basis opens under the level's row: the decision, the days compared, then the weeks and the conditions by name.
   const card = within(dialog.getByRole("region", { name: "Tự điều chỉnh mức bán" }));
