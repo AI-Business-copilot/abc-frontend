@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, salesOutlook, shopTraits, technicalView, trustView, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
+import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, salesOutlook, shopTraits, technicalView, trustView, NO_FORECAST_INFO, SYNTHETIC_NOTE, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import {
@@ -403,35 +403,36 @@ describe("the forecast tab in plain words", () => {
     expect(shopTraits(null, "v1").intro).toBe("Chưa có thông tin về đặc điểm bán hàng.");
   });
 
-  it("F5: when the forecast was made and from which sales first, then the facts of that same forecast in three groups", () => {
-    const detail = forecast({}, { modelVersion: "v2.1", datasetKind: "synthetic-v3" }, { run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } });
+  it("F5: the last sales day first, then the method, data and run of that same forecast, nothing said in blocks 1–2", () => {
+    const detail = forecast({ modelCategory: { category: "phu_kien", sector: "fashion", source: "PRODUCT_NAME" } } as Partial<Details>,
+      { modelVersion: "v2.1", datasetKind: "synthetic-v3" }, { run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } });
     const view = technicalView(detail);
-    expect([view.made, view.cutoff, view.runId, view.empty]).toEqual(["06:05 ngày 03/12/2026", "02/12/2026", "run-1", null]);
-    // Trained on simulated sales, the forecast itself still reads the shop's own.
-    expect(view.note).toBe("Mô hình AI được huấn luyện bằng dữ liệu bán hàng mô phỏng. Khi dự báo, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào.");
-    const groups = (v: typeof view) => v.groups.map((group) => [group.title, Object.fromEntries(group.facts.map((fact) => [fact.label, fact.value]))]);
-    expect(groups(view)).toEqual([
-      ["Phương pháp và mô hình", { "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Dữ liệu huấn luyện mô hình": "Dữ liệu bán hàng mô phỏng", "Phương pháp thay thế": "Không sử dụng" }],
-      // The days abc-ml was sent: "được cung cấp", not "sử dụng" (its features read a fixed window of them).
-      ["Dữ liệu và phạm vi dự báo", { "Phạm vi dự báo": "Từng mặt hàng (SKU)", "Lịch sử bán hàng được cung cấp": "60 ngày", "Kỳ dự báo": "03/12/2026–30/12/2026 (28 ngày)" }],
-      ["Thông tin lần dự báo", { "Điều chỉnh dự báo": "Không sử dụng" }],
-    ]);
-    // The recent average: the system's model said as not used for this forecast, and the note says what the forecast is.
+    expect([view.cutoff, view.saved, view.runId, view.empty, view.warnings]).toEqual(["02/12/2026", "06:05 ngày 03/12/2026", "run-1", null, []]);
+    const facts = (v: typeof view) => Object.fromEntries(v.facts.map((fact) => [fact.label, fact.value]));
+    // The days abc-ml was sent: "được cung cấp", not "sử dụng" (its features read a fixed window of them).
+    expect(facts(view)).toEqual({
+      "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Dữ liệu huấn luyện mô hình": "Dữ liệu bán hàng mô phỏng",
+      "Nhóm hàng dùng để dự báo": "Phụ kiện", "Lịch sử bán hàng được cung cấp để dự báo": "60 ngày",
+    });
+    expect(view.note).toBe(SYNTHETIC_NOTE);
+    // The recent average: no model rows at all (not even "not used"), no note, and nothing blocks 1–2 already say.
     const average = technicalView(forecast({ selectionReason: "LOW_VOLUME" } as Partial<Details>, { modelVersion: "v2.1", datasetKind: "synthetic-v3" }));
-    expect(average.note).toBe("Dự báo hiện tại được tính từ mức bán gần đây của mặt hàng, không sử dụng mô hình AI.");
-    expect(groups(average)[0]).toEqual(["Phương pháp và mô hình", {
-      "Phương pháp dự báo": "Mức bán trung bình 28 ngày gần nhất", "Phiên bản mô hình AI của hệ thống": "v2.1 (không dùng cho dự báo này)",
-      "Dữ liệu huấn luyện của mô hình AI": "Dữ liệu bán hàng mô phỏng (không dùng cho dự báo này)", "Phương pháp thay thế": "Có: mức bán trung bình 28 ngày gần nhất",
-      "Lý do dùng phương pháp thay thế": "Mặt hàng bán rất chậm (dưới 1 sản phẩm mỗi 5 ngày) nên chưa đủ tín hiệu cho mô hình AI.",
-    }]);
+    expect(facts(average)).toEqual({ "Phương pháp dự báo": "Mức bán trung bình 28 ngày gần nhất", "Lịch sử bán hàng được cung cấp để dự báo": "60 ngày" });
+    expect(average.note).toBeNull();
     expect(technicalView(forecast({}, { datasetKind: "shop-v1" })).note).toBeNull();
-    // An old forecast shows its real times (its staleness is warned in the overview); nothing known is never worked out.
-    expect(technicalView({ ...detail, stale: true })).toMatchObject({ made: "06:05 ngày 03/12/2026", cutoff: "02/12/2026" });
-    expect(technicalView(forecast())).toMatchObject({ made: null, cutoff: "02/12/2026" });
-    expect(groups(technicalView(forecast({}, {}))).at(0)?.[1]).toMatchObject({ "Phiên bản mô hình": "Chưa xác định" });
-    expect(technicalView(null).empty).toBe("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.");
-    // Warnings said in another block are not repeated here; others are kept as they come.
-    expect(technicalView(forecast({ warnings: ["PROMOTION_DEPTH_CLIPPED", "FALLBACK_INTERVALS_APPROXIMATE", "NEW_CODE"] } as Partial<Details>)).warnings).toEqual(["NEW_CODE"]);
+    // Missing metadata: the rows go, nothing is guessed (no version of today's model, no day worked out from the record's time).
+    const bare = technicalView(forecast({}, {}));
+    expect(Object.keys(facts(bare))).toEqual(["Phương pháp dự báo", "Lịch sử bán hàng được cung cấp để dự báo"]);
+    expect([bare.saved, bare.runId]).toEqual([null, null]);
+    expect(technicalView(forecast({}, {}, { asOf: "", run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } })).cutoff).toBeNull();
+    expect(technicalView({ ...detail, stale: true })).toMatchObject({ saved: "06:05 ngày 03/12/2026", cutoff: "02/12/2026" });
+    expect(technicalView(null)).toMatchObject({ empty: NO_FORECAST_INFO, facts: [], runId: null, warnings: [] });
+    // Warnings said in another block are not repeated; any other is kept, in words when it has some.
+    expect(technicalView(forecast({ warnings: ["PROMOTION_DEPTH_CLIPPED", "FALLBACK_INTERVALS_APPROXIMATE", "NEW_CODE"] } as Partial<Details>)).warnings)
+      .toEqual(["Dịch vụ dự báo gửi kèm lưu ý chưa có diễn giải (mã NEW_CODE)."]);
+    const trained = (inner: Partial<ForecastDetail["forecast"]>) => technicalView(forecast({ warnings: ["MODEL_TRAINED_ON_SYNTHETIC_DATA"] } as Partial<Details>, inner)).warnings;
+    expect(trained({ datasetKind: "synthetic" })).toEqual([]);
+    expect(trained({})).toEqual(["Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng."]);
   });
 });
 

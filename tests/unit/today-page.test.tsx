@@ -582,8 +582,16 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(sales.queryByText(/^Nhu cầu trong thời gian chờ hàng/)).not.toBeInTheDocument();
   // The blocks of the forecast tab, in their order; the shop's own adjustments are the next tab.
   expect(dialog.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
-    "Dự báo bán hàng", "Yếu tố ảnh hưởng đến dự báo", "Chất lượng dự báo", "Thông tin kỹ thuật",
+    "Dự báo bán hàng", "Yếu tố ảnh hưởng đến dự báo", "Chất lượng dự báo", "Thông tin dự báo",
   ]);
+  // Block 4: one sentence, the method and run behind one row; nothing blocks 1–2 already say.
+  const info = block(dialog, "Thông tin dự báo");
+  expect(sentence(dialog.getByRole("region", { name: "Thông tin dự báo" }), ".fi-cutoff")).toBe("Dữ liệu bán hàng dùng cho dự báo đến hết ngày 02/12/2026.");
+  expect(info.queryByText("Phương pháp dự báo")).not.toBeInTheDocument();
+  const tech = openGuide(info, "Xem thông tin kỹ thuật");
+  expect(tech.getByRole("region", { name: "Phương pháp và dữ liệu" })).toHaveTextContent("Phương pháp dự báo");
+  for (const gone of ["Phạm vi dự báo", "Kỳ dự báo", "Điều chỉnh dự báo", "Phương pháp thay thế", "Lưu ý kỹ thuật"]) expect(tech.queryByText(gone)).not.toBeInTheDocument();
+  fireEvent.click(info.getByRole("button", { name: /^Xem thông tin kỹ thuật/ }));
   expect(dialog.getByRole("link", { name: "Tìm hiểu cách hệ thống dự báo" })).toHaveAttribute("href", "/app/forecast-guide#du-bao-ban-hang");
   // The three periods side by side, nearest first; a period that started before today is named "Kỳ", not "tới".
   expect([...sales.getByRole("list", { name: "Dự kiến bán theo từng kỳ" }).querySelectorAll(":scope > li")].map((cell) => cell.textContent)).toEqual([
@@ -1097,7 +1105,7 @@ it("still shows the alert when no forecast exists for the product", async () => 
   // No forecast: no figures and no rows that would open on nothing.
   expect(trust.queryAllByRole("button")).toHaveLength(0);
   expect(dialog.getByText("Chưa có dự báo để giải thích các yếu tố ảnh hưởng.")).toBeInTheDocument();
-  expect(dialog.getByText("Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.")).toBeInTheDocument();
+  expect(dialog.getByText("Chưa có thông tin dự báo vì mặt hàng này chưa có dự báo.")).toBeInTheDocument();
 });
 
 const declining: Insight = {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail, ForecastDetails } from "@/api/ai-insights";
 import {
-  driverBars, forecastHeadline, modelFacts, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, technicalFacts, bestMethodLine,
+  driverBars, forecastHeadline, methodChoiceNote, productMethodRows, productMethodSummary, checkedSpan, bestMethodLine,
 } from "@/pages/ai-insights/today/forecast-model";
 
 const detail = (details: Partial<ForecastDetails> = {}, forecast: Partial<ForecastDetail["forecast"]> = {}): ForecastDetail => ({
@@ -104,29 +104,6 @@ describe("the factors and facts", () => {
     expect(driverBars(detail({ drivers: [{ key: "promotion", effect: 0.2 }, { key: "trend", effect: -0.1 }, { key: "closure", effect: -0.16 }] }).forecast.details)).toEqual([
       { key: "promotion", label: "Khuyến mãi sắp tới (14 ngày)", effect: 0.2 },
       { key: "closure", label: "Ngày cửa hàng nghỉ (28 ngày)", effect: -0.16 },
-    ]);
-  });
-
-  it("states the model, how sure it is and what it was told, and folds the codes into the technical facts", () => {
-    const facts = modelFacts(detail({
-      quantiles: { d7: { p05: 0, p10: 5, p25: 0, p50: 0, p75: 0, p90: 9, p95: 0 }, d14: { p05: 0, p10: 18, p25: 0, p50: 0, p75: 0, p90: 36, p95: 0 }, d28: { p05: 0, p10: 20, p25: 0, p50: 0, p75: 0, p90: 60, p95: 0 } },
-      modelCategory: { category: "ao_thun", sector: "fashion", source: "PRODUCT_NAME" },
-      correction: { scale: 0.7, reason: "APPLIED", windows: 2, medianRatio: 0.6 },
-    }));
-    expect(facts).toEqual([
-      { label: "Cách dự báo", value: "Mô hình AI (LightGBM) học từ dữ liệu bán của nhiều cửa hàng mô phỏng" },
-      { label: "Độ chắc chắn", value: "tương đối chắc · khoảng 80% của 14 ngày tới rộng bằng 67% số dự báo" },
-      { label: "Lịch sử dùng để dự báo", value: "90 ngày bán" },
-      { label: "Nhóm hàng mô hình hiểu", value: "Áo thun (nhận ra từ tên sản phẩm)" },
-      { label: "Chỉnh mức theo lần trước", value: "nhân 0,7 (dựa trên 2 tuần)" },
-    ]);
-    expect(modelFacts(detail({ selectionReason: "LOW_VOLUME" }))[0].value).toBe("Mức bán trung bình 28 ngày gần nhất");
-    expect(technicalFacts(detail({ warnings: ["PROMOTION_DEPTH_CLIPPED", "SOMETHING_NEW"] }))).toEqual([
-      { label: "Dữ liệu bán tính đến", value: "10/12/2026" },
-      { label: "Mã cách dự báo", value: "LIGHTGBM_V2" },
-      { label: "Lý do chọn cách dự báo", value: "MODEL" },
-      { label: "Lưu ý của dịch vụ", value: "Mức giảm giá dự kiến sâu hơn mức mô hình từng học; dự báo tính ở mức sâu nhất đã học." },
-      { label: "Lưu ý của dịch vụ", value: "SOMETHING_NEW" },
     ]);
   });
 });

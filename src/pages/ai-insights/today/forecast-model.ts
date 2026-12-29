@@ -148,19 +148,6 @@ export function driverBars(details: ForecastDetails | undefined): Array<{ key: s
   return (details?.drivers ?? []).filter((driver) => DRIVER_NAMES[driver.key]).map((driver) => ({ key: driver.key, label: DRIVER_NAMES[driver.key], effect: driver.effect }));
 }
 
-const SOURCE_LABELS: Record<NonNullable<ForecastDetails["modelCategory"]>["source"], string> = {
-  PRODUCT_NAME: "nhận ra từ tên sản phẩm", CATEGORY: "nhận ra từ danh mục", SECTOR_ONLY: "chỉ nhận ra ngành hàng", UNKNOWN: "chưa nhận ra",
-};
-const CATEGORY_LABELS: Record<string, string> = {
-  ao_thun: "Áo thun", ao_khoac: "Áo khoác", quan_jean: "Quần jean", vay_dam: "Váy, đầm", phu_kien: "Phụ kiện",
-  cham_soc_da: "Chăm sóc da", trang_diem: "Trang điểm", nuoc_hoa_qua_tang: "Nước hoa, quà tặng",
-};
-const SECTOR_LABELS = { fashion: "thời trang", cosmetics: "mỹ phẩm" } as const;
-const WARNING_LABELS: Record<string, string> = {
-  PROMOTION_DEPTH_CLIPPED: "Mức giảm giá dự kiến sâu hơn mức mô hình từng học; dự báo tính ở mức sâu nhất đã học.",
-  FALLBACK_INTERVALS_APPROXIMATE: "Khoảng dự báo của cách tính trung bình chỉ là ước lượng gần đúng.",
-};
-
 /** A third layer under a hard figure, folded until asked for: what it is, what it is for and how it is worked out. */
 export interface Explanation {
   what: string; use?: string; how?: string;
@@ -170,41 +157,3 @@ export interface Explanation {
 
 export interface Fact { label: string; value: string; explain?: Explanation }
 
-/** Which model forecasts this product and why, and how sure it is: plain facts for the owner. */
-export function modelFacts(detail: ForecastDetail): Fact[] {
-  const { forecast } = detail;
-  const details = forecast.details;
-  const byModel = details ? details.selectionReason === "MODEL" : forecast.model === "LIGHTGBM_V2";
-  const facts: Fact[] = [
-    { label: "Cách dự báo", value: byModel ? "Mô hình AI (LightGBM) học từ dữ liệu bán của nhiều cửa hàng mô phỏng" : "Mức bán trung bình 28 ngày gần nhất" },
-  ];
-  const band = details?.quantiles?.d14;
-  const width = band && forecast.totals.d14 > 0 ? (band.p90 - band.p10) / forecast.totals.d14 : null;
-  facts.push({
-    label: "Độ chắc chắn",
-    value: `${forecast.confidence ? CONFIDENCE_LABELS[forecast.confidence] : "chưa đánh giá được"}${width === null ? "" : ` · khoảng 80% của 14 ngày tới rộng bằng ${percent(width)} số dự báo`}`,
-  });
-  facts.push({ label: "Lịch sử dùng để dự báo", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày bán` });
-  const match = details?.modelCategory;
-  if (match) {
-    const group = match.category ? CATEGORY_LABELS[match.category] : match.sector ? `ngành ${SECTOR_LABELS[match.sector]}` : "không rõ nhóm";
-    facts.push({ label: "Nhóm hàng mô hình hiểu", value: `${group} (${SOURCE_LABELS[match.source]})` });
-  }
-  if (details?.correction) {
-    facts.push({ label: "Chỉnh mức theo lần trước", value: details.correction.reason === "APPLIED" ? `nhân ${details.correction.scale.toLocaleString("vi-VN")} (dựa trên ${details.correction.windows} tuần)` : "không chỉnh" });
-  }
-  return facts;
-}
-
-/** The technical side, folded away: versions, the day the data ends, and what the service warned about. */
-export function technicalFacts(detail: ForecastDetail): Fact[] {
-  const { forecast } = detail;
-  const facts: Fact[] = [];
-  if (detail.asOf) facts.push({ label: "Dữ liệu bán tính đến", value: detail.asOf.split("-").reverse().join("/") });
-  if (forecast.model) facts.push({ label: "Mã cách dự báo", value: forecast.model });
-  if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
-  if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: forecast.datasetKind });
-  if (forecast.details) facts.push({ label: "Lý do chọn cách dự báo", value: forecast.details.selectionReason });
-  for (const code of forecast.details?.warnings ?? []) facts.push({ label: "Lưu ý của dịch vụ", value: WARNING_LABELS[code] ?? code });
-  return facts;
-}

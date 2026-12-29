@@ -942,9 +942,6 @@ p.fc-day-limit { margin: 0; }
 .pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: #b91c1c; font-size: 0.88rem; }
 .pl-error p { margin: 0; }
 /* F5: the run's id whole, wrapping anywhere, with its copy button beside it. */
-.fc-run-id { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
-.fc-run-id code { font-size: 0.8rem; word-break: break-all; }
-.fc-run-id .sb-link { padding: 0; height: auto; }
 
 /* Layer 1 of "Điều chỉnh đang áp dụng": the window on its own line, the cards one under the other so their details have room. */
 .fc-overview-totals p.fc-overview-period { flex-basis: 100%; font-weight: 400; font-size: 0.8rem; color: #64748b; }
@@ -1185,3 +1182,29 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-chart { margin: 0; }
 .td-swatch.fq-forecast { border: 1px solid #64748b; background: #cbd5e1; }
 .td-swatch.fq-actual { background: #64748b; }
+
+/* Block 4, "Thông tin dự báo": one sentence with the last sales day, then one row that opens two small tables. */
+.sb.fi-block { gap: 0.75rem; padding: 1.25rem; }
+.fi-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+.fi-block > .sb-body { gap: 0.9375rem; }
+.fc-tab .fi-block .sb-body > p.fi-cutoff { margin: 0; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
+.fi-cutoff strong { color: #0f172a; font-weight: 600; }
+.fi-block .sb-guide { border-radius: 0.75rem; }
+.fi-block .sb-guide-row { padding: 0.75rem 1rem; }
+.fi-block .sb-guide-text strong { font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.fi-block .sb-guide-text small { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fi-block .sb-guide-panel { padding: 1rem; }
+.fi-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.fi-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
+.fi-group h5 { margin: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.fi-facts { display: grid; margin: 0; border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 0 0.875rem; }
+.fi-facts > div { display: grid; grid-template-columns: 42fr 58fr; gap: 0.75rem; align-items: baseline; border-bottom: 1px solid #f1f5f9; padding: 0.5625rem 0; }
+.fi-facts > div:last-child { border-bottom: 0; }
+.fi-facts dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fi-facts dd { margin: 0; min-width: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; overflow-wrap: anywhere; }
+.fi-run-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; }
+.fi-run-id code { font-size: 0.8125rem; line-height: 1.25rem; word-break: break-all; }
+.fi-run-id .sb-link { padding: 0; height: auto; font-size: 0.8125rem; }
+.fi-run-id small { flex-basis: 100%; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fi-note { margin: 0; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fi-warnings { display: grid; gap: 0.25rem; margin: 0; padding-left: 1.15rem; list-style: disc; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; }

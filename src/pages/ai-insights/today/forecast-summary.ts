@@ -26,7 +26,6 @@ const pct = (share: number, digits = 0) => `${num(Math.abs(share) * 100, digits)
 const signedPct = (share: number, digits = 0) => `${share >= 0 ? "+" : "−"}${pct(share, digits)}`;
 const dm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const dmy = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
-const span = (from: string, to: string, days: number) => `${dmy(from)}–${dmy(to)} (${days} ngày)`;
 
 /* ------------------------------------------------------------------ F1 */
 
@@ -455,77 +454,61 @@ const CATEGORY_NAMES: Record<string, string> = {
   cham_soc_da: "Chăm sóc da", trang_diem: "Trang điểm", nuoc_hoa_qua_tang: "Nước hoa, quà tặng",
 };
 
+/** Warning codes with words of their own; any other code is kept and said as it came. */
+const WARNING_TEXT: Record<string, string> = {
+  MODEL_TRAINED_ON_SYNTHETIC_DATA: "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng.",
+};
+export const NO_CUTOFF_TEXT = "Chưa xác định ngày cuối của dữ liệu bán hàng dùng cho dự báo.";
+export const NO_FORECAST_INFO = "Chưa có thông tin dự báo vì mặt hàng này chưa có dự báo.";
+export const SYNTHETIC_NOTE = "Mô hình được huấn luyện bằng dữ liệu mô phỏng, nhưng sử dụng dữ liệu bán hàng đã ghi nhận của cửa hàng khi dự báo.";
+
 export interface TechView {
-  /** "02:03 ngày 25/12/2026"; null when the run's time is not known. */
-  made: string | null;
-  /** The last sales day the forecast read, as the forecast gives it (never worked out from `made`); null when not known. */
+  /** The last sales day the forecast read, as the forecast gives it (never worked out from the record's time); null when not known. */
   cutoff: string | null;
-  /** What the forecast was made with: the model trained on simulated sales from the shop's own, or the recent average. */
-  note: string | null;
   /** Said instead of everything when the product has no forecast. */
   empty: string | null;
-  /** The detail, in three groups: method and model, data and scope, this run. */
-  groups: Array<{ title: string; facts: Fact[] }>;
+  /** "Phương pháp và dữ liệu": the method, and for the model its version, training data and group, then the days of history sent. */
+  facts: Fact[];
+  /** Under the facts when the model made the forecast and was trained on simulated sales. */
+  note: string | null;
+  /** "02:03 ngày 25/12/2026": when the forecast's record was saved; null when not known. */
+  saved: string | null;
   runId: string | null;
-  /** Warnings of the service not said in another block (unknown codes, as they come). */
+  /** Warnings of the service not said in another block, in words when they have some. */
   warnings: string[];
 }
 
 /**
- * F5: when the forecast in use was made and from which sales first, then how, grouped. Every fact comes from that same forecast.
- * The model's version and training data come with every run of the service, so for a product on the recent average they are
- * said as the system's model, not the one that made this forecast.
+ * Block 4, "Thông tin dự báo": up to which day the sales go, then, folded, how the forecast was made and what to quote when
+ * reporting it. Every fact comes from that same forecast (its model version is saved with it); what blocks 1–2 say is not repeated.
  */
 export function technicalView(detail: ForecastDetail | null): TechView {
-  if (!detail) return { made: null, cutoff: null, note: null, empty: "Chưa có thông tin kỹ thuật vì mặt hàng này chưa có dự báo.", groups: [], runId: null, warnings: [] };
+  if (!detail) return { cutoff: null, empty: NO_FORECAST_INFO, facts: [], note: null, saved: null, runId: null, warnings: [] };
   const clock = detail.run?.madeAt ? shopClock(detail.run.madeAt) : null;
-  const cutoff = detail.asOf ? dmy(detail.asOf) : null;
   const { forecast } = detail;
   const details = forecast.details;
   const ready = detail.status === "OK";
   const byModel = ready && methodName(detail).startsWith("Mô hình AI");
   const synthetic = !!forecast.datasetKind?.startsWith("synthetic");
-  const training = forecast.datasetKind ? (synthetic ? "Dữ liệu bán hàng mô phỏng" : forecast.datasetKind) : null;
-  const unused = " (không dùng cho dự báo này)";
 
-  const model: Fact[] = [];
-  if (ready) model.push({ label: "Phương pháp dự báo", value: methodName(detail) });
+  const facts: Fact[] = [];
+  if (ready) facts.push({ label: "Phương pháp dự báo", value: methodName(detail) });
   if (byModel) {
-    model.push({ label: "Phiên bản mô hình", value: forecast.modelVersion ?? "Chưa xác định" });
-    if (training) model.push({ label: "Dữ liệu huấn luyện mô hình", value: training });
-    const match = details?.modelCategory;
-    if (match?.category) model.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[match.category] ?? match.category });
-  } else {
-    model.push({ label: "Phiên bản mô hình AI của hệ thống", value: forecast.modelVersion ? `${forecast.modelVersion}${unused}` : "Không sử dụng" });
-    if (training) model.push({ label: "Dữ liệu huấn luyện của mô hình AI", value: `${training}${unused}` });
+    if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
+    if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: synthetic ? "Dữ liệu bán hàng mô phỏng" : forecast.datasetKind });
+    const category = details?.modelCategory?.category;
+    if (category) facts.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[category] ?? category });
   }
-  if (details) {
-    const fallback = details.selectionReason !== "MODEL";
-    model.push({ label: "Phương pháp thay thế", value: fallback ? "Có: mức bán trung bình 28 ngày gần nhất" : "Không sử dụng" });
-    if (fallback) model.push({ label: "Lý do dùng phương pháp thay thế", value: SELECTION_TEXT[details.selectionReason] });
-  }
-
-  const data: Fact[] = [{ label: "Phạm vi dự báo", value: "Từng mặt hàng (SKU)" }];
   // abc-ml reports the days of history it was sent; its features read at most a fixed window of them.
-  data.push({ label: "Lịch sử bán hàng được cung cấp", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
-  if (ready && detail.asOf) data.push({ label: "Kỳ dự báo", value: span(addDays(detail.asOf, 1), addDays(detail.asOf, 28), 28) });
+  if (Number.isFinite(forecast.seriesDays)) facts.push({ label: "Lịch sử bán hàng được cung cấp để dự báo", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
 
-  const run: Fact[] = [];
-  if (details) {
-    const steps: string[] = [];
-    if (details.correction?.reason === "APPLIED") steps.push("tự điều chỉnh mức bán");
-    if (details.adjustments && details.factorMultipliers?.some((value) => Math.abs(value - 1) > 0.005)) steps.push("theo yếu tố của cửa hàng");
-    if ((detail.closedRanges ?? []).length) steps.push("theo lịch nghỉ");
-    run.push({ label: "Điều chỉnh dự báo", value: steps.length ? `Có: ${steps.join(", ")}` : "Không sử dụng" });
-  }
-
-  const note = !ready ? null
-    : !byModel ? "Dự báo hiện tại được tính từ mức bán gần đây của mặt hàng, không sử dụng mô hình AI."
-      : synthetic ? "Mô hình AI được huấn luyện bằng dữ liệu bán hàng mô phỏng. Khi dự báo, hệ thống sử dụng số liệu bán hàng đã ghi nhận của cửa hàng làm dữ liệu đầu vào." : null;
+  const note = byModel && synthetic ? SYNTHETIC_NOTE : null;
   return {
-    made: clock ? `${clock.time} ngày ${clock.date}` : null, cutoff, note, empty: null,
-    groups: [{ title: "Phương pháp và mô hình", facts: model }, { title: "Dữ liệu và phạm vi dự báo", facts: data }, { title: "Thông tin lần dự báo", facts: run }],
+    cutoff: detail.asOf ? dmy(detail.asOf) : null, empty: null, facts, note,
+    saved: clock ? `${clock.time} ngày ${clock.date}` : null,
     runId: detail.run?.id ?? null,
-    warnings: (details?.warnings ?? []).filter((code) => !SAID_ELSEWHERE.has(code)),
+    warnings: (details?.warnings ?? [])
+      .filter((code) => !SAID_ELSEWHERE.has(code) && !(note && code === "MODEL_TRAINED_ON_SYNTHETIC_DATA"))
+      .map((code) => WARNING_TEXT[code] ?? `Dịch vụ dự báo gửi kèm lưu ý chưa có diễn giải (mã ${code}).`),
   };
 }

@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useId, useState } from "react";
+import { Fragment, Suspense, lazy, useState } from "react";
 
 import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
@@ -6,10 +6,9 @@ import { useLoad } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
 import { formatDate } from "./describe-finding";
 import { levelCorrectionView } from "./level-correction";
-import type { Fact } from "./forecast-model";
 import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
-  checkMetrics, effectText, replayMetrics, daySpan, salesOutlook, technicalView, type SalesOutlook, type TechView,
+  checkMetrics, effectText, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
 import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
@@ -18,7 +17,7 @@ import { GuideLink } from "./guide-link";
 import { NO_DAYS_NOTE, qualityBlock } from "./quality-block";
 import { ForecastQuality } from "./quality-view";
 import { APART, effectWords, factorBlock, LEGACY_NOTE, periodWords, type FactorBlock, type MeasuredRow } from "./factor-block";
-import { ExplainButton, ExplainPanel, GuideRow, Spoken, SummaryBlock } from "./summary-block";
+import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
 
 const CheckWeeksChart = lazy(() => import("../charts/check-weeks-chart").then((module) => ({ default: module.CheckWeeksChart })));
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
@@ -26,27 +25,6 @@ const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").t
 const percent = (value: number) => `${Math.round(Math.abs(value) * 100)}%`;
 const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const loadingChart = <p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>;
-
-/** Label and value rows; a row with an explanation gets its question icon, and the explanation opens right under it. */
-function Facts({ facts, label }: { facts: Fact[]; label: string }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const base = useId();
-  if (!facts.length) return null;
-  return (
-    <dl aria-label={label} className="fc-facts">
-      {facts.map((fact, index) => (
-        <div key={`${fact.label}-${index}`}>
-          <dt>
-            {fact.label}
-            {fact.explain && <ExplainButton controls={`${base}-${index}`} onToggle={() => setOpen((value) => value === index ? null : index)} open={open === index} title={fact.label} />}
-          </dt>
-          <dd>{fact.value}</dd>
-          {fact.explain && open === index && <ExplainPanel explain={fact.explain} id={`${base}-${index}`} onClose={() => setOpen(null)} title={fact.label} />}
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /**
  * Each checked week with the forecast before and after the adjustments of that week's time, where each change came from and
@@ -746,54 +724,74 @@ function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail
   );
 }
 
-/** The run's id, whole, with a button to copy it for a report. */
-export function RunId({ id }: { id: string }) {
+/** The run's id, whole and free to wrap, with a button to copy it for a report; says whether the copy worked. */
+function RunIdValue({ id }: { id: string }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const copy = () => {
     if (!navigator.clipboard) { setCopied("failed"); return; }
     void navigator.clipboard.writeText(id).then(() => setCopied("done"), () => setCopied("failed"));
   };
   return (
-    <dl aria-label="Mã lần dự báo" className="fc-facts">
-      <div>
-        <dt>Mã lần dự báo</dt>
-        <dd className="fc-run-id"><code>{id}</code><Button className="sb-link" onClick={copy} size="sm" type="button" variant="link">{copied === "done" ? "Đã sao chép" : "Sao chép"}</Button>
-          {copied === "failed" && <small role="status">Không sao chép được. Hãy chọn và sao chép mã thủ công.</small>}</dd>
-      </div>
-    </dl>
+    <dd className="fi-run-id">
+      <code>{id}</code>
+      <Button className="sb-link" onClick={copy} size="sm" type="button" variant="link">{copied === "done" ? "Đã sao chép" : "Sao chép"}</Button>
+      {copied !== "idle" && <small role="status">{copied === "done" ? "Đã sao chép mã lần dự báo." : "Không sao chép được. Hãy chọn và sao chép mã thủ công."}</small>}
+    </dd>
   );
 }
 
-/** F5: when the forecast was made and from which sales, what it was made with, and the rest in one row that opens in three groups. */
-function TechnicalOverview({ tech }: { tech: TechView }) {
+/**
+ * Block 4: up to which day the sales go; how the forecast was made and what to quote for it behind one row. Keyed by the product
+ * and the forecast, so another product or forecast starts folded and with "Sao chép", even when it shares the run's id.
+ */
+export function ForecastInfo({ tech, variantId }: { tech: TechView; variantId: string }) {
+  return <ForecastInfoBody key={`${variantId}:${tech.runId ?? ""}:${tech.saved ?? ""}`} tech={tech} />;
+}
+
+function ForecastInfoBody({ tech }: { tech: TechView }) {
   const [open, setOpen] = useState(false);
-  if (tech.empty) return <p>{tech.empty}</p>;
+  if (tech.empty) return <p className="fi-cutoff">{tech.empty}</p>;
+  const run = !!(tech.saved || tech.runId);
   return (
     <>
-      <dl aria-label="Thời điểm dự báo" className="fc-facts">
-        <div><dt>Thời điểm tạo dự báo</dt><dd>{tech.made ?? "Chưa xác định"}</dd></div>
-        <div><dt>Dữ liệu bán hàng đến hết ngày</dt><dd>{tech.cutoff ?? "Chưa xác định"}</dd></div>
-      </dl>
-      {tech.note && <p>{tech.note}</p>}
-      <div className="sb-guides">
-        <GuideRow description="Phương pháp, phiên bản mô hình và thông tin lần dự báo" onToggle={() => setOpen((value) => !value)} open={open} title="Xem chi tiết mô hình và dữ liệu">
-          {tech.groups.filter((group) => group.facts.length || (group.title === "Thông tin lần dự báo" && tech.runId)).map((group) => (
-            <Fragment key={group.title}>
-              <h5>{group.title}</h5>
-              <Facts facts={group.facts} label={group.title} />
-              {group.title === "Thông tin lần dự báo" && tech.runId && <RunId id={tech.runId} />}
-            </Fragment>
-          ))}
-          {tech.warnings.length > 0 && <><h5>Lưu ý kỹ thuật</h5><ul className="fc-notes">{tech.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></>}
-        </GuideRow>
-      </div>
+      <p className="fi-cutoff">{tech.cutoff ? <>Dữ liệu bán hàng dùng cho dự báo đến hết ngày <strong>{tech.cutoff}</strong>.</> : NO_CUTOFF_TEXT}</p>
+      {(tech.facts.length > 0 || run || tech.warnings.length > 0) && (
+        <div className="sb-guides">
+          <GuideRow description="Phương pháp, dữ liệu và mã tra cứu" onToggle={() => setOpen((value) => !value)} open={open} title="Xem thông tin kỹ thuật">
+            <div className="fi-detail">
+              {tech.facts.length > 0 && (
+                <section aria-label="Phương pháp và dữ liệu" className="fi-group">
+                  <h5>Phương pháp và dữ liệu</h5>
+                  <dl className="fi-facts">{tech.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
+                  {tech.note && <p className="fi-note">{tech.note}</p>}
+                </section>
+              )}
+              {run && (
+                <section aria-label="Thông tin lần dự báo" className="fi-group">
+                  <h5>Thông tin lần dự báo</h5>
+                  <dl className="fi-facts">
+                    {tech.saved && <div><dt>Bản ghi dự báo cập nhật lúc</dt><dd>{tech.saved}</dd></div>}
+                    {tech.runId && <div><dt>Mã lần dự báo</dt><RunIdValue id={tech.runId} /></div>}
+                  </dl>
+                </section>
+              )}
+              {tech.warnings.length > 0 && (
+                <section aria-label="Lưu ý kỹ thuật" className="fi-group">
+                  <h5>Lưu ý kỹ thuật</h5>
+                  <ul className="fi-warnings">{tech.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+                </section>
+              )}
+            </div>
+          </GuideRow>
+        </div>
+      )}
     </>
   );
 }
 
 /**
  * The forecast side of an alert, in four blocks with the same layout as the alert tab: the sales forecast (F1), what moves
- * it (F2), how far to trust it (F3) and the technical facts (F5). What the shop's own history adjusted is the next tab.
+ * it (F2), how far to trust it (F3) and the forecast's own facts (F5). What the shop's own history adjusted is the next tab.
  * Each block says the main point first; its detail is behind its icon, folded until opened.
  */
 export function ForecastTab({ detail, loading, variantId, unit = "cái", onShowAdjust, waitContext = null }: {
@@ -830,8 +828,8 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", onShowA
         <ForecastQuality block={quality} correction={correction} history={history.data ?? null} historyLoading={history.loading} key={variantId} unit={unit} variantId={variantId} />
       </SummaryBlock>
 
-      <SummaryBlock title="Thông tin kỹ thuật">
-        <TechnicalOverview tech={tech} />
+      <SummaryBlock className="fi-block" title="Thông tin dự báo">
+        <ForecastInfo tech={tech} variantId={variantId} />
       </SummaryBlock>
       <GuideLink section="du-bao-ban-hang">Tìm hiểu cách hệ thống dự báo</GuideLink>
     </div>
