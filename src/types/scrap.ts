@@ -344,6 +344,8 @@ export interface ScrapOrder {
   scrapSource: ScrapSource;
   /** What the order covers: the whole expired lot, or only the broken units of a sellable lot. */
   scrapScope?: ScrapScope;
+  /** Whether the units came from the F07 audit-broken pool. Stable after approval. */
+  fromAudit?: boolean;
   /**
    * The plain-text reason of the loss. The server writes it from the cause code, so it always
    * matches the cause; staff never state it themselves.

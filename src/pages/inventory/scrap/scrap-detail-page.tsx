@@ -11,8 +11,8 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import { DisposalDossierPreviewModal } from "./components/dossier-preview-modal";
 import { OwnerReviewPanel } from "./components/owner-review-panel";
+import { ScrapCounterCard, scrapCounterTileLabel, counterPhotos, creatorPhotos } from "./components/scrap-counter-card";
 import { ScrapCounterPanel } from "./components/scrap-counter-panel";
-import { ScrapGallery } from "./components/scrap-gallery";
 import {
   ScrapStatusBadge,
   formatDate,
@@ -42,6 +42,15 @@ export function ScrapDetailPage() {
 
   const pending = order?.status === "PENDING";
   const canReview = Boolean(pending && isOwner && can("inventory.scrap.approve"));
+  // An employee may only see the other counter's count, reason and photos once the Owner approves.
+  const canSeeOtherEmployee = isOwner || order?.status === "COMPLETED";
+  const viewerId = profile?.user.id;
+  const visibleCounts = canSeeOtherEmployee
+    ? (order?.counts ?? [])
+    : (order?.counts ?? []).filter((count) => count.counterUserId === viewerId);
+  const visibleImages = canSeeOtherEmployee
+    ? (order?.images ?? [])
+    : (order?.images ?? []).filter((image) => image.uploadedBy === viewerId);
 
   return (
     <div className="min-h-screen bg-[#f5f6fa] text-[#101828]">
@@ -62,7 +71,7 @@ export function ScrapDetailPage() {
                 <div>
                   <h1 className="font-mono text-3xl font-bold text-slate-900">{order.scrapCode}</h1>
                   <p className="mt-1 text-slate-600">
-                    Tạo bởi {order.createdByUser?.fullName ?? "—"} · {formatDateTime(order.createdAt)}
+                    Tạo bởi {canSeeOtherEmployee || order.createdBy === profile?.user.id ? (order.createdByUser?.fullName ?? "—") : "—"} · {formatDateTime(order.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -88,14 +97,17 @@ export function ScrapDetailPage() {
                 <Alert variant="destructive">
                   Bị từ chối bởi {order.rejectedByUser?.fullName ?? "—"} lúc {formatDateTime(order.rejectedAt)}.
                   Lý do: {order.rejectionReasonCode ? rejectionReasonLabel[order.rejectionReasonCode] : "—"}
-                  {order.rejectionNote ? ` — ${order.rejectionNote}` : ""}
-                </Alert>
+                  {order.rejectionNote && (
+                    <span className="whitespace-pre-wrap break-words"> — {order.rejectionNote}</span>
+                  )}                </Alert>
               )}
               {order.status === "CANCELLED" && (
                 <Alert>
                   Đã hủy bởi {order.cancelledByUser?.fullName ?? "—"} lúc {formatDateTime(order.cancelledAt)}.
                   Tồn kho không thay đổi và {order.lotItemId ? "lô hàng" : "sản phẩm"} vẫn đang được cách ly.
-                  {order.cancelledNote ? ` — ${order.cancelledNote}` : ""}
+                  {order.cancelledNote && (
+                    <span className="whitespace-pre-wrap break-words"> — {order.cancelledNote}</span>
+                  )}
                 </Alert>
               )}
 
@@ -119,6 +131,7 @@ export function ScrapDetailPage() {
                         "Số lượng hủy",
                         order.scrapQty === null ? "Ẩn với người kiểm kê thứ hai" : String(order.scrapQty),
                       ],
+                      ["Loại hàng hủy", scrapCounterTileLabel(order)],
                       // The order may cover the broken units of a lot that is still sellable, the
                       // good units that are too old to keep, or the whole of an expired lot.
                       ...(order.scrapScope === "DEFECTIVE_UNITS"
@@ -172,14 +185,51 @@ export function ScrapDetailPage() {
               </Card>
 
               <Card>
-                <CardHeader><CardTitle>Ảnh bằng chứng ({order.images.length})</CardTitle></CardHeader>
-                <CardContent>
-                  <ScrapGallery
-                    counts={order.counts}
-                    createdByUser={order.createdByUser}
-                    images={order.images}
-                    onImageError={() => void refreshQuietly()}
-                  />
+                <CardHeader><CardTitle>Hai người kiểm kê độc lập</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  {(visibleCounts ?? []).length === 0 ? (                    <p className="text-sm text-slate-500">Chưa có số đếm nào được gửi.</p>
+                  ) : (
+                    (visibleCounts ?? []).map((count) => (
+                      <ScrapCounterCard
+                        count={count}
+                        extraLabel={
+                          count.counterUserId === order.createdBy && order.scrapQty !== null
+                            ? String(order.scrapQty)
+                            : null
+                        }
+                        images={counterPhotos(visibleImages, count.counterUserId)}
+                        key={count.id}
+                        label={scrapCounterTileLabel(order)}
+                        note={
+                          count.counterUserId === order.createdBy && !count.note
+                            ? order.causeDetail
+                            : count.note
+                        }
+                        onImageError={() => void refreshQuietly()}
+                        value={count.countedQty + count.countedDamagedQty}
+                      />
+                    ))
+                  )}
+                  {canSeeOtherEmployee &&
+                    !(visibleCounts ?? []).some((count) => count.counterUserId === order.createdBy) &&
+                    order.createdByUser && (
+                      <ScrapCounterCard
+                        count={{
+                          id: `creator-${order.id}`,
+                          orderId: order.id,
+                          counterUserId: order.createdBy,
+                          countedQty: 0,
+                          countedDamagedQty: 0,
+                          note: order.causeDetail,
+                          submittedAt: order.createdAt,
+                        }}
+                        images={creatorPhotos(visibleImages, order.createdByUser)}
+                        key={`creator-${order.id}`}
+                        label={scrapCounterTileLabel(order)}
+                        onImageError={() => void refreshQuietly()}
+                        value={order.scrapQty ?? 0}
+                      />
+                    )}
                 </CardContent>
               </Card>
 
