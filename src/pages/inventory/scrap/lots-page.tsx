@@ -342,7 +342,7 @@ export function LotsPage() {
                               {skuExpanded && (
                                 <div className="divide-y divide-slate-100">
                                   {sku.lots.map((lot) => {
-                                    const scrapOrder = lot.scrapOrder;
+                                    const scrapOrder = lot.scrapOrder?.status === "COMPLETED" ? null : lot.scrapOrder;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
                                     const marked = lot.id === highlightId;
                                     // The Owner may have handed this lot to one employee. A lot with a

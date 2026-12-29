@@ -59,7 +59,7 @@ function counterRows(item: StockAuditItem): EmployeeCountCardData[] {
     { id: item.assignedTo?.id, name: item.assignedTo?.name ?? '—' },
     { id: item.secondCounter?.id, name: item.secondCounter?.name ?? '—' },
   ].filter((person): person is { id: string; name: string } => Boolean(person.id));
-
+  //ssad
   return people.map((person) => {
     const count = item.counts?.find((c) => c.counterUserId === person.id);
     return {
@@ -169,7 +169,8 @@ export function AuditItemDetailPage() {
     }
   };
 
-  // The two counters disagree: send the row back to both of them for another count.
+  // Send a submitted row back to both counters for another count. Agreed rows use the reject
+  // endpoint, which resets both counters; conflict rows use recount.
   const handleRecount = async () => {
     if (!auditId || !item) return;
     const reason = recountReason.trim();
@@ -180,7 +181,11 @@ export function AuditItemDetailPage() {
     try {
       setActing(true);
       setActionError(null);
-      await auditApi.requestRecount(auditId, item.id, reason);
+      if (item.countAgreement === 'CONFLICT') {
+        await auditApi.requestRecount(auditId, item.id, reason);
+      } else {
+        await auditApi.rejectAuditItem(auditId, item.id, reason);
+      }
       backToAudit(
         `${item.sku} đã được yêu cầu kiểm kê lại bởi cả ${item.assignedTo?.name ?? 'nhân viên'} và ${item.secondCounter?.name ?? 'người kiểm kê thứ hai'
         }`,
@@ -302,8 +307,8 @@ export function AuditItemDetailPage() {
     audit?.status === 'IN_PROGRESS' &&
     (item.itemStatus === 'PENDING_APPROVAL' || item.countAgreement === 'CONFLICT');
   const wasRejected = item.itemStatus === 'IN_PROGRESS' && Boolean(item.rejectionReason);
-  // The two counters disagreed, so the owner decides whether the row is counted again.
-  const canRecount = audit?.status === 'IN_PROGRESS' && item.countAgreement === 'CONFLICT';
+  // The owner may send a submitted row back to both counters, even when their numbers agree.
+  const canRecount = audit?.status === 'IN_PROGRESS' && item.itemStatus === 'PENDING_APPROVAL';
   const resolvedCounterName =
     item.resolvedCountUserId
       ? (item.counts?.find((count) => count.counterUserId === item.resolvedCountUserId)?.counter?.name ??
@@ -636,12 +641,12 @@ export function AuditItemDetailPage() {
           <Card className="space-y-4 border-orange-300 bg-orange-50 p-6">
             <div>
               <h3 className="text-lg font-semibold text-orange-900">
-                Hai người kiểm kê có số khác nhau
+                Yêu cầu kiểm kê lại
               </h3>
               <p className="mt-1 text-sm text-orange-800">
                 {item.assignedTo?.name ?? 'Người kiểm kê'} đếm {firstCount},{' '}
                 {item.secondCounter?.name ?? 'người kiểm kê thứ hai'} đếm {secondCount}. Bạn có thể yêu
-                cầu cả hai kiểm kê lại dòng này; khi đó hai số cũ sẽ bị xóa và bắt đầu đếm lại từ đầu.
+                cầu cả hai kiểm kê lại dòng này; hai số liệu cũ sẽ được lưu vào lịch sử.
               </p>
             </div>
 
@@ -656,7 +661,7 @@ export function AuditItemDetailPage() {
                   onChange={(e) => setRecountReason(e.target.value.slice(0, MAX_REJECT_REASON))}
                   disabled={acting}
                   rows={3}
-                  placeholder="Ví dụ: hai số lệch nhau 5, vui lòng kiểm kê lại kệ B2."
+                  placeholder="Ví dụ: vui lòng kiểm kê lại kệ B2 cho chắc chắn."
                   className="w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#0f4c3a] focus:outline-none focus:ring-1 focus:ring-[#0f4c3a] disabled:bg-gray-100"
                 />
                 <div className="flex items-center justify-between">
