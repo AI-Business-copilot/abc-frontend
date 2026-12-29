@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useFilePreviews } from "@/hooks/use-file-previews";
 import { useStaffMembers } from "@/pages/inventory/audit/audit-rows";
 import { ALLOWED_SCRAP_IMAGE_TYPES, MAX_SCRAP_IMAGE_BYTES, MAX_SCRAP_IMAGES, type ScrapOrderDetail } from "@/types/scrap";
+import { scrapCounterTileLabel } from "./scrap-counter-card";
 
 const inputClass =
   "h-11 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50";
@@ -40,7 +41,7 @@ export function ScrapCounterPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const countHint = order.countHint;
-  const fromAudit = Boolean(countHint?.fromAudit ?? (countHint && countHint.damagedFromAudit > 0));
+  const fromAudit = Boolean(order.fromAudit || countHint?.fromAudit || (countHint && countHint.damagedFromAudit > 0));
   // The second counter counts the same source as the order: the audit-broken units for an
   // audit order, otherwise the sellable units on the shelf. These units are independent of
   // the creator's number.
@@ -169,28 +170,38 @@ export function ScrapCounterPanel({
       <CardContent className="space-y-3 text-sm">
         {error && <Alert variant="destructive">{error}</Alert>}
 
+        {(() => {
+          const hideOther = !isOwner && order.status !== "COMPLETED";
+          const hideCreator = hideOther && currentUserId !== order.createdBy;
+          const hideSecond = hideOther && currentUserId !== order.secondCounterUserId;
+          return (
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200 p-3">
             <p className="font-medium text-slate-700">Người lập phiếu</p>
-            <p className="text-slate-900">{order.createdByUser?.fullName ?? "—"}</p>
+            <p className="text-slate-900">{hideCreator ? "—" : (order.createdByUser?.fullName ?? "—")}</p>
             {isOwner && <p className="mt-1 text-slate-600">Số đếm: <b>{order.scrapQty}</b></p>}
+            {!isOwner && isCreator && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
           </div>
           <div className="rounded-xl border border-slate-200 p-3">
             <p className="font-medium text-slate-700">Người kiểm kê thứ hai</p>
-            <p className="text-slate-900">{order.secondCounterUser?.fullName ?? "Chưa giao"}</p>
-            <p className="mt-1 text-slate-600">
-              Trạng thái: {order.secondCounterStatus === "ACCEPTED" ? "Đã nhận việc" : order.secondCounterStatus === "DECLINED" ? "Đã từ chối" : "Chờ nhận việc"}
-            </p>
-            {order.secondCounterNote && <p className="mt-1 text-slate-500">Lý do từ chối: {order.secondCounterNote}</p>}
+            <p className="text-slate-900">{hideSecond ? "—" : (order.secondCounterUser?.fullName ?? "Chưa giao")}</p>
+            {!hideSecond && (
+              <p className="mt-1 text-slate-600">
+                Trạng thái: {order.secondCounterStatus === "ACCEPTED" ? "Đã nhận việc" : order.secondCounterStatus === "DECLINED" ? "Đã từ chối" : "Chờ nhận việc"}
+              </p>
+            )}
+            {!hideSecond && order.secondCounterNote && <p className="mt-1 text-slate-500">Lý do từ chối: {order.secondCounterNote}</p>}
             {isOwner && secondCount && (
               <p className="mt-1 text-slate-600">
                 Số đếm thứ hai: <b>{secondCount.countedQty + secondCount.countedDamagedQty}</b>
                 {secondCount.submittedAt ? "" : " (chưa gửi)"}
               </p>
             )}
-            {!isOwner && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
+            {!isOwner && !isCreator && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
           </div>
         </div>
+          );
+        })()}
 
         {(isOwner || isCreator) && pending && !bothCounted && !order.secondCounterUserId && (
           <div className="flex flex-wrap items-end gap-2">
@@ -242,6 +253,9 @@ export function ScrapCounterPanel({
 
         {canCount && (
           <div className="grid gap-3 sm:grid-cols-2">
+            <p className="sm:col-span-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              Loại hàng hủy: <b>{scrapCounterTileLabel(order)}</b>
+            </p>
             <div className="sm:col-span-2">
               <span className="mb-1 block font-medium text-slate-700">Tem của lô *</span>
               <Button disabled={busy || checking} onClick={() => setScanning(true)} type="button" variant="outline">

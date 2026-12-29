@@ -18,6 +18,7 @@ import {
   type ScrapCauseCode,
 } from "@/types/scrap";
 import { DisposalFields, validateDisposalFields } from "./disposal-fields";
+import { scrapStockTypeLabel } from "./scrap-counter-card";
 import { Modal } from "./scrap-ui";
 
 /** The stock of the lot: the units still on the shelf, sellable or broken. Held units are a
@@ -287,6 +288,15 @@ export function CreateScrapDialog({
       </div>
       {partial ? (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="mb-2 text-sm text-slate-700">
+            Loại hàng hủy:{" "}
+            <b>
+              {scrapStockTypeLabel({
+                causeCode: causeCode || null,
+                fromAudit,
+              })}
+            </b>
+          </p>
           <label className="block text-sm font-medium text-slate-700" htmlFor="scrap-quantity">
             {fromAudit ? "Số hàng lỗi từ kiểm kê cần hủy" : "Số hàng đang bán được cần hủy"}
           </label>
@@ -309,8 +319,8 @@ export function CreateScrapDialog({
         </div>
       ) : (
         <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-          Số lượng hủy: <b>toàn bộ tồn của lô ({max})</b>. Lô hết hạn nên không chia được, mọi đơn vị
-          còn trong lô đều bị hủy.
+          Loại hàng hủy: <b>Hết hạn</b>. Số lượng hủy: <b>toàn bộ tồn của lô ({max})</b>. Lô hết hạn
+          nên không chia được, mọi đơn vị còn trong lô đều bị hủy.
         </p>
       )}
       <DisposalFields
