@@ -549,10 +549,6 @@ export function AuditItemDetailPage() {
           <Card className="p-6 space-y-4">
             <div>
               <h3 className="text-lg font-semibold text-gray-900">Gán nhân viên cho dòng này</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                Gán lại hai người kiểm kê cho dòng này: dùng khi dòng chưa gán ai, hoặc khi người
-                phụ trách đã nghỉ việc hoặc không có mặt hôm nay.
-              </p>
             </div>
 
             {membersError && (
