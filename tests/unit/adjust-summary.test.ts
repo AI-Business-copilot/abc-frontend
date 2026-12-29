@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
-import { AFTER_NOTE, KEPT_TEXT, NO_ADJUSTMENT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, traitAdjustments, adjustmentNames, adjustOverview, adjustWeeks, appliedDays, dayBreakdowns, appliedText, levelReason, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, weekBasisLines, soldAgainstText, decisionCorrection, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
+import { KEPT_TEXT, NO_BASE_TEXT, NO_DAYS, NO_SHOP_DATA, PARTIAL_DAYS, SAME_DAYS_TEXT, SAME_TEXT, adjustmentNames, adjustOverview, adjustWeeks, appliedDays, dayBreakdowns, appliedText, levelReason, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, weekBasisLines, soldAgainstText, decisionCorrection, weekSpan, weeksInOneYear } from "@/pages/ai-insights/today/adjust-summary";
 import { appliedFactors, EVENT_WINDOWS, shareText } from "@/pages/ai-insights/today/applied-factors";
 import type { FactorRow } from "@/pages/ai-insights/replenishment/forecast-factors";
 
@@ -368,38 +368,5 @@ describe("the checked weeks, short", () => {
     const off = dayBreakdowns({ ...detail, forecast: { ...detail.forecast, details: { ...detail.forecast.details!, weekdayMultipliers: breakdown.map((day, index) => day.parts![0].value * (index === 11 ? 1.1 : 1)) } } });
     expect(off[11].parts).toBeNull();
     expect(dayBreakdowns(forecast({}))).toEqual([]);
-  });
-});
-
-describe("block D: the adjustments of a trait's days", () => {
-  const row = (key: string, state: FactorRow["state"], value: number): FactorRow =>
-    ({ key, label: key, scope: "", state, text: "", factor: { key: key.startsWith("EVENT") ? "EVENT" : key, status: state === "IN_USE" ? "READY" : state, value, check: null } as never });
-  it("says the two figures are read against different things, and in which direction they go", () => {
-    const opposite = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], null)[0];
-    // No forecast: eligible, nothing said about this period beyond that.
-    expect(opposite.compare).toBe("Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.");
-    expect(opposite.period).toBe("Chưa có dự báo để xác định");
-    // In use and on some days of this forecast: applied.
-    const applied = forecast({ adjustments: { promotion: 0.85 }, factorMultipliers: [0.85, 0.85, ...Array(26).fill(1)], plannedDiscounts: [0.1, 0.1, ...Array(26).fill(0)] });
-    const used = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], applied)[0];
-    expect([used.period, used.compare]).toEqual(["2 ngày (03–04/12)",
-      "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là điều chỉnh bổ sung được áp dụng vào dự báo. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
-    // The forecast was sent another figure (made before the measurement): the accepted one is never called applied.
-    const older = forecast({ adjustments: { promotion: 0.9 }, factorMultipliers: [0.9, 0.9, ...Array(26).fill(1)], plannedDiscounts: [0.1, 0.1, ...Array(26).fill(0)] });
-    const other = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], older)[0];
-    expect(other.period).toBe("2 ngày (03–04/12)");
-    expect(other.compare).toContain("Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng.");
-    expect(other.compare).not.toContain("được áp dụng vào dự báo");
-    // The recent average: in use, yet not applied by the method; said so beside the eligible figure.
-    const average = traitAdjustments({ key: "PROMOTION", change: 0.27 }, [row("PROMOTION", "IN_USE", 0.85)], forecast({ selectionReason: "LOW_VOLUME", adjustments: { promotion: 0.85 } }))[0];
-    expect([average.period, average.compare]).toEqual([OTHER_METHOD_TEXT,
-      "Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều."]);
-    const worked = traitAdjustments({ key: "PROMOTION", change: 1 }, [row("PROMOTION", "NO_CHANGE", 0.966)], null)[0];
-    expect(worked.compare).toBe("Mức tăng 100% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 3,4% là mức điều chỉnh hệ thống tính được, nhưng không được áp dụng vì chưa đạt ngưỡng điều chỉnh. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.");
-    const same = traitAdjustments({ key: "shopping_day", change: 0.84 }, [row("EVENT-shopping_day-BUILDUP", "NOT_HELPFUL", 1.378), row("EVENT-shopping_day-AFTER", "NO_CHANGE", 0.953)], null);
-    expect(same[0].compare).toBe("Mức tăng 84% là ước tính số bán trong lịch sử so với ngày thường. Mức điều chỉnh này đã được tính nhưng chưa đạt yêu cầu sử dụng. Hai mức này có mốc so sánh khác nhau nên không so sánh trực tiếp với nhau.");
-    // The phase after the occasion was not what the trait measured: no comparison, said apart.
-    expect([same[1].compare, same[1].note, same[1].state]).toEqual([null, AFTER_NOTE, "Không cần chỉnh"]);
-    expect(traitAdjustments({ key: "tet", change: null }, [], null)).toMatchObject([{ key: null, state: NO_ADJUSTMENT_TEXT }]);
   });
 });

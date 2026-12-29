@@ -592,16 +592,6 @@
 .fc-swatch.actual { background: #94a3b8; }
 .fc-swatch.forecast-bar { background: #cbd5e1; border: 1.5px dashed #64748b; }
 .fc-swatch.forecast-line { height: 0; border-top: 2px dashed #475569; border-radius: 0; background: transparent; }
-.fc-effects { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
-.fc-effect { display: grid; gap: 0.35rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.75rem 1rem; }
-.fc-effect-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
-.fc-effect-head strong { color: #0f172a; font-size: 0.97rem; }
-.fc-effect-head b, .fc-effect-num { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
-.fc-effect-head b.up, .fc-effect-num.up { color: #16a34a; }
-.fc-effect-head b.down, .fc-effect-num.down { color: #dc2626; }
-.fc-effect-head b.flat { color: #64748b; font-size: 0.9rem; }
-.fc-effect ul, .fc-notes { display: grid; gap: 0.3rem; margin: 0; padding-left: 1.15rem; list-style: disc; color: #334155; font-size: 0.92rem; line-height: 1.55; }
-.fc-notes li::marker, .fc-effect li::marker { color: #d97706; }
 .fc-period-table th small, .fc-trait-table th small { display: block; color: #64748b; font-size: 0.8rem; font-weight: 400; }
 
 /* Third layer: a question icon beside a hard figure opens what it is, what it is for and how it is worked out. */
@@ -843,16 +833,6 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fc-detail-check h6 small { font-weight: 400; color: #64748b; }
 
 /* Tab 3 block D: the sales history's traits, neutral in colour, each opening to the adjustments of the same days. */
-.fc-effect-head b.neutral { color: #0f172a; }
-.fc-traits { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.fc-trait { border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 0.6rem 0.9rem; }
-.fc-trait-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.fc-trait-head b { color: #0f172a; font-size: 0.97rem; white-space: nowrap; }
-.fc-trait .fc-row-detail { margin-top: 0.6rem; }
-.fc-trait-scope { margin: 0; color: #64748b; font-size: 0.85rem; }
-.fc-trait-adjust { display: grid; gap: 0.35rem; padding-top: 0.5rem; }
-.fc-trait-adjust + .fc-trait-adjust { border-top: 1px dashed #e2e8f0; margin-top: 0.4rem; }
-.fc-trait-adjust-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
 .fc-factor-state.none { background: #f1f5f9; color: #475569; }
 
 /* "Vì sao cần nhập hàng?" (round 2): the delivery time and the demand of the waiting days, the two days, one conclusion. */
@@ -1238,3 +1218,55 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .tf-figures dt { color: #475569; }
 .tf-figures dd { margin: 0; color: #0f172a; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .tf-toggle svg { transition: none; } }
+
+/* ---- Tab 3 block D: "Đặc điểm bán hàng trong lịch sử" (history-traits-view.tsx) ---- */
+.sb.ht-block { gap: 0.5rem; padding: 1.25rem; border-radius: 0.75rem; }
+.ht-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: #0f172a; }
+.ht-block > .sb-body { gap: 0; }
+.ht { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.ht p { margin: 0; }
+.ht-lead, .ht-empty { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.ht-empty .sb-link { height: auto; padding: 0; }
+.ht-list { margin: 0; padding: 0; list-style: none; border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #fff; overflow: hidden; }
+.ht-item + .ht-item { border-top: 1px solid #e2e8f0; }
+.ht-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 0.75rem; width: 100%; min-height: 60px; padding: 0.75rem 0.875rem; border: 0; background: transparent; text-align: left; cursor: pointer; transition: background 0.15s; }
+.ht-row:hover { background: #f8fafc; }
+.ht-row:focus-visible { outline: 2px solid #0f4c3a; outline-offset: -2px; }
+.ht-name { display: grid; gap: 0.25rem; min-width: 0; }
+.ht-name strong { color: #0f172a; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.ht-name small { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.ht-value { color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ht-chevron { color: #64748b; transition: transform 0.15s; }
+.ht-item.open .ht-chevron { transform: rotate(180deg); }
+.ht-detail { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); padding: 0.875rem 1rem; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.ht-scope { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.ht-facts { display: grid; gap: 0.5rem; margin: 0; }
+.ht-fact { display: grid; gap: 0.125rem; }
+.ht-fact.inline { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.ht-fact dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.ht-fact dd { margin: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; }
+.ht-fact.inline dd { font-variant-numeric: tabular-nums; text-align: right; }
+.ht-deep { display: grid; gap: 0.5rem; }
+.ht-deep > .sb-guide { background: #fff; border-radius: 0.5rem; }
+.ht-deep > .sb-guide > .sb-guide-row { padding: 0.625rem 0.75rem; border-radius: 0.5rem; }
+.ht-deep > .sb-guide > .sb-guide-row .sb-guide-text strong { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.ht-deep > .sb-guide > .sb-guide-row .sb-guide-arrow, .ht > .sb-guide > .sb-guide-row .sb-guide-arrow { width: 16px; height: 16px; color: #64748b; }
+.ht-deep > .sb-guide > .sb-guide-panel { padding: 0.75rem; }
+.ht-text { display: grid; gap: 0.5rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.ht-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.ht-links .sb-link { height: auto; min-height: 1.75rem; padding: 0; font-size: 0.8125rem; }
+.ht > .sb-guide { border-radius: 0.5rem; }
+.ht > .sb-guide > .sb-guide-row { padding: 0.75rem 0.875rem; border-radius: 0.5rem; }
+.ht > .sb-guide > .sb-guide-row .sb-guide-text strong { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: #0f172a; }
+.ht > .sb-guide > .sb-guide-row .sb-guide-text small { font-size: 0.8125rem; line-height: 1.25rem; color: #475569; }
+.ht > .sb-guide > .sb-guide-panel { padding: 0.75rem 0.875rem; }
+.ht-pending { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-radius: 0.5rem; background: #f8fafc; }
+.ht-pending li { display: grid; gap: 0.125rem; padding: 0.625rem 0.75rem; font-size: 0.8125rem; line-height: 1.25rem; color: #475569; }
+.ht-pending li + li { border-top: 1px solid #e2e8f0; }
+.ht-pending strong { color: #0f172a; font-size: 0.875rem; font-weight: 600; }
+@media (max-width: 640px) {
+  .ht-row { grid-template-columns: minmax(0, 1fr) 16px; }
+  .ht-value { grid-column: 1; grid-row: 2; text-align: left; }
+  .ht-chevron { grid-column: 2; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .ht-chevron { transition: none; } }

@@ -6,7 +6,7 @@ import { useLoad } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
 import { levelCorrectionView } from "./level-correction";
 import {
-  checkMetrics, effectText, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
+  checkMetrics, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
 import { GuideLink } from "./guide-link";
@@ -195,29 +195,6 @@ function BasesView({ bases, unit }: { bases: SalesBases; unit: string }) {
         </div>
       )}
     </>
-  );
-}
-
-/** A factor (F2) or a trait (F4): its name, its signed share on the right, and a few points below. */
-export function EffectCards({ items, label, neutral = false }: {
-  items: Array<{ key: string; title: string; effect: number | null; flat?: boolean; points: string[] }>; label: string;
-  /** No green or red: the figure describes how sales behaved, not whether that is good. */
-  neutral?: boolean;
-}) {
-  return (
-    <ul aria-label={label} className="fc-effects">
-      {items.map((item) => (
-        <li className="fc-effect" key={item.key}>
-          <div className="fc-effect-head">
-            <strong>{item.title}</strong>
-            {item.effect !== null
-              ? <b className={neutral ? "neutral" : item.effect >= 0 ? "up" : "down"}>{effectText(item.effect)}</b>
-              : item.flat ? <b className="flat">Gần như không đổi</b> : null}
-          </div>
-          {item.points.length > 0 && <ul>{item.points.map((point) => <Spoken as="li" key={point} text={point} />)}</ul>}
-        </li>
-      ))}
-    </ul>
   );
 }
 

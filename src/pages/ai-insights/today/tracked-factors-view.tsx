@@ -7,7 +7,7 @@ import type { ForecastDetail } from "@/api/ai-insights";
 import { GuideLink } from "./guide-link";
 import { GuideRow } from "./summary-block";
 import {
-  purposeOf, RANGE_LEAD, statusFilters, trackedDetail, trackedGroups,
+  byOtherMethod, OTHER_METHOD_NOTE, purposeOf, RANGE_LEAD, statusFilters, trackedDetail, trackedGroups,
   type CheckPanel, type Condition, type DataPanel, type TrackedItem, type TrackedPurpose,
 } from "./tracked-factors";
 import type { TrackedStatus } from "./tracked-status";
@@ -35,6 +35,8 @@ export function TrackedFactorsView({ purposes, detail, note, ask, onLevelBasis }
     setPending({ ...ask, key: ask.key && present === target ? ask.key : null, target: present });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyOpen = purposes.some((purpose) => open[purpose.key]);
+  // Another method than the model: said once, above the first list open that has such rows.
+  const methodHost = purposes.find((purpose) => open[purpose.key] && purpose.items.some(byOtherMethod))?.key ?? null;
   return (
     <div className="tf">
       {purposes.map((purpose) => (
@@ -44,7 +46,7 @@ export function TrackedFactorsView({ purposes, detail, note, ask, onLevelBasis }
         >
           <PurposeList
             ask={pending?.target === purpose.key ? pending : null}
-            detail={detail} note={note} onAsked={() => setPending(null)} onLevelBasis={onLevelBasis} panelId={`${id}-${purpose.key}`} purpose={purpose}
+            detail={detail} methodNote={methodHost === purpose.key} note={note} onAsked={() => setPending(null)} onLevelBasis={onLevelBasis} panelId={`${id}-${purpose.key}`} purpose={purpose}
           />
         </GuideRow>
       ))}
@@ -54,8 +56,8 @@ export function TrackedFactorsView({ purposes, detail, note, ask, onLevelBasis }
 }
 
 /** One purpose's list, mounted only while open: closing it drops its filter and every opened row. */
-function PurposeList({ purpose, detail, note, ask, onAsked, onLevelBasis, panelId }: {
-  purpose: TrackedPurpose; detail: ForecastDetail | null; note: string | null; ask: RowAsk; onAsked: () => void;
+function PurposeList({ purpose, detail, note, methodNote, ask, onAsked, onLevelBasis, panelId }: {
+  purpose: TrackedPurpose; detail: ForecastDetail | null; note: string | null; methodNote: boolean; ask: RowAsk; onAsked: () => void;
   onLevelBasis: (() => void) | null; panelId: string;
 }) {
   const [filter, setFilter] = useState<TrackedStatus | null>(null);
@@ -75,6 +77,9 @@ function PurposeList({ purpose, detail, note, ask, onAsked, onLevelBasis, panelI
     timer.current = window.setTimeout(() => {
       const target = known ? ref.current?.querySelector(`[data-row="${ask.key}"]`) : document.getElementById(panelId)?.closest(".sb-guide");
       target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // The keyboard follows the link: to the row's own toggle, or to the list's heading row.
+      const focus = target?.querySelector<HTMLButtonElement>(known ? "button.tf-toggle" : ".sb-guide-row");
+      focus?.focus({ preventScroll: true });
     }, 50);
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const chips = statusFilters(purpose.items);
@@ -87,6 +92,7 @@ function PurposeList({ purpose, detail, note, ask, onAsked, onLevelBasis, panelI
   return (
     <div className="tf-panel" ref={ref}>
       {range && <p className="tf-lead">{RANGE_LEAD}</p>}
+      {methodNote && <p className="tf-note">{OTHER_METHOD_NOTE}</p>}
       {note && <p className="tf-note">{note}</p>}
       {chips.length > 0 && (
         <div aria-label={`Lọc ${purpose.title.toLowerCase()} theo trạng thái`} className="tf-chips" role="group">

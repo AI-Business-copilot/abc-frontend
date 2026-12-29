@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ForecastDetail } from "@/api/ai-insights";
@@ -148,7 +149,34 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
     const block = await screen.findByRole("region", { name: "Các điều chỉnh hệ thống theo dõi" });
     fireEvent.click(await within(block).findByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
     expect(cells(rowOf(block, /Tự điều chỉnh mức bán/))[1]).toBe("Cả 28 ngày");
-    expect(cells(rowOf(block, /Thứ trong tuần/))[1]).toBe("Không áp dụng với phương pháp đang dùng");
+    // Each row says it short; why is said once above the lists, not on every row.
+    expect(cells(rowOf(block, /Thứ trong tuần/))[1]).toBe("Không áp dụng");
+    expect(block).not.toHaveTextContent("Không áp dụng với phương pháp đang dùng");
+    const said = () => within(block).queryAllByText("Phương pháp dự báo đang dùng không áp dụng các yếu tố của cửa hàng và điều chỉnh khoảng có thể bán.");
+    expect(said()).toHaveLength(1);
+    // Both lists open: still once.
+    fireEvent.click(within(block).getByRole("button", { name: /^Điều chỉnh khoảng có thể bán/ }));
+    expect(said()).toHaveLength(1);
+    expect(cells(rowOf(block, /Tuần thường/))[1]).toBe("Không áp dụng");
+    // Only the range list open: said there.
+    fireEvent.click(within(block).getByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
+    expect(said()).toHaveLength(1);
+    expect(within(block).getByRole("region", { name: "Điều chỉnh khoảng có thể bán" })).toHaveTextContent("Phương pháp dự báo đang dùng không áp dụng");
+    // A row's detail still says why.
+    fireEvent.click(within(block).getByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
+    fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Thứ trong tuần" }));
+    expect(block).toHaveTextContent("Không áp dụng trong kỳ này vì phương pháp dự báo đang dùng không sử dụng điều chỉnh này.");
+    // Closed lists: nothing said.
+    fireEvent.click(within(block).getByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
+    fireEvent.click(within(block).getByRole("button", { name: /^Điều chỉnh khoảng có thể bán/ }));
+    expect(said()).toHaveLength(0);
+  });
+
+  it("says nothing of another method for a model forecast", async () => {
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Các điều chỉnh hệ thống theo dõi" });
+    fireEvent.click(await within(block).findByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
+    expect(block).not.toHaveTextContent("Phương pháp dự báo đang dùng");
   });
 
   it("opens the level's basis in the first block instead of repeating it", async () => {
@@ -295,87 +323,195 @@ describe("Tab 3 block A, the adjustments applied", () => {
 });
 
 describe("Tab 3 block D, the sales history's traits", () => {
-  const withTraits = () => api.forecastFactors.mockResolvedValue({ measuredBy: "2026-11-30T00:00:00.000Z", factors: {
+  const withTraits = (behaviour: object = {
+    PROMOTION: { segment: "PROMOTION:UP", source: "CATEGORY", reaction: "UP", lift: 1.27, occasions: 4 },
+    gift: { segment: "gift:DOWN", source: "OWN_HISTORY", reaction: "DOWN", lift: 0.82, occasions: 3 },
+    tet: { segment: "tet:FLAT", source: "CATEGORY", reaction: "FLAT", lift: 1.02, occasions: 0 },
+    // Looked at, not concluded: their figures are not the history's and are never shown.
+    shopping_day: { segment: null, source: "NONE", reaction: null, lift: 0.7, occasions: 1, declined: "OWN_DIFFERS" },
+    school: { segment: null, source: "NONE", reaction: null, lift: 1.3, occasions: 2 },
+  }) => api.forecastFactors.mockResolvedValue({ measuredBy: "2026-11-30T00:00:00.000Z", factors: {
     measuredAt: "2026-11-29", days: 900, products: 30,
     factors: [
       factor({ key: "PROMOTION", status: "READY", waitingFor: undefined, value: 0.85, evidence: { days: 300, occasions: 5, weeks: 10 }, check: { before: 0.43, after: 0.384, days: 60 } }),
       factor({ group: "gift", phase: "BUILDUP", evidence: { days: 472, occasions: 1, weeks: 1 } }),
       factor({ group: "gift", phase: "AFTER", status: "NO_CHANGE", waitingFor: undefined, value: 0.97, evidence: { days: 472, occasions: 4, weeks: 4 } }),
     ],
-    behaviour: { v: {
-      PROMOTION: { segment: null, source: "CATEGORY", reaction: "UP", lift: 1.27, occasions: 0 },
-      gift: { segment: null, source: "OWN_HISTORY", reaction: "DOWN", lift: 0.82, occasions: 3 },
-      tet: { segment: null, source: "CATEGORY", reaction: "FLAT", lift: 1.02, occasions: 0 },
-    } },
+    behaviour: { v: behaviour },
   } });
+  const blockOf = () => screen.findByRole("region", { name: "Đặc điểm bán hàng trong lịch sử" });
+  const rowOf = (block: HTMLElement, name: string) => within(block).getByRole("button", { name: new RegExp(`^${name}`) });
 
-  it("shows the figure and its source first, then each trait's reading and the adjustments of its days", async () => {
+  it("lists each concluded trait once, with its source and a conclusion in words, and nothing of block C", async () => {
     withTraits();
     const model = detail("MODEL");
-    // Like MIMI's MASCARADAI: the promotion's adjustment in use, no promotion day in the next 28 days.
     model.forecast.details!.adjustments = { promotion: 0.85 };
     model.forecast.details!.factorMultipliers = Array(28).fill(1);
     render(<AdjustTab detail={model} loading={false} variantId="v" />);
-    const block = await screen.findByRole("region", { name: "Đặc điểm bán hàng trong lịch sử" });
-    expect(within(block).getByText("Cho biết mặt hàng hoặc các mặt hàng cùng loại từng bán nhiều hơn hay ít hơn ngày thường trong những dịp nhất định.")).toBeInTheDocument();
-    const cards = within(block).getByRole("list", { name: "Đặc điểm bán hàng đã ghi nhận" });
-    expect(cards).toHaveTextContent("Khuyến mãi+27%Bán nhiều hơn ngày thườngDữ liệu các mặt hàng cùng loại");
-    expect(cards).toHaveTextContent("Dịp tặng quà−18%Bán ít hơn ngày thườngDữ liệu của mặt hàng này");
-    expect(cards).toHaveTextContent("Dịp TếtGần như không đổiDữ liệu các mặt hàng cùng loại");
-    // Nothing on layer 1 says an adjustment is in use, and no colour judges the figure.
-    expect(within(block).queryByText(/Có điều chỉnh tương ứng|Chỉ để tham khảo/)).toBeNull();
-    expect(within(cards).getByText("+27%")).toHaveClass("neutral");
-    expect(within(block).getByText("Đây là đặc điểm được ước tính từ lịch sử bán hàng, không phải mức điều chỉnh dự báo.")).toBeInTheDocument();
+    const block = await blockOf();
+    expect(within(block).getByText("Mức bán so với ngày thường, ước tính từ lịch sử.")).toBeInTheDocument();
+    const list = within(block).getByRole("list", { name: "Đặc điểm bán hàng đã xác định" });
+    expect(within(list).getAllByRole("button").map((row) => row.textContent)).toEqual([
+      "Khuyến mãiDữ liệu các mặt hàng cùng loạiCao hơn khoảng 27%",
+      "Dịp tặng quàDữ liệu của mặt hàng nàyThấp hơn khoảng 18%",
+      "Dịp TếtDữ liệu các mặt hàng cùng loạiGần như không đổi",
+    ]);
+    // No sign, no colour, no state, figure or period of the adjustments; the old cards and comparisons are gone.
+    expect(block).not.toHaveTextContent(/\+27%|−18%|Đủ điều kiện sử dụng|×0,85|Giảm 15%|Không có ngày phù hợp|Mức tăng 27%|ngược chiều|Bán nhiều hơn ngày thường/);
+    expect(within(block).queryByRole("button", { name: /Xem chi tiết đặc điểm bán hàng/ })).toBeNull();
+    // What was looked at without a conclusion: one closed row, by name and reason, never its figure.
+    const pending = within(block).getByRole("button", { name: "Xem 2 dịp chưa đủ căn cứ" });
+    expect(pending).toHaveTextContent(/^Xem 2 dịp chưa đủ căn cứ$/);
+    expect(pending).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(pending);
+    const reasons = within(block).getByRole("list", { name: "Các dịp chưa đủ căn cứ" });
+    expect(within(reasons).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Ngày hội mua sắmKết quả của riêng mặt hàng chưa phù hợp với đặc điểm của danh mục.",
+      "Mùa tựu trườngChưa đủ căn cứ để kết luận mức bán so với ngày thường.",
+    ]);
+    expect(reasons).not.toHaveTextContent(/%|Gần như không đổi/);
+  });
 
-    fireEvent.click(within(block).getByRole("button", { name: /Xem chi tiết đặc điểm bán hàng/ }));
-    const list = within(block).getByRole("list", { name: "Chi tiết đặc điểm bán hàng" });
-    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết: Khuyến mãi" }));
-    expect(within(list).getByText("Ước tính mức bán của các mặt hàng cùng loại khi có khuyến mãi cao hơn ngày thường khoảng 27%.")).toBeInTheDocument();
-    expect(within(list).getByText("Ngày khuyến mãi không trùng dịp lễ, còn hàng và mở cửa")).toBeInTheDocument();
-    const promo = within(list).getByRole("region", { name: "Điều chỉnh liên quan" });
-    expect(within(promo).getByText("Đủ điều kiện sử dụng")).toBeInTheDocument();
-    expect(within(promo).getByText("Giảm 15% · ×0,85")).toBeInTheDocument();
-    expect(within(promo).getByText("Không có ngày phù hợp")).toBeInTheDocument();
-    expect(within(promo).getByText("Mức tăng 27% là ước tính số bán trong lịch sử so với ngày thường. Mức giảm 15% là mức điều chỉnh đã đủ điều kiện sử dụng, nhưng chưa áp dụng trong kỳ này. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều.")).toBeInTheDocument();
+  it("opens a trait to what its figure rests on, then how it is found and how it relates to the adjustments", async () => {
+    withTraits();
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await blockOf();
+    // Its own history: the occasions it counted.
+    const gift = rowOf(block, "Dịp tặng quà");
+    fireEvent.click(gift);
+    expect(gift).toHaveAttribute("aria-expanded", "true");
+    const giftPanel = document.getElementById(gift.getAttribute("aria-controls")!)!;
+    expect(giftPanel).toHaveTextContent("Số dịp được ghi nhận3 dịpNgày được xétNgày trước và trong dịp, không có khuyến mãi giảm giá từ 5% trở lên, còn hàng và mở cửa.");
+    // The category's: said so, with no count of the product's own occasions taken for the category's.
+    const promo = rowOf(block, "Khuyến mãi");
+    fireEvent.click(promo);
+    const promoPanel = document.getElementById(promo.getAttribute("aria-controls")!)!;
+    expect(promoPanel).toHaveTextContent("Ước tính từ các mặt hàng cùng loại, không phải mức bán đã xác định riêng cho mặt hàng này.");
+    expect(promoPanel).not.toHaveTextContent(/Số đợt|Số lần quan sát|Chưa xác định|4 đợt/);
+    expect(promoPanel).toHaveTextContent("Ngày được xétNgày khuyến mãi không trùng dịp lễ, còn hàng và mở cửa.");
+    fireEvent.click(within(promoPanel).getByRole("button", { name: "Xem cách xác định đặc điểm" }));
+    expect(promoPanel).toHaveTextContent("Hệ thống so sánh mức bán vào những ngày có yếu tố với mức bán ước tính theo ngày thường.");
+    expect(promoPanel).toHaveTextContent("Dữ liệu đang xem chưa có số dịp quan sát của cả danh mục.");
+    expect(within(promoPanel).getByRole("link", { name: "Tìm hiểu cách xác định đặc điểm bán hàng" })).toHaveAttribute("href", expect.stringContaining("lich-su-nhom-hang"));
+    fireEvent.click(within(promoPanel).getByRole("button", { name: "Xem điều chỉnh liên quan" }));
+    expect(promoPanel).toHaveTextContent("Hệ thống dùng đặc điểm bán hàng để xếp các mặt hàng có phản ứng tương đồng vào cùng nhóm khi học điều chỉnh.Mức thay đổi ở trên không phải mức tăng hoặc giảm được cộng vào dự báo.");
+    expect(within(promoPanel).getByRole("button", { name: "Xem điều chỉnh khuyến mãi →" })).toBeInTheDocument();
+    expect(promoPanel).not.toHaveTextContent(/Đủ điều kiện|×0,85|Giảm 15%|Áp dụng/);
+    // An occasion: its two phases linked apart, the phase after said to be judged on its own.
+    fireEvent.click(within(giftPanel).getByRole("button", { name: "Xem điều chỉnh liên quan" }));
+    expect(giftPanel).toHaveTextContent("Đặc điểm ở trên phản ánh giai đoạn trước và trong dịp. Điều chỉnh sau dịp được đánh giá riêng.");
+    expect(within(giftPanel).getAllByRole("button", { name: /→$/ }).map((link) => link.textContent)).toEqual(["Xem điều chỉnh trước và trong dịp →", "Xem điều chỉnh sau dịp →"]);
+    // No row of block C for it: said so, no empty link.
+    const tet = rowOf(block, "Dịp Tết");
+    fireEvent.click(tet);
+    const tetPanel = document.getElementById(tet.getAttribute("aria-controls")!)!;
+    fireEvent.click(within(tetPanel).getByRole("button", { name: "Xem điều chỉnh liên quan" }));
+    expect(tetPanel).toHaveTextContent("Chưa có thông tin điều chỉnh tương ứng.");
+    expect(within(tetPanel).queryByRole("button", { name: /→$/ })).toBeNull();
+    // Closing a trait closes what was opened under it.
+    fireEvent.click(promo);
+    fireEvent.click(promo);
+    const again = document.getElementById(promo.getAttribute("aria-controls")!)!;
+    expect(within(again).getByRole("button", { name: "Xem cách xác định đặc điểm" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(again).getByRole("button", { name: "Xem điều chỉnh liên quan" })).toHaveAttribute("aria-expanded", "false");
+  });
 
-    // The trait was measured before and during the occasion: the phase after is said apart, never under one label.
-    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết: Dịp tặng quà" }));
-    const gift = within(list).getAllByRole("region", { name: "Điều chỉnh liên quan" })[1];
-    expect(within(gift).getByText("Chờ dữ liệu")).toBeInTheDocument();
-    expect(within(gift).getByText("Không cần chỉnh")).toBeInTheDocument();
-    expect(within(gift).getByText("Đặc điểm lịch sử ở trên chỉ phản ánh giai đoạn trước và trong dịp. Điều chỉnh sau dịp được đánh giá riêng.")).toBeInTheDocument();
-    expect(within(gift).queryByText(/so sánh số bán trong lịch sử/)).toBeNull();
-
-    // The link opens block C's list at the promotion's row, its detail open, even from a chip that hides it.
+  it("links to block C's row, even from a chip that hides it, and again after it was closed", async () => {
+    withTraits();
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await blockOf();
     const tracked = screen.getByRole("region", { name: "Các điều chỉnh hệ thống theo dõi" });
     fireEvent.click(within(tracked).getByRole("button", { name: /^Điều chỉnh số lượng dự báo/ }));
     fireEvent.click(within(tracked).getByRole("button", { name: "Chờ dữ liệu 1" }));
     expect(within(tracked).queryByRole("rowheader", { name: "Khuyến mãi" })).toBeNull();
-    fireEvent.click(within(promo).getByRole("button", { name: "Xem căn cứ điều chỉnh khuyến mãi →" }));
+    fireEvent.click(rowOf(block, "Khuyến mãi"));
+    fireEvent.click(within(block).getByRole("button", { name: "Xem điều chỉnh liên quan" }));
+    const link = within(block).getByRole("button", { name: "Xem điều chỉnh khuyến mãi →" });
+    fireEvent.click(link);
     const opened = await within(tracked).findByRole("region", { name: "Điều chỉnh số lượng dự báo" });
     expect(await within(opened).findByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" })).toHaveAttribute("aria-expanded", "true");
     expect(within(opened).getByRole("button", { name: /^Tất cả/ })).toHaveAttribute("aria-pressed", "true");
     await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
-    // Asked again after closing it: the row opens again.
     fireEvent.click(within(opened).getByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" }));
-    fireEvent.click(within(promo).getByRole("button", { name: "Xem căn cứ điều chỉnh khuyến mãi →" }));
+    fireEvent.click(link);
     expect(await within(opened).findByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" })).toHaveAttribute("aria-expanded", "true");
+    // By keyboard: the link followed, the focus lands on the row's own toggle.
+    fireEvent.click(within(opened).getByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" }));
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    const toggle = await within(opened).findByRole("button", { name: "Ẩn chi tiết: Khuyến mãi" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
+    // The phase after links to its own row.
+    fireEvent.click(rowOf(block, "Dịp tặng quà"));
+    fireEvent.click(within(block).getAllByRole("button", { name: "Xem điều chỉnh liên quan" })[1]);
+    fireEvent.click(within(block).getByRole("button", { name: "Xem điều chỉnh sau dịp →" }));
+    expect(await within(opened).findByRole("button", { name: /^Ẩn chi tiết: Dịp tặng quà.*sau dịp/ })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("keeps the traits without a forecast, and says what is not known", async () => {
+  it("keeps the traits without a forecast or on the recent average, and starts closed on another product", async () => {
     withTraits();
-    render(<AdjustTab detail={null} loading={false} variantId="v" />);
-    const block = await screen.findByRole("region", { name: "Đặc điểm bán hàng trong lịch sử" });
-    fireEvent.click(within(block).getByRole("button", { name: /Xem chi tiết đặc điểm bán hàng/ }));
-    fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Dịp Tết" }));
-    expect(within(block).getByText("Chưa ghi nhận sự thay đổi đáng kể của mức bán so với ngày thường.")).toBeInTheDocument();
-    expect(within(block).getByText("Chưa có thông tin điều chỉnh tương ứng")).toBeInTheDocument();
-    fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Khuyến mãi" }));
-    expect(within(block).getByText("Chưa có dự báo để xác định")).toBeInTheDocument();
+    const { rerender } = render(<AdjustTab detail={null} loading={false} variantId="v" />);
+    let block = await blockOf();
+    expect(within(block).getAllByRole("button", { name: /Dữ liệu/ })).toHaveLength(3);
+    fireEvent.click(rowOf(block, "Khuyến mãi"));
+    expect(rowOf(block, "Khuyến mãi")).toHaveAttribute("aria-expanded", "true");
+    rerender(<AdjustTab detail={detail("LOW_VOLUME")} loading={false} variantId="v" />);
+    block = await blockOf();
+    expect(rowOf(block, "Khuyến mãi")).toHaveAttribute("aria-expanded", "true");
+    expect(block).not.toHaveTextContent(/phương pháp|Chưa có dự báo/);
+    rerender(<AdjustTab detail={detail("LOW_VOLUME")} loading={false} variantId="w" />);
+    expect(await screen.findByText("Chưa có kết quả xác định đặc điểm bán hàng trong lịch sử.")).toBeInTheDocument();
+    rerender(<AdjustTab detail={detail("LOW_VOLUME")} loading={false} variantId="v" />);
+    block = await blockOf();
+    expect(rowOf(block, "Khuyến mãi")).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("says why there is no trait", async () => {
+  it("tells apart no measurement, none concluded, and nothing looked at; never one sentence for all", async () => {
+    // Only dimensions looked at without a conclusion: said so, then the row of reasons.
+    withTraits({ school: { segment: null, source: "NONE", reaction: null, lift: 1.3, occasions: 1 } });
+    const { unmount } = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    let block = await blockOf();
+    expect(within(block).getByText("Chưa xác định được đặc điểm bán hàng đủ căn cứ.")).toBeInTheDocument();
+    expect(within(block).queryByText("Mức bán so với ngày thường, ước tính từ lịch sử.")).toBeNull();
+    fireEvent.click(within(block).getByRole("button", { name: "Xem 1 dịp chưa đủ căn cứ" }));
+    expect(within(block).getByRole("list", { name: "Các dịp chưa đủ căn cứ" })).toHaveTextContent("Mùa tựu trườngChưa có đủ dữ liệu để xác định đặc điểm bán hàng.");
+    unmount();
+    // Nothing seen at all: no row of reasons made up.
+    withTraits({ tet: { segment: null, source: "NONE", reaction: null, lift: null, occasions: 0 } });
+    const second = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    block = await blockOf();
+    expect(within(block).getByText("Chưa xác định được đặc điểm bán hàng đủ căn cứ.")).toBeInTheDocument();
+    expect(within(block).queryByRole("button", { name: /chưa đủ căn cứ/ })).toBeNull();
+    second.unmount();
+    // Every result unreadable: not taken for history without a conclusion.
+    withTraits({ PROMOTION: { source: "OWN_HISTORY", reaction: "UP", lift: "x" }, gift: null, school: { source: "NONE", occasions: Number.NaN } });
+    const third = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    block = await blockOf();
+    expect(within(block).getByText("Chưa đọc được kết quả đặc điểm bán hàng.")).toBeInTheDocument();
+    expect(block).not.toHaveTextContent(/đủ căn cứ|Chưa có đủ dữ liệu/);
+    third.unmount();
+    // No measurement.
+    api.forecastFactors.mockResolvedValue({ measuredBy: null, factors: null });
     render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
-    expect(await screen.findByText("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng trong lịch sử.")).toBeInTheDocument();
+    expect(await screen.findByText("Chưa có kết quả xác định đặc điểm bán hàng trong lịch sử.")).toBeInTheDocument();
+  });
+
+  it("says it is loading, or could not load, with no trait told, and loads again", async () => {
+    let resolve: (value: unknown) => void = () => {};
+    api.forecastFactors.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    const { unmount } = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    expect(screen.getByText("Đang tải thông tin đặc điểm bán hàng…")).toBeInTheDocument();
+    resolve({ measuredBy: null, factors: null });
+    expect(await screen.findByText("Chưa có kết quả xác định đặc điểm bán hàng trong lịch sử.")).toBeInTheDocument();
+    unmount();
+    api.forecastFactors.mockRejectedValueOnce(new Error("down"));
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await blockOf();
+    const alert = await within(block).findByRole("alert");
+    expect(alert).toHaveTextContent("Chưa tải được thông tin đặc điểm bán hàng.");
+    expect(block).not.toHaveTextContent(/Chưa xác định được|Chưa có kết quả/);
+    withTraits();
+    fireEvent.click(within(alert).getByRole("button", { name: "Thử lại" }));
+    expect(await within(block).findByRole("list", { name: "Đặc điểm bán hàng đã xác định" })).toBeInTheDocument();
   });
 });

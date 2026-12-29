@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { ForecastDetail, ForecastFactors, Insight, SupplyView } from "@/api/ai-insights";
-import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, salesOutlook, shopTraits, technicalView, trustView, NO_FORECAST_INFO, SYNTHETIC_NOTE, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
+import type { ForecastDetail, Insight, SupplyView } from "@/api/ai-insights";
+import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, salesOutlook, technicalView, trustView, NO_FORECAST_INFO, SYNTHETIC_NOTE, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import {
@@ -377,30 +377,6 @@ describe("the forecast tab in plain words", () => {
     ]);
     expect(replayWeeks(mixed).map((week) => week.predicted)).toEqual([8, 12]);
     expect(replayWeeks(forecast())).toEqual([]);
-  });
-
-  it("F4: the product's own reactions and its category's, with their source; nothing invented without them", () => {
-    const factors = { measuredAt: "2026-12-02", days: 0, products: 0, factors: [], behaviour: { v1: {
-      PROMOTION: { segment: "s", source: "OWN_HISTORY", reaction: "STRONG_UP", lift: 1.6, occasions: 5 },
-      gift: { segment: "s", source: "CATEGORY", reaction: "UP", lift: 1.1, occasions: 2 },
-      tet: { segment: "s", source: "OWN_HISTORY", reaction: "FLAT", lift: 1.02, occasions: 2 },
-      shopping_day: { segment: null, source: "NONE", reaction: null, lift: null, occasions: 0 },
-    } } } as unknown as ForecastFactors;
-    const view = shopTraits(factors, "v1");
-    expect(view.intro).toBe("");
-    expect(view.cards.map((card) => [card.title, card.change === null ? null : Math.round(card.change * 100), card.direction, card.source, card.scope, card.observations])).toEqual([
-      ["Khuyến mãi", 60, "Bán nhiều hơn ngày thường", "Dữ liệu của mặt hàng này", "Mặt hàng", "5 đợt khuyến mãi"],
-      ["Dịp tặng quà", 10, "Bán nhiều hơn ngày thường", "Dữ liệu các mặt hàng cùng loại", "Danh mục", "Chưa xác định"],
-      ["Dịp Tết", null, null, "Dữ liệu của mặt hàng này", "Mặt hàng", "2 dịp"],
-    ]);
-    // Said as an estimate: the figure is pulled towards "no change" and read against an estimated ordinary level.
-    expect(view.cards.map((card) => card.estimate)).toEqual([
-      "Ước tính mức bán của mặt hàng này khi có khuyến mãi cao hơn ngày thường khoảng 60%.",
-      "Ước tính mức bán của các mặt hàng cùng loại vào các dịp tặng quà cao hơn ngày thường khoảng 10%.",
-      "Chưa ghi nhận sự thay đổi đáng kể của mức bán so với ngày thường.",
-    ]);
-    expect(shopTraits({ ...factors, behaviour: {} }, "v1").intro).toBe("Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng trong lịch sử.");
-    expect(shopTraits(null, "v1").intro).toBe("Chưa có thông tin về đặc điểm bán hàng.");
   });
 
   it("F5: the last sales day first, then the method, data and run of that same forecast, nothing said in blocks 1–2", () => {

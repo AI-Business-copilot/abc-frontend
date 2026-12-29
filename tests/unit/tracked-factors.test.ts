@@ -274,7 +274,7 @@ describe("block C's rows opened", () => {
     expect(ready.guide.section).toBe("dieu-chinh-khoang-du-bao");
     expect(trackedDetail(range.items[1], moved, false).lines).toEqual(["Sai số của khoảng dự báo tăng khi kiểm chứng, nên chưa sử dụng điều chỉnh này."]);
     // Another method: the shop's range is not used; without the service's range, not known.
-    expect(trackedItem(rows.find((row) => row.key === "INTERVAL-ORDINARY")!, forecast({ selectionReason: "LOW_VOLUME" })).applied).toBe("Không áp dụng với phương pháp đang dùng");
+    expect(trackedItem(rows.find((row) => row.key === "INTERVAL-ORDINARY")!, forecast({ selectionReason: "LOW_VOLUME" }))).toMatchObject({ applied: "Không áp dụng", appliedFull: "Không áp dụng với phương pháp đang dùng" });
     expect(trackedItem(rows.find((row) => row.key === "INTERVAL-ORDINARY")!, forecast({ quantiles: { d7: band, d14: band, d28: band } })).applied).toBe("Chưa xác định");
   });
 

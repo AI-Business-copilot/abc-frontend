@@ -128,30 +128,33 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
     body: <>
       <ol>
         <li><strong>Chọn ngày có yếu tố:</strong> xác định ngày khuyến mãi hoặc ngày trước và trong dịp lễ.</li>
-        <li><strong>Chọn ngày thường:</strong> lấy những ngày hợp lệ trong khoảng 28 ngày trước và 28 ngày sau mỗi dịp.</li>
+        <li><strong>Chọn ngày thường:</strong> lấy những ngày hợp lệ trong khoảng 28 ngày trước và 28 ngày sau mỗi dịp: không có khuyến mãi giảm giá từ 5% trở lên, không thuộc các ngày trước, trong hoặc sau dịp lễ, còn hàng và mở cửa.</li>
         <li><strong>Ước tính mức bán ngày thường:</strong> tính đến thói quen mua theo từng thứ của mặt hàng.</li>
         <li><strong>So sánh mức bán:</strong> tính tỷ lệ tăng hoặc giảm giữa hai nhóm ngày.</li>
         <li><strong>Kiểm tra dữ liệu:</strong> chỉ kết luận đặc điểm khi đủ số lần quan sát, mức bán và điều kiện về độ chắc chắn.</li>
-        <li><strong>Tham khảo danh mục:</strong> nếu riêng mặt hàng chưa đủ căn cứ, sử dụng lịch sử danh mục phù hợp theo điều kiện hiện tại.</li>
+        <li><strong>Tham khảo danh mục:</strong> nếu riêng mặt hàng chưa đủ căn cứ, sử dụng lịch sử danh mục phù hợp theo điều kiện hiện tại. Khi cả hai đều chưa đủ căn cứ, hệ thống không kết luận đặc điểm cho dịp đó.</li>
       </ol>
       <Formula>{"r = (Số bán thực tế trong các ngày có yếu tố + 4) ÷ (Số bán ước tính theo ngày thường + 4)\nMức thay đổi ước tính = (r − 1) × 100%"}</Formula>
       <Callout kind="example" title="Ví dụ minh họa">
         <p>Mức bán ngày thường ước tính là 6 cái, số bán trong dịp là 10 cái: r = (10 + 4) ÷ (6 + 4) = 1,4. Hệ thống ước tính mức bán tăng 40%.</p>
       </Callout>
       <p>Phần cộng thêm 4 giúp hạn chế việc kết luận mức tăng hoặc giảm quá lớn khi số bán còn ít.</p>
-      <p>Hệ thống chỉ kết luận đặc điểm bán hàng khi có đủ dữ liệu và mức thay đổi được xác định với đủ căn cứ.</p>
+      <p>Hệ thống chỉ kết luận đặc điểm bán hàng khi có đủ dữ liệu và mức thay đổi được xác định với đủ căn cứ. Các ngưỡng phân loại và điều kiện về độ chắc chắn là quy tắc nội bộ để quyết định có kết luận hay không, không phải xác suất tin cậy của từng kết luận.</p>
+      <p>Hệ thống xét tối đa 730 ngày lịch sử gần nhất; mặt hàng mới có thể có ít ngày hơn. Các điều chỉnh của cửa hàng được học trong phạm vi tối đa 182 ngày.</p>
       <Callout kind="note" title="Khác với điều chỉnh dự báo">
-        <p>Đặc điểm bán hàng so sánh số bán trong lịch sử với ngày thường. Điều chỉnh của cửa hàng là mức bổ sung đối với dự báo, trong khi mô hình có thể đã tính đến khuyến mãi hoặc dịp lễ trong dự báo gốc. Hai mức này có mốc so sánh khác nhau nên có thể ngược chiều. Đặc điểm bán hàng còn được dùng để xếp các mặt hàng có phản ứng tương đồng vào cùng một nhóm khi học các điều chỉnh khuyến mãi và dịp lễ.</p>
+        <p>Đặc điểm bán hàng so sánh mức bán trong lịch sử với ngày thường. Điều chỉnh của cửa hàng được tính để sửa phần sai lệch của dự báo. Hai mức có mốc so sánh khác nhau nên có thể cùng chiều hoặc ngược chiều.</p>
+        <p>Hệ thống dùng đặc điểm bán hàng để xếp các mặt hàng có phản ứng tương đồng vào cùng nhóm khi học các điều chỉnh khuyến mãi và dịp lễ. Khi nhóm chưa có đủ kết quả riêng, hệ thống dùng kết quả của cả cửa hàng. Trạng thái và mức của từng điều chỉnh xem tại mục Các điều chỉnh hệ thống theo dõi.</p>
       </Callout>
     </>,
     formula: <Params label="Điều kiện xác định đặc điểm bán hàng" rows={[
-      ["Ngày khuyến mãi", "Giảm giá từ 5%, không trùng dịp lễ, còn hàng và mở cửa"],
-      ["Ngày của dịp lễ", "Trước và trong dịp, không có khuyến mãi, còn hàng và mở cửa; không tính các ngày sau dịp"],
-      ["Ngày thường", "Trong 28 ngày trước và sau mỗi dịp, không có khuyến mãi hay dịp lễ; cần ít nhất 7 ngày"],
+      ["Ngày khuyến mãi", "Giảm giá từ 5%, không trùng các ngày trước, trong hoặc sau dịp lễ, còn hàng và mở cửa"],
+      ["Ngày của dịp lễ", "Trước và trong dịp, không có khuyến mãi giảm giá từ 5% trở lên, còn hàng và mở cửa; không tính các ngày sau dịp"],
+      ["Ngày thường", "Trong 28 ngày trước và sau mỗi dịp, không có khuyến mãi giảm giá từ 5% trở lên, không thuộc các ngày trước, trong hoặc sau dịp lễ, còn hàng và mở cửa; cần ít nhất 7 ngày"],
+      ["Phạm vi lịch sử", "Tối đa 730 ngày gần nhất"],
       ["Cần tối thiểu", "Có ít nhất 2 dịp được ghi nhận. Tổng số bán ước tính theo ngày thường trong các ngày có yếu tố được xét phải đạt ít nhất 6 đơn vị hàng"],
       ["Tăng mạnh / tăng / giảm", "r từ 1,4 / từ 1,12 / từ 0,88 trở xuống; còn lại là gần như không đổi"],
-      ["Độ chắc chắn", "Tăng hoặc giảm: r cách 1 ít nhất 2 sai số chuẩn. Gần như không đổi: sai số chuẩn không quá 0,15"],
-      ["Tham khảo danh mục", "Danh mục gần nhất có ít nhất 2 mặt hàng có dữ liệu, cùng kết luận được đặc điểm"],
+      ["Độ chắc chắn", "Tăng hoặc giảm: r cách 1 hơn 2 sai số chuẩn. Gần như không đổi: sai số chuẩn không quá 0,15. Đây là quy tắc nội bộ, không phải mức tin cậy theo xác suất"],
+      ["Tham khảo danh mục", "Xét từ danh mục gần nhất: danh mục có ít nhất 2 mặt hàng có dịp được ghi nhận, và số bán gộp của danh mục kết luận được đặc điểm"],
       ["Mức đồng thuận", "Những mặt hàng có phản ứng tương đồng phải chiếm ít nhất 70% tổng số bán ước tính của danh mục (tính theo số bán, không theo số mặt hàng)"],
       ["Phù hợp với mặt hàng", "Số bán riêng của mặt hàng không lệch rõ sang hướng khác (trong phạm vi 1 sai số chuẩn)"],
     ]} />,

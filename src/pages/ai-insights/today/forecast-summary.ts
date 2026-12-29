@@ -1,4 +1,4 @@
-import type { BehaviourDimension, ForecastDetail, ForecastFactors, ForecastHistory, ProductSegment, Reaction } from "@/api/ai-insights";
+import type { ForecastDetail, ForecastHistory } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays } from "../charts/chart-utils";
 import { shopToday } from "../hide-utils";
 import { checkWeeks, comparable } from "../replenishment/forecast-check";
@@ -368,74 +368,6 @@ export const CHECK_DAYS_EXPLAIN: Explanation = {
   use: "Vào ngày hết hàng, số bán thấp vì không có hàng để bán chứ không phải vì khách mua ít. Nếu tính cả những ngày này, dự báo sẽ bị xem là lệch dù nhu cầu thực tế vẫn có.",
   how: "Mỗi tuần kiểm tra có 7 ngày. Ngày hết hàng hoặc chưa rõ tồn kho cuối ngày được bỏ ra khỏi cả dự báo lẫn số bán. Tuần còn từ 4 ngày đủ điều kiện trở lên mới được dùng để kiểm tra; tuần ít hơn 4 ngày bị bỏ qua vì còn quá ít ngày để so sánh. Cột \"Số ngày\" trong bảng từng tuần cho biết mỗi tuần được tính bao nhiêu ngày.",
 };
-
-/* ------------------------------------------------------------------ F4 */
-
-export interface TraitCard {
-  /** The dimension: "PROMOTION", or the event group ("gift", "shopping_day"…). */
-  key: BehaviourDimension;
-  title: string;
-  reaction: Reaction;
-  /** Sold on those days against ordinary days, minus 1; null when the reaction is "about the same". */
-  change: number | null;
-  /** Under the figure on the card: "Bán nhiều hơn ngày thường" / "Bán ít hơn ngày thường"; null when about the same. */
-  direction: string | null;
-  /** The product's own sales, or its category's (a product without enough of its own). */
-  own: boolean;
-  source: string;
-  /** The detail's sentence, said as an estimate: the figure is pulled towards "no change" and read against an estimated level. */
-  estimate: string;
-  scope: "Mặt hàng" | "Danh mục";
-  scopeText: string;
-  observations: string;
-  /** The days the figure was read on. */
-  counted: string;
-}
-
-export interface TraitView { intro: string; cards: TraitCard[]; measuredAt: string | null }
-
-const TRAIT_TITLES: Record<BehaviourDimension, string> = {
-  PROMOTION: "Khuyến mãi", tet: "Dịp Tết", gift: "Dịp tặng quà", shopping_day: "Ngày hội mua sắm", school: "Mùa tựu trường",
-};
-const TRAIT_WHEN: Record<BehaviourDimension, string> = {
-  PROMOTION: "khi có khuyến mãi", tet: "vào dịp Tết", gift: "vào các dịp tặng quà", shopping_day: "vào các ngày hội mua sắm", school: "vào mùa tựu trường",
-};
-export const TRAITS_EMPTY = "Chưa đủ dữ liệu bán hàng để xác định đặc điểm bán hàng trong lịch sử.";
-export const TRAITS_UNKNOWN = "Chưa có thông tin về đặc điểm bán hàng.";
-
-function traitEstimate(dimension: BehaviourDimension, own: boolean, change: number | null): string {
-  if (change === null) return "Chưa ghi nhận sự thay đổi đáng kể của mức bán so với ngày thường.";
-  const who = own ? "của mặt hàng này" : "của các mặt hàng cùng loại";
-  return `Ước tính mức bán ${who} ${TRAIT_WHEN[dimension]} ${change >= 0 ? "cao hơn" : "thấp hơn"} ngày thường khoảng ${Math.round(Math.abs(change) * 100)}%.`;
-}
-
-/**
- * F4: how this product's sales reacted to promotions and occasions in the shop's own history (its own sales first, its
- * category's otherwise), as backend `forecast-behaviour.ts` measured it: no figure is worked out here. These are not the
- * forecast's adjustments; the adjustments of the same days are found apart, from the tracked rows (`traitAdjustments`).
- */
-export function shopTraits(factors: ForecastFactors | null | undefined, variantId: string): TraitView {
-  if (!factors) return { intro: TRAITS_UNKNOWN, cards: [], measuredAt: null };
-  const behaviour = factors.behaviour?.[variantId] as Partial<Record<BehaviourDimension, ProductSegment>> | undefined;
-  const cards: TraitCard[] = [];
-  for (const dimension of ["PROMOTION", "gift", "shopping_day", "tet", "school"] as const) {
-    const item = behaviour?.[dimension];
-    if (!item?.reaction || item.source === "NONE" || item.lift === null) continue;
-    const own = item.source === "OWN_HISTORY";
-    const change = item.reaction === "FLAT" ? null : item.lift - 1;
-    cards.push({
-      key: dimension, title: TRAIT_TITLES[dimension], reaction: item.reaction, change,
-      direction: change === null ? null : change >= 0 ? "Bán nhiều hơn ngày thường" : "Bán ít hơn ngày thường",
-      own, source: own ? "Dữ liệu của mặt hàng này" : "Dữ liệu các mặt hàng cùng loại",
-      estimate: traitEstimate(dimension, own, change),
-      scope: own ? "Mặt hàng" : "Danh mục",
-      scopeText: own ? "Lịch sử bán hàng của riêng mặt hàng đang xem." : "Ước tính từ lịch sử bán hàng của các mặt hàng thuộc danh mục phù hợp tại cửa hàng.",
-      observations: own ? `${item.occasions} ${dimension === "PROMOTION" ? "đợt khuyến mãi" : "dịp"}` : "Chưa xác định",
-      counted: dimension === "PROMOTION" ? "Ngày khuyến mãi không trùng dịp lễ, còn hàng và mở cửa" : "Ngày trước và trong dịp, không có khuyến mãi, còn hàng và mở cửa",
-    });
-  }
-  return { intro: cards.length ? "" : TRAITS_EMPTY, cards, measuredAt: factors.measuredAt ?? null };
-}
 
 /* ------------------------------------------------------------------ F5 */
 

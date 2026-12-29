@@ -1,35 +1,29 @@
-import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
-import { factorRows, type FactorRow } from "../replenishment/forecast-factors";
-import { adjustOverview, traitAdjustments } from "./adjust-summary";
+import { factorRows } from "../replenishment/forecast-factors";
+import { adjustOverview } from "./adjust-summary";
 import { snapshotNote, trackedPurposes } from "./tracked-factors";
 import { TrackedFactorsView, type RowAsk } from "./tracked-factors-view";
 import { AppliedAdjustments } from "./adjust-overview";
-import { EffectCards } from "./forecast-tab";
 import { weeklyCheck } from "./weekly-check";
 import { WeeklyCheckView } from "./weekly-check-view";
-import { effectText, shopTraits, type TraitCard } from "./forecast-summary";
+import { historyTraits } from "./history-traits";
+import { HistoryTraitsView } from "./history-traits-view";
 import { GuideLink } from "./guide-link";
-import { GuideRow, SummaryBlock } from "./summary-block";
+import { SummaryBlock } from "./summary-block";
 
 /** Where layer 1's links take the owner: the weekly check and the tracked adjustments, further down the tab. */
 const WEEKS_ID = "fc-adjust-weeks";
 const TRACKED_ID = "fc-adjust-tracked";
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-const TRAITS_LEAD = "Cho biết mặt hàng hoặc các mặt hàng cùng loại từng bán nhiều hơn hay ít hơn ngày thường trong những dịp nhất định.";
-const TRAITS_NOTE = "Đây là đặc điểm được ước tính từ lịch sử bán hàng, không phải mức điều chỉnh dự báo.";
-/** The cards layer 1 shows; the rest are in the detail. */
-const TRAIT_CARDS = 4;
-
 /**
  * The tab "Điều chỉnh theo cửa hàng": what the shop's own history changed in this forecast (A), every adjustment the
- * system keeps track of and where each stands (B), and what the sales history shows, for reference only (C).
+ * system keeps track of and where each stands (C), and what the sales history shows of the product's own trade (D).
  */
 export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
@@ -44,7 +38,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
   const overview = adjustOverview(detail, unit);
   const rows = factors.data?.factors ? factorRows(factors.data.factors, correction, variantId) : [];
   const purposes = trackedPurposes(rows, detail, factors.data?.factors, variantId);
-  const traits = shopTraits(factors.data?.factors, variantId);
+  const traits = historyTraits(factors.data?.factors, variantId, new Set(purposes.flatMap((purpose) => purpose.items.map((item) => item.key))));
   const askRow = (key: string | null) => setRowAsk((value) => ({ key, n: (value?.n ?? 0) + 1 }));
   const check = weeklyCheck(detail, unit);
   const viewKey = `${variantId}:${detail?.run?.id ?? ""}:${detail?.asOf ?? ""}`;
@@ -86,97 +80,18 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
         </SummaryBlock>
       </div>
 
-      <SummaryBlock title="Đặc điểm bán hàng trong lịch sử">
-        {factors.loading ? <p className="bd-modal-note" role="status">Đang tải…</p>
-          : traits.cards.length ? <HistoryTraits cards={traits.cards} detail={detail} onRow={askRow} rows={rows} /> : <p>{traits.intro}</p>}
+      <SummaryBlock className="ht-block" title="Đặc điểm bán hàng trong lịch sử">
+        {factors.loading ? <p className="ht-empty" role="status">Đang tải thông tin đặc điểm bán hàng…</p>
+          : factors.error ? (
+            <p className="ht-empty" role="alert">
+              Chưa tải được thông tin đặc điểm bán hàng.{" "}
+              <Button className="sb-link" onClick={factors.reload} size="sm" type="button" variant="link">Thử lại</Button>
+            </p>
+          )
+            : <HistoryTraitsView key={`${variantId}:${factors.data?.measuredBy ?? ""}`} onRow={askRow} view={traits} />}
       </SummaryBlock>
 
       <GuideLink section="dieu-chinh">Tìm hiểu cách hệ thống tự điều chỉnh</GuideLink>
-    </div>
-  );
-}
-
-/**
- * Block D: how the product or its category sold on promotions and occasions against ordinary days. Layer 1 the cards, with a
- * figure and its source only; the detail lists each trait, opening by its icon to how it was read and the adjustments of the
- * same days, as block C has them. The figures are not the forecast's adjustments and are said so once.
- */
-function HistoryTraits({ cards, rows, detail, onRow }: { cards: TraitCard[]; rows: FactorRow[]; detail: ForecastDetail | null; onRow: (key: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-  const flip = (key: string) => setShown((value) => { const next = new Set(value); if (!next.delete(key)) next.add(key); return next; });
-  const id = useId();
-  const more = cards.length - TRAIT_CARDS;
-  return (
-    <>
-      <p>{TRAITS_LEAD}</p>
-      <EffectCards
-        items={cards.slice(0, TRAIT_CARDS).map((card) => ({
-          key: card.key, title: card.title, effect: card.change, flat: card.change === null,
-          points: card.direction ? [card.direction, card.source] : [card.source],
-        }))}
-        label="Đặc điểm bán hàng đã ghi nhận"
-        neutral
-      />
-      {more > 0 && <p className="bd-modal-note">Còn {more} đặc điểm khác trong phần chi tiết.</p>}
-      <p className="bd-modal-note">{TRAITS_NOTE}</p>
-      <GuideRow description="Nguồn số liệu, phạm vi quan sát và điều chỉnh liên quan" onToggle={() => setOpen((value) => !value)} open={open} title="Xem chi tiết đặc điểm bán hàng">
-        <ul aria-label="Chi tiết đặc điểm bán hàng" className="fc-traits">
-          {cards.map((card) => {
-            const opened = shown.has(card.key);
-            const panel = `${id}-${card.key}`;
-            return (
-              <li className={`fc-trait${opened ? " open" : ""}`} key={card.key}>
-                <div className="fc-trait-head">
-                  <span className="fc-factor-name">
-                    <button aria-controls={panel} aria-expanded={opened} aria-label={`${opened ? "Ẩn" : "Xem"} chi tiết: ${card.title}`} className="sb-toggle fc-row-toggle"
-                      onClick={() => flip(card.key)} title={opened ? "Ẩn chi tiết" : "Xem chi tiết"} type="button">
-                      <ChevronDown aria-hidden="true" size={16} />
-                    </button>
-                    <strong>{card.title}</strong>
-                  </span>
-                  <b>{card.change === null ? "Gần như không đổi" : effectText(card.change)}</b>
-                </div>
-                {opened && <TraitDetail card={card} detail={detail} id={panel} onRow={onRow} rows={rows} />}
-              </li>
-            );
-          })}
-        </ul>
-        <GuideLink section="lich-su-nhom-hang" small>Tìm hiểu cách xác định đặc điểm bán hàng</GuideLink>
-      </GuideRow>
-    </>
-  );
-}
-
-/** One trait opened: the estimate, where and on which days it was read, then the adjustments of the same days. */
-function TraitDetail({ card, rows, detail, onRow, id }: { card: TraitCard; rows: FactorRow[]; detail: ForecastDetail | null; onRow: (key: string) => void; id: string }) {
-  const related = traitAdjustments(card, rows, detail);
-  return (
-    <div className="fc-row-detail" id={id}>
-      <p>{card.estimate}</p>
-      <dl className="fc-detail-facts">
-        <div><dt>Phạm vi dữ liệu</dt><dd>{card.scope}</dd></div>
-        <div><dt>Số lần quan sát</dt><dd>{card.observations}</dd></div>
-        <div><dt>Ngày được tính</dt><dd>{card.counted}</dd></div>
-      </dl>
-      <p className="fc-trait-scope">{card.scopeText}</p>
-      <section aria-label="Điều chỉnh liên quan" className="fc-detail-check">
-        <h6>Điều chỉnh liên quan</h6>
-        {related.map((item) => (
-          <div className="fc-trait-adjust" key={item.key ?? "none"}>
-            <p className="fc-trait-adjust-head"><strong>{item.label}</strong><span className={`fc-factor-state ${item.stateClass}`}>{item.state}</span></p>
-            {(item.value || item.period) && (
-              <dl className="fc-detail-facts">
-                {item.value && <div><dt>{item.value.label}</dt><dd>{item.value.main}</dd></div>}
-                {item.period && <div><dt>Áp dụng trong kỳ dự báo</dt><dd>{item.period}</dd></div>}
-              </dl>
-            )}
-            {item.compare && <p className="bd-modal-note">{item.compare}</p>}
-            {item.note && <p className="bd-modal-note">{item.note}</p>}
-            {item.key && item.link && <Button className="sb-link" onClick={() => onRow(item.key!)} size="sm" type="button" variant="link">{item.link}</Button>}
-          </div>
-        ))}
-      </section>
     </div>
   );
 }

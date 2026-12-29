@@ -1,7 +1,7 @@
 import type { BehaviourDimension, EventGroup, ForecastDetail, ForecastFactorEstimate, ForecastFactors, IntervalStratum, Reaction, StratumCalibration } from "@/api/ai-insights";
 import { rowGuide, rowGuideLabel, type FactorRow } from "../replenishment/forecast-factors";
 import type { GuideSection } from "./guide-link";
-import { appliedText, isRangeRow, levelReason, movedWindows, NO_FORECAST_TEXT, PARTIAL_DAYS, sentValue } from "./adjust-summary";
+import { appliedText, isRangeRow, levelReason, movedWindows, NO_FORECAST_TEXT, OTHER_METHOD_TEXT, PARTIAL_DAYS, sentValue } from "./adjust-summary";
 import { appliedFactors, appliedScale, shareText } from "./applied-factors";
 import { FILTER_LABELS, TRACKED_ORDER, trackedStatus, trackedStatusLabel, type TrackedStatus } from "./tracked-status";
 
@@ -154,6 +154,14 @@ const UNKNOWN_TEXTS = new Set(["Chưa xác định", "Chưa xác định ngày �
 const shortDays = (text: string) => /^(\d+ ngày) \(/.exec(text)?.[1] ?? text;
 
 /**
+ * Another method than the model: the table says "Không áp dụng" on each such row and the reason once above the lists; the
+ * row's detail still says why. Only how it is shown: `appliedText` is unchanged.
+ */
+export const OTHER_METHOD_NOTE = "Phương pháp dự báo đang dùng không áp dụng các yếu tố của cửa hàng và điều chỉnh khoảng có thể bán.";
+const OTHER_METHOD_ROW = "Không áp dụng trong kỳ này vì phương pháp dự báo đang dùng không sử dụng điều chỉnh này.";
+export const byOtherMethod = (item: TrackedItem) => item.appliedFull === OTHER_METHOD_TEXT;
+
+/**
  * Whether the shop's estimate was taken because the product's segment has one still waiting (`pick`'s one fallback): only then
  * is it said so; a shop row with no segment estimate at all is just the shop's.
  */
@@ -174,7 +182,7 @@ export function trackedItem(row: FactorRow, detail: ForecastDetail | null, facto
   return {
     key: row.key, name, phase, fullName: `${prefix}${phase ? `${name}, ${phase.toLowerCase()}` : name}`,
     status: trackedStatus(row), statusLabel: trackedStatusLabel(row),
-    applied: shortDays(appliedFull), appliedFull, appliedMuted: UNKNOWN_TEXTS.has(appliedFull),
+    applied: appliedFull === OTHER_METHOD_TEXT ? "Không áp dụng" : shortDays(appliedFull), appliedFull, appliedMuted: UNKNOWN_TEXTS.has(appliedFull),
     group: GROUPS.find((group) => group.has(row.key))?.key ?? "other", row, fallback: fellBack(row, factors, variantId),
   };
 }
@@ -602,8 +610,9 @@ export function trackedDetail(item: TrackedItem, detail: ForecastDetail | null, 
   const guide = { section: rowGuide(row.key), label: row.key === "LEVEL" ? "Tìm hiểu cách tự điều chỉnh mức bán" : rowGuideLabel(row.key) };
   const scope = scopeText(row);
   if (row.key === "LEVEL") return { ...levelDetailOf(item, detail), scope, levelBasis: levelBasis && !!row.correction, guide };
-  if (row.calibration) return { ...rangeDetailOf(item, row.calibration, detail), scope, levelBasis: false, guide };
-  if (row.factor) return { ...factorDetailOf(item, row.factor, detail), scope, levelBasis: false, guide };
+  const method = (part: Omit<TrackedDetail, "guide" | "levelBasis" | "scope">) => (byOtherMethod(item) ? { ...part, notes: [OTHER_METHOD_ROW, ...part.notes] } : part);
+  if (row.calibration) return { ...method(rangeDetailOf(item, row.calibration, detail)), scope, levelBasis: false, guide };
+  if (row.factor) return { ...method(factorDetailOf(item, row.factor, detail)), scope, levelBasis: false, guide };
   // A placeholder of `factorRows`: nothing measured to say more about.
   return { lines: ["Chưa có kết quả đo yếu tố này cho cửa hàng."], scope, value: null, notes: [], checks: null, data: null, levelBasis: false, guide };
 }
