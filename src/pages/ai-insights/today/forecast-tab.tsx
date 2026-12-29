@@ -1,17 +1,16 @@
 import { Fragment, Suspense, lazy, useState } from "react";
 
-import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
 import { formatDate } from "./describe-finding";
 import { levelCorrectionView } from "./level-correction";
-import { EVENT_NAMES } from "../charts/forecast-explain";
 import {
   checkMetrics, effectText, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
-import { adjustWeeks, adjustWeeksLead, calendarSources, dayBreakdowns, dayChange, dayNote, dayTone, type DayBreakdown, decisionCorrection, soldAgainstText, type WeekdayGroup, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
+import { adjustWeeks, adjustWeeksLead, decisionCorrection, soldAgainstText, weekBasisLines, weekChangeText, weekGapText, weekMark, weekSources, weekSpan, weeksCheck, weeksInOneYear, type AdjustWeek, type WeeksCheck } from "./adjust-summary";
 import type { CheckWeekBar } from "../charts/check-weeks-chart";
 import { GuideLink } from "./guide-link";
 import { NO_DAYS_NOTE, qualityBlock } from "./quality-block";
@@ -22,7 +21,6 @@ import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
 const CheckWeeksChart = lazy(() => import("../charts/check-weeks-chart").then((module) => ({ default: module.CheckWeeksChart })));
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
 
-const percent = (value: number) => `${Math.round(Math.abs(value) * 100)}%`;
 const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const loadingChart = <p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>;
 
@@ -229,7 +227,7 @@ function WeeksCheckCard({ check }: { check: WeeksCheck }) {
 const CHECK_MARKS = { PASS: "Đạt", FAIL: "Chưa đạt", SKIPPED: "Chưa xét" } as const;
 
 /** The four conditions of a level decision in the order they are checked, each with what it needs and what was found. */
-function LevelChecks({ checks }: { checks: LevelCorrectionChecks }) {
+export function LevelChecks({ checks }: { checks: LevelCorrectionChecks }) {
   return (
     <ol aria-label="Điều kiện tự điều chỉnh" className="fc-level-checks">
       {checks.map((check) => (
@@ -242,67 +240,6 @@ function LevelChecks({ checks }: { checks: LevelCorrectionChecks }) {
   );
 }
 type LevelCorrectionChecks = NonNullable<ReturnType<typeof levelCorrectionView>>["checks"];
-
-const levelTimes = (value: number) => `×${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
-
-/**
- * What today's level decision rests on, opened from layer 1's card: which days are compared, the four conditions in the order
- * they are checked, the correction applied (and whether it was cut to the limits), then the weeks read. Today's own decision,
- * never the basis of a checked week, even when the two read the same.
- */
-export function LevelBasis({ correction, unit }: { correction?: ForecastCorrection; unit: string }) {
-  const view = levelCorrectionView(correction);
-  if (!view || !correction) return null;
-  const passed = view.checks.filter((check) => check.state === "PASS").length;
-  // The weeks judged on the direction are marked only when that condition was looked at.
-  const judged = view.checks[1]?.state !== "SKIPPED";
-  const applied = correction.reason === "APPLIED";
-  return (
-    <>
-      <div className="fc-basis-part">
-        <strong>Phạm vi đối chiếu</strong>
-        <p>Hệ thống chỉ đối chiếu những ngày không khuyến mãi, không thuộc dịp lễ và còn hàng để bán. Các tuần không đủ điều kiện sẽ được bỏ qua.</p>
-      </div>
-      <div className="fc-basis-part">
-        <strong>Điều kiện tự điều chỉnh mức bán <span className="fc-basis-count">Đạt {passed}/{view.checks.length} điều kiện</span></strong>
-        <LevelChecks checks={view.checks} />
-        <p className="bd-modal-note">Hệ thống kiểm tra các điều kiện lần lượt. Khi một điều kiện chưa đạt, những điều kiện tiếp theo chưa được xét.</p>
-      </div>
-      {applied && (
-        <div className="fc-basis-part">
-          <dl className="fc-facts" aria-label="Mức điều chỉnh thực tế">
-            <div><dt>Mức điều chỉnh thực tế</dt><dd>{correction.scale > 1 ? "Tăng" : "Giảm"} {percent(correction.scale - 1)} <small>{levelTimes(correction.scale)}</small></dd></div>
-          </dl>
-          {view.limited && <p className="bd-modal-note">Mức điều chỉnh được giới hạn để tránh thay đổi dự báo quá mạnh.</p>}
-        </div>
-      )}
-      {view.weeks.length > 0 && (
-        <details className="fc-fold">
-          <summary><span className="fc-fold-text"><strong>Xem các tuần dùng để đối chiếu</strong></span></summary>
-          <div className="fc-fold-body">
-            <div className="bd-table-wrap td-demand-wrap">
-              <table className="bd-table td-demand-table">
-                <caption className="sr-only">Các tuần dùng để quyết định tự điều chỉnh mức bán của dự báo hiện tại</caption>
-                <thead><tr><th>Tuần đối chiếu</th><th>Số ngày được tính</th><th>Dự báo gốc ({unit})</th><th>Thực bán ({unit})</th><th>So với dự báo gốc</th></tr></thead>
-                <tbody>{view.weeks.map((entry) => (
-                  <tr className={judged && entry.recent ? "fc-recent-week" : undefined} key={entry.from}>
-                    <th scope="row">{weekSpan(entry.from, entry.to, !weeksInOneYear(view.weeks))}</th>
-                    <td data-label="Số ngày được tính">{entry.days}/7</td>
-                    <td data-label="Dự báo gốc">{num(entry.predicted)}</td>
-                    <td data-label="Thực bán">{num(entry.actual)}</td>
-                    <td data-label="So với dự báo gốc">{entry.ratio === null ? "—" : soldAgainstText(entry.ratio).split(" — ")[1]}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-            {judged && view.weeks.some((entry) => entry.recent) && <p className="bd-modal-note">Các tuần in đậm là những tuần được xét ở điều kiện “Sai lệch kéo dài về cùng một phía”.</p>}
-          </div>
-        </details>
-      )}
-      <GuideLink section="muc-ban" small>Tìm hiểu cách tính mức điều chỉnh</GuideLink>
-    </>
-  );
-}
 
 /** A cell's figure: "Khoảng" and the unit beside the number, smaller than it. */
 function CellFigure({ shown }: { shown: ShownQty }) {
@@ -485,124 +422,6 @@ export function EffectCards({ items, label, neutral = false }: {
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * The next 28 days as a calendar, Monday first, each day with what the shop's factors changed it by: the days a weekly pattern
- * repeats on show at a glance, and the days a promotion or an event moves stand out.
- */
-export function FactorDays({ detail, unit = "cái" }: { detail: ForecastDetail; unit?: string }) {
-  const days = dayBreakdowns(detail, EVENT_NAMES);
-  const [picked, setPicked] = useState<string | null>(null);
-  const sources = calendarSources(days);
-  if (!days.length || !sources) return null;
-  const lead = (new Date(`${days[0].date}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const chosen = days.find((day) => day.date === picked) ?? null;
-  const title = "Lịch điều chỉnh theo yếu tố của cửa hàng";
-  return (
-    <section aria-label={title} className="fc-day-section">
-      <h5>{title} <small className="fc-day-span">{weekSpan(days[0].date, days[days.length - 1].date)}</small></h5>
-      <p>{sources.lead}</p>
-      <div aria-label="Mức điều chỉnh theo yếu tố của cửa hàng trong 28 ngày tới" className="fc-day-calendar" role="table">
-        <div className="fc-day-row" role="row">{["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((name) => <span className="fc-day-head" key={name} role="columnheader">{name}</span>)}</div>
-        {Array.from({ length: Math.ceil((lead + days.length) / 7) }, (_, week) => (
-          <div className="fc-day-row" key={week} role="row">
-            {Array.from({ length: 7 }, (_, column) => {
-              const day = days[week * 7 + column - lead];
-              if (!day) return <span className="fc-day empty" key={column} role="cell" />;
-              const label = `${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
-              return (
-                <span key={day.date} role="cell">
-                  <button aria-label={`${label}: ${dayChange(day.total)}${day.tag ? `, ${day.tag}` : ""}`} aria-pressed={picked === day.date} className={`fc-day ${dayTone(day.total)}`} onClick={() => setPicked(picked === day.date ? null : day.date)} type="button">
-                    <time dateTime={day.date}>{label}</time>
-                    <strong>{dayChange(day.total)}</strong>
-                    {day.tag && <small className="fc-day-tag">{day.tag}</small>}
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <p className="fc-day-legend">
-        <span className="fc-day-key up" /> Tăng từ 5% <span className="fc-day-key flat" /> Thay đổi dưới 5% <span className="fc-day-key down" /> Giảm từ 5%
-        {sources.marks.length > 0 && <span className="fc-day-marks">{sources.marks.join(" · ")}</span>}
-      </p>
-      {chosen && <DayDetail day={chosen} unit={unit} />}
-      <p className="bd-modal-note">
-        Chọn một ngày để xem chi tiết. Mức phần trăm trên lịch chỉ thể hiện Yếu tố của cửa hàng, không bao gồm Tự điều chỉnh mức bán.
-        {sources.combined && " Tổng mức điều chỉnh được tính kết hợp, không cộng trực tiếp các tỷ lệ phần trăm."}
-      </p>
-    </section>
-  );
-}
-
-const times = (value: number) => `×${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
-const partChange = (value: number) => (Math.round((value - 1) * 100) === 0 ? "0%" : dayChange(value));
-
-/**
- * One day of the calendar, short: the day and the shop's share in the heading, then its factor (one line with its multiplier)
- * or its factors (each with its share and multiplier), the limit when reached, and the day's forecast step by step, ending on
- * the forecast as served, as the system sent it.
- */
-function DayDetail({ day, unit }: { day: DayBreakdown; unit: string }) {
-  const date = new Date(`${day.date}T00:00:00Z`);
-  const name = `${["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][date.getUTCDay()]}, ${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
-  const amount = (value: number) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${unit}`;
-  const note = dayNote(day);
-  const single = day.parts.length === 1 ? day.parts[0] : null;
-  const unexplained = day.parts.some((part) => part.key === "other");
-  return (
-    <section aria-label={`Chi tiết ngày ${name}`} className="fc-day-detail">
-      <h6>{name} <strong>{dayChange(day.total)} theo yếu tố cửa hàng</strong></h6>
-      {note && <p>{note}</p>}
-      {single && <p>{single.label}{single.key !== "weekday" && single.sub ? ` (${single.sub})` : ""} · {times(single.value)}</p>}
-      {day.parts.length > 1 && (
-        <ul className="fc-day-parts">
-          {day.parts.map((part) => (
-            <li key={part.key}>
-              <span>{part.label}{part.sub && <small>{part.sub}</small>}</span>
-              <span>{partChange(part.value)} <small>{times(part.value)}</small></span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {unexplained && <p className="bd-modal-note">Chưa xác định đầy đủ các yếu tố tạo nên mức điều chỉnh ngày này.</p>}
-      {day.limited !== null && <p className="fc-day-limit">{day.total >= 1 ? "Mức tăng được giới hạn ở 100%." : "Mức giảm được giới hạn ở 50%."}</p>}
-      {day.base !== null && day.served !== null && (
-        <dl aria-label="Dự báo ngày này" className="fc-facts fc-day-steps">
-          <div><dt>Dự báo gốc</dt><dd>{amount(day.base)}</dd></div>
-          {day.scale !== 1 && <div><dt>Tự điều chỉnh mức bán</dt><dd>{dayChange(day.scale)}</dd></div>}
-          <div><dt>Yếu tố của cửa hàng</dt><dd>{dayChange(day.total)}</dd></div>
-          <div className="fc-day-final"><dt>Dự báo sau tất cả điều chỉnh</dt><dd>{amount(day.served)}</dd></div>
-        </dl>
-      )}
-    </section>
-  );
-}
-
-/** The shop's weekday factors, weekdays with the same one together: shown above the calendar, which adds the other factors. */
-export function WeekdayTable({ groups }: { groups: WeekdayGroup[] }) {
-  if (!groups.length) return null;
-  return (
-    <section aria-label="Điều chỉnh theo thứ trong tuần" className="fc-weekday">
-      <table className="bd-table fc-weekday-table">
-        <caption className="sr-only">Hệ số điều chỉnh theo thứ trong tuần</caption>
-        <thead><tr><th>Thứ</th><th>Hệ số</th><th>So với dự báo gốc của ngày đó</th></tr></thead>
-        <tbody>{groups.map((group) => (
-          <tr key={group.label}>
-            <th scope="row">{group.label}</th>
-            <td>×{group.value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>
-            <td className={dayTone(group.value)}>{group.text}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-      <p className="bd-modal-note">
-        Hệ số lớn hơn 1 làm tăng dự báo, hệ số nhỏ hơn 1 làm giảm dự báo của ngày tương ứng. Các hệ số này chỉ phân bổ lại số bán
-        giữa các thứ, tổng dự báo của mỗi tuần không thay đổi. Lịch ở trên còn tính đến các yếu tố khác của cửa hàng, nếu có.
-      </p>
-    </section>
   );
 }
 

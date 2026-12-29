@@ -3,26 +3,21 @@ import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import { aiInsightsApi, type ForecastCorrection, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
+import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "@/api/ai-insights";
 import { useLoad } from "@/pages/purchases/shared";
 import { factorDetail, factorRows, rowGuide, rowGuideLabel, stateLabel, type FactorDetail, type FactorRow } from "../replenishment/forecast-factors";
 import {
-  adjustCaution, adjustOverview, adjustWeeks, appliedText, appliedWeekdays, dayBreakdowns, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState,
-  shopResultExplain, stateCounts, traitAdjustments, type AdjustOverview,
+  adjustOverview, adjustWeeks, appliedText, factorGroups, isRangeRow, levelDetail, purposeGroups, rowState, stateCounts, traitAdjustments,
 } from "./adjust-summary";
-import { AdjustWeeks, EffectCards, FactorDays, LevelBasis, WeekdayTable } from "./forecast-tab";
-import { EVENT_NAMES } from "../charts/forecast-explain";
+import { AppliedAdjustments } from "./adjust-overview";
+import { AdjustWeeks, EffectCards } from "./forecast-tab";
 import { effectText, shopTraits, type TraitCard } from "./forecast-summary";
 import { GuideLink } from "./guide-link";
-import { ExplainButton, ExplainPanel, GuideRow, SummaryBlock } from "./summary-block";
-import { LEVEL_EXPLANATION } from "./level-correction";
-import { UNKNOWN_TEXT } from "./adjust-summary";
+import { GuideRow, SummaryBlock } from "./summary-block";
 
 /** Where layer 1's links take the owner: the weekly check and the tracked adjustments, further down the tab. */
 const WEEKS_ID = "fc-adjust-weeks";
 const TRACKED_ID = "fc-adjust-tracked";
-/** The level's basis in layer 1, which a tracked row's link opens. */
-const LEVEL_BASIS_ID = "fc-adjust-level-basis";
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 const TRAITS_LEAD = "Cho biết mặt hàng hoặc các mặt hàng cùng loại từng bán nhiều hơn hay ít hơn ngày thường trong những dịp nhất định.";
@@ -57,11 +52,15 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
 
   return (
     <div className="sb-stack fc-tab">
-      {/* No expand icon for the whole block: each detail opens by name, where it belongs, and only when it has something. */}
-      <SummaryBlock title="Điều chỉnh đang áp dụng">
+            <SummaryBlock className="aa-block" title="Điều chỉnh đang áp dụng">
         {overview && ready
-          ? <Overview caution={adjustCaution(weeks)} correction={correction} detail={detail} levelAsk={levelAsk} overview={overview} unit={unit} />
-          : <p>Chưa có dự báo nên chưa có điều chỉnh nào.</p>}
+          ? (
+            <AppliedAdjustments
+              correction={correction} detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk}
+              onShowTracked={() => { if (overview.idle[0]) askRow(overview.idle[0]); else goTo(TRACKED_ID); }} overview={overview} unit={unit}
+            />
+          )
+          : <p>Chưa có dự báo để xác định các điều chỉnh đang áp dụng.</p>}
       </SummaryBlock>
 
       {weeks.length > 0 && (
@@ -374,130 +373,7 @@ function TraitDetail({ card, rows, detail, onRow, id }: { card: TraitCard; rows:
   );
 }
 
-const amountOf = (value: number, unit: string) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${unit}`;
-
 /**
  * Layer 1, alike for every product: the 28 days before and after, then the level correction and the shop's factors, each with
  * its detail opening by name inside its own card, and a note when the checked weeks say the adjustments made things worse.
  */
-function Overview({ overview, unit, correction, detail, caution, levelAsk }: {
-  overview: AdjustOverview; unit: string; correction?: ForecastCorrection; detail: ForecastDetail; caution: string | null;
-  /** Counts the asks from block C to open the level's basis; each new one opens it and scrolls to it. */
-  levelAsk: number;
-}) {
-  const [explained, setExplained] = useState<"level" | "shop" | null>(null);
-  // Each detail opens on its own: the basis and the calendar can be read side by side.
-  const [open, setOpen] = useState<ReadonlySet<"level" | "days">>(new Set());
-  const flip = (which: "level" | "days") => setOpen((value) => { const next = new Set(value); if (!next.delete(which)) next.add(which); return next; });
-  useEffect(() => {
-    if (!levelAsk) return;
-    setOpen((value) => new Set(value).add("level"));
-    // After the row has opened: its section, so the row's title shows above the basis.
-    const timer = window.setTimeout(() => document.getElementById(LEVEL_BASIS_ID)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-    return () => window.clearTimeout(timer);
-  }, [levelAsk]);
-  const levelId = useId(), shopId = useId();
-  const toggle = (which: "level" | "shop") => setExplained((value) => (value === which ? null : which));
-  const badge = (on: boolean) => <span className={`td-badge ${on ? "good" : "limited"}`}>{on ? "Đang áp dụng" : "Chưa áp dụng"}</span>;
-  const { totals, level, shop } = overview;
-  const shopExplain = shopResultExplain(shop, unit);
-  const hasDays = dayBreakdowns(detail, EVENT_NAMES).length > 0;
-  const weekdays = appliedWeekdays(detail);
-  return (
-    <>
-      {totals ? (
-        <div aria-label="Dự báo 28 ngày trước và sau điều chỉnh" className="fc-overview-totals" role="group">
-          <p className="fc-overview-period">Dự báo 28 ngày · {totals.period}</p>
-          <div><span>Dự báo gốc</span><strong>{amountOf(totals.model, unit)}</strong></div>
-          <div><span>Sau điều chỉnh</span><strong>{amountOf(totals.served, unit)}</strong></div>
-          <p className="fc-overview-change">{totals.change}</p>
-          {totals.afterLevel !== null && (
-            <details className="ai-details fc-overview-steps">
-              <summary>Xem từng bước điều chỉnh</summary>
-              <div>
-                <table className="bd-table">
-                  <caption className="sr-only">Dự báo 28 ngày sau từng bước điều chỉnh</caption>
-                  <thead><tr><th>Bước</th><th>Dự báo 28 ngày</th></tr></thead>
-                  <tbody>
-                    <tr><th scope="row">Dự báo gốc</th><td>{amountOf(totals.model, unit)}</td></tr>
-                    <tr><th scope="row">Sau Tự điều chỉnh mức bán</th><td>{amountOf(totals.afterLevel, unit)}</td></tr>
-                    <tr><th scope="row">Sau khi áp dụng Yếu tố của cửa hàng</th><td>{amountOf(totals.served, unit)}</td></tr>
-                  </tbody>
-                </table>
-                <p className="bd-modal-note">Các mức điều chỉnh được tính kết hợp. Tổng mức thay đổi không phải là phép cộng trực tiếp các tỷ lệ phần trăm.</p>
-              </div>
-            </details>
-          )}
-        </div>
-      ) : <p className="bd-modal-note">Chưa đủ số liệu để so sánh trước và sau điều chỉnh.</p>}
-      <div className="fc-overview-cards">
-        <article aria-label="Tự điều chỉnh mức bán" className="fc-overview-card">
-          <h5>Tự điều chỉnh mức bán <ExplainButton controls={levelId} onToggle={() => toggle("level")} open={explained === "level"} title="Tự điều chỉnh mức bán" /></h5>
-          {explained === "level" && <ExplainPanel explain={LEVEL_EXPLANATION} id={levelId} onClose={() => setExplained(null)} title="Tự điều chỉnh mức bán" />}
-          <p className="fc-overview-status">{badge(level.on)}{level.result && <strong>{level.result}</strong>}</p>
-          {level.text && <p>{level.text}</p>}
-          {correction && (
-            <GuideRow description="Các điều kiện và số liệu dùng để đối chiếu" id={LEVEL_BASIS_ID} onToggle={() => flip("level")} open={open.has("level")} small title="Xem căn cứ tự điều chỉnh mức bán">
-              <LevelBasis correction={correction} unit={unit} />
-            </GuideRow>
-          )}
-        </article>
-        <article aria-label="Yếu tố của cửa hàng" className="fc-overview-card">
-          <h5>Yếu tố của cửa hàng</h5>
-          <p className="fc-overview-status">
-            {shop.unknown.length && !shop.items.length ? <span className="td-badge limited">Chưa xác định ngày áp dụng</span> : badge(shop.on)}
-            {shop.result && <strong>{shop.result}</strong>}
-            {shopExplain && <ExplainButton controls={shopId} onToggle={() => toggle("shop")} open={explained === "shop"} title={shop.result!} />}
-          </p>
-          {shopExplain && explained === "shop" && <ExplainPanel explain={shopExplain} id={shopId} onClose={() => setExplained(null)} title={shop.result!} />}
-          {shop.text && <p>{shop.text}</p>}
-          {shop.items.length > 0 && (
-            <ul aria-label="Đang áp dụng trong kỳ này" className="fc-overview-items">
-              {shop.items.map((item) => (
-                <li key={item.key}>
-                  <span className="fc-overview-item"><span>{item.label}</span><span>{item.days}</span></span>
-                  {item.note && <small>{item.note}</small>}
-                </li>
-              ))}
-            </ul>
-          )}
-          {shop.unknown.length > 0 && (
-            <div className="fc-overview-idle">
-              {shop.items.length > 0 && <p className="bd-modal-note">{UNKNOWN_TEXT}</p>}
-              <ul className="fc-overview-items">{shop.unknown.map((item) => <li key={item.key}><span className="fc-overview-item"><span>{item.label}</span><span>{item.days}</span></span></li>)}</ul>
-            </div>
-          )}
-          {shop.idle.length > 0 && (
-            <div className="fc-overview-idle">
-              <strong>{shop.items.length ? "Đã đủ điều kiện nhưng chưa áp dụng trong kỳ này" : "Các điều chỉnh đã đủ điều kiện sử dụng"}</strong>
-              {shop.items.length
-                ? <ul className="fc-overview-items">{shop.idle.map((item) => <li key={item.key}><span className="fc-overview-item"><span>{item.label}</span><span>{item.days}</span></span></li>)}</ul>
-                : <ul className="fc-overview-names">{shop.idle.map((item) => <li key={item.key}>{item.label}</li>)}</ul>}
-              {!shop.items.length && (
-                <Button className="sb-link" onClick={() => goTo(TRACKED_ID)} size="sm" type="button" variant="link">Xem các điều chỉnh hệ thống theo dõi →</Button>
-              )}
-            </div>
-          )}
-          {hasDays && (
-            <GuideRow description="Mức thay đổi của từng ngày và các yếu tố được áp dụng" onToggle={() => flip("days")} open={open.has("days")} small title="Xem lịch điều chỉnh từng ngày">
-              <FactorDays detail={detail} unit={unit} />
-              {weekdays.length > 0 && (
-                <details className="fc-fold">
-                  <summary><span className="fc-fold-text"><strong>Xem điều chỉnh theo thứ trong tuần</strong></span></summary>
-                  <div className="fc-fold-body"><WeekdayTable groups={weekdays} /></div>
-                </details>
-              )}
-            </GuideRow>
-          )}
-        </article>
-      </div>
-      {caution && (
-        <section aria-label="Cần lưu ý kết quả điều chỉnh" className="fc-caution">
-          <strong>Cần lưu ý kết quả điều chỉnh</strong>
-          <p>{caution}</p>
-          <Button className="sb-link" onClick={() => goTo(WEEKS_ID)} size="sm" type="button" variant="link">Xem kết quả kiểm tra từng tuần →</Button>
-        </section>
-      )}
-    </>
-  );
-}

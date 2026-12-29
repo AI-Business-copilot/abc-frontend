@@ -11,14 +11,17 @@ const factor = (overrides: object) => ({
   key: "EVENT", scope: "SHOP", segment: null, status: "WAITING", waitingFor: "DATA", value: null,
   evidence: { days: 0, occasions: 0, weeks: 0 }, required: { days: 20, occasions: 2, weeks: 0 }, check: null, ...overrides,
 });
+// From 03/12/2026, a Thursday.
+const shared = Array.from({ length: 28 }, (_, index) => ((index + 3) % 7 === 6 ? 0.6 : 1.1) * (7 / 7.2));
 const detail = (selectionReason: string) => ({
   asOf: "2026-12-02", stale: false, status: "OK",
   forecast: {
     model: "LIGHTGBM_V2", dailyRate: 3, totals: { d7: 21, d14: 42, d28: 84 }, wape: null, confidence: "MEDIUM", seriesDays: 60,
-    dailyRates: Array(28).fill(2.4),
+    // As abc-ml makes them: the weekday rescaled so each week keeps its total (7 / 7,2), then the level ×0,8.
+    dailyRates: shared.map((value) => 3 * 0.8 * value),
     details: {
       quantiles: null, drivers: [], events: [], selectionReason, warnings: [],
-      adjustments: { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6] },
+      adjustments: { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6] }, factorMultipliers: shared, plannedDiscounts: Array(28).fill(0), calibrationScale: 0.8,
       correction: { scale: 0.8, reason: "APPLIED", windows: 3, medianRatio: 0.8, recent: 3 },
     },
   },
@@ -88,7 +91,10 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
     fireEvent.click(within(block).getByRole("button", { name: "Xem chi tiết: Tự điều chỉnh mức bán" }));
     expect(within(block).getByText(/Giảm 20% · ×0,8/)).toBeInTheDocument();
     fireEvent.click(within(block).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán →" }));
-    expect(await screen.findByRole("button", { name: /Xem căn cứ tự điều chỉnh mức bán.*Các điều kiện/ })).toHaveAttribute("aria-expanded", "true");
+    // Block A's level row opens at its basis, and the page scrolls to it.
+    expect(await screen.findByRole("button", { name: "Tự điều chỉnh mức bán: Giảm 20%. Ẩn căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("region", { name: "Căn cứ tự điều chỉnh mức bán" })).toHaveTextContent("Mức điều chỉnh đang áp dụngGiảm 20%");
+    await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
   });
 
   it("renders after the forecast loads", async () => {
@@ -103,6 +109,86 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
     fireEvent.click(await within(block).findByRole("button", { name: /^Xem tất cả các điều chỉnh/ }));
     const cells = within(within(block).getByRole("rowheader", { name: /Thứ trong tuần/ }).closest("tr")!).getAllByRole("cell");
     expect(cells[2].textContent).toBe("Chưa có dự báo để xác định");
+  });
+});
+
+describe("Tab 3 block A, the adjustments applied", () => {
+  it("puts the result first: the 28 days before and after, then the two kinds as rows, with no colour badges or caution", async () => {
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    const summary = within(block).getByRole("group", { name: "Dự báo 28 ngày trước và sau điều chỉnh" });
+    expect(summary).toHaveTextContent("Dự báo 28 ngày · 03–30/12");
+    expect(summary).toHaveTextContent("Dự báo gốc84 cái→Sau điều chỉnh67,2 cái");
+    expect(summary).toHaveTextContent("Giảm 16,8 cái (20%)");
+    const level = within(block).getByRole("button", { name: "Tự điều chỉnh mức bán: Giảm 20%. Xem căn cứ tự điều chỉnh mức bán" });
+    expect(level).toHaveTextContent("Ở ngày thường, số bán các tuần đối chiếu gần đây thấp hơn dự báo gốc.");
+    const shop = within(block).getByRole("button", { name: "Yếu tố của cửa hàng: Phân bổ lại theo ngày. Xem lịch điều chỉnh từng ngày" });
+    expect(shop).toHaveTextContent("Điều chỉnh lượng dự báo giữa các ngày, không làm thay đổi tổng.");
+    expect(level).toHaveAttribute("aria-expanded", "false");
+    expect(block.querySelector(".fc-caution, .badge")).toBeNull();
+    expect(block.querySelector("button button")).toBeNull();
+
+    // The steps: only with both kinds, each number exact.
+    fireEvent.click(within(block).getByRole("button", { name: "Xem từng bước điều chỉnh" }));
+    expect(within(block).getByRole("button", { name: "Xem từng bước điều chỉnh" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(block).getByText("Dự báo gốc", { selector: "dt" }).nextSibling).toHaveTextContent("84 cái");
+    expect(within(block).getByText("Sau tự điều chỉnh mức bán").nextSibling).toHaveTextContent("67,2 cái");
+  });
+
+  it("opens the calendar at the first changed day, and closing a row closes what was opened inside it", async () => {
+    render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    fireEvent.click(within(block).getByRole("button", { name: /^Yếu tố của cửa hàng/ }));
+    const calendar = within(block).getByRole("region", { name: "Lịch điều chỉnh từng ngày" });
+    // 03/12 a Thursday: every day rescaled (7 / 7,2), Sundays down.
+    const selected = within(calendar).getAllByRole("button", { pressed: true });
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveTextContent("03/12");
+    expect(within(calendar).getByRole("button", { name: /06\/12/ })).toHaveTextContent("−41,7%");
+    fireEvent.click(within(calendar).getByRole("button", { name: /06\/12/ }));
+    expect(within(calendar).getByRole("button", { name: /06\/12/ })).toHaveAttribute("aria-pressed", "true");
+    expect(calendar).not.toHaveTextContent("Yếu tố khác");
+
+    // The level's nested rows close with it.
+    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
+    fireEvent.click(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" }));
+    expect(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
+    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
+    expect(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("starts closed again on another product, and points to block C for what is eligible without a day", async () => {
+    const { rerender } = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
+    expect(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ })).toHaveAttribute("aria-expanded", "true");
+    const other = detail("MODEL");
+    other.forecast.details!.adjustments = { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6], events: { shopping_day: { buildup: 1.5 } } };
+    rerender(<AdjustTab detail={other} loading={false} variantId="w" />);
+    const again = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    expect(within(again).getByRole("button", { name: /^Tự điều chỉnh mức bán/ })).toHaveAttribute("aria-expanded", "false");
+    expect(again).toHaveTextContent("Có điều chỉnh đã đủ điều kiện nhưng chưa áp dụng trong kỳ này.");
+    fireEvent.click(within(again).getByRole("button", { name: "Xem các điều chỉnh hệ thống theo dõi →" }));
+    const tracked = screen.getByRole("region", { name: "Các điều chỉnh hệ thống theo dõi" });
+    expect(await within(tracked).findByRole("region", { name: "Xem tất cả các điều chỉnh" })).toBeInTheDocument();
+  });
+
+  it("says when the forecast is made another way, and when there is none", async () => {
+    const { rerender } = render(<AdjustTab detail={detail("LOW_VOLUME")} loading={false} variantId="v" />);
+    const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    expect(within(block).getByText("Không áp dụng")).toBeInTheDocument();
+    expect(within(block).getByText("Không áp dụng với phương pháp đang dùng.")).toBeInTheDocument();
+    // No day multipliers kept and no level applied: one number, no label claiming it was adjusted, no second "Dự báo 28 ngày".
+    const older = detail("MODEL");
+    delete older.forecast.details!.factorMultipliers;
+    older.forecast.details!.calibrationScale = 1;
+    older.forecast.details!.correction = { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1 };
+    rerender(<AdjustTab detail={older} loading={false} variantId="w" />);
+    const summary = await screen.findByRole("group", { name: "Dự báo 28 ngày trước và sau điều chỉnh" });
+    expect(summary.textContent).toBe("Dự báo 28 ngày · 03–30/1267,2 cáiChưa đủ thông tin để xác định mức thay đổi so với dự báo gốc.");
+    rerender(<AdjustTab detail={null} loading={false} variantId="v" />);
+    expect(await screen.findByText("Chưa có dự báo để xác định các điều chỉnh đang áp dụng.")).toBeInTheDocument();
   });
 });
 

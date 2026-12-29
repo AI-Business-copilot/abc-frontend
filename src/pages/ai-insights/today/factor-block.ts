@@ -194,20 +194,18 @@ const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 export function adjustSummary(detail: ForecastDetail | null, unit: string): AdjustSummary | null {
   const overview = adjustOverview(detail, unit);
   if (!overview) return null;
-  const level = overview.level.on;
-  const shop = overview.shop.on;
-  const totals = overview.totals;
-  if (!totals) {
+  const { totals, level, shop } = overview;
+  if (totals.kind === "noServed" || totals.kind === "noBase") {
     // No days to total: only what is known to be applied.
-    return level ? { pair: null, change: "Đang áp dụng Tự điều chỉnh mức bán.", source: null } : null;
+    return level.on ? { pair: null, change: "Đang áp dụng Tự điều chỉnh mức bán.", source: null } : null;
   }
-  if (totals.change === "Giữ nguyên dự báo gốc") return null;
-  if (totals.change === "Tổng không đổi") return { pair: null, change: "Phân bổ lại dự báo theo ngày; tổng 28 ngày không đổi.", source: null };
-  if (totals.change === "Thay đổi dưới 1%") return { pair: null, change: "Tổng dự báo 28 ngày thay đổi dưới 1%.", source: null };
+  if (totals.kind === "kept") return null;
+  if (totals.kind === "same") return { pair: null, change: totals.dailyChanged ? "Phân bổ lại dự báo theo ngày; tổng 28 ngày không đổi." : "Tổng dự báo 28 ngày không đổi.", source: null };
+  if (totals.kind === "small") return { pair: null, change: "Tổng dự báo 28 ngày thay đổi dưới 1%.", source: null };
   const amount = (value: number) => `${num(value)} ${unit}`;
-  const source = level && shop ? "Đang áp dụng Tự điều chỉnh mức bán và yếu tố của cửa hàng."
-    : level ? "Có Tự điều chỉnh mức bán." : shop ? "Có điều chỉnh theo yếu tố của cửa hàng." : null;
-  return { pair: { model: amount(totals.model), served: amount(totals.served) }, change: `${totals.change} so với dự báo gốc`, source };
+  const source = level.on && shop.on ? "Đang áp dụng Tự điều chỉnh mức bán và yếu tố của cửa hàng."
+    : level.on ? "Có Tự điều chỉnh mức bán." : shop.on ? "Có điều chỉnh theo yếu tố của cửa hàng." : null;
+  return { pair: { model: amount(totals.base!), served: amount(totals.served!) }, change: `${totals.change} so với dự báo gốc`, source };
 }
 
 /** Block 2 as data for the view: see the module's comment. */

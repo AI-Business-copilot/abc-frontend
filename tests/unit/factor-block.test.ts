@@ -161,10 +161,12 @@ describe("block 2: the adjustments applied", () => {
   });
   it("says a total held or barely moved in one line, and nothing when nothing is applied", () => {
     const week = [1.2, 0.8, 1, 1, 1, 1, 1];
-    const shared = { adjustments: { weekday: week }, factorMultipliers: Array.from({ length: 28 }, (_, i) => week[i % 7]) } as Partial<Details>;
+    const shared = { adjustments: { weekday: week }, factorMultipliers: Array.from({ length: 28 }, (_, i) => week[i % 7]), correction: { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1 } } as Partial<Details>;
     const rates = Array.from({ length: 28 }, (_, i) => 2 * week[i % 7]);
     expect(adjustSummary(forecast(shared, { dailyRates: rates }), "cái")).toEqual({ pair: null, change: "Phân bổ lại dự báo theo ngày; tổng 28 ngày không đổi.", source: null });
     expect(adjustSummary(forecast(shared, { dailyRates: rates.map((value, i) => (i === 0 ? value * 1.01 : value)) }), "cái")?.change).toBe("Tổng dự báo 28 ngày thay đổi dưới 1%.");
+    expect(adjustSummary(forecast({ adjustments: {}, factorMultipliers: Array(28).fill(1), correction: { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1 } }, { dailyRates: Array(28).fill(1) }), "cái")).toBeNull();
+    // The level's scale not known (no correction kept): no total is worked back.
     expect(adjustSummary(forecast({}, { dailyRates: Array(28).fill(1) }), "cái")).toBeNull();
     // Without the days, only what is known to be applied: no pair worked back from the scale.
     expect(adjustSummary(forecast(level as Partial<Details>), "cái")).toEqual({ pair: null, change: "Đang áp dụng Tự điều chỉnh mức bán.", source: null });

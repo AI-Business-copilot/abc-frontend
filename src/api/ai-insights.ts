@@ -430,6 +430,10 @@ export type ForecastDetails = {
   factorMeasurements?: FactorMeasurement[];
   /** The weekday part of those, rescaled for this product so each week keeps the model's total; absent from older services. */
   weekdayMultipliers?: number[];
+  /** The discount of each of the 28 days the forecast was made with (a missing one read as none); set by the analysis. */
+  plannedDiscounts?: Array<number | null>;
+  /** The level correction the service multiplied the forecast by, as it reported it. */
+  calibrationScale?: number;
   /** The ranges as the forecast service gave them, when the shop's own calibration moved `quantiles`. */
   serviceQuantiles?: Record<"d7" | "d14" | "d28", QuantileBand>;
   intervalStrata?: Record<"d7" | "d14" | "d28", IntervalStratum>;

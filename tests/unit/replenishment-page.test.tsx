@@ -403,7 +403,7 @@ it("shows how the past weeks compared with what sold and why the forecast was mo
   const dialog = within(await screen.findByRole("dialog", { name: "Vì sao nên nhập?" }));
   const section = within(await dialog.findByRole("region", { name: "Đối chiếu dự báo với thực tế" }));
   expect(await section.findByText(/Trong 2 tuần gần đây đã kết thúc, dự báo 7 ngày lệch trung bình 26% so với số thực bán và thường thấp hơn thực tế\. Nếu chưa điều chỉnh, sẽ lệch khoảng 38%\./)).toBeInTheDocument();
-  expect(section.getByText(/Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì 2 tuần gần đây liên tiếp bán cao hơn dự báo gốc/)).toBeInTheDocument();
+  expect(section.getByText(/Dự báo hiện tại đã được điều chỉnh tăng khoảng 40% vì các tuần đối chiếu gần đây bán cao hơn dự báo gốc/)).toBeInTheDocument();
   const table = within(section.getByRole("table", { name: /Dự báo 7 ngày và số thực bán của từng tuần/ }));
   expect(table.getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
     ["16/11/2026 – 22/11/2026", "100", "160", "thấp hơn 38%", ""],
