@@ -805,7 +805,7 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(factorBasis.getByRole("table")).toHaveTextContent("Lịch nghỉ của cửa hàngNghỉ 15–18/12Giảm 16%28 ngày · 04/12–31/12");
   expect(factorBasis.getByText("Kết quả này chưa lưu đầy đủ thông tin về phép đo.")).toBeInTheDocument();
   const how = openGuide(factorBasis, "Xem cách ước tính ảnh hưởng");
-  expect(how.getByText("Lịch nghỉ: so với dự báo khi cửa hàng mở cửa cả 28 ngày.")).toBeInTheDocument();
+  expect(how.getByText("Lịch nghỉ: dự báo được tính lại như khi cửa hàng mở cửa cả 28 ngày.")).toBeInTheDocument();
   expect(how.getByText(/^Các mức ảnh hưởng ở đây không giải thích toàn bộ kết quả dự báo/)).toBeInTheDocument();
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Cần theo dõi thêm")).toHaveClass("td-badge");
@@ -844,10 +844,10 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   // No icon for the block: the detail and the method are rows of their own.
   expect(dialog.queryByRole("button", { name: "Xem chi tiết: Yếu tố ảnh hưởng đến dự báo" })).not.toBeInTheDocument();
   // The event without a share in this stored result: said as such, never as small; a row of the basis without a period.
-  expect(factorBlock.getByText("Đêm Giáng sinh (24/12): kết quả đang xem chưa có ước tính riêng.")).toBeInTheDocument();
+  expect(factorBlock.getByText("Dịp lễ: kết quả đang xem chưa có ước tính riêng. Trong kỳ có Đêm Giáng sinh (24/12).")).toBeInTheDocument();
   expect(within(factorBasis.getByRole("table", { name: "Căn cứ các yếu tố ảnh hưởng đến dự báo" })).getAllByRole("row").map((row) => row.textContent)).toEqual([
     "Yếu tốẢnh hưởng ước tínhKỳ đo", "Lịch nghỉ của cửa hàngNghỉ 15–18/12Giảm 16%28 ngày · 04/12–31/12",
-    "Đêm Giáng sinh (24/12)Kết quả đang xem chưa có ước tính riêngKhông có phép đo",
+    "Ảnh hưởng của dịp lễTrong kỳ có Đêm Giáng sinh (24/12)Kết quả đang xem chưa có ước tính riêngChưa lưu",
   ]);
   // No row for the method of a model forecast: it is in the technical facts.
   expect(factorBlock.queryByRole("button", { name: /^Phương pháp dự báo/ })).not.toBeInTheDocument();

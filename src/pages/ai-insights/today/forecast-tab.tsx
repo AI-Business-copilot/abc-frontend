@@ -720,7 +720,7 @@ function FactorBasis({ block }: { block: FactorBlock }) {
               <tr key={row.key}>
                 <th scope="row">{row.title}{row.context && <small>{row.context}</small>}</th>
                 <td className="fc-basis-none">{row.state}</td>
-                <td className="fc-basis-none">Không có phép đo</td>
+                <td className="fc-basis-none">{row.period}</td>
               </tr>
             ))}
           </tbody>

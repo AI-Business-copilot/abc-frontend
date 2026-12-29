@@ -30,10 +30,13 @@ describe("block 2: what the model measured", () => {
       ],
     }));
     expect(block.significant.map((row) => [row.title, row.context, effectWords(row.effect), row.days])).toEqual([
-      ["Khuyến mãi", "Giảm giá đến 30% · 6 ngày trong kỳ đo", "Tăng 49,5%", 14], ["Tết Dương lịch (01/01)", null, "Tăng 3,9%", 28],
+      ["Khuyến mãi", "Giảm giá đến 30% · 6 ngày trong kỳ đo", "Tăng 49,5%", 14], ["Ảnh hưởng của dịp lễ", "Trong kỳ có Tết Dương lịch (01/01)", "Tăng 3,9%", 28],
     ]);
     expect([block.apart, block.status, block.legacy]).toEqual([true, [], false]);
-    expect(block.overlap).toBe("Có 5 ngày khuyến mãi trùng dịp lễ. Hệ thống ước tính và phân chia phần ảnh hưởng của hai yếu tố.");
+    // The split of the overlap is said once, in how the shares were measured.
+    expect(block.overlap).toBe("Có 5 ngày khuyến mãi trùng dịp lễ.");
+    expect(block.how[0]).toBe("Hệ thống thay đổi thông tin của từng yếu tố rồi tính lại dự báo để ước tính mức ảnh hưởng trong kỳ tương ứng.");
+    expect(block.how).toContain("Dịp lễ: mô hình được tính lại khi bỏ thông tin về các dịp lễ trong và gần kỳ dự báo, trên 28 ngày. Kết quả phản ánh ảnh hưởng chung của những thông tin này, không tách riêng cho từng dịp lễ.");
     // Two shares in the first layer already say they are not added: not again in the third.
     expect(block.how).not.toContain("Các tỷ lệ không cộng trực tiếp với nhau.");
     expect(block.how.at(-1)).toBe(NOT_WHOLE);
@@ -50,21 +53,22 @@ describe("block 2: what the model measured", () => {
   it("says a small share as under 3% with its days, a real 0 as no change, and never makes 2,96% significant", () => {
     const one = factorBlock(forecast({ events: newYear, factorMeasurements: [absent("promotion"), measured("events", -0.024), absent("closure"), absent("price")] }));
     expect(one.significant).toEqual([]);
-    expect(one.status).toEqual(["Tết Dương lịch (01/01): ảnh hưởng ước tính dưới 3% trong kỳ 28 ngày."]);
+    expect(one.status).toEqual(["Dịp lễ: ảnh hưởng ước tính dưới 3% trong kỳ 28 ngày. Trong kỳ có Tết Dương lịch (01/01)."]);
     expect(one.measured.map((row) => effectWords(row.effect))).toEqual(["Giảm 2,4%"]);
     const zero = factorBlock(forecast({ events: newYear, factorMeasurements: [absent("promotion"), measured("events", 0), absent("closure"), absent("price")] }));
-    expect(zero.status).toEqual(["Tết Dương lịch (01/01): không làm thay đổi tổng dự báo theo phép đo."]);
+    expect(zero.status).toEqual(["Dịp lễ: không làm thay đổi tổng dự báo theo phép đo. Trong kỳ có Tết Dương lịch (01/01)."]);
     const many = factorBlock(forecast({ events: newYear, factorMeasurements: [measured("promotion", 0.02, { daysIn14: 2 }), measured("events", 0.01), absent("closure"), absent("price")] }));
     expect(many.status).toEqual(["Các yếu tố đã đo chỉ làm dự báo thay đổi nhẹ (dưới 3% với từng yếu tố)."]);
     expect(many.how).toContain("Các tỷ lệ không cộng trực tiếp với nhau.");
     expect([effectWords(0.0296), effectWords(0.03), effectWords(-0.004), effectWords(0), effectWords(0.25)]).toEqual(["Tăng dưới 3%", "Tăng 3%", "Giảm dưới 1%", "Không đổi", "Tăng 25%"]);
     const edge = factorBlock(forecast({ events: newYear, factorMeasurements: [absent("promotion"), measured("events", 0.0296), absent("closure"), absent("price")] }));
-    expect([edge.significant.length, edge.status]).toEqual([0, ["Tết Dương lịch (01/01): ảnh hưởng ước tính dưới 3% trong kỳ 28 ngày."]]);
+    expect([edge.significant.length, edge.status]).toEqual([0, ["Dịp lễ: ảnh hưởng ước tính dưới 3% trong kỳ 28 ngày. Trong kỳ có Tết Dương lịch (01/01)."]]);
   });
 
-  it("keeps a factor without a valid measure apart from a small one, and counts several", () => {
+  it("keeps a factor without a valid measure apart from a small one, each reason in its own words", () => {
     const failed = factorBlock(forecast({ events: newYear, factorMeasurements: [absent("promotion"), { key: "events", status: "NOT_MEASURED", reason: "NO_BASE", ...span(28) }, absent("closure"), absent("price")] }));
-    expect(failed.status).toEqual(["Tết Dương lịch (01/01): chưa có ước tính riêng."]);
+    expect(failed.status).toEqual(["Dịp lễ: chưa tính được mức ảnh hưởng. Trong kỳ có Tết Dương lịch (01/01)."]);
+    expect(failed.unmeasured.map((row) => [row.state, row.period])).toEqual([["Chưa tính được mức ảnh hưởng", "28 ngày · 28/12–24/01"]]);
     expect(failed.measured).toEqual([]);
     expect(failed.how).toEqual([]);
     const mixed = factorBlock(forecast({
@@ -72,14 +76,16 @@ describe("block 2: what the model measured", () => {
       factorMeasurements: [measured("promotion", 0.2, { daysIn14: 3, maxDiscount14: 0.1 }), { key: "events", status: "NOT_MEASURED", reason: "NO_BASE", ...span(28) },
         { key: "closure", status: "NOT_MEASURED", reason: "NO_BASE", ...span(28), closedDays: 2 }, absent("price")],
     }));
-    expect(mixed.status).toEqual(["Còn 2 yếu tố chưa có ước tính riêng: Tết Dương lịch (01/01), Lịch nghỉ của cửa hàng."]);
-    expect(mixed.unmeasured.map((row) => [row.title, row.state])).toEqual([["Tết Dương lịch (01/01)", "Chưa có ước tính riêng"], ["Lịch nghỉ của cửa hàng", "Chưa có ước tính riêng"]]);
+    expect(mixed.status).toEqual([
+      "Dịp lễ: chưa tính được mức ảnh hưởng. Trong kỳ có Tết Dương lịch (01/01).", "Lịch nghỉ của cửa hàng: chưa tính được mức ảnh hưởng.",
+    ]);
+    expect(mixed.unmeasured.map((row) => [row.title, row.context])).toEqual([["Ảnh hưởng của dịp lễ", "Trong kỳ có Tết Dương lịch (01/01)"], ["Lịch nghỉ của cửa hàng", "2 ngày nghỉ trong kỳ"]]);
   });
 
   it("names several events as one group with one share, never a share each", () => {
     const events = [...newYear, { id: "valentine", date: "2027-01-20", daysFromOrigin: 23 }];
     const block = factorBlock(forecast({ events, factorMeasurements: [absent("promotion"), measured("events", 0.05), absent("closure"), absent("price")] }));
-    expect(block.significant.map((row) => [row.title, row.context])).toEqual([["Các dịp lễ", "Tết Dương lịch (01/01), Valentine (20/01)"]]);
+    expect(block.significant.map((row) => [row.title, row.context])).toEqual([["Ảnh hưởng của dịp lễ", "Trong kỳ có Tết Dương lịch (01/01), Valentine (20/01)"]]);
   });
 
   it("says there is nothing to measure only when every kind was checked, and unknown otherwise", () => {
@@ -91,10 +97,11 @@ describe("block 2: what the model measured", () => {
 
   it("reads a result stored before the states: its shares as they are, any other factor of the days as not in it (TONERCANBA, AOTHUNCO)", () => {
     const old = factorBlock(forecast({ events: newYear }));
-    expect([old.legacy, old.status]).toEqual([true, ["Tết Dương lịch (01/01): kết quả đang xem chưa có ước tính riêng."]]);
+    expect([old.legacy, old.status]).toEqual([true, ["Dịp lễ: kết quả đang xem chưa có ước tính riêng. Trong kỳ có Tết Dương lịch (01/01)."]]);
+    expect(old.unmeasured.map((row) => row.period)).toEqual(["Chưa lưu"]);
     expect(old.measured).toEqual([]);
     const withShare = factorBlock(forecast({ events: newYear, drivers: [{ key: "events", effect: 0.043 }] }));
-    expect(withShare.significant.map((row) => [row.title, row.days, row.from, row.to])).toEqual([["Tết Dương lịch (01/01)", 28, "2026-12-28", "2027-01-24"]]);
+    expect(withShare.significant.map((row) => [row.title, row.days, row.from, row.to])).toEqual([["Ảnh hưởng của dịp lễ", 28, "2026-12-28", "2027-01-24"]]);
     // An older promotion share gives the deepest discount of all 28 days, so it is not said to be the measured days'.
     const promo = factorBlock(forecast({ drivers: [{ key: "promotion", effect: 0.4, maxDiscount: 0.3, daysIn14: 6 }] }));
     expect(promo.significant[0].context).toBe("Giảm giá đến 30% trong kỳ dự báo · 6 ngày trong kỳ đo");
@@ -103,12 +110,34 @@ describe("block 2: what the model measured", () => {
   it("for the 28-day mean says why it is used and what is in the days without a share (AOKHOACGIO)", () => {
     const block = factorBlock(forecast({ selectionReason: "LOW_VOLUME", events: newYear }, { model: "MEAN_28" }));
     expect(block).toMatchObject({ byModel: false, fallback: "Mặt hàng bán không thường xuyên, nên dự báo được tính từ mức bán gần đây (28 ngày).", significant: [], measured: [], how: [] });
-    expect(block.status).toEqual(["Kỳ dự báo có Tết Dương lịch (01/01). Cách tính hiện tại chưa có ước tính riêng về ảnh hưởng của dịp này."]);
+    expect(block.status).toEqual(["Kỳ dự báo có Tết Dương lịch (01/01). Phương pháp này chưa có ước tính riêng về ảnh hưởng của dịp này."]);
     const fresh = factorBlock(forecast({
       selectionReason: "FEW_CLEAN_DAYS", events: newYear,
       factorMeasurements: [{ key: "promotion", status: "NOT_MEASURED", reason: "METHOD", ...span(14) }, { key: "events", status: "NOT_MEASURED", reason: "METHOD", ...span(28) }, absent("closure"), absent("price")],
     }, { model: "MEAN_28" }));
-    expect(fresh.status).toEqual(["Kỳ dự báo có khuyến mãi, Tết Dương lịch (01/01). Cách tính hiện tại chưa có ước tính riêng về ảnh hưởng của các yếu tố này."]);
+    expect(fresh.status).toEqual(["Kỳ dự báo có khuyến mãi, Tết Dương lịch (01/01). Phương pháp này chưa có ước tính riêng về ảnh hưởng của các yếu tố này."]);
+    expect(fresh.fallback).toBe("Chưa đủ ngày bán hàng phù hợp để sử dụng mô hình, nên hệ thống dự báo theo mức bán gần đây (28 ngày).");
+    expect(factorBlock(forecast({ selectionReason: "BACKTEST_WORSE" }, { model: "MEAN_28" })).fallback)
+      .toBe("Trong kỳ kiểm tra, mô hình có sai số lớn hơn cách tính thay thế, nên hệ thống sử dụng mức bán trung bình 28 ngày gần nhất.");
+    expect(factorBlock(forecast({ selectionReason: "CALENDAR_UNSUPPORTED" }, { model: "MEAN_28" })).fallback)
+      .toBe("Kỳ dự báo nằm ngoài phạm vi lịch dịp lễ được hỗ trợ, nên hệ thống sử dụng mức bán trung bình 28 ngày gần nhất.");
+  });
+
+  it("says a promotion or a price change after the 14 measured days as not estimated for its days, never as absent", () => {
+    const block = factorBlock(forecast({
+      factorMeasurements: [measured("promotion", 0.004, { maxDiscount14: 0, daysIn14: 0, daysIn28: 3 }), absent("events"), absent("closure"),
+        measured("price", -0.001, { priceChange: { date: "2027-01-15", from: 100000, to: 120000 } })],
+    }));
+    expect(block.measured).toEqual([]);
+    expect(block.status).toEqual([
+      "Khuyến mãi chỉ diễn ra sau 14 ngày đầu của kỳ dự báo. Hệ thống chưa có mức ảnh hưởng riêng cho giai đoạn này.",
+      "Giá bán đổi từ 15/01, sau 14 ngày đầu của kỳ dự báo. Hệ thống chưa có mức ảnh hưởng riêng cho giai đoạn này.",
+    ]);
+    expect(block.status).not.toContain("Không có yếu tố khuyến mãi, dịp lễ, đổi giá hoặc lịch nghỉ cần ước tính riêng trong kỳ này.");
+    expect(block.unmeasured.map((row) => row.period)).toEqual(["Sau 14 ngày đầu", "Sau 14 ngày đầu"]);
+    // A method that measures nothing has its own words, apart from a failed measure.
+    const method = factorBlock(forecast({ factorMeasurements: [{ key: "closure", status: "NOT_MEASURED", reason: "METHOD", ...span(28), closedDays: 2 }] }));
+    expect(method.unmeasured.map((row) => [row.state, row.period])).toEqual([["Phương pháp này chưa có ước tính riêng", "Không áp dụng"]]);
   });
 
   it("says when there is no forecast or no details", () => {

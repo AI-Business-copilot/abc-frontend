@@ -28,8 +28,11 @@ export interface MeasuredRow {
   significant: boolean;
 }
 
-/** A factor in the forecast's days without an effect, and why, as one short phrase. */
-export interface UnmeasuredRow { key: FactorKey; title: string; context: string | null; state: string }
+/**
+ * A factor in the forecast's days without a share: why, as a short phrase (`state`), what stands for its period in the basis,
+ * and its sentence for the first layer.
+ */
+export interface UnmeasuredRow { key: FactorKey; title: string; context: string | null; state: string; period: string; line: string }
 
 export interface AdjustSummary {
   /** The 28 days before and after every adjustment; only when the total moved by 1% or more. */
@@ -116,21 +119,26 @@ interface Facts {
   priceChange?: { date: string; from: number; to: number };
 }
 
-function titleOf(key: FactorKey, events: string[]): string {
+/** The measured events row is the effect of all event information in and near the days, never of one event alone. */
+export const EVENTS_TITLE = "Ảnh hưởng của dịp lễ";
+const eventsIn = (events: string[]) => (events.length ? `Trong kỳ có ${events.join(", ")}` : "Các dịp lễ gần kỳ dự báo");
+
+function titleOf(key: FactorKey): string {
   if (key === "promotion") return "Khuyến mãi";
   if (key === "price") return "Đổi giá bán";
   if (key === "closure") return "Lịch nghỉ của cửa hàng";
-  return events.length === 1 ? events[0] : events.length > 1 ? "Các dịp lễ" : "Dịp lễ";
+  return EVENTS_TITLE;
 }
+
+/** How a factor is named in a sentence of the first layer. */
+const labelOf = (key: FactorKey) => (key === "events" ? "Dịp lễ" : titleOf(key));
 
 function contextOf(key: FactorKey, facts: Facts, events: string[], closed: string[]): string | null {
   if (key === "promotion") {
     const parts: string[] = [];
     if (facts.maxDiscount) parts.push(`Giảm giá đến ${num(facts.maxDiscount * 100, 0)}%`);
     else if (facts.maxDiscount28) parts.push(`Giảm giá đến ${num(facts.maxDiscount28 * 100, 0)}% trong kỳ dự báo`);
-    if (facts.daysIn14 !== undefined) {
-      parts.push(facts.daysIn14 > 0 ? `${facts.daysIn14} ngày trong kỳ đo` : "Chương trình nằm sau 14 ngày đầu");
-    }
+    if (facts.daysIn14) parts.push(`${facts.daysIn14} ngày trong kỳ đo`);
     return parts.length ? parts.join(" · ") : null;
   }
   if (key === "price") {
@@ -141,7 +149,7 @@ function contextOf(key: FactorKey, facts: Facts, events: string[], closed: strin
     if (closed.length) return `Nghỉ ${closed.join(", ")}`;
     return facts.closedDays ? `${facts.closedDays} ngày nghỉ trong kỳ` : null;
   }
-  return events.length > 1 ? events.join(", ") : null;
+  return eventsIn(events);
 }
 
 const NONE: FactorBlock = {
@@ -149,25 +157,38 @@ const NONE: FactorBlock = {
   measured: [], unmeasured: [], overlap: null, legacy: false, how: [],
 };
 
-/** Why the forecast is the 28-day mean, as the reason abc-ml gives. */
-const FALLBACK_WHY: Record<string, string> = {
-  LOW_VOLUME: "Mặt hàng bán không thường xuyên, nên dự báo được tính từ mức bán gần đây (28 ngày).",
-  FEW_CLEAN_DAYS: "Gần đây có nhiều ngày hết hàng hoặc nghỉ bán, nên dự báo được tính từ mức bán gần đây (28 ngày).",
-  BACKTEST_WORSE: "Khi kiểm chứng trên các tuần trước, mức bán trung bình có sai số thấp hơn mô hình AI, nên dự báo được tính từ mức bán gần đây (28 ngày).",
-  CALENDAR_UNSUPPORTED: "Kỳ dự báo nằm ngoài lịch ngày lễ mà hệ thống hỗ trợ, nên dự báo được tính từ mức bán gần đây (28 ngày).",
-};
+/** Why the forecast uses the other method, as the reason abc-ml gives; abc-ml's other method is always the 28-day mean. */
+function fallbackWhy(reason: string | undefined, method: string): string {
+  const name = method.charAt(0).toLowerCase() + method.slice(1);
+  switch (reason) {
+    case "LOW_VOLUME": return "Mặt hàng bán không thường xuyên, nên dự báo được tính từ mức bán gần đây (28 ngày).";
+    case "FEW_CLEAN_DAYS": return "Chưa đủ ngày bán hàng phù hợp để sử dụng mô hình, nên hệ thống dự báo theo mức bán gần đây (28 ngày).";
+    case "BACKTEST_WORSE": return `Trong kỳ kiểm tra, mô hình có sai số lớn hơn cách tính thay thế, nên hệ thống sử dụng ${name}.`;
+    case "CALENDAR_UNSUPPORTED": return `Kỳ dự báo nằm ngoài phạm vi lịch dịp lễ được hỗ trợ, nên hệ thống sử dụng ${name}.`;
+    default: return `Dự báo hiện sử dụng ${name}.`;
+  }
+}
 
 export const NO_FORECAST = "Chưa có dự báo để giải thích các yếu tố ảnh hưởng.";
 export const NO_DETAILS = "Chưa có thông tin chi tiết về các yếu tố ảnh hưởng đến dự báo này.";
 export const NOT_WHOLE = "Các mức ảnh hưởng ở đây không giải thích toàn bộ kết quả dự báo. Mô hình còn sử dụng lịch sử bán hàng và những thông tin chưa được tách riêng thành mức ảnh hưởng.";
 export const APART = "Các tỷ lệ là mức ảnh hưởng ước tính riêng, không cộng trực tiếp.";
 export const LEGACY_NOTE = "Kết quả này chưa lưu đầy đủ thông tin về phép đo.";
+export const HOW_LEAD = "Hệ thống thay đổi thông tin của từng yếu tố rồi tính lại dự báo để ước tính mức ảnh hưởng trong kỳ tương ứng.";
 const HOW: Record<FactorKey, string> = {
-  promotion: "Khuyến mãi: so với dự báo khi không giảm giá, trên 14 ngày đầu của kỳ dự báo.",
-  price: "Đổi giá bán: so với dự báo khi giá bán không thay đổi, trên 14 ngày đầu của kỳ dự báo.",
-  events: "Dịp lễ: so với dự báo khi bỏ thông tin về các dịp lễ trong và gần kỳ dự báo, trên 28 ngày.",
-  closure: "Lịch nghỉ: so với dự báo khi cửa hàng mở cửa cả 28 ngày.",
+  promotion: "Khuyến mãi: dự báo được tính lại như khi không giảm giá, trên 14 ngày đầu của kỳ dự báo.",
+  price: "Đổi giá bán: dự báo được tính lại như khi giá bán không thay đổi, trên 14 ngày đầu của kỳ dự báo.",
+  events: "Dịp lễ: mô hình được tính lại khi bỏ thông tin về các dịp lễ trong và gần kỳ dự báo, trên 28 ngày. Kết quả phản ánh ảnh hưởng chung của những thông tin này, không tách riêng cho từng dịp lễ.",
+  closure: "Lịch nghỉ: dự báo được tính lại như khi cửa hàng mở cửa cả 28 ngày.",
 };
+
+/** Why a factor in the days has no share, each said in its own words. */
+const STATE = {
+  NO_BASE: "Chưa tính được mức ảnh hưởng",
+  METHOD: "Phương pháp này chưa có ước tính riêng",
+  LEGACY: "Kết quả đang xem chưa có ước tính riêng",
+} as const;
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** What the adjustments did to the 28 days, from the adjustment tab's own totals; null when nothing is applied. */
 export function adjustSummary(detail: ForecastDetail | null, unit: string): AdjustSummary | null {
@@ -193,8 +214,9 @@ export function adjustSummary(detail: ForecastDetail | null, unit: string): Adju
 export function factorBlock(detail: ForecastDetail | null, unit = "cái"): FactorBlock {
   if (!detail || detail.status !== "OK" || !detail.asOf) return { ...NONE, note: NO_FORECAST };
   const details = detail.forecast.details;
-  const byModel = methodName(detail).startsWith("Mô hình AI");
-  const fallback = byModel ? null : FALLBACK_WHY[details?.selectionReason ?? ""] ?? "Dự báo hiện sử dụng mức bán trung bình 28 ngày gần nhất.";
+  const method = methodName(detail);
+  const byModel = method.startsWith("Mô hình AI");
+  const fallback = byModel ? null : fallbackWhy(details?.selectionReason, method);
   const adjust = adjustSummary(detail, unit);
   if (!details) return { ...NONE, note: NO_DETAILS, byModel, fallback, adjust };
 
@@ -206,9 +228,34 @@ export function factorBlock(detail: ForecastDetail | null, unit = "cái"): Facto
   const measured: MeasuredRow[] = [];
   const unmeasured: UnmeasuredRow[] = [];
   let overlapDays = 0;
-  const measuredRow = (key: FactorKey, effect: number, days: number, from: string, to: string, facts: Facts): MeasuredRow => ({
-    key, title: titleOf(key, events), context: contextOf(key, facts, events, closed), effect, days, from, to, significant: Math.abs(effect) >= SIGNIFICANT,
-  });
+  const unmeasuredRow = (key: FactorKey, facts: Facts, state: string, period: string, line?: string): UnmeasuredRow => {
+    const context = contextOf(key, facts, events, closed);
+    return {
+      key, title: titleOf(key), context, state, period,
+      line: line ?? `${labelOf(key)}: ${lower(state)}.${key === "events" && events.length ? ` ${eventsIn(events)}.` : ""}`,
+    };
+  };
+  /**
+   * A measured promotion or price change that lies after the 14 days it is measured on: the share is of those 14 days, not of
+   * it, so it is said as not estimated for its own days. Only when its days confirm it.
+   */
+  const later = (key: FactorKey, facts: Facts, to: string): UnmeasuredRow | null => {
+    if (key === "promotion" && facts.daysIn14 === 0 && (facts.daysIn28 ?? 0) > 0) {
+      return unmeasuredRow(key, facts, "Chỉ diễn ra sau 14 ngày đầu", "Sau 14 ngày đầu",
+        "Khuyến mãi chỉ diễn ra sau 14 ngày đầu của kỳ dự báo. Hệ thống chưa có mức ảnh hưởng riêng cho giai đoạn này.");
+    }
+    if (key === "price" && facts.priceChange && facts.priceChange.date > to) {
+      return unmeasuredRow(key, facts, "Đổi giá sau 14 ngày đầu", "Sau 14 ngày đầu",
+        `Giá bán đổi từ ${dm(facts.priceChange.date)}, sau 14 ngày đầu của kỳ dự báo. Hệ thống chưa có mức ảnh hưởng riêng cho giai đoạn này.`);
+    }
+    return null;
+  };
+  const addMeasured = (key: FactorKey, effect: number, days: number, from: string, to: string, facts: Facts) => {
+    const after = later(key, facts, to);
+    if (after) { unmeasured.push(after); return; }
+    measured.push({ key, title: titleOf(key), context: contextOf(key, facts, events, closed), effect, days, from, to, significant: Math.abs(effect) >= SIGNIFICANT });
+    if (key === "promotion" && facts.overlapDays) overlapDays = facts.overlapDays;
+  };
 
   if (states) {
     for (const state of states) {
@@ -216,20 +263,17 @@ export function factorBlock(detail: ForecastDetail | null, unit = "cái"): Facto
       if (state.status === "MEASURED" && typeof state.effect === "number" && Number.isFinite(state.effect)) {
         // Events are measured for every model forecast; with none in the days and a small share there is nothing to name.
         if (state.key === "events" && !events.length && Math.abs(state.effect) < SIGNIFICANT) continue;
-        measured.push(measuredRow(state.key, state.effect, state.days, state.from, state.to, facts));
-        if (state.key === "promotion" && state.overlapDays) overlapDays = state.overlapDays;
+        addMeasured(state.key, state.effect, state.days, state.from, state.to, facts);
       } else if (state.status === "NOT_MEASURED") {
         if (state.key === "events" && !events.length) continue;
-        unmeasured.push({
-          key: state.key, title: titleOf(state.key, events), context: contextOf(state.key, facts, events, closed),
-          state: state.reason === "METHOD" ? "Cách tính này chưa có ước tính riêng" : "Chưa có ước tính riêng",
-        });
+        const method = state.reason === "METHOD";
+        unmeasured.push(unmeasuredRow(state.key, facts, method ? STATE.METHOD : STATE.NO_BASE, method ? "Không áp dụng" : periodWords(state)));
       }
     }
     // A kind the service could not check (left out) but known to be in the days: unknown, as for an older result.
     const listed = new Set(states.map((state) => state.key));
-    if (!listed.has("events") && events.length) unmeasured.push({ key: "events", title: titleOf("events", events), context: contextOf("events", {}, events, closed), state: "Kết quả đang xem chưa có ước tính riêng" });
-    if (!listed.has("closure") && closed.length) unmeasured.push({ key: "closure", title: titleOf("closure", events), context: contextOf("closure", {}, events, closed), state: "Kết quả đang xem chưa có ước tính riêng" });
+    if (!listed.has("events") && events.length) unmeasured.push(unmeasuredRow("events", {}, STATE.LEGACY, "Chưa lưu"));
+    if (!listed.has("closure") && closed.length) unmeasured.push(unmeasuredRow("closure", {}, STATE.LEGACY, "Chưa lưu"));
   } else {
     // Stored before the states were sent: the drivers are real measurements (3% and more, any size for a promotion); any other
     // factor of the days has no share in this result, which says nothing of whether it was measured.
@@ -237,13 +281,13 @@ export function factorBlock(detail: ForecastDetail | null, unit = "cái"): Facto
       const key = driver.key as FactorKey;
       if (!(key in MEASURE_DAYS) || !Number.isFinite(driver.effect)) continue;
       const days = MEASURE_DAYS[key];
-      measured.push(measuredRow(key, driver.effect, days, first, addDays(first, days - 1), { ...driver, maxDiscount: undefined, maxDiscount28: driver.maxDiscount }));
-      if (key === "promotion" && driver.overlapDays) overlapDays = driver.overlapDays;
+      addMeasured(key, driver.effect, days, first, addDays(first, days - 1), { ...driver, maxDiscount: undefined, maxDiscount28: driver.maxDiscount });
     }
-    const has = (key: FactorKey) => measured.some((row) => row.key === key);
-    const state = byModel ? "Kết quả đang xem chưa có ước tính riêng" : "Cách tính này chưa có ước tính riêng";
-    if (events.length && !has("events")) unmeasured.push({ key: "events", title: titleOf("events", events), context: contextOf("events", {}, events, closed), state });
-    if (closed.length && !has("closure")) unmeasured.push({ key: "closure", title: titleOf("closure", events), context: contextOf("closure", {}, events, closed), state });
+    const has = (key: FactorKey) => measured.some((row) => row.key === key) || unmeasured.some((row) => row.key === key);
+    const state = byModel ? STATE.LEGACY : STATE.METHOD;
+    const period = byModel ? "Chưa lưu" : "Không áp dụng";
+    if (events.length && !has("events")) unmeasured.push(unmeasuredRow("events", {}, state, period));
+    if (closed.length && !has("closure")) unmeasured.push(unmeasuredRow("closure", {}, state, period));
   }
   // The 14-day measures first, then the 28-day ones; within a period the larger share first. Never ranked across periods.
   measured.sort((a, b) => a.days - b.days || Math.abs(b.effect) - Math.abs(a.effect) || ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
@@ -252,32 +296,29 @@ export function factorBlock(detail: ForecastDetail | null, unit = "cái"): Facto
   const small = measured.filter((row) => !row.significant);
 
   const status: string[] = [];
-  const named = (row: UnmeasuredRow) => row.key === "events" && row.context ? `${row.title} (${row.context})` : row.title;
+  const withEvents = (row: MeasuredRow) => (row.key === "events" && events.length ? ` ${eventsIn(events)}.` : "");
   if (byModel) {
     if (!significant.length) {
       if (small.length === 1) {
         const row = small[0];
-        status.push(row.effect === 0 ? `${row.title}: không làm thay đổi tổng dự báo theo phép đo.` : `${row.title}: ảnh hưởng ước tính dưới 3% trong kỳ ${row.days} ngày.`);
+        status.push(row.effect === 0
+          ? `${labelOf(row.key)}: không làm thay đổi tổng dự báo theo phép đo.${withEvents(row)}`
+          : `${labelOf(row.key)}: ảnh hưởng ước tính dưới 3% trong kỳ ${row.days} ngày.${withEvents(row)}`);
       } else if (small.length > 1) {
         status.push("Các yếu tố đã đo chỉ làm dự báo thay đổi nhẹ (dưới 3% với từng yếu tố).");
       }
     }
-    if (unmeasured.length === 1) {
-      const row = unmeasured[0];
-      status.push(`${named(row)}: ${row.state.charAt(0).toLowerCase()}${row.state.slice(1)}.`);
-    } else if (unmeasured.length > 1) {
-      const lead = measured.length ? `Còn ${unmeasured.length} yếu tố chưa có ước tính riêng` : `Chưa có ước tính riêng cho ${unmeasured.length} yếu tố`;
-      status.push(`${lead}: ${unmeasured.map(named).join(", ")}.`);
-    }
+    // Each factor without a share in its own words: the reasons differ, so they are not counted together.
+    for (const row of unmeasured) status.push(row.line);
     if (!measured.length && !unmeasured.length) {
-      // Only with every kind checked and none in the days; a result that does not say is not taken as "none".
+      // Only with every kind checked and none in the 28 days; a result that does not say is not taken as "none".
       const checked = states && ORDER.every((key) => states.some((state) => state.key === key));
       status.push(checked
         ? "Không có yếu tố khuyến mãi, dịp lễ, đổi giá hoặc lịch nghỉ cần ước tính riêng trong kỳ này."
         : "Chưa có kết quả ước tính riêng cho các yếu tố của dự báo này.");
     }
   } else {
-    // The 28-day mean measures nothing: name what is in the days, without a share.
+    // The other method measures nothing: name what is in the days, without a share.
     const present = [
       unmeasured.some((row) => row.key === "promotion") && "khuyến mãi",
       events.length && (events.length > 1 ? `các dịp lễ ${events.join(", ")}` : events[0]),
@@ -285,13 +326,13 @@ export function factorBlock(detail: ForecastDetail | null, unit = "cái"): Facto
     ].filter((item): item is string => !!item);
     if (present.length) {
       const what = present.length === 1 && events.length === 1 && present[0] === events[0] ? "dịp này" : present.length === 1 && events.length > 1 ? "các dịp này" : present.length === 1 ? "yếu tố này" : "các yếu tố này";
-      status.push(`Kỳ dự báo có ${present.join(", ")}. Cách tính hiện tại chưa có ước tính riêng về ảnh hưởng của ${what}.`);
+      status.push(`Kỳ dự báo có ${present.join(", ")}. Phương pháp này chưa có ước tính riêng về ảnh hưởng của ${what}.`);
     }
   }
-  const overlap = overlapDays > 0 ? `Có ${overlapDays} ngày khuyến mãi trùng dịp lễ. Hệ thống ước tính và phân chia phần ảnh hưởng của hai yếu tố.` : null;
+  const overlap = overlapDays > 0 ? `Có ${overlapDays} ngày khuyến mãi trùng dịp lễ.` : null;
   const how: string[] = [];
   if (byModel && measured.length) {
-    how.push("Mỗi tỷ lệ là mức thay đổi của dự báo khi có yếu tố, so với dự báo được tính lại khi bỏ yếu tố đó ra:");
+    how.push(HOW_LEAD);
     for (const key of ORDER) if (measured.some((row) => row.key === key)) how.push(HOW[key]);
     if (overlap) how.push("Với những ngày khuyến mãi trùng dịp lễ, phần thay đổi do cả hai yếu tố cùng tạo ra được chia cho từng yếu tố theo ước tính của hệ thống.");
     if (measured.length > 1 && significant.length < 2) how.push("Các tỷ lệ không cộng trực tiếp với nhau.");
