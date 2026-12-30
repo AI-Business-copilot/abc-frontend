@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { ProductImageThumb } from '../../../components/product-image-thumb';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Alert } from '../../../components/ui/alert';
@@ -295,16 +296,19 @@ export function AuditCountPage() {
 
       {item && !loading && (
         <Card className="p-6">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">{item.productName}</h2>
-            <p className="text-gray-600">SKU: {item.sku}</p>
-            {item.attributeText && <p className="text-gray-600">{item.attributeText}</p>}
-            {/* Where the goods sit, so the counter knows which shelf to walk to. */}
-            {item.shelfCell && (
-              <p className="mt-1 text-sm font-medium text-slate-700">
-                Ô kệ: {shelfLocationText(item.shelfCell)}
-              </p>
-            )}
+          <div className="mb-6 flex items-center gap-4">
+            <ProductImageThumb imageUrl={item.imageUrl} alt={item.productName} size={80} />
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">{item.productName}</h2>
+              <p className="text-gray-600">SKU: {item.sku}</p>
+              {item.attributeText && <p className="text-gray-600">{item.attributeText}</p>}
+              {/* Where the goods sit, so the counter knows which shelf to walk to. */}
+              {item.shelfCell && (
+                <p className="mt-1 text-sm font-medium text-slate-700">
+                  Ô kệ: {shelfLocationText(item.shelfCell)}
+                </p>
+              )}
+            </div>
           </div>
 
           {editable && item.rejectionReason && (
