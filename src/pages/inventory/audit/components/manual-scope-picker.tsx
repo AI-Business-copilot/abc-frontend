@@ -406,7 +406,7 @@ export function ManualScopePicker({
                   disabled={disabled}
                   onChange={() => toggleProduct(product.id)}
                 />
-                <ProductImageThumb imageUrl={product.imageUrl} alt={product.name} size={32} />
+                <ProductImageThumb imageUrl={product.imageUrl} alt={product.name} size={64} />
                 <span className="min-w-0 flex-1 truncate">{product.name}</span>
                 <span className="shrink-0 text-xs text-gray-500">{product.skuCount} SKU</span>
               </label>
