@@ -1,3 +1,4 @@
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -263,6 +264,7 @@ export function QuarantineDialog({
   const [reason, setReason] = useState<QuarantineReason>(onShelf > 0 ? "NEAR_EXPIRY" : "DEFECTIVE");
   const [quantity, setQuantity] = useState(String(onShelf > 0 ? onShelf : limitOf("DEFECTIVE")));
   const [note, setNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const limit = limitOf(reason);
@@ -362,17 +364,43 @@ export function QuarantineDialog({
             {fromQuarantine > 0 ? ` ${fromQuarantine} đơn vị sẽ chuyển từ hàng cách ly cận date sang hàng lỗi.` : ""}
           </span>
         </label>
-        <label className="block text-sm font-medium text-slate-700">
-          Ghi chú (không bắt buộc)
-          <input
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+        {showNote ? (
+          <label className="block text-sm font-medium text-slate-700">
+            <span className="mb-1 flex items-center justify-between">
+              Ghi chú (không bắt buộc)
+              <button
+                aria-label="Bỏ ghi chú"
+                className="text-slate-500 hover:text-slate-700 disabled:opacity-50"
+                disabled={busy}
+                onClick={() => {
+                  setNote("");
+                  setShowNote(false);
+                }}
+                type="button"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </span>
+            <input
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              disabled={busy}
+              maxLength={100}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={reason === "DEFECTIVE" ? "Ví dụ: móp vỏ, rò rỉ" : "Ví dụ: để ở kệ cách ly số 2"}
+              value={note}
+            />
+          </label>
+        ) : (
+          <button
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             disabled={busy}
-            maxLength={100}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={reason === "DEFECTIVE" ? "Ví dụ: móp vỏ, rò rỉ" : "Ví dụ: để ở kệ cách ly số 2"}
-            value={note}
-          />
-        </label>
+            onClick={() => setShowNote(true)}
+            type="button"
+          >
+            <Plus className="h-4 w-4" />
+            Thêm ghi chú
+          </button>
+        )}
         <div>
           <p className="text-sm font-semibold text-slate-700">Lịch sử xử lý</p>
           <LotHistoryList rows={history} />

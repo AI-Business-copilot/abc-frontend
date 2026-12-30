@@ -1,3 +1,8 @@
+import { useState } from "react";
+import {
+  Plus,
+  X,
+} from "lucide-react";
 import {
   DISPOSAL_METHODS,
   SCRAP_CAUSE_CODES,
@@ -10,12 +15,9 @@ import {
 const SELECT_CLASS =
   "h-11 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** The causes that mean physical damage, so the staff have to say what exactly happened. */
-const DAMAGE_CAUSE_CODES: readonly ScrapCauseCode[] = ["DAMAGED"];
-
 /**
- * Checks the dossier fields before the order is sent. The server refuses an order that leaves
- * one of them out, so the dialog says it up front instead of waiting for a failed request.
+ * Checks the dossier fields before the order is sent. The cause and disposal method are required;
+ * the damage detail is optional, so only its length is checked.
  *
  * On success the checked values come back narrowed, so the caller can send them without casting.
  */
@@ -33,13 +35,10 @@ export function validateDisposalFields(
     } {
   if (!causeCode) return { ok: false, error: "Vui lòng chọn nguyên nhân hủy hàng." };
   if (!disposalMethod) return { ok: false, error: "Vui lòng chọn phương thức tiêu hủy." };
-  // Only the causes that mean physical damage take a detail.
+  // Only the checked length applies; damage detail is optional for every cause.
   const detail = causeDetail.trim();
   if (detail.length > 100) {
     return { ok: false, error: "Chi tiết lý do hư hỏng không được vượt quá 100 ký tự." };
-  }
-  if (DAMAGE_CAUSE_CODES.includes(causeCode) && !detail) {
-    return { ok: false, error: "Vui lòng nhập chi tiết lý do hư hỏng." };
   }
   return {
     ok: true,
@@ -87,8 +86,7 @@ export function DisposalFields({
   // The reason a cause cannot be picked for this lot, or null when it can.
   const blockedReason = (code: ScrapCauseCode) =>
     disabledCauseCodes?.find((entry) => entry.code === code)?.reason ?? null;
-  // The detail is asked for on every scrap order, so staff can always add a note about the goods.
-  const withDetail = true;
+  const [showDetail, setShowDetail] = useState(Boolean(causeDetail.trim()));
   return (
     <div className="mt-3">
       <p className="mb-2 text-sm font-medium text-slate-700">Hồ sơ tiêu hủy</p>
@@ -136,11 +134,25 @@ export function DisposalFields({
           </select>
         </div>
 
-        {withDetail ? (
+        {showDetail ? (
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="scrap-detail">
-              Thêm chi tiết
-            </label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-sm font-medium text-slate-700" htmlFor="scrap-detail">
+                Chi tiết lý do hư hỏng
+              </label>
+              <button
+                aria-label="Bỏ chi tiết"
+                className="text-slate-500 hover:text-slate-700 disabled:opacity-50"
+                disabled={disabled}
+                onClick={() => {
+                  onCauseDetailChange("");
+                  setShowDetail(false);
+                }}
+                type="button"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             <textarea
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={disabled}
@@ -155,7 +167,19 @@ export function DisposalFields({
               Mô tả cụ thể tình trạng hàng hóa bị hư hỏng (tối đa 100 ký tự).
             </span>
           </div>
-        ) : null}
+        ) : (
+          <div className="sm:col-span-2">
+            <button
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={disabled}
+              onClick={() => setShowDetail(true)}
+              type="button"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm chi tiết
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

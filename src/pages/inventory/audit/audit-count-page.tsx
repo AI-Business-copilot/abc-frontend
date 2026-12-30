@@ -83,7 +83,7 @@ export function AuditCountPage() {
         if (cancelled) return;
         setItem(loaded);
         // Điền sẵn tồn của lô vào ô đếm, nhân viên chỉ cần đếm rồi điều chỉnh.
-        // Chỉ điền khi dòng chưa lưu lần nào (mọi lần lưu đều bắt buộc có lý do).
+        // Chỉ điền khi dòng chưa lưu lần nào; lý do chênh lệch là tùy chọn.
         // Với hai người kiểm kê, chỉ số của chính người đang đếm được dùng: người kia không được
         // thấy số của mình và người này cũng không thấy số của người kia.
         const ownCount = loaded.counts?.[0];
@@ -99,7 +99,6 @@ export function AuditCountPage() {
         setSystemQty(loaded.snapshotQty);
         setLotSelection(undefined);
         // Lý do cũ mô tả lần đếm đã bị trả lại, nên nó không còn đúng với số trên màn hình.
-        // Dòng mới phải nhập lại lý do của lần đếm này.
         setDiscrepancyReason(wasRejected ? null : ownReason || null);
       } catch (err) {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Không tải được dòng kiểm kê');
@@ -214,10 +213,7 @@ export function AuditCountPage() {
       return false;
     }
 
-    if (!discrepancyReason || !discrepancyReason.trim()) {
-      setSubmitError('Vui lòng nhập lý do chênh lệch.');
-      return false;
-    }
+    // The written reason is optional; photo evidence is still mandatory.
 
     // Every count is the evidence of the row, so it must carry at least one photo. The photos
     // are cleared after each save, so this always asks for a fresh one.
@@ -232,7 +228,7 @@ export function AuditCountPage() {
       {
         countedQty,
         countedDamagedQty,
-        discrepancyReason,
+        discrepancyReason: discrepancyReason?.trim() || null,
         ...lotSelection,
       },
       photos,
