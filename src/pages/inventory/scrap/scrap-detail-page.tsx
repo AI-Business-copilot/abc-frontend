@@ -60,15 +60,6 @@ export function ScrapDetailPage() {
           <Link className="text-sm font-semibold text-[#0f4c3a] hover:underline" to="/inventory/scrap">
             ← Danh sách phiếu hủy
           </Link>
-          {order?.lotItemId && (
-            <Link
-              className="text-sm font-semibold text-[#0f4c3a] hover:underline"
-              to={`/inventory/lots?focus=${encodeURIComponent(order.lotItemId)}`}
-            >
-              Xem lô hàng
-            </Link>
-          )}
-
           {loading && !order ? (
             <div className="flex justify-center py-16"><Spinner className="h-8 w-8 text-[#0f4c3a]" /></div>
           ) : error || !order ? (
@@ -81,6 +72,15 @@ export function ScrapDetailPage() {
                   <p className="mt-1 text-slate-600">
                     Tạo bởi {canSeeOtherEmployee || order.createdBy === profile?.user.id ? (order.createdByUser?.fullName ?? "—") : "—"} · {formatDateTime(order.createdAt)}
                   </p>
+                  {order.lotItemId && (
+                    <div className="mt-2">
+                      <Button asChild size="sm" variant="outline">
+                        <Link to={`/inventory/lots?focus=${encodeURIComponent(order.lotItemId)}`}>
+                          Xem lô hàng
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   {/* The dossier can only be written for an approved order. */}

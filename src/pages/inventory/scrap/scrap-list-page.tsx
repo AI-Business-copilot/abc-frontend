@@ -99,7 +99,20 @@ export function ScrapListPage() {
                         <div className="font-semibold">{order.variant.template.name}</div>
                         <div className="font-mono text-xs text-slate-500">{order.variant.sku}</div>
                       </td>
-                      <td className="px-4 py-3 font-mono">{order.lotItem?.lot.lotNumber ?? "—"}</td>
+                      <td className="px-4 py-3 font-mono">
+                        {order.lotItemId ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a
+                              href={`/inventory/lots?focus=${encodeURIComponent(order.lotItemId)}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {order.lotItem?.lot.lotNumber ?? "—"}
+                            </a>
+                          </Button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-semibold">{order.scrapQty ?? "—"}</td>
                       <td className="px-4 py-3">{order.createdByUser?.fullName ?? "—"}</td>
                       <td className="px-4 py-3">{order._count.images}</td>
