@@ -11,7 +11,6 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { getPrimaryImage } from "@/lib/image-utils";
 import { CatalogHeader } from "@/pages/products/catalog-header";
 import {
-  scrapStatusText,
   type ExpiringLot,
   type LotStatus,
   type ProductLotGroup,
@@ -342,7 +341,7 @@ export function LotsPage() {
                               {skuExpanded && (
                                 <div className="divide-y divide-slate-100">
                                   {sku.lots.map((lot) => {
-                                    const scrapOrder = lot.scrapOrder?.status === "COMPLETED" ? null : lot.scrapOrder;
+                                    const scrapOrder = lot.scrapOrder?.status === "PENDING" ? lot.scrapOrder : null;
                                     const blocked = lot.effectiveStatus === "SCRAPPED";
                                     const marked = lot.id === highlightId;
                                     // The Owner may have handed this lot to one employee. A lot with a
@@ -485,18 +484,12 @@ export function LotsPage() {
                                                   </Button>
                                                 )}
                                                 {/* The second counter sees the order as soon as they are assigned, whether they accepted it yet or not. */}
-                                                {scrapOrder && (isOwner || myUserId === scrapOrder.createdBy || (Boolean(scrapOrder.secondCounterUserId) && myUserId === scrapOrder.secondCounterUserId)) && (
-                                                  <Link
-                                                    className="font-semibold text-[#0f4c3a] hover:underline"
-                                                    to={`/inventory/scrap/${scrapOrder.id}`}
-                                                  >
-                                                    Xem phiếu
-                                                  </Link>
-                                                )}
-                                                <span className="text-xs text-slate-500">
-                                                  {scrapOrder.status === "PENDING"
-                                                    ? "Đang chờ duyệt"
-                                                    : `Trạng thái: ${scrapStatusText(scrapOrder.status)}`}
+                                                <span className="text-xs font-medium text-[#0f4c3a]">
+                                                  {isOwner ||
+                                                  myUserId === scrapOrder.createdBy ||
+                                                  (Boolean(scrapOrder.secondCounterUserId) && myUserId === scrapOrder.secondCounterUserId)
+                                                    ? `Đang có Đơn Hủy ${scrapOrder.scrapCode}`
+                                                    : "Đang có Đơn Hủy"}
                                                 </span>
                                               </div>
                                             ) : canAct && !blocked ? (
