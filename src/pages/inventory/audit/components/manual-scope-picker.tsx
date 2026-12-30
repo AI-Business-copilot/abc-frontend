@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ProductImageThumb } from '../../../../components/product-image-thumb';
 import { Input } from '../../../../components/ui/input';
 import { Spinner } from '../../../../components/ui/spinner';
 import { auditApi } from '../../../../api/audit';
 import { productWizardApi } from '../../../../api/product-wizard';
 import { productsListApi } from '../../../../api/products-list';
-import { getPrimaryImage } from '../../../../lib/image-utils';
 import type { VariantLot } from '../../../../types/audit';
 import { scrapStatusText } from '../../../../types/scrap';
 
@@ -406,14 +406,7 @@ export function ManualScopePicker({
                   disabled={disabled}
                   onChange={() => toggleProduct(product.id)}
                 />
-                {product.imageUrl ? (
-                  <img
-                    alt={product.name}
-                    className="h-8 w-8 rounded border border-gray-200 object-cover"
-                    loading="lazy"
-                    src={getPrimaryImage(product.imageUrl) ?? undefined}
-                  />
-                ) : null}
+                <ProductImageThumb imageUrl={product.imageUrl} alt={product.name} size={32} />
                 <span className="min-w-0 flex-1 truncate">{product.name}</span>
                 <span className="shrink-0 text-xs text-gray-500">{product.skuCount} SKU</span>
               </label>

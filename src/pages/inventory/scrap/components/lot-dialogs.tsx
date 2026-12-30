@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
 import { LotBarcodeScannerModal } from "@/components/barcode/lot-barcode-scanner-modal";
+import { ProductImageThumb } from "@/components/product-image-thumb";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -243,9 +244,12 @@ export function CreateScrapDialog({
       size="wide"
       title={partial ? "Tạo phiếu hủy một phần lô" : "Tạo phiếu hủy hàng"}
     >
-      <p className="mb-4 text-sm text-slate-600">
-        {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
-      </p>
+      <div className="mb-4 flex items-center gap-3">
+        <ProductImageThumb imageUrl={lot.variant.template.imageUrl} alt={lot.variant.template.name} size={56} />
+        <p className="text-sm text-slate-600">
+          {lot.variant.template.name} · {lot.variant.sku} · lô {lot.lotNumber}
+        </p>
+      </div>
       {existingOrder && existingBlocksNew && (
         <Alert className="mb-3" variant="destructive">
           Lô này đã có phiếu hủy {existingOrder.scrapCode} ({scrapStatusText(existingOrder.status)}) đang chờ

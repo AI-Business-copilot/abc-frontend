@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { ProductImageThumb } from '../../../components/product-image-thumb';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Alert } from '../../../components/ui/alert';
@@ -364,13 +365,7 @@ export function AuditItemDetailPage() {
             <p className="text-gray-600 font-mono text-sm">SKU: {item.sku}</p>
             {item.attributeText && <p className="text-gray-600 text-sm">{item.attributeText}</p>}
           </div>
-          {item.imageUrl && (
-            <img
-              src={item.imageUrl}
-              alt={item.productName}
-              className="h-20 w-20 rounded-md object-cover border border-gray-200"
-            />
-          )}
+          <ProductImageThumb imageUrl={item.imageUrl} alt={item.productName} size={80} />
         </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
