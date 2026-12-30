@@ -1,3 +1,4 @@
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { scrapApi } from "@/api/scrap";
@@ -29,8 +30,10 @@ export function OwnerReviewPanel({
   const [rejecting, setRejecting] = useState(false);
   const [reasonCode, setReasonCode] = useState<RejectionReasonCode | "">("");
   const [note, setNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelNote, setCancelNote] = useState("");
+  const [showCancelNote, setShowCancelNote] = useState(false);
   const [countSource, setCountSource] = useState<"CREATOR" | "SECOND_COUNTER" | "">("");
   const confirm = useConfirm();
 
@@ -209,16 +212,42 @@ export function OwnerReviewPanel({
               <option key={code} value={code}>{rejectionReasonLabel[code]}</option>
             ))}
           </select>
-          <label className="mb-1 mt-3 block text-sm font-medium text-slate-700" htmlFor="reject-note">
-            Ghi chú (không bắt buộc, tối đa 100 ký tự)
-          </label>
-          <textarea
-            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
-            id="reject-note"
-            maxLength={100}
-            onChange={(event) => setNote(event.target.value)}
-            value={note}
-          />
+          {showNote ? (
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-sm font-medium text-slate-700" htmlFor="reject-note">
+                  Ghi chú (không bắt buộc, tối đa 100 ký tự)
+                </label>
+                <button
+                  aria-label="Bỏ ghi chú"
+                  className="text-slate-500 hover:text-slate-700"
+                  onClick={() => {
+                    setNote("");
+                    setShowNote(false);
+                  }}
+                  type="button"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <textarea
+                className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
+                id="reject-note"
+                maxLength={100}
+                onChange={(event) => setNote(event.target.value)}
+                value={note}
+              />
+            </div>
+          ) : (
+            <button
+              className="mt-3 inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              onClick={() => setShowNote(true)}
+              type="button"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm ghi chú
+            </button>
+          )}
           <p className="mt-2 text-xs text-slate-500">
             Từ chối là quyết độc. Lô hàng vẫn đang được cách ly và không thể tạo phiếu hủy mới cho lô này.
           </p>
@@ -244,16 +273,42 @@ export function OwnerReviewPanel({
             Phiếu sẽ bị đóng mà không duyệt và không từ chối. Tồn kho không thay đổi và lô hàng vẫn
             được cách ly. Lô này không thể tạo phiếu hủy mới.
           </p>
-          <label className="mb-1 mt-3 block text-sm font-medium text-slate-700" htmlFor="cancel-note">
-            Ghi chú (không bắt buộc, tối đa 100 ký tự)
-          </label>
-          <textarea
-            className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
-            id="cancel-note"
-            maxLength={100}
-            onChange={(event) => setCancelNote(event.target.value)}
-            value={cancelNote}
-          />
+          {showCancelNote ? (
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-sm font-medium text-slate-700" htmlFor="cancel-note">
+                  Ghi chú (không bắt buộc, tối đa 100 ký tự)
+                </label>
+                <button
+                  aria-label="Bỏ ghi chú"
+                  className="text-slate-500 hover:text-slate-700"
+                  onClick={() => {
+                    setCancelNote("");
+                    setShowCancelNote(false);
+                  }}
+                  type="button"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <textarea
+                className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100"
+                id="cancel-note"
+                maxLength={100}
+                onChange={(event) => setCancelNote(event.target.value)}
+                value={cancelNote}
+              />
+            </div>
+          ) : (
+            <button
+              className="mt-3 inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              onClick={() => setShowCancelNote(true)}
+              type="button"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm ghi chú
+            </button>
+          )}
         </Modal>
       )}
     </div>

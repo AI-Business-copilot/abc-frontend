@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Plus, X } from 'lucide-react';
 
 interface DiscrepancyFormProps {
   diffQty: number | null;
@@ -18,10 +19,14 @@ export function DiscrepancyForm({
   disabled = false,
 }: DiscrepancyFormProps) {
   const [reason, setReason] = useState(initialReason || '');
+  const [expanded, setExpanded] = useState(Boolean(initialReason));
   const charCount = reason.length;
 
   useEffect(() => {
     setReason(initialReason || '');
+    // `initialReason` is the controlled reason state, so only open when a reason arrives;
+    // clearing the textarea while typing must not collapse the form.
+    if (initialReason) setExpanded(true);
   }, [initialReason]);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -34,23 +39,45 @@ export function DiscrepancyForm({
 
   const hasDiff = diffQty !== null && diffQty !== 0;
 
+  if (!expanded) {
+    return (
+      <Button
+        disabled={disabled}
+        onClick={() => setExpanded(true)}
+        type="button"
+        variant="outline"
+      >
+        <Plus className="h-4 w-4" />
+        Thêm lý do
+      </Button>
+    );
+  }
+
   return (
     <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4">
       <div className="flex items-start gap-2">
         <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
         <div className="flex-1">
-          <Label className="text-sm font-semibold text-amber-900">
-            Lý do chênh lệch <span className="text-red-600">*</span>
-          </Label>
-          <p className="text-xs text-amber-800 mt-1">
-            Bắt buộc nhập lý do cho mọi dòng kiểm kê.
-          </p>
+          <Label className="text-sm font-semibold text-amber-900">Lý do chênh lệch</Label>
           {hasDiff && (
             <p className="text-xs text-amber-800 mt-1">
-              Chênh lệch {diffQty} đơn vị so với Số lượng hàng dùng được trong hệ thống. Vui lòng giải thích lý do.
+              Chênh lệch {diffQty} đơn vị so với Số lượng hàng dùng được trong hệ thống.
             </p>
           )}
         </div>
+        <button
+          aria-label="Bỏ lý do"
+          className="text-amber-700 hover:text-amber-900 disabled:opacity-50"
+          disabled={disabled}
+          onClick={() => {
+            setReason('');
+            setExpanded(false);
+            onReasonChange(null);
+          }}
+          type="button"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
       <textarea
@@ -63,13 +90,8 @@ export function DiscrepancyForm({
         rows={3}
       />
 
-      <div className="flex items-center justify-between">
-        <div className="text-xs text-gray-500">
-          {charCount} / {MAX_REASON_LENGTH}
-        </div>
-        {!reason && !disabled && (
-          <div className="text-xs text-red-600 font-medium">Bắt buộc nhập trường này</div>
-        )}
+      <div className="text-xs text-gray-500">
+        {charCount} / {MAX_REASON_LENGTH}
       </div>
     </div>
   );

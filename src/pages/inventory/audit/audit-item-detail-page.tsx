@@ -297,6 +297,7 @@ export function AuditItemDetailPage() {
 
   // A row nobody has counted yet has no number to compare with the snapshot, so it shows a dash
   // instead of a difference that was never measured.
+  const approved = item.itemStatus === 'APPROVED';
   const diff = resolveAuditDiff(item);
   const hasDiff = diff !== null && diff !== 0;
   // The broken goods are counted separately from the usable quantity.
@@ -407,16 +408,16 @@ export function AuditItemDetailPage() {
             <p className="text-2xl font-semibold text-gray-900">{item.snapshotQty}</p>
           </div>          <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Số Lượng Hàng Dùng Được</p>
-            <p className="text-2xl font-semibold text-gray-900">{item.countedQty}</p>
+            <p className="text-2xl font-semibold text-gray-900">{approved ? item.countedQty : '—'}</p>
           </div>
           <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Số Lượng Hàng Hỏng</p>
-            <p className="text-2xl font-semibold text-gray-900">{brokenQty}</p>
+            <p className="text-2xl font-semibold text-gray-900">{approved ? brokenQty : '—'}</p>
           </div>
           <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Chênh lệch</p>
-            <p className={`text-2xl font-semibold ${diff === null ? 'text-gray-400' : hasDiff ? 'text-red-600' : 'text-green-600'}`}>
-              {formatAuditDiff(diff)}
+            <p className={`text-2xl font-semibold ${!approved || diff === null ? 'text-gray-400' : hasDiff ? 'text-red-600' : 'text-green-600'}`}>
+              {approved ? formatAuditDiff(diff) : '—'}
             </p>
           </div>
         </div>
@@ -478,9 +479,6 @@ export function AuditItemDetailPage() {
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4 border-t border-gray-200 pt-4">
           <Field label="Người tạo">{item.createdBy?.name ?? '—'}</Field>
-          <Field label="Người gửi">
-            {item.submittedBy ? `${item.submittedBy.name} · ${formatDateTime(item.submittedAt)}` : '—'}
-          </Field>
           <Field label="Người duyệt">
             {item.approvedBy ? `${item.approvedBy.name} · ${formatDateTime(item.approvedAt)}` : '—'}
           </Field>
