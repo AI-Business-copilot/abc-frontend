@@ -290,7 +290,7 @@ export function ScrapCounterPanel({
               )}
             </div>
             {showNote ? (
-              <div>
+              <div className="self-start">
                 <div className="mb-1 flex items-center justify-between">
                   <label className="font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
                   <button
@@ -307,12 +307,12 @@ export function ScrapCounterPanel({
                   </button>
                 </div>
                 <textarea
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50"
+                  className="h-11 w-full resize-none rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50"
                   disabled={busy}
                   id="count-note"
                   maxLength={100}
                   onChange={(e) => setNote(e.target.value)}
-                  rows={2}
+                  rows={1}
                   value={note}
                 />
               </div>
