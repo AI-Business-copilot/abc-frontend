@@ -21,7 +21,7 @@ export function ProductImageThumb({
         className="grid shrink-0 place-items-center rounded-md border border-gray-200 bg-gray-100 text-center text-[11px] leading-tight text-gray-400"
         style={dimension}
       >
-
+        Chưa có ảnh
       </div>
     );
   }
