@@ -288,45 +288,45 @@ export function ScrapCounterPanel({
                   <span className="block text-slate-400">Số gợi ý từ tồn lô; bạn vẫn có thể đếm và sửa lại.</span>
                 </p>
               )}
-            </div>
-            {showNote ? (
-              <div className="self-start">
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
-                  <button
-                    aria-label="Bỏ ghi chú"
-                    className="text-slate-500 hover:text-slate-700 disabled:opacity-50"
+              {showNote ? (
+                <div className="mt-3">
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="font-medium text-slate-700" htmlFor="count-note">Ghi chú</label>
+                    <button
+                      aria-label="Bỏ ghi chú"
+                      className="text-slate-500 hover:text-slate-700 disabled:opacity-50"
+                      disabled={busy}
+                      onClick={() => {
+                        setNote("");
+                        setShowNote(false);
+                      }}
+                      type="button"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <textarea
+                    className="h-11 w-full resize-none rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50"
                     disabled={busy}
-                    onClick={() => {
-                      setNote("");
-                      setShowNote(false);
-                    }}
-                    type="button"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                    id="count-note"
+                    maxLength={100}
+                    onChange={(e) => setNote(e.target.value)}
+                    rows={1}
+                    value={note}
+                  />
                 </div>
-                <textarea
-                  className="h-11 w-full resize-none rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#0f4c3a] focus:ring-4 focus:ring-emerald-100 disabled:opacity-50"
+              ) : (
+                <button
+                  className="mt-3 inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   disabled={busy}
-                  id="count-note"
-                  maxLength={100}
-                  onChange={(e) => setNote(e.target.value)}
-                  rows={1}
-                  value={note}
-                />
-              </div>
-            ) : (
-              <button
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                disabled={busy}
-                onClick={() => setShowNote(true)}
-                type="button"
-              >
-                <Plus className="h-4 w-4" />
-                Thêm ghi chú
-              </button>
-            )}
+                  onClick={() => setShowNote(true)}
+                  type="button"
+                >
+                  <Plus className="h-4 w-4" />
+                  Thêm ghi chú
+                </button>
+              )}
+            </div>
             <div>
               <span className="mb-1 block font-medium text-slate-700">Ảnh bằng chứng *</span>
               <input accept={ALLOWED_SCRAP_IMAGE_TYPES.join(",")} aria-label="Chọn ảnh bằng chứng" className="hidden" multiple onChange={(e) => addCountFiles(e.target.files)} ref={countFileInput} type="file" />
