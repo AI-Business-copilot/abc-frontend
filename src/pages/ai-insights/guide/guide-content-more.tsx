@@ -341,7 +341,7 @@ export const MORE_ARTICLES: Record<string, GuideArticle> = {
 
   // ------------------------------------------------------------------ Ứng dụng
   "so-luong-de-xuat-nhap": {
-    quick: <p>Hệ thống đề xuất nhập khi hàng hiện có và đang về chạm mức cần đặt hàng, hoặc khi mặt hàng có nguy cơ hết hàng. Số lượng đề xuất bằng nhu cầu bán từ ngày hàng về đến trước khi đợt hàng sau về, cộng tồn kho dự phòng, trừ lượng hàng dự kiến có, rồi làm tròn theo quy định đặt hàng của nhà cung cấp.</p>,
+    quick: <p>Hệ thống đề xuất nhập khi hàng hiện có và đang về chạm mức cần đặt hàng, hoặc khi mặt hàng có nguy cơ hết hàng. Số lượng đề xuất bằng nhu cầu bán từ ngày hàng về đến trước khi đợt hàng sau về, cộng tồn kho dự phòng, trừ lượng hàng dự kiến có, rồi làm tròn lên và áp dụng quy cách đặt hàng: mức đặt tối thiểu là mức cao hơn giữa quy định của nhà cung cấp và thiết lập mặt hàng; bội số đặt hàng được xác định từ quy định của nhà cung cấp và quy cách đóng gói. Vì vậy số lượng đề xuất có thể cao hơn lượng cần bổ sung.</p>,
     body: <>
       <h3>Khi nào cần đặt thêm hàng?</h3>
       <p>Hệ thống so <strong>hàng hiện có và đang về</strong> với <strong>mức cần đặt hàng</strong>:</p>
