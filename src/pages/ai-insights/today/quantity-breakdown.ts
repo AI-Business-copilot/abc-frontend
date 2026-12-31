@@ -27,7 +27,7 @@ export type Rounding =
   | {
     kind: "steps"; reason: string | null; steps: Fact[]; notes: string[]; byRules: boolean; changed: boolean;
     /** The path itself: which rules raised the quantity and what it was after each (the same path the steps say). */
-    path: { whole: number; afterMin: number; final: number; byWhole: boolean; byMin: boolean; byMultiple: boolean; min: number; step: number };
+    path: { whole: number; afterMin: number; final: number; byWhole: boolean; byMin: boolean; byMultiple: boolean; min: number; step: number; wholeKnown: boolean };
   }
   | { kind: "rules"; rules: Fact[] }
   | { kind: "unknown" };
@@ -86,7 +86,7 @@ export function orderRounding(rawNeed: number | null, suggested: number, minOrde
   if (step > 1 && !byMultiple) notes.push(`Bội số đặt hàng là ${q(step)}; số lượng ${q(final)} đã phù hợp.`);
   return {
     kind: "steps", reason, steps, notes, byRules: byMin || byMultiple, changed: byWhole || byMin || byMultiple,
-    path: { whole, afterMin, final, byWhole, byMin, byMultiple, min, step },
+    path: { whole, afterMin, final, byWhole, byMin, byMultiple, min, step, wholeKnown: paths.every((path) => path.whole === whole) },
   };
 }
 

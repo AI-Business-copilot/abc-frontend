@@ -193,7 +193,7 @@ describe("StockChart", () => {
     expect(dates.getByText("nếu đặt hôm nay")).toBeInTheDocument();
     expect(screen.getByText("Tồn kho có thể bán nếu không nhập thêm")).toBeInTheDocument();
     expect(screen.getByText("Tồn kho có thể bán nếu đặt thêm 29 cái hôm nay")).toBeInTheDocument();
-    expect(screen.getByText("Thời gian dự kiến thiếu hàng")).toBeInTheDocument();
+    expect(screen.getByText("Thiếu hàng nếu không đặt thêm")).toBeInTheDocument();
     expect(screen.getByText("Tồn kho dự phòng")).toBeInTheDocument();
   });
 
@@ -206,7 +206,7 @@ describe("StockChart", () => {
 
   it("leaves out the legend entries it does not draw", () => {
     render(<StockChart currentStock={100} result={result({ stock: Array(28).fill(100), stockoutOffset: null, withOrder: null, safetyStock: null })} />);
-    expect(screen.queryByText("Thời gian dự kiến thiếu hàng")).not.toBeInTheDocument();
+    expect(screen.queryByText("Thiếu hàng nếu không đặt thêm")).not.toBeInTheDocument();
     expect(screen.queryByText("Tồn kho dự phòng")).not.toBeInTheDocument();
     expect(screen.queryByText(/Nếu nhập/)).not.toBeInTheDocument();
   });

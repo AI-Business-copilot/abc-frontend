@@ -759,47 +759,51 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   expect(option.getByText("Đặt tối thiểu 12 cái · Bội số đặt hàng 12 cái")).toBeInTheDocument();
   expect(option.queryAllByRole("listitem")).toEqual([]);
   // Counted on 03/12, opened later: the day of the plan, never "hôm nay", and a word to read it again.
-  expect(await plan.findByText("Theo phương án đặt ngày 03/12 · Dự kiến nhận hàng 10/12")).toBeInTheDocument();
+  expect(await plan.findByText("Theo phương án đặt ngày 03/12, dự kiến nhận 24 cái ngày 10/12.")).toBeInTheDocument();
   expect(plan.getByText("Cần tính lại theo ngày hiện tại trước khi quyết định đặt.")).toBeInTheDocument();
   // Late already: a shortage before the goods land, by the day they land, not among the quantity's warnings.
   expect(plan.getByRole("note")).toHaveTextContent("Có thể thiếu hàng trước ngày nhận. Thay đổi số lượng không làm hàng về sớm hơn.");
-  const outcome = plan.getByRole("region", { name: "Kết quả của phương án" });
-  expect(within(outcome).getByRole("heading", { name: "Kết quả của phương án 24 cái" })).toBeInTheDocument();
-  expect(within(outcome).getByRole("article", { name: "Nên đặt đợt tiếp theo" })).toHaveTextContent("Nên đặt đợt tiếp theoChưa xác địnhChưa xác định ngày cần đặt tiếp trong kỳ dự báo đến 30/12.");
-  expect(within(outcome).getByRole("article", { name: "Dự kiến hết hàng" })).toHaveTextContent("Dự kiến hết hàngChưa hết hàngTrong kỳ dự báo đến 30/12Nếu không đặt thêm sau đợt này");
-  // No cards of this order and the next, no days of reserve in large figures, no check over one cycle, no footer.
-  expect(plan.queryByRole("article", { name: "Đợt nhập này" })).not.toBeInTheDocument();
-  expect(plan.queryByText(/Xem chi tiết kết quả sau khi nhập|Kế hoạch sẽ được tính lại|So với chu kỳ đặt hàng/)).not.toBeInTheDocument();
+  // The next order in one frame: no mark under the reserve within the range is said as the range, never "no need to order".
+  const next = plan.getByRole("region", { name: "Đợt nhập sau" });
+  expect([...next.querySelectorAll(".pl-why")].map((line) => line.textContent)).toEqual([
+    "Dự kiến giữ được mức dự phòng đến hết 30/12 (hết kỳ dự báo).", "Chưa xác định ngày cần đặt tiếp vì dự báo chỉ đến 30/12.",
+  ]);
+  expect(next.querySelector(".pl-empty")).toHaveTextContent("Hết hàng nếu chỉ nhập đợt nàyChưa dự kiến hết hàng trong khoảng dự báo sau khi nhận.");
+  expect(next.querySelector(".pl-pair")).toBeNull();
+  expect(plan.queryByText(/Chưa cần đặt|Kết quả của phương án|Nên đặt đợt tiếp theo/)).not.toBeInTheDocument();
   expect(plan.queryByText(/ước tính từ số liệu đã làm tròn/)).not.toBeInTheDocument();
   const basis = openGuide(plan, "Xem căn cứ lịch nhập tiếp theo");
-  expect([...basis.getByLabelText("Căn cứ lịch nhập tiếp theo").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
-    "Mức dự phòng đang dùng10,6 cái", "Chu kỳ đặt hàng đang dùng7 ngày",
-  ]);
-  expect(basis.getByText("Chưa dự kiến xuống dưới mức dự phòng đến hết 30/12.")).toBeInTheDocument();
+  expect(basis.getByText("Hệ thống tìm ngày đầu tiên kể từ ngày nhận đợt này mà tồn cuối ngày thấp hơn mức dự phòng (10,6 cái). Thời điểm đặt được tính lùi theo thời gian giao (7 ngày).")).toBeInTheDocument();
+  expect(basis.queryByText(/Dự kiến giữ mức dự phòng đến hết|Chu kỳ đặt hàng/)).not.toBeInTheDocument();
   expect(basis.getByRole("link", { name: "Tìm hiểu về tồn kho dự phòng" })).toHaveAttribute("href", "/app/forecast-guide#ton-kho-du-phong");
 
-  // Trying another quantity: the results follow it, each set against the suggested one; the recommendation itself stays.
+  // Trying another quantity: one group against the suggested one, then the plan of the tried one; the recommendation stays.
   const qtyInput = plan.getByLabelText("Số lượng dự định đặt");
   expect(qtyInput).toHaveValue(24);
   fireEvent.change(qtyInput, { target: { value: "30" } });
-  expect(option.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Số lượng đặt chưa đúng bội số 12 cái."]);
-  expect(option.getByText("Chi phí nhập dự kiến").parentElement).toHaveTextContent("4.800.000 đNhà cung cấp ANhiều hơn 960.000 đ so với đề xuất");
-  expect(option.getByText("Số đang thử chỉ dùng để xem trước. Trang Nhập hàng vẫn sử dụng số lượng đề xuất của hệ thống.")).toBeInTheDocument();
-  const tried = plan.getByRole("region", { name: "Kết quả của phương án" });
-  expect(within(tried).getByRole("heading", { name: "Kết quả của phương án 30 cái" })).toBeInTheDocument();
-  // 30 lands on 10/12 (27) and is under 10,6 on 16/12, ordered 7 days before; empty on 19/12.
-  expect(within(tried).getByRole("article", { name: "Nên đặt đợt tiếp theo" })).toHaveTextContent(
-    "Nên đặt đợt tiếp theo09/12Cần nhận chậm nhất 16/12Theo phương án này, cần đặt tiếp trước khi nhận đợt hàng này.Theo đề xuất 24 cái: chưa xác định trong kỳ",
+  expect(option.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Số lượng đặt chưa đúng bội số 12 cái.", "Chỉ để tham khảo, chưa phù hợp quy cách đặt hàng."]);
+  expect(option.getByText("Chi phí nhập dự kiến").parentElement).toHaveTextContent(/^Chi phí nhập dự kiến4\.800\.000 đNhà cung cấp A$/);
+  expect(option.getByRole("group", { name: "So với đề xuất 24 cái" })).toHaveTextContent(
+    "So với đề xuất 24 cáiNhập thêm 6 cái (+960.000 đ).Đề xuất 24 cái chưa xuống dưới mức dự phòng trong kỳ đến 30/12.Theo đề xuất 24 cái, chưa dự kiến hết hàng trong kỳ dự báo.",
   );
-  expect(within(tried).getByRole("article", { name: "Dự kiến hết hàng" })).toHaveTextContent("Dự kiến hết hàng19/12Nếu không đặt thêm sau đợt nàyTheo đề xuất 24 cái: chưa hết trong kỳ");
-  expect(within(tried).getByText("Kết quả phương án thử là ước tính từ số liệu đã làm tròn.")).toBeInTheDocument();
+  expect(option.getByText("Số đang thử chỉ dùng để xem trước. Trang Nhập hàng vẫn sử dụng số lượng đề xuất của hệ thống.")).toBeInTheDocument();
+  expect(plan.getByText("Theo phương án đặt ngày 03/12, dự kiến nhận 30 cái ngày 10/12.")).toBeInTheDocument();
+  // 30 lands on 10/12 (27) and is under 10,6 on 16/12, ordered 7 days before — before this order lands; empty on 19/12.
+  const tried = plan.getByRole("region", { name: "Đợt nhập sau" });
+  expect(tried.querySelector(".pl-pair")).toHaveTextContent("Nên đặt đợt sau09/12Giao 7 ngàyCần nhận chậm nhất16/12");
+  expect([...tried.querySelectorAll(".pl-why")].map((line) => line.textContent)).toEqual([
+    "Từ 16/12, tồn dự kiến xuống dưới mức dự phòng 10,6 cái.", "Theo phương án này, cần đặt đợt sau trước khi nhận đợt đang xem.",
+  ]);
+  expect(tried.querySelector(".pl-empty")).toHaveTextContent("Hết hàng nếu chỉ nhập đợt này19/12");
+  expect(within(tried).getByText("Kết quả thử là ước tính từ số liệu đã làm tròn.")).toBeInTheDocument();
   // The quantity tried is not the suggestion: the row still asks about the system's 24.
   expect(dialog.getByRole("button", { name: /^Vì sao đề xuất nhập 24 cái\?/ })).toBeInTheDocument();
   expect(dialog.queryByRole("button", { name: /^Vì sao đề xuất nhập 30 cái/ })).not.toBeInTheDocument();
   // Not a whole number above 0: said by the field, and nothing is worked out from it.
   fireEvent.change(qtyInput, { target: { value: "0" } });
   expect(plan.getByRole("alert")).toHaveTextContent("Nhập số nguyên lớn hơn 0.");
-  expect(plan.queryByRole("region", { name: "Kết quả của phương án" })).not.toBeInTheDocument();
+  expect(plan.queryByRole("region", { name: "Đợt nhập sau" })).not.toBeInTheDocument();
+  expect(option.queryByRole("group", { name: /So với đề xuất/ })).not.toBeInTheDocument();
   expect(option.queryByText("Chi phí nhập dự kiến")).not.toBeInTheDocument();
   expect(plan.queryByRole("button", { name: /Xem biểu đồ tồn kho theo phương án này/ })).not.toBeInTheDocument();
   // The chart then draws no new order at all, rather than the last valid one.
@@ -814,7 +818,33 @@ it("explains a suggestion counted from the day the order lands: the reserve, why
   // opened later: not "hôm nay"); the plan leads to it.
   fireEvent.click(plan.getByRole("button", { name: /^Xem biểu đồ tồn kho theo phương án này/ }));
   expect(dialog.getByRole("button", { name: /^Xem tồn kho có thể bán dự kiến/ })).toHaveAttribute("aria-expanded", "true");
+  // From the plan: the chart of that plan — its heading and day, its line, and only its own marks from the same reading.
+  expect(await chart.findByText("Tồn kho dự kiến nếu nhập 30 cái", undefined, { timeout: 15000 })).toBeInTheDocument();
+  expect(chart.getByText("Theo phương án đặt ngày 03/12 · dự kiến nhận 10/12")).toBeInTheDocument();
+  expect(await chart.findByText("Nếu nhập 30 cái trong đợt này", undefined, { timeout: 15000 })).toBeInTheDocument();
+  expect(chart.getByText("Nếu không đặt thêm đợt này")).toBeInTheDocument();
+  const marks = [...chart.getByRole("list", { name: "Các mốc ngày" }).querySelectorAll(":scope > li")].map((item) => item.textContent);
+  expect(marks.some((text) => /Hạn đặt hàng/.test(text ?? ""))).toBe(false);
+  expect(marks).toEqual(expect.arrayContaining([
+    expect.stringMatching(/^09\/12Nên đặt đợt sau/), expect.stringMatching(/^10\/12Nhận đợt này/), expect.stringMatching(/^16\/12Cần nhận đợt sau chậm nhất/), expect.stringMatching(/^19\/12Dự kiến hết hàng sau đợt này/),
+  ]));
+  expect(chart.getByRole("img").getAttribute("aria-label")).toMatch(/Nên đặt đợt sau ngày 09\/12 để nhận chậm nhất 16\/12\./);
+  // Every figure under the chart is the plan's: its own runs before and after it lands, none of ordering nothing, and no
+  // missed sales or money it cannot count for these days.
+  expect(chart.getByLabelText("Nguy cơ thiếu hàng nếu nhập 30 cái")).toHaveTextContent(
+    /^Thiếu hàng trước khi nhận đợt này4 ngày \(06\/12–09\/12\)Thiếu hàng sau khi nhận đợt này, nếu không đặt thêm20\/12–30\/12 \(hết kỳ dự báo\)Tồn kho dự kiến ngày 30\/120 cái \(nếu nhập 30 cái trong đợt này, không đặt thêm\)$/,
+  );
+  expect(chart.queryByLabelText("Nguy cơ thiếu hàng")).not.toBeInTheDocument();
+  expect(chart.queryByText(/Doanh thu có thể bỏ lỡ|nếu không nhập thêm\)/)).not.toBeInTheDocument();
+  expect(chart.getByText("Chưa có ước tính số bán và doanh thu có thể bỏ lỡ trong thời gian thiếu hàng trước và sau khi nhận đợt này.")).toBeInTheDocument();
+  // Back to the stock as it stands, its own marks again.
+  fireEvent.click(chart.getByRole("button", { name: "Xem kịch bản không đặt thêm" }));
+  expect(chart.queryByText("Tồn kho dự kiến nếu nhập 30 cái")).not.toBeInTheDocument();
   expect(await chart.findByText(/Tồn kho có thể bán nếu đặt thêm 30 cái ngày 03\/12/, undefined, { timeout: 15000 })).toBeInTheDocument();
+  // …and the table is that of ordering nothing again, none of the plan's left behind.
+  expect(chart.queryByLabelText("Nguy cơ thiếu hàng nếu nhập 30 cái")).not.toBeInTheDocument();
+  expect(chart.getByLabelText("Nguy cơ thiếu hàng")).toHaveTextContent("Doanh thu có thể bỏ lỡ1.000 đTồn kho dự kiến ngày 30/120 cái (nếu không nhập thêm)");
+  expect(chart.queryByText(/Chưa có ước tính số bán/)).not.toBeInTheDocument();
   fireEvent.click(option.getByRole("button", { name: "Dùng lại đề xuất (24 cái)" }));
   expect(qtyInput).toHaveValue(24);
   expect(option.getByText("Theo đề xuất của hệ thống")).toBeInTheDocument();
@@ -1077,15 +1107,15 @@ it("with nothing to suggest, plans only the next order from the orders on the wa
   const plan = openGuide(dialog, "Kế hoạch nhập hàng");
   expect(plan.queryByLabelText("Số lượng dự định đặt")).not.toBeInTheDocument();
   expect(plan.queryByText(/Chi phí nhập dự kiến|Dự kiến hết hàng/)).not.toBeInTheDocument();
-  expect(plan.getByText("Dựa trên tồn kho có thể bán và các đơn đang về.")).toBeInTheDocument();
-  expect(plan.getByText("Đơn quá ngày giao được tạm tính về sớm nhất ngày 04/12.")).toBeInTheDocument();
+  expect(plan.getByText("Sau khi nhận hàng từ các đơn đang về (lần nhận cuối dự kiến 06/12):")).toBeInTheDocument();
+  expect(plan.getByText("Ngày nhận của một số đơn là ngày hệ thống tạm tính.")).toBeInTheDocument();
   // After the last order lands (06/12) the stock is under 4 on 14/12; 5 days to deliver.
-  expect(plan.getByRole("article", { name: "Nên đặt đợt tiếp theo" })).toHaveTextContent("Nên đặt đợt tiếp theo09/12Cần nhận chậm nhất 14/12 · Để duy trì mức dự phòng");
+  expect(dialog.getByRole("region", { name: "Kế hoạch nhập hàng" }).querySelector(".pl-pair")).toHaveTextContent("Nên đặt đợt sau09/12Giao 5 ngàyCần nhận chậm nhất14/12");
+  expect(plan.getByText("Từ 14/12, tồn dự kiến xuống dưới mức dự phòng 4 cái.")).toBeInTheDocument();
+  expect(dialog.getByRole("region", { name: "Kế hoạch nhập hàng" }).querySelector(".pl-empty")).toBeNull();
   expect(plan.getByRole("button", { name: /^Xem biểu đồ tồn kho có thể bán/ })).toBeInTheDocument();
   const basis = openGuide(plan, "Xem căn cứ lịch nhập tiếp theo");
-  expect([...basis.getByLabelText("Căn cứ lịch nhập tiếp theo").querySelectorAll(":scope > div")].map((line) => line.textContent)).toEqual([
-    "Mức dự phòng đang dùng4 cái", "Dự kiến giữ mức dự phòng đến hết13/12", "Thời gian duy trì kể từ khi nhận8 ngày",
-  ]);
+  expect(basis.getByText("Hệ thống tìm ngày đầu tiên kể từ ngày nhận hàng mà tồn cuối ngày thấp hơn mức dự phòng (4 cái). Thời điểm đặt được tính lùi theo thời gian giao (5 ngày).")).toBeInTheDocument();
 });
 
 it("offers only the buttons that fit where the orders stand, with no repeated link to the suggestions", async () => {

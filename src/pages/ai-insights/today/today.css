@@ -305,6 +305,8 @@
 .td-swatch.order { height: 0; width: 0.9rem; border-top: 2px dashed #15803d; border-radius: 0; background: none; vertical-align: middle; }
 .td-swatch.shortage { border: 1px solid #fca5a5; background: #fee2e2; }
 .td-swatch.safety { height: 0; width: 0.9rem; border-top: 2px dashed #d97706; border-radius: 0; background: none; vertical-align: middle; }
+.td-swatch.order.solid { border-top-style: solid; }
+.td-swatch.stock.faint { opacity: 0.5; }
 .td-swatch.previous { background: #94a3b8; }
 .td-swatch.recent { background: #2563eb; }
 .td-swatch.average { height: 0; width: 0.9rem; border-top: 2px dashed #334155; border-radius: 0; background: none; vertical-align: middle; }
@@ -320,6 +322,10 @@
 .td-milestones span { color: #0f172a; font-size: 0.8rem; font-weight: 650; }
 .td-milestones small { color: #5f6b7a; font-size: 0.75rem; line-height: 1.35; }
 .td-milestones .now { border-color: #1d4ed8; background: #eff6ff; }
+/* A plan's chart: the dates as one plain list, the date beside what it means (no card per date). */
+.td-marks { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.25rem 1.25rem; margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; list-style: none; background: #f5f7f9; border-radius: 0.5rem; }
+.td-marks li { display: flex; gap: 0.5rem; align-items: baseline; min-width: 0; font-size: 0.8125rem; line-height: 1.45; color: #1e293b; }
+.td-marks time { flex: none; min-width: 2.6rem; color: #475569; font-weight: 700; font-variant-numeric: tabular-nums; }
 .td-milestones .plan { border-color: #38bdf8; background: #f0f9ff; }
 .td-milestones .discount { border-color: #f59e0b; background: #fffbeb; }
 .td-milestones .clearance, .td-milestones .bad { border-color: #ef4444; background: #fef2f2; }
@@ -762,14 +768,14 @@
 
 /* "Kế hoạch nhập hàng": the option tried, what it leads to, and the two orders. */
 /* Kế hoạch nhập hàng: one field with its cost, the day it lands, two results and the grounds behind one row. */
-.pl { display: grid; gap: 16px; color: #334155; }
+.pl { display: grid; gap: 16px; color: #334155; container-type: inline-size; }
 .pl p { margin: 0; }
 .pl-option { display: grid; gap: 12px; }
 .pl-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
 .pl-qty, .pl-cost { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .pl-qty label, .pl-label { color: #475569; font-size: 13px; line-height: 19px; font-weight: 500; }
 .pl-qty-field { display: flex; align-items: center; gap: 8px; }
-.pl-qty-field input { box-sizing: border-box; width: 160px; min-width: 140px; height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; color: #0f172a; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; background: #fff; }
+.pl-qty-field input { box-sizing: border-box; width: 160px; min-width: 140px; height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; color: #0f172a; font-size: 18px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; background: #fff; }
 .pl-qty-field input:focus { outline: none; border-color: #0f4c3a; box-shadow: 0 0 0 3px rgba(15, 76, 58, 0.2); }
 .pl-qty-field input[aria-invalid="true"] { border-color: #b91c1c; }
 .pl-qty-field span { color: #475569; font-size: 14px; }
@@ -778,30 +784,46 @@
 .pl-reset { justify-self: start; border: 0; background: none; padding: 0; color: #0f4c3a; font-size: 13px; line-height: 20px; font-weight: 600; cursor: pointer; }
 .pl-reset:hover { text-decoration: underline; }
 .pl-reset:focus-visible, .pl-chart-link:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
-.pl-cost strong { color: #0f172a; font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pl-cost strong { color: #0f172a; font-size: 22px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pl-cost-text { color: #0f172a; font-size: 14px; line-height: 21px; }
 .pl-cost small { color: #475569; font-size: 13px; line-height: 19px; }
 .pl-terms { color: #475569; font-size: 13px; line-height: 20px; }
 .pl-warnings { display: grid; gap: 4px; margin: 0; padding: 10px 12px 10px 28px; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 13px; line-height: 20px; }
 .pl-tried { color: #475569; font-size: 13px; line-height: 20px; }
-.pl-when, .pl-lead { display: grid; gap: 6px; }
-.pl-when > p:first-child, .pl-lead > p:first-child { color: #334155; font-size: 14px; line-height: 20px; font-weight: 600; }
 .pl-day-note, .pl-assume { color: #475569; font-size: 13px; line-height: 20px; }
 .pl-short { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; border-radius: 8px; background: #fffbeb; padding: 10px 12px; color: #92400e; font-size: 13px; line-height: 20px; }
 .pl-short svg { flex: none; margin-top: 2px; }
 .pl-short span { flex: 1 1 20rem; }
-.pl-result { display: grid; gap: 12px; border-top: 1px solid #e2e8f0; padding-top: 16px; }
-.pl-result h6 { margin: 0; color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; }
-.pl-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pl-boxes.one { grid-template-columns: 1fr; }
-.pl-box { display: grid; align-content: start; gap: 4px; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 14px 16px; }
-.pl-box-title { color: #475569; font-size: 13px; line-height: 19px; font-weight: 500; }
-.pl-date { color: #0f172a; font-size: 24px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pl-state { color: #0f172a; font-size: 18px; line-height: 25px; font-weight: 600; }
-.pl-box p { color: #475569; font-size: 13px; line-height: 20px; }
-.pl-box .strong { font-weight: 600; color: #334155; }
-.pl-compare { margin-top: 8px !important; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 13px; line-height: 19px; }
-.pl-assumptions { display: grid; gap: 4px; color: #475569; font-size: 13px; line-height: 20px; }
+.pl-vs { display: grid; gap: 4px; border-radius: 8px; background: #f8fafc; padding: 10px 12px; color: #334155; font-size: 14px; line-height: 21px; }
+.pl-vs strong { color: #0f172a; font-weight: 600; }
+.pl-when { display: grid; gap: 6px; }
+.pl-when > p:first-child { color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 600; }
+.pl-next { display: grid; gap: 8px; }
+.pl-next h6 { margin: 0; color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; }
+.pl-sched { display: grid; gap: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f5f7f9; padding: 14px 16px; }
+.pl-pair { display: grid; grid-template-columns: auto minmax(96px, 1fr) auto; align-items: end; gap: 12px; }
+.pl-end { display: grid; gap: 2px; min-width: 0; }
+.pl-end.right { text-align: right; }
+.pl-end strong { color: #0f172a; font-size: 22px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl-end small { color: #475569; font-size: 13px; line-height: 19px; }
+.pl-lead-track { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.pl-rail { flex: 1 1 auto; height: 0; border-top: 1px solid #94a3b8; }
+.pl-head { position: relative; }
+.pl-head::after { content: ""; position: absolute; right: -1px; top: -5px; border-left: 7px solid #94a3b8; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+.pl-lead-text { flex: none; color: #475569; font-size: 13px; line-height: 19px; white-space: nowrap; }
+.pl-pair-text { display: none; color: #0f172a; font-size: 14px; line-height: 21px; }
+.pl-why { color: #334155; font-size: 14px; line-height: 21px; }
+.pl-empty { display: grid; gap: 2px; margin-top: 4px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+.pl-empty strong { color: #0f172a; font-size: 20px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl-empty p { color: #334155; font-size: 14px; line-height: 21px; }
+@container (max-width: 520px) {
+  .pl-inputs { grid-template-columns: minmax(0, 1fr); }
+  .pl-pair { display: none; }
+  .pl-pair-text { display: block; }
+}
+.pl-chart-context { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; color: #475569; font-size: 13px; line-height: 19px; }
+.pl-chart-context p { margin: 0; }
+.pl-chart-title { color: #0f172a; font-size: 14px !important; line-height: 21px !important; font-weight: 600; }
 .pl-estimate { color: #475569; font-size: 13px; line-height: 20px; }
 .pl-basis { display: grid; gap: 8px; }
 .pl-basis dl { display: grid; gap: 6px; margin: 0; }

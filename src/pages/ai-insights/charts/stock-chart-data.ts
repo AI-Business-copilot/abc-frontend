@@ -2,8 +2,10 @@ import type { StockProjection, StockProjectionResult } from "@/api/ai-insights";
 import { shopToday } from "../hide-utils";
 import { addDays } from "./chart-utils";
 import type { Milestone } from "./milestones";
+import type { PlanChart } from "../today/plan-schedule";
 
-export type StockMarker = { key: string; label: string; tone: "bad" | "good" | "info" };
+/** `label` null: the line is drawn bare, its name in the list of marks and the tooltip (too close to the one before to fit). */
+export type StockMarker = { key: string; label: string | null; tone: "bad" | "good" | "info"; anchor?: "start" | "middle" | "end" };
 export type StockRow = {
   /** Unique label of the point on the axis: "Hiện tại" for the stock now, then dd/mm. */
   label: string;
@@ -25,6 +27,8 @@ export type StockRow = {
   receivedWithOrder: number | null;
   /** On the first point only: what it stands for, "Hôm nay" or "Ngày bắt đầu dd/mm" (a projection counted from another day). */
   origin?: string;
+  /** On a plan's chart: the marks of that day in full, for the tooltip. */
+  marks?: string[];
 };
 export interface StockChartModel {
   rows: StockRow[];
@@ -33,6 +37,9 @@ export interface StockChartModel {
   shortage: { from: string; to: string; days: number } | null;
   /** Later days without stock that the orders on the way leave uncovered (avoidable by ordering more). */
   laterShortages: Array<{ from: string; to: string }>;
+  /** The words on the two kinds of band (on the first later one); null where the band is too narrow to hold them. */
+  shortageLabel: string | null;
+  laterLabel: string | null;
   safetyStock: number | null;
   withOrderQty: number | null;
   /**
@@ -48,6 +55,15 @@ export interface StockChartModel {
   /** The same dates as cards above the chart, with the stock then and what to do by when. */
   milestones: Milestone[];
   notes: string[];
+  /** Labels of the two lines: the stock as it stands and with the order drawn. */
+  stockLabel: string;
+  orderLabel: string | null;
+  /** Drawn for a plan of "Kế hoạch nhập hàng": its marks instead of those of ordering nothing. */
+  plan: boolean;
+  /** Whose days the red bands are: the plan's, or those of ordering nothing. */
+  shortageLegend: string;
+  /** What a screen reader hears first: which scenario the chart is. */
+  title: string;
 }
 
 export const NOW_LABEL = "Hôm nay";
@@ -88,7 +104,12 @@ function isRangeAverage(demand: number[]) {
  * `estimated`: codes of the orders with no delivery date recorded (their day is the system's estimate), so one past that
  * estimate is not called late.
  */
-export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái", today = shopToday(), estimated: ReadonlySet<string> = new Set()): StockChartModel | null {
+/**
+ * `plan`: the chart opened from a plan of "Kế hoạch nhập hàng" — the line with the order is the plan's quantity, the marks
+ * are the plan's own (this landing, the next order, the day it is needed by, the empty day after it) from the same reading
+ * as the plan, and the marks of ordering nothing (its order day, its empty day, its later runs) are left out.
+ */
+export function buildStockChart(result: StockProjectionResult | null | undefined, currentStock: number | null, unit = "cái", today = shopToday(), estimated: ReadonlySet<string> = new Set(), plan: PlanChart | null = null): StockChartModel | null {
   const sent: StockProjection | null | undefined = result?.projection;
   if (!result || !sent || !result.startDate || sent.stock.length === 0) return null;
   // The lines of one order landing the same day are one delivery: one mark, one card, their quantities added.
@@ -145,19 +166,19 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   };
 
   if (out !== null) {
-    if (inRange(out)) markers.push({ key: labelOf(out), label: `Dự kiến hết hàng ${labelOf(out)}`, tone: "bad" });
-    keyDates.push(out === 0 ? (isToday ? "Có thể hết hàng ngay hôm nay." : `Có thể hết hàng ngay ngày bắt đầu ${shortDay(start)}.`) : `Dự kiến hết hàng ngày ${shortDay(dayOf(out))}.`);
-  } else {
+    if (inRange(out) && !plan) markers.push({ key: labelOf(out), label: `Dự kiến hết hàng ${labelOf(out)}`, tone: "bad" });
+    if (!plan) keyDates.push(out === 0 ? (isToday ? "Có thể hết hàng ngay hôm nay." : `Có thể hết hàng ngay ngày bắt đầu ${shortDay(start)}.`) : `Dự kiến hết hàng ngày ${shortDay(dayOf(out))}.`);
+  } else if (!plan) {
     keyDates.push(`Tồn đủ bán ít nhất ${projection.stock.length} ngày tới, còn khoảng ${fmt(projection.stock[last])} ${unit} vào ngày ${labelOf(last)}.`);
   }
   for (const arrival of projection.arrivals) {
     // The order code is long: it is in the tooltip of the day, not on the chart.
-    if (inRange(arrival.offset)) markers.push({ key: labelOf(arrival.offset), label: `Dự kiến nhận ${fmt(arrival.qty)} ${unit} từ đơn đã đặt${sayDay(arrival, { due: " (quá ngày giao)", estimate: " (đã qua ngày ước tính)", guess: "", none: "" })}`, tone: "good" });
+    if (inRange(arrival.offset)) markers.push({ key: labelOf(arrival.offset), label: plan ? "Hàng về" : `Dự kiến nhận ${fmt(arrival.qty)} ${unit} từ đơn đã đặt${sayDay(arrival, { due: " (quá ngày giao)", estimate: " (đã qua ngày ước tính)", guess: "", none: "" })}`, tone: "good" });
     const why = sayDay(arrival, { due: " (đã quá ngày giao, ngày về được tạm tính)", estimate: " (chưa ghi nhận ngày giao, đã qua ngày nhận ước tính; ngày về được tạm tính)", guess: " (ngày nhận ước tính)", none: "" });
     keyDates.push(`${arrival.poCode}: ${fmt(arrival.qty)} ${unit} về ngày ${shortDay(dayOf(arrival.offset))}${why}.`);
   }
   // With no order that could still save the product, show when goods would come if one were placed today.
-  if (!rescue && (out !== null || projection.withOrder)) {
+  if (!plan && !rescue && (out !== null || projection.withOrder)) {
     const offset = projection.withOrder?.arrivalOffset ?? projection.leadTimeDays;
     if (inRange(offset)) markers.push({ key: labelOf(offset), label: `Dự kiến hàng về ${labelOf(offset)} (${ifOrdered})`, tone: "info" });
     const ifCap = ifOrdered[0].toUpperCase() + ifOrdered.slice(1);
@@ -165,42 +186,67 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   }
 
   let shortage: StockChartModel["shortage"] = null;
-  if (out !== null && restockOffset !== null && restockOffset > out) {
-    const toOffset = Math.min(last, restockOffset - 1);
-    shortage = { from: labelOf(out), to: labelOf(toOffset), days: restockOffset - out };
-    keyDates.push(`Có thể thiếu hàng khoảng ${shortage.days} ngày.`);
+  let laterShortages: StockChartModel["laterShortages"] = [];
+  const risk = plan?.risk ?? null;
+  if (plan) {
+    // A plan's bands are the runs of its own line (never those of ordering nothing): before it lands, and after it if nothing more is ordered.
+    if (risk?.before && inRange(risk.before.from)) shortage = { from: labelOf(risk.before.from), to: labelOf(Math.min(last, risk.before.to)), days: risk.before.days };
+    laterShortages = (risk?.after ?? []).filter((run) => inRange(run.from)).map((run) => ({ from: labelOf(run.from), to: labelOf(Math.min(last, run.to)) }));
+  } else {
+    if (out !== null && restockOffset !== null && restockOffset > out) {
+      const toOffset = Math.min(last, restockOffset - 1);
+      shortage = { from: labelOf(out), to: labelOf(toOffset), days: restockOffset - out };
+      keyDates.push(`Có thể thiếu hàng khoảng ${shortage.days} ngày.`);
+    }
+    // With orders on the way, a run after the one they rescue is what they do not cover.
+    laterShortages = projection.arrivals.length
+      ? (projection.shortage?.periods ?? []).filter((period) => restockOffset === null || period.fromOffset >= restockOffset).filter((period) => inRange(period.fromOffset))
+        .map((period) => ({ from: labelOf(period.fromOffset), to: labelOf(Math.min(last, period.toOffset)) }))
+      : [];
+    if (laterShortages.length) keyDates.push(`Nếu không đặt thêm, có thể thiếu hàng tiếp từ ngày ${laterShortages[0].from}.`);
   }
-  // With orders on the way, a run after the one they rescue is what they do not cover.
-  const laterShortages = projection.arrivals.length
-    ? (projection.shortage?.periods ?? []).filter((period) => restockOffset === null || period.fromOffset >= restockOffset).filter((period) => inRange(period.fromOffset))
-      .map((period) => ({ from: labelOf(period.fromOffset), to: labelOf(Math.min(last, period.toOffset)) }))
-    : [];
-  if (laterShortages.length) keyDates.push(`Nếu không đặt thêm, có thể thiếu hàng tiếp từ ngày ${laterShortages[0].from}.`);
 
   // The last day an order can still be placed for the goods to arrive before the stock runs out; only when no order is on its way.
-  const orderByOffset = out !== null && !rescue ? out - projection.leadTimeDays : null;
+  const orderByOffset = out !== null && !rescue && !plan ? out - projection.leadTimeDays : null;
+  const notes: string[] = [];
   const milestones: Milestone[] = [
     { key: "now", day: start, title: isToday ? "Hôm nay" : "Ngày bắt đầu", value: `Còn ${fmt(Math.max(0, first))} ${unit}`, note: orderByOffset !== null && orderByOffset <= 0 ? "Nên đặt hàng ngay" : undefined, tone: "now" },
   ];
   if (orderByOffset !== null && orderByOffset > 0 && inRange(orderByOffset)) {
     milestones.push({ key: "order-by", day: dayOf(orderByOffset), title: "Hạn đặt hàng", note: "để hàng về kịp trước khi hết hàng", tone: "info" });
   }
-  if (out !== null && out > 0 && inRange(out)) {
+  if (plan) {
+    // Marks on the same day are one card and one line, their titles together.
+    const byDay = new Map<number, PlanChart["marks"]>();
+    for (const mark of plan.marks) if (inRange(mark.offset)) byDay.set(mark.offset, [...(byDay.get(mark.offset) ?? []), mark]);
+    for (const [offset, marks] of byDay) {
+      const title = marks.map((mark) => mark.title).join(" · ");
+      const tone = marks.some((mark) => mark.tone === "bad") ? "bad" : marks.some((mark) => mark.tone === "info") ? "info" : "good";
+      milestones.push({ key: marks[0].key, day: dayOf(offset), title, note: marks.map((mark) => mark.note).filter(Boolean).join(" · ") || undefined, tone });
+      markers.push({ key: labelOf(offset), label: marks.map((mark) => mark.short).join(" · "), tone });
+      rows[offset + 1].marks = [...(rows[offset + 1].marks ?? []), ...marks.map((mark) => (mark.note ? `${mark.title} (${mark.note})` : mark.title))];
+    }
+    keyDates.push(...plan.sentences);
+    if (risk?.before) keyDates.push(risk.before.to < risk.landing ? `Có thể thiếu hàng khoảng ${risk.before.days} ngày trước khi nhận, từ ngày ${labelOf(risk.before.from)}.` : `Có thể thiếu hàng khoảng ${risk.before.days} ngày, bắt đầu từ ngày ${labelOf(risk.before.from)} trước khi nhận.`);
+    if (risk?.after.length) keyDates.push(risk.after[0].open ? `Nếu không đặt thêm sau đợt này, có thể thiếu hàng từ ngày ${labelOf(risk.after[0].from)} đến hết kỳ dự báo (${labelOf(last)}).` : `Nếu không đặt thêm sau đợt này, có thể thiếu hàng từ ngày ${labelOf(risk.after[0].from)} đến ${labelOf(risk.after[0].to)}.`);
+    if (risk && !risk.before && !risk.after.length) keyDates.push(`Theo phương án này, chưa dự kiến thiếu hàng đến hết ${labelOf(last)}.`);
+  } else if (out !== null && out > 0 && inRange(out)) {
     milestones.push({ key: "stockout", day: dayOf(out), title: "Dự kiến hết hàng", value: `Sau ${out} ngày`, note: shortage ? `thiếu hàng khoảng ${shortage.days} ngày` : undefined, tone: "bad" });
-  } else if (out === 0) {
+  } else if (out === 0 && !plan) {
     milestones[0] = { ...milestones[0], value: `Còn ${fmt(Math.max(0, first))} ${unit} · hết hàng`, note: shortage ? `thiếu hàng khoảng ${shortage.days} ngày` : milestones[0].note, tone: "bad" };
   }
   for (const arrival of projection.arrivals) {
     if (!inRange(arrival.offset)) continue;
     milestones.push({ key: `arrival-${arrival.poCode}`, day: dayOf(arrival.offset), title: "Hàng đang về", value: `${fmt(arrival.qty)} ${unit}`, note: sayDay(arrival, { due: "đơn đã quá ngày giao", estimate: "đã qua ngày nhận ước tính", guess: "ngày nhận ước tính", none: "theo đơn đã đặt" }), hint: `Đơn ${arrival.poCode}`, tone: "good" });
   }
-  if (!rescue && (out !== null || projection.withOrder)) {
+  if (!plan && !rescue && (out !== null || projection.withOrder)) {
     const offset = projection.withOrder?.arrivalOffset ?? projection.leadTimeDays;
     if (inRange(offset)) milestones.push({ key: "estimate", day: dayOf(offset), title: "Dự kiến hàng về", note: ifOrdered, tone: "info" });
   }
+  if (plan?.status) notes.unshift(plan.status);
   milestones.sort((a, b) => (a.day === b.day ? (a.key === "now" ? -1 : b.key === "now" ? 1 : 0) : a.day.localeCompare(b.day)));
 
-  const notes: string[] = [];
+  if (plan) spaceLabels(markers, rows, last);
   if ((projection.writeOff ?? []).some((units) => units > 0)) notes.push(MARK_NOTE);
   if (projection.basis === "AVERAGE") notes.push("Chưa có dự báo cho mặt hàng này nên tính theo mức bán trung bình 30 ngày gần nhất.");
   else if (isRangeAverage(projection.demand)) notes.push("Dự báo theo từng đoạn ngày (1–7, 8–14, 15–28), không phải dự báo từng ngày, nên đường tồn thẳng hơn thực tế.");
@@ -213,5 +259,43 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     withOrderFrom: projection.withOrder ? dayOf(projection.withOrder.arrivalOffset) : null,
     stockoutDate: out === null || !inRange(out) ? null : dayOf(out),
     keyDates, milestones, notes,
+    // On a plan's chart a band names itself only where it is wide enough; a narrow one is told by the legend and the table under it.
+    shortageLabel: !shortage ? null : plan ? (!risk?.before || risk.before.to - risk.before.from + 1 < BAND_LABEL_DAYS ? null : risk.before.to < risk.landing ? `Thiếu ~${fmt(shortage.days)} ngày trước khi nhận` : `Thiếu ~${fmt(shortage.days)} ngày`) : `Thiếu hàng ~${fmt(shortage.days)} ngày`,
+    laterLabel: !plan ? "Thiếu tiếp nếu không nhập thêm" : risk?.after[0] && Math.min(last, risk.after[0].to) - risk.after[0].from + 1 >= BAND_LABEL_DAYS ? "Thiếu nếu không đặt tiếp" : null,
+    shortageLegend: plan ? "Thiếu hàng theo phương án này" : "Thiếu hàng nếu không đặt thêm",
+    title: plan ? `Biểu đồ ${plan.heading.charAt(0).toLocaleLowerCase("vi-VN")}${plan.heading.slice(1)}.` : "Biểu đồ tồn kho có thể bán dự kiến.",
+    stockLabel: plan ? "Nếu không đặt thêm đợt này" : "Tồn kho có thể bán nếu không nhập thêm",
+    orderLabel: !projection.withOrder ? null : plan ? `Nếu nhập ${fmt(projection.withOrder.qty)} ${unit} trong đợt này` : orderLineLabel(`${fmt(projection.withOrder.qty)} ${unit}`, orderWhen),
+    plan: Boolean(plan),
   };
+}
+
+/** A plan's band narrower than this many days holds no words (they would run past it). */
+export const BAND_LABEL_DAYS = 10;
+/** Below this many days apart two names on the chart's lines would run into each other; the later one is left bare. */
+export const LABEL_GAP_DAYS = 4;
+
+/**
+ * On a plan's chart: one name per line, short, and only where it fits — a line closer than LABEL_GAP_DAYS to the last named
+ * one keeps its line and its name in the list of marks and the tooltip. Names near an edge are anchored inside the chart.
+ */
+function spaceLabels(markers: StockMarker[], rows: StockRow[], last: number) {
+  const offsetOf = (key: string) => rows.findIndex((row, index) => index > 0 && row.label === key) - 1;
+  // One line per day: the names of a day put together.
+  const byKey = new Map<string, StockMarker>();
+  for (const marker of markers) {
+    const seen = byKey.get(marker.key);
+    byKey.set(marker.key, seen ? { ...seen, label: [seen.label, marker.label].filter(Boolean).join(" · "), tone: seen.tone === "bad" || marker.tone === "bad" ? "bad" : seen.tone } : marker);
+  }
+  const merged = [...byKey.values()].sort((a, b) => offsetOf(a.key) - offsetOf(b.key));
+  let named: number | null = null;
+  for (const marker of merged) {
+    const offset = offsetOf(marker.key);
+    if (named !== null && offset - named < LABEL_GAP_DAYS) marker.label = null;
+    else {
+      named = offset;
+      marker.anchor = offset <= 1 ? "start" : offset >= last - 2 ? "end" : "middle";
+    }
+  }
+  markers.splice(0, markers.length, ...merged);
 }
