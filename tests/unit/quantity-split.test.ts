@@ -209,8 +209,12 @@ describe("Vì sao đề xuất nhập X? — các phần của số lượng", (
     const within = quantitySplit(supply({ ...fx, rawNeed: 14.1 }, 15), "chai", TODAY)!;
     expect(within.reserve!.value).toBe("7,1 chai");
     expect(within.rounding).toBe(true);
-    // Within it too, but the rounding would put the part for the reserve above the reserve: not said, the short form instead.
-    expect(quantitySplit(supply({ ...fx, rawNeed: 14.4 }, 15), "chai", TODAY)!).toMatchObject({ sales: null, reserve: null, partial: { line: NOT_SPLIT } });
+    // Within it too, the rounding putting the part for the reserve 0,1 above the reserve: the whole reserve, the 0,1 to the sales.
+    const over = quantitySplit(supply({ ...fx, rawNeed: 14.4 }, 15), "chai", TODAY)!;
+    expect(over.sales!.value).toBe("7,1 chai");
+    expect(over.reserve!.value).toBe("7,3 chai");
+    expect(over.reserve!.sub).not.toMatch(/7,4/);
+    expect(over.rounding).toBe(true);
     // Goods there will be below 0 (lots out of more than there is): not split.
     expect(quantitySplit(supply({ ...fx, stockWhenLands: 2, lotWriteOffInPeriod: 3, rawNeed: 22.3 }, 23), "chai", TODAY)!.partial).not.toBeNull();
     // 0,3 off: not one calculation.
@@ -226,6 +230,27 @@ describe("Vì sao đề xuất nhập X? — các phần của số lượng", (
     // A part under a tenth that is really there.
     const tiny = quantitySplit(supply({ ...fx, demandAfterLanding: 7.04, safetyStock: 1, rawNeed: 1 }, 1), "chai", TODAY)!;
     expect(tiny.sales!.value).toBe("dưới 0,1 chai");
+  });
+
+  it("puts a rounding over the reserve into the sales only where a shortfall of that size can be true", () => {
+    // Goods 0,1 above the sales: the shortfall of 0,1 cannot be true (R − S at least 0,05, D − H at most 0,05): not split.
+    const above = quantitySplit(supply({ ...fx, demandAfterLanding: 7, stockWhenLands: 7.1, rawNeed: 7.4 }, 8), "chai", TODAY)!;
+    expect(above).toMatchObject({ sales: null, reserve: null, partial: { line: NOT_SPLIT } });
+    // Goods equal to the sales as read: a shortfall of 0,1 fits the rounding, said with the note.
+    const even = quantitySplit(supply({ ...fx, demandAfterLanding: 7, stockWhenLands: 7, rawNeed: 7.4 }, 8), "chai", TODAY)!;
+    expect(even).toMatchObject({ sales: { value: "0,1 chai" }, reserve: { value: "7,3 chai" }, rounding: true });
+    // Goods clearly above the sales: no shortfall, all of the gap for the reserve.
+    const clear = quantitySplit(supply({ ...fx, demandAfterLanding: 7, stockWhenLands: 9, rawNeed: 5.3 }, 6), "chai", TODAY)!;
+    expect(clear.sales!.value).toBe("0 chai");
+    expect(clear.reserve!.value).toBe("5,3 chai");
+    // A reserve of 0 that is really 0, the gap 0,1 from rounding: to the sales, the reserve stays 0.
+    const none = quantitySplit(supply({ ...fx, safetyStock: 0, safetyAuto: 0, safetyDemandPart: 0, demandAfterLanding: 7, stockWhenLands: 7, rawNeed: 0.1 }, 1), "chai", TODAY)!;
+    expect(none).toMatchObject({ sales: { value: "0,1 chai" }, reserve: { value: "0 chai" } });
+    // A part for the reserve a little under it is kept as read, not pushed up to it.
+    const under = quantitySplit(supply({ ...fx, rawNeed: 14.2 }, 15), "chai", TODAY)!;
+    expect(under).toMatchObject({ sales: { value: "7 chai" }, reserve: { value: "7,2 chai" } });
+    // Beyond the precision, over or not: not split.
+    expect(quantitySplit(supply({ ...fx, rawNeed: 14.6 }, 15), "chai", TODAY)!.partial).not.toBeNull();
   });
 
   it("says another day only for a suggestion counted then; a period without its day by its days; nothing for no suggestion", () => {

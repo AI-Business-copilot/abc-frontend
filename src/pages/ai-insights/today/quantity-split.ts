@@ -32,10 +32,12 @@ const num = (details: Record<string, unknown> | null | undefined, key: string) =
  * R = D + S − (P − E + I) by up to 0.2. Past that they do not belong to one calculation, and are not split.
  */
 export const SOURCE_TOLERANCE = 0.2;
+/** D − H is three fields rounded to a decimal (D, P, E; I is exact): its true value lies within ±0.15 of what is read. */
+const SHORTFALL_PRECISION = 0.15;
 /** The service levels the shop can choose (SERVICE_LEVEL_Z on the server): a target is said in words only for one of them. */
 const SERVICE_LEVELS = [80, 85, 90, 95, 97, 99];
 
-export const ROUNDING_NOTE = "Các số liệu đã làm tròn nên phép tính có thể chênh nhẹ.";
+export const ROUNDING_NOTE = "Các số lượng được làm tròn nên phần phân bổ có thể chênh nhẹ.";
 export const MISSED_BEFORE = "Lượng nhập được tính cho nhu cầu sau khi nhận hàng, không cộng bù lượng bán có thể bỏ lỡ trước đó.";
 export const NOT_SPLIT = "Chưa đủ thông tin chi tiết để tách lượng nhập theo nhu cầu bán và dự phòng.";
 export const DAY_NOTE = "Số lượng có thể thay đổi nếu đặt vào ngày khác.";
@@ -156,11 +158,25 @@ export function quantitySplit(supply: SupplyView | null | undefined, unit = "cá
     };
   }
 
-  const B = Math.max(0, Math.min(R, D - H));
-  const U = R - B;
+  let B = Math.max(0, Math.min(R, D - H));
+  let U = R - B;
   const left = H - D;
-  // The part for the reserve is the reserve less what the goods left over cover: never more than the reserve itself. A
-  // gap the stored figures put above it (rounding) is not said as "more than the whole reserve"; nothing is moved to hide it.
+  // The part for the reserve is the reserve less what the goods left over cover: never more than the reserve itself. When
+  // the stored figures put it a little above (rounding), the whole reserve is that part and the rest of the gap goes to the
+  // sales, but only if a shortfall of that size fits what D − H can truly be: the true values of R − S (±0.05, S exact) and
+  // of D − H (±0.15) must share some positive amount. Goods at or above the sales by more than the rounding never get a
+  // made-up shortfall; what cannot be said consistently is not split.
+  let moved = false;
+  if (tenth(U) > tenth(S) + 1e-9) {
+    const shortfall = R - S;
+    const low = Math.max(0, shortfall - 0.05, D - H - SHORTFALL_PRECISION);
+    const high = Math.min(shortfall + 0.05, D - H + SHORTFALL_PRECISION);
+    if (shortfall > 0 && high - low > 1e-9) {
+      B = shortfall;
+      U = S;
+      moved = true;
+    }
+  }
   if (tenth(U) > tenth(S) + 1e-9) {
     return {
       ...base, sales: null, reserve: null, rounding: false, planLink: Boolean(terms?.byTerms),
@@ -172,7 +188,7 @@ export function quantitySplit(supply: SupplyView | null | undefined, unit = "cá
   return {
     ...base, sales, reserve, partial: null,
     // The figures shown, each from a field rounded to a decimal, do not add up exactly to the gap the server worked out.
-    rounding: Math.abs(tenth(D) + tenth(S) - tenth(H) - tenth(R)) > 1e-6,
+    rounding: moved || Math.abs(tenth(D) + tenth(S) - tenth(H) - tenth(R)) > 1e-6,
     planLink: Boolean(terms?.byTerms) || reserve.manual,
   };
 }
