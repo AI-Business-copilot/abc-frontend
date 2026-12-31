@@ -172,7 +172,8 @@ describe("cardTodo and actionStory (K3)", () => {
     // A cost hidden from someone who may not see purchase prices is left out, not reported as missing.
     expect(plain(actionStory(supply({ suggestion: suggestion({ amount: null }) })))).toBe("Nên đặt 22 cái từ Nhà cung cấp A. Đặt chậm nhất ngày 05/12 để hạn chế nguy cơ hết hàng.");
     expect(plain(actionStory(supply({ suggestion: suggestion({ leadTimeDays: null }) })))).toMatch(/Hãy xác nhận thời gian giao với nhà cung cấp trước khi đặt\.$/);
-    expect(plain(actionStory(supply({ suggestion: suggestion() }), "cái", { lowConfidence: true }))).toMatch(/Số lượng gợi ý dựa trên dự báo còn hạn chế\. Nên kiểm tra lại nhu cầu thực tế trước khi nhập\.$/);
+    // The generic caution on the forecast is gone from the card (round 3, item 01).
+    expect(plain(actionStory(supply({ suggestion: suggestion() })))).not.toMatch(/dự báo còn hạn chế/);
   });
 
   it("A-PARTIAL, A-LATE, A-TIGHT, A-COVERED and A-NODATA", () => {

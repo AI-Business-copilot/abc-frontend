@@ -86,7 +86,7 @@ export const firstOverdue = (supply: SupplyView) => byArrival(supply).find((po) 
 
 /** "ngày 11/12", or "sau khoảng 8 ngày" when only the number of days is known. */
 const arrivalWhen = (date: string | null, inDays: number | null) => (date ? `ngày ${shortDate(date)}` : inDays !== null ? `sau khoảng ${days(inDays)}` : null);
-const coverSpan = (supply: SupplyView) => (supply.coverDays ? `trong ${days(supply.coverDays)} tới` : "trong thời gian tới");
+export const coverSpan = (supply: SupplyView) => (supply.coverDays ? `trong ${days(supply.coverDays)} tới` : "trong thời gian tới");
 
 /** S-1 and S-2 (or S-3 once covered) as one sentence run, for the card. */
 export function stockStory(finding: Insight): string {
@@ -283,7 +283,7 @@ export function doubtsQuantity(trust: RateTrust): boolean {
   return trust.reasons.some((reason: string) => reason !== NO_CHECK_REASON && !reason.startsWith(SHORT_CHECK_REASON));
 }
 
-export function actionStory(supply: SupplyView | null, unit = "cái", options: { lowConfidence?: boolean } = {}): string {
+export function actionStory(supply: SupplyView | null, unit = "cái"): string {
   if (!supply) return "Chưa đủ thông tin để gợi ý nhập hàng. Hãy kiểm tra tồn kho và các đơn nhập đang chờ nhận.";
   const q = (value: number) => qtyText(value, unit);
   const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
@@ -309,18 +309,17 @@ export function actionStory(supply: SupplyView | null, unit = "cái", options: {
     if (s.leadTimeDays === null) line += " Hãy xác nhận thời gian giao với nhà cung cấp trước khi đặt.";
     return line;
   };
-  const caution = suggestion && options.lowConfidence ? " Số lượng gợi ý dựa trên dự báo còn hạn chế. Nên kiểm tra lại nhu cầu thực tế trước khi nhập." : "";
 
   switch (supply.state) {
     case "COVERED":
       return `**Chưa cần nhập thêm hàng** ${coverSpan(supply)}.`;
     case "NEEDS_ORDER":
       return suggestion
-        ? orderLine(false) + caution
+        ? orderLine(false)
         : "Nên nhập hàng, nhưng chưa đủ số liệu để gợi ý số lượng. Hãy kiểm tra số bán gần đây trước khi đặt.";
     case "ORDER_PARTIAL":
       return suggestion
-        ? orderLine(true) + caution
+        ? orderLine(true)
         : "Nên nhập thêm hàng, nhưng chưa đủ số liệu để xác định cần bổ sung bao nhiêu.";
     case "ORDER_LATE": {
       const name = order ? `đơn ${order.poCode}` : "đơn đã đặt";
@@ -332,7 +331,7 @@ export function actionStory(supply: SupplyView | null, unit = "cái", options: {
       if (!suggestion) return `${first}${elsewhere}`;
       // Late and short at once: both actions, so neither is lost.
       const more = orderLine(true);
-      return `${first}${elsewhere} Ngoài ra, ${more.charAt(0).toLowerCase()}${more.slice(1)}${caution}`;
+      return `${first}${elsewhere} Ngoài ra, ${more.charAt(0).toLowerCase()}${more.slice(1)}`;
     }
     case "ORDER_TIGHT":
       return "Nên **theo dõi kế hoạch nhập đợt tiếp theo**.";

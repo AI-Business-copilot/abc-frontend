@@ -932,6 +932,52 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .qx-deep-panel { display: grid; gap: 8px; border-left: 2px solid #e2e8f0; padding-left: 12px; }
 .ov-more { display: grid; gap: 0.4rem; margin-top: 0.25rem; border-top: 1px solid #0f4c3a22; padding-top: 0.6rem; }
 .ov-more > small { color: #475569; font-size: 13px; font-weight: 600; }
+/* Round 3, item 01: what can be sold, then the decision to order with its timing inside the action card. */
+.od-now { display: grid; gap: 4px; }
+.od-headline { color: #0f172a; font-size: 21px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.od-headline.empty { color: #991b1b; }
+.od-incoming { color: #334155; font-size: 14px; line-height: 21px; }
+.od-covered { display: grid; gap: 10px; color: #0f172a; font-size: 15px; line-height: 23px; font-weight: 600; }
+.od-covered .td-detail-actions { margin: 0; }
+.ov-action > .ov-qty { font-size: 24px; line-height: 30px; font-weight: 600; }
+.ov-more .ov-qty { font-size: 20px; line-height: 26px; font-weight: 600; }
+.od-todo { display: grid; gap: 8px; color: #0f172a; font-size: 14px; line-height: 21px; }
+.od-todo .td-detail-actions { margin: 0; }
+.od-timing { display: grid; gap: 10px; margin-top: 4px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 13px 14px; container-type: inline-size; }
+.od-timeline { display: grid; grid-template-columns: max-content minmax(120px, 1fr) max-content; gap: 16px; margin: 0; }
+.od-timeline > div { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.od-timeline dt { color: #475569; font-size: 13px; line-height: 19px; }
+.od-timeline dd { display: grid; gap: 2px; margin: 0; }
+.od-timeline dd strong { color: #0f172a; font-size: 19px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.od-timeline dd small { color: #475569; font-size: 13px; line-height: 19px; }
+.od-timeline .od-lead { text-align: center; }
+/* The middle column: the delivery time on a rail that runs between the two dates, level with them. */
+.od-timeline .od-lead dd { display: block; }
+.od-track { display: flex; align-items: center; gap: 10px; height: 26px; margin: 0 -8px; }
+.od-track strong { flex: none; }
+.od-rail { position: relative; flex: 1; height: 2px; min-width: 16px; background: #94a3b8; }
+.od-rail.od-head::after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 7px solid #94a3b8; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.od-compact { display: none; gap: 2px; }
+.od-order { color: #0f172a; font-size: 16px; line-height: 24px; font-weight: 600; }
+.od-line { color: #334155; font-size: 14px; line-height: 21px; }
+.od-line strong { color: #0f172a; font-weight: 600; }
+.od-today { display: grid; gap: 4px; }
+.od-today.split { margin-top: 1px; border-top: 1px solid #e2e8f0; padding-top: 11px; }
+.od-scenario { color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 600; }
+.od-conclusion { color: #334155; font-size: 14px; line-height: 21px; }
+.od-conclusion strong { color: #0f172a; font-weight: 600; }
+.od-timing .ov-warning { padding: 12px 14px; }
+/* Narrow: the timeline in words instead of three stacked columns. */
+@container (max-width: 520px) {
+  .od-timeline { display: none; }
+  .od-compact { display: grid; }
+}
+.wo-fine { color: #64748b; font-size: 13px; line-height: 20px; }
+.wo-how { color: #64748b; font-size: 13px; line-height: 20px; }
+.wo-how summary { width: fit-content; cursor: pointer; color: #475569; font-weight: 600; }
+.wo-how summary:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
+.wo-how p { margin: 4px 0 0; }
+.wo-basis { display: grid; gap: 8px; color: #334155; font-size: 14px; line-height: 21px; }
 
 /* Block 3, "Chất lượng dự báo": what was checked, the two totals with the MAE under a hairline, one main line, then two rows. */
 .sb.fq-block { gap: 0.45rem; }

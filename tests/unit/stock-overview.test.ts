@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Insight, SupplyView } from "@/api/ai-insights";
-import { actionCard, leadSourceOf, orderTermsNote, overviewFigures, overviewLines, overviewMarkLine, whyRow } from "@/pages/ai-insights/today/stock-overview";
+import { leadSourceOf, orderTermsNote, overviewFigures, overviewLines, overviewMarkLine, whyRow } from "@/pages/ai-insights/today/stock-overview";
 import { markSentence } from "@/pages/ai-insights/today/stock-summary";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
@@ -73,65 +73,19 @@ describe("the opening of a stock alert", () => {
     expect(leadSourceOf(finding(supply()))).toBeNull();
   });
 
-  it("never puts a shortage worked out on an assumed day first without saying it is assumed (AOSOMIOX-L)", () => {
-    // Read on 26/12: the order was due 21/12, the projection counts it landing tomorrow (27/12); out today.
-    const overdue = { ...order, poCode: "PO261214-002", arrivalDate: "2026-12-21", overdue: true };
-    const run = (from: string, to: string, fromOffset: number, toOffset: number) => ({ from, to, fromOffset, toOffset, units: 0.6 });
-    const out = supply({
-      state: "ORDER_LATE", stockAvailable: 0, sellableStock: 0, onOrder: 20, hasOverdueOrder: true, incoming: [overdue], restockSource: "OPEN_PO", restockInDays: 1, gapDays: 1,
-      shortage: { now: { periods: [run("2026-12-26", "2026-12-26", 0, 0), run("2027-01-24", "2027-01-30", 29, 35)], beyondHorizon: true }, ifOrdered: null },
-    } as Partial<SupplyView>);
-    expect(overviewLines(finding(out))).toEqual({
-      warning: {
-        title: "Hiện không còn hàng có thể bán",
-        lines: [
-          "Đơn đang chờ đã quá ngày giao và chưa xác nhận ngày nhận mới.",
-          "Nếu hàng về ngày 27/12 như hệ thống tạm tính, cửa hàng có thể thiếu hàng trong ngày 26/12. Nếu hàng về muộn hơn, thời gian thiếu hàng có thể kéo dài.",
-        ],
-      },
-      lines: ["Sau đó, nếu không đặt thêm, có thể tiếp tục thiếu hàng từ 24/01."],
-    });
-    // Several orders on an assumed day: one schedule, not the whole risk on one order; a run of days said as such.
-    const two = supply({
-      state: "ORDER_LATE", stockAvailable: 2, sellableStock: 2, onOrder: 30, incoming: [{ ...order, arrivalDate: "2026-12-29", estimatedArrival: true }, { ...order, poCode: "PO-2", qty: 10, arrivalDate: "2026-12-29", estimatedArrival: true }], restockSource: "OPEN_PO", restockInDays: 3, gapDays: 2,
-      shortage: { now: { periods: [run("2026-12-27", "2026-12-28", 1, 2)], beyondHorizon: false }, ifOrdered: null },
-    } as Partial<SupplyView>);
-    expect(overviewLines(finding(two)).warning).toEqual({ title: "Có nguy cơ thiếu hàng trước khi nhận hàng", lines: [
-      "Các đơn đang chờ chưa có ngày nhận chắc chắn.",
-      "Nếu hàng về ngày 29/12 theo lịch nhận hàng hệ thống tạm tính, cửa hàng có thể thiếu hàng từ 27/12 đến 28/12. Nếu hàng về muộn hơn, thời gian thiếu hàng có thể kéo dài.",
-    ] });
-    // No dates for the shortage: no number of days.
-    const bare = supply({ state: "ORDER_LATE", stockAvailable: 0, sellableStock: 0, onOrder: 20, incoming: [overdue], restockSource: "OPEN_PO", restockInDays: 1, gapDays: 1 });
-    expect(overviewLines(finding(bare)).warning?.lines[1]).toBe("Hệ thống tạm tính hàng về ngày 27/12, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.");
-    expect(JSON.stringify(overviewLines(finding(bare)))).not.toMatch(/khoảng \d+ ngày/);
+  it("without a live read, says the last analysis' shortage and that the goods on the way are not known", () => {
+    expect(overviewLines(finding(null, { gapDays: 3 }))).toEqual({ warning: { title: "Có thể thiếu hàng khoảng 3 ngày.", lines: [] }, lines: ["Chưa xác định được số hàng đang về."] });
+    expect(overviewLines(finding(null))).toEqual({ warning: null, lines: ["Chưa xác định được số hàng đang về."] });
   });
 
-  it("flags the shortage first and tells a late order by its date", () => {
-    const late = overviewLines(finding(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order], gapDays: 3 })));
-    expect(late).toEqual({ warning: { title: "Có thể thiếu hàng khoảng 3 ngày.", lines: [] }, lines: ["Hàng đang về dự kiến nhận ngày 03/01, sau thời điểm hết hàng."] });
-    expect(overviewLines(finding(supply()))).toEqual({ warning: null, lines: ["Chưa có hàng đang về."] });
-    expect(overviewLines(finding(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] }))).lines[1]).toBe(
-      "Hàng đang về dự kiến đáp ứng nhu cầu trong thời gian gần, nhưng cửa hàng cần theo dõi kế hoạch nhập đợt tiếp theo.",
-    );
-  });
-
-  it("puts the quantity, the deadline, the supplier and the cost on the action card, with the supplier's terms only when they raised it", () => {
-    expect(actionCard(supply({ suggestion: suggestion() }))).toEqual({
-      kind: "order", title: "Đề xuất nhập hàng", qty: "10 cái", by: "Đặt chậm nhất ngày 05/01.", supplier: "Xưởng may Phương Nam", cost: 950000,
-      notes: ["Số lượng đặt tối thiểu là 10 cái."],
-    });
+  it("names the order terms only when they raised the quantity, and never gives the minimum to the supplier", () => {
+    expect(orderTermsNote(suggestion())).toBe("Mức đặt tối thiểu theo quy cách nhập hàng: 10 cái.");
     expect(orderTermsNote(suggestion({ qty: 15, calculation: { rawNeed: 11.2 } }))).toBe("Số lượng đặt phải là bội số của 5 cái.");
-    expect(orderTermsNote(suggestion({ qty: 15, minOrderQty: 12, calculation: { rawNeed: 2 } }))).toBe("Đặt tối thiểu 12 cái và theo bội số 5 cái.");
+    expect(orderTermsNote(suggestion({ qty: 15, minOrderQty: 12, calculation: { rawNeed: 2 } }))).toBe("Mức đặt tối thiểu theo quy cách nhập hàng: 12 cái; số lượng đặt theo bội số 5 cái.");
     expect(orderTermsNote(suggestion({ qty: 2, minOrderQty: 1, orderMultiple: 1, calculation: { rawNeed: 1.1 } }))).toBeNull();
-    // A cost not shown to this person is left out.
-    expect(actionCard(supply({ suggestion: suggestion({ amount: null }) }))).toMatchObject({ cost: null });
-    expect(actionCard(supply({ state: "ORDER_TIGHT", onOrder: 20, incoming: [order] }))).toMatchObject({ kind: "story", title: "Việc cần làm" });
-    expect(actionCard(supply({ state: "ORDER_PARTIAL", onOrder: 20, incoming: [order], suggestion: suggestion() }))).toMatchObject({ qty: "Nhập thêm 10 cái" });
-    // An order past its day comes first; the quantity to order besides follows it in figures, not in its place.
-    const late = actionCard(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order], suggestion: suggestion() }));
-    expect(late).toMatchObject({ kind: "story", title: "Việc cần làm", more: { qty: "10 cái", supplier: "Xưởng may Phương Nam", cost: 950000, notes: ["Số lượng đặt tối thiểu là 10 cái."] } });
-    expect(late.kind === "story" && late.story).not.toMatch(/đặt thêm/);
-    expect(actionCard(supply({ state: "ORDER_LATE", onOrder: 20, incoming: [order] }))).toMatchObject({ kind: "story", more: null });
+    // Without the need it was raised from, nothing is said about the terms.
+    expect(orderTermsNote(suggestion({ calculation: {} }))).toBeNull();
+    expect(JSON.stringify([orderTermsNote(suggestion()), orderTermsNote(suggestion({ qty: 15, minOrderQty: 12, calculation: { rawNeed: 2 } }))])).not.toMatch(/nhà cung cấp/);
   });
 
   it("asks the first row's question that fits where the product stands", () => {
