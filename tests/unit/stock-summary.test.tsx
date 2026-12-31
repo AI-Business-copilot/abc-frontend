@@ -8,7 +8,7 @@ import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import {
   doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
-import { afterLanding, closeShortOrder, orderProgress, orderProgressLine, orderStatus, receiptTotal } from "@/pages/ai-insights/today/order-progress";
+import { closeShortOrder, openingAction, orderProgress, orderProgressLine, orderStatus, receiptTotal } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
 
 const supply = (overrides: Partial<SupplyView> = {}): SupplyView => ({
@@ -510,6 +510,15 @@ describe("the day-by-day shortage (level C)", () => {
       { label: "Tồn kho dự kiến ngày 06/12", value: "0 cái (nếu không nhập thêm)" },
     ]);
     expect(shortageFacts(finding({ valueAtRisk: null, supply: supply({ shortage: { now: summary([]), ifOrdered: summary([]), orderArrivalOffset: 8 } }) }), result, String)).toEqual([]);
+    // Short up to the last projected day, the goods past it: at least that long, the units of the days forecast, and the
+    // money with its own span (the server counts it up to the goods, past the days forecast at the average pace).
+    const open = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 30, gapDays: 15, restockSource: "OPEN_PO", restockInDays: 35, incoming: [order({ qty: 30, arrivalDate: "2027-01-07" })],
+      shortage: { now: summary([run(20, 27, 16)], true), ifOrdered: null, orderArrivalOffset: null } }) });
+    expect(shortageFacts(open, null, (value) => `${value} đ`).slice(1, 4)).toEqual([
+      { label: "Thời gian thiếu hàng", value: "Ít nhất 8 ngày, từ 23/12 đến hết kỳ dự báo (30/12)" },
+      { label: "Số bán có thể bỏ lỡ", value: "khoảng 16 cái trong kỳ dự báo" },
+      { label: "Doanh thu có thể bỏ lỡ đến ngày nhận hàng 07/01", value: "1250000 đ (gồm phần ước tính sau kỳ dự báo)" },
+    ]);
   });
 
   it("A-LATE-02: another supplier is offered only when the product has one", () => {
@@ -556,63 +565,86 @@ describe("Tình hình nhập hàng", () => {
       shortage: extra.shortage ? { units: 0, periods: extra.shortage } : undefined,
     },
   }) as never;
-  const groupsOf = (view: ReturnType<typeof afterLanding>): unknown[][] | null => (view?.kind === "groups" ? view.groups.map((group) => [group.day, group.total, group.orders.map((o) => o.poCode), plain(group.conclusion)]) : null);
+  const rows = (view: ReturnType<typeof orderProgress>) => view.open.map((row) => [row.poCode, row.day, row.dayLabel, row.notes.map((note) => `${note.tone}:${note.text}`)]);
+  const run = (fromOffset: number, toOffset: number) => ({ fromOffset, toOffset, from: addDays("2026-12-03", fromOffset), to: addDays("2026-12-03", toOffset), days: toOffset - fromOffset + 1, units: 3 });
 
-  it("one order: a short lead, its card with the figures and a day cell by its kind", () => {
+  it("one order: what is left from how many orders, its row by the kind of its day, what came in, the orders done lately", () => {
     const view = orderProgress(supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [partial], recentOrders: [done, short], suggestion: suggestion() }), "chai");
-    expect([view.lead, view.sub]).toEqual(["1 đơn đang chờ nhận", null]);
-    expect(view.open.map((row) => [row.poCode, row.supplierName, row.orderDate, row.status, row.remaining, row.received, row.ordered, row.date, row.advice, row.closeHint])).toEqual([
-      ["PO-1", "NCC A", "2026-11-28", "PARTIAL", 30, 20, 50, { label: "Dự kiến nhận phần còn lại", value: "08/12", note: null }, null, false],
+    expect([view.waiting, view.none, view.issues, view.assumedNote, view.mismatch, view.between]).toEqual([{ qty: "30 chai", orders: 1 }, null, null, null, null, []]);
+    expect(rows(view)).toEqual([["PO-1", "2026-12-08", "Dự kiến nhận phần còn lại", ["neutral:Đã nhận 20 chai"]]]);
+    expect(view.open.map((row) => [row.supplierName, row.orderDate, row.status, row.remaining, row.received, row.ordered, row.advice, row.closeHint])).toEqual([["NCC A", "2026-11-28", "PARTIAL", 30, 20, 50, [], false]]);
+    // The goods closed short are not counted as goods to come, nor added up with what came in.
+    expect(view.done.map((row) => [row.poCode, row.status, row.line, row.sub])).toEqual([
+      ["PO-0", "DONE", "Đã nhận đủ 40 chai · Nhận đủ ngày 25/11", null],
+      ["PO-9", "CLOSED_SHORT", "Đã đóng, nhận thiếu · Đã nhận 18/20 chai", "2 chai còn thiếu không chờ nhận nữa."],
     ]);
-    expect(view.done.map((row) => [row.poCode, row.status, row.line])).toEqual([
-      ["PO-0", "DONE", "Đã nhận 40/40 chai · Nhận đủ ngày 25/11"],
-      ["PO-9", "CLOSED_SHORT", "Đã nhận 18/20 chai · 2 chai còn thiếu không chờ nhận nữa"],
-    ]);
-    // The goods closed short are not counted as goods to come, only what came in.
-    expect(view.doneSummary).toBe("2 đơn · Đã nhận 58 chai");
     expect(orderProgressLine(supply({ incoming: [partial] }), "chai")).toBe("Nhập hàng: đã nhận 20/50 chai, còn 30 chai chờ về");
+    // Nothing in yet: no "0/…" and no line about it.
+    expect(rows(orderProgress(supply({ incoming: [order({ orderedQty: 10, receivedQty: 0 })] }), "chai"))).toEqual([["PO-1", "2026-12-05", "Dự kiến nhận", []]]);
   });
 
   it("with no order to come says so only when done ones are shown, and nothing at all without any", () => {
-    expect(orderProgress(supply({ recentOrders: [done] })).lead).toBe("Không có đơn đang chờ nhận.");
-    expect(orderProgress(supply({ suggestion: suggestion() }))).toMatchObject({ lead: null, sub: null, open: [], done: [], doneSummary: null });
+    expect(orderProgress(supply({ recentOrders: [done] }))).toMatchObject({ waiting: null, none: "Không có đơn đang chờ nhận.", open: [] });
+    expect(orderProgress(supply({ suggestion: suggestion() }))).toMatchObject({ waiting: null, none: null, issues: null, open: [], done: [] });
     // Closed short with everything in after all: said as received in full.
-    expect(orderProgress(supply({ recentOrders: [{ ...short, receivedQty: 20 }] }), "chai").done[0]).toMatchObject({ status: "DONE", line: "Đã nhận 20/20 chai · Nhận đủ ngày 28/11" });
+    expect(orderProgress(supply({ recentOrders: [{ ...short, receivedQty: 20 }] }), "chai").done[0]).toMatchObject({ status: "DONE", line: "Đã nhận đủ 20 chai · Nhận đủ ngày 28/11", sub: null });
   });
 
-  it("tells an order past its agreed day from one past the system's estimate, sorts them first and counts orders, not lines", () => {
+  it("counts orders past their day apart from those past the estimate and those without a day, never one twice", () => {
     const view = orderProgress(supply({ state: "ORDER_LATE", onOrder: 63, incoming: [
       order({ poId: "po-3", poCode: "PO-3", qty: 8, arrivalDate: "2026-12-20", estimatedArrival: true }),
       order({ poId: "po-2", poCode: "PO-2", qty: 10, arrivalDate: "2026-12-10", orderedQty: 10, receivedQty: 0 }),
       order({ poId: "po-4", poCode: "PO-4", qty: 15, arrivalDate: "2026-11-30", estimatedArrival: true, overdue: true }),
       { ...partial, overdue: true, arrivalDate: "2026-12-01" },
     ] }), "chai");
-    expect(view.lead).toBe("4 đơn đang chờ nhận · Còn chờ 63 chai");
-    // Not every line says what came in: no made-up total.
-    expect(view.sub).toBe("1 đơn quá ngày giao · 1 đơn đã qua ngày nhận ước tính");
-    expect(view.open.map((row) => [row.poCode, row.status, row.date.label, row.date.value, row.date.note, row.advice, row.closeHint])).toEqual([
-      ["PO-1", "OVERDUE", "Ngày hẹn giao", "01/12", null, "Nên xác nhận lại ngày giao với nhà cung cấp.", true],
-      // The action card names the order of the earliest day past (this one) and already says to confirm it.
-      ["PO-4", "PAST_ESTIMATE", "Ngày nhận ước tính cũ", "30/11", "Chưa ghi nhận ngày giao", null, false],
-      ["PO-3", "NO_DATE", "Ngày nhận ước tính", "20/12", "Hệ thống ước tính", "Nên xác nhận ngày giao với nhà cung cấp.", false],
-      ["PO-2", "WAITING", "Dự kiến nhận", "10/12", null, null, false],
+    expect([view.waiting, view.issues]).toEqual([{ qty: "63 chai", orders: 4 }, "1 đơn quá ngày giao · 1 đơn đã qua ngày nhận ước tính · 1 đơn chưa có ngày giao"]);
+    // Without a projected stock: by the orders' own days, said so where the day matters.
+    expect(rows(view)).toEqual([
+      ["PO-4", "2026-11-30", "Ước tính nhận", ["warn:Đã qua ngày nhận ước tính · Chưa ghi nhận ngày giao", "neutral:Chưa xác định ngày dùng trong dự báo"]],
+      ["PO-1", "2026-12-01", "Hẹn giao", ["bad:Quá ngày giao", "neutral:Chưa xác định ngày dùng trong dự báo", "neutral:Đã nhận 20 chai"]],
+      ["PO-2", "2026-12-10", "Dự kiến nhận", []],
+      ["PO-3", "2026-12-20", "Ước tính nhận", ["warn:Chưa ghi nhận ngày giao"]],
+    ]);
+    // The opening asks to confirm PO-4's day (the earliest past): not said again there; the others keep their own step.
+    expect(view.open.map((row) => [row.poCode, row.advice, row.closeHint])).toEqual([
+      ["PO-4", [], false],
+      ["PO-1", ["Nên xác nhận lại ngày giao với nhà cung cấp."], true],
+      ["PO-2", [], false],
+      ["PO-3", ["Nên xác nhận ngày giao với nhà cung cấp."], false],
     ]);
     expect(orderStatus(order({ estimatedArrival: true, overdue: true }))).toBe("PAST_ESTIMATE");
-    // Not the late order of the action card: the card says it itself.
-    const other = orderProgress(supply({ state: "ORDER_PARTIAL", incoming: [order({ overdue: true, arrivalDate: "2026-12-01" })] }));
-    expect(other.open[0].advice).toBe("Nên xác nhận lại ngày giao với nhà cung cấp.");
-    // Two lines of one order for the product: one card, each line's own figures and receipt items added (one receipt on
-    // both lines is one receipt).
+    expect(orderProgress(supply({ incoming: [order({ poId: "a", poCode: "A", estimatedArrival: true, overdue: true }), order({ poId: "b", poCode: "B", estimatedArrival: true, overdue: true })] })).issues).toBe("2 đơn đã qua ngày nhận ước tính");
+    expect(orderProgress(supply({ incoming: [order(), order({ poId: "b", poCode: "B" })] })).issues).toBeNull();
+  });
+
+  it("leaves out only the very step the opening already asks for that very order, keeping the hint on the rest", () => {
+    const late = { ...partial, overdue: true, arrivalDate: "2026-12-01" };
+    // The opening asks PO-1 to be confirmed again: not again here, but the rest received short still has its hint.
+    const said = orderProgress(supply({ state: "ORDER_LATE", incoming: [late] }));
+    expect(openingAction(supply({ state: "ORDER_LATE", incoming: [late] }))).toEqual({ poId: "po-1", poCode: "PO-1", kind: "reconfirm" });
+    expect(said.open[0]).toMatchObject({ advice: [], closeHint: true });
+    // No order named at the opening (another state): the order keeps its step.
+    expect(orderProgress(supply({ state: "ORDER_PARTIAL", incoming: [late] })).open[0].advice).toEqual(["Nên xác nhận lại ngày giao với nhà cung cấp."]);
+    // Without a delivery day, confirmed by the opening: no "lại" anywhere and nothing twice (round 3 survey, case 03).
+    const guess = supply({ state: "ORDER_LATE", incoming: [order({ estimatedArrival: true, arrivalDate: "2026-12-06" })] });
+    expect(openingAction(guess)).toEqual({ poId: "po-1", poCode: "PO-1", kind: "confirm" });
+    expect(orderProgress(guess).open[0].advice).toEqual([]);
+    // An order on its day the opening asks to come sooner: nothing to add here.
+    const onDay = supply({ state: "ORDER_LATE", incoming: [order()] });
+    expect(openingAction(onDay)).toEqual({ poId: "po-1", poCode: "PO-1", kind: "expedite" });
+    expect(orderProgress(onDay).open[0].advice).toEqual([]);
+    expect(openingAction(supply({ state: "COVERED", incoming: [order()] }))).toBeNull();
+  });
+
+  it("adds the lines of one order, each with its own figures, a receipt on two lines being one receipt", () => {
     const twoLines = orderProgress(supply({ incoming: [partial, { ...partial, qty: 2, orderedQty: 10, receivedQty: 8, receipts: [{ date: "2026-12-01", code: "PN-1", qty: 5 }, { date: "2026-12-02", code: "PN-2", qty: 3 }] }] }), "chai");
-    expect(twoLines.lead).toBe("1 đơn đang chờ nhận");
+    expect(twoLines.waiting).toEqual({ qty: "32 chai", orders: 1 });
     expect(twoLines.open.map((row) => [row.poCode, row.remaining, row.received, row.ordered, row.receipts])).toEqual([
       ["PO-1", 32, 28, 60, [{ date: "2026-12-01", code: "PN-1", qty: 25 }, { date: "2026-12-02", code: "PN-2", qty: 3 }]],
     ]);
     expect(receiptTotal(twoLines.open[0].receipts, twoLines.open[0].received)).toEqual({ label: "Tổng đã nhận", value: 28 });
     // A line without its progress: no made-up total for the order.
     expect(orderProgress(supply({ incoming: [partial, order({ qty: 4 })] })).open.map((row) => [row.remaining, row.received, row.ordered])).toEqual([[34, null, null]]);
-    const several = orderProgress(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", qty: 10, orderedQty: 10, receivedQty: 0 })] }), "chai");
-    expect([several.lead, several.sub]).toEqual(["2 đơn đang chờ nhận · Còn chờ 40 chai", "Đã nhận 20/60 chai"]);
   });
 
   it("totals the receipts only when they make up what was received", () => {
@@ -621,73 +653,92 @@ describe("Tình hình nhập hàng", () => {
     expect(receiptTotal([{ date: "2026-12-01", code: "PN-1", qty: 12 }], null).label).toBe("Đã nhận qua các phiếu hiển thị");
   });
 
-  it("says how the stock goes after each day goods land, each group up to the next one", () => {
-    const stock = [7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0];
-    const one = afterLanding(supply({ incoming: [partial] }), projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }]));
-    expect(groupsOf(one)).toEqual([["2026-12-08", 30, ["PO-1"], "Dự kiến hết hàng ngày 17/12 nếu không đặt thêm."]]);
-    expect(one?.kind === "groups" && one.groups[0].sentence).toBe("Ngày giao đã ghi nhận.");
-    // Two orders the same day: one group, the total of both.
-    const two = afterLanding(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2026-12-08" })] }),
-      projected(stock, [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 5, poCode: "PO-2", qty: 10, overdue: false }]));
-    expect(groupsOf(two)).toEqual([["2026-12-08", 40, ["PO-1", "PO-2"], "Dự kiến hết hàng ngày 17/12 nếu không đặt thêm."]]);
-    expect(two?.kind === "groups" && two.groups[0].sentence).toBeNull();
-    // A next delivery: the run out is looked for only up to the day before it.
-    const po5 = order({ poId: "po-5", poCode: "PO-5", arrivalDate: "2026-12-16" });
-    const next = afterLanding(supply({ incoming: [partial, po5] }), projected([7, 4, 1, 0, 0, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0], [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 13, poCode: "PO-5", qty: 5, overdue: false }]));
-    expect(groupsOf(next)).toEqual([
-      ["2026-12-08", 30, ["PO-1"], "Chưa dự kiến hết hàng trước đợt nhận tiếp theo ngày 16/12."],
-      ["2026-12-16", 5, ["PO-5"], "Dự kiến hết hàng ngày 17/12 nếu không đặt thêm."],
+  it("stands each order on the day the projected stock counts it on, said as only assumed, and sorts by it", () => {
+    const late = order({ poId: "po-l", poCode: "PO-L", overdue: true, arrivalDate: "2026-12-01" });
+    const guess = order({ poId: "po-g", poCode: "PO-G", overdue: true, estimatedArrival: true, arrivalDate: "2026-11-30" });
+    const dated = order({ poId: "po-d", poCode: "PO-D", arrivalDate: "2026-12-05" });
+    const view = orderProgress(supply({ incoming: [dated, guess, late] }), "cái", projected([7, 30, 27, 24], [
+      { offset: 1, poCode: "PO-L", qty: 10, overdue: true }, { offset: 1, poCode: "PO-G", qty: 10, overdue: true }, { offset: 2, poCode: "PO-D", qty: 10, overdue: false },
+    ]));
+    expect(rows(view)).toEqual([
+      ["PO-G", "2026-12-04", "Tạm tính về", ["warn:Đã qua ngày nhận ước tính 30/11 · Chưa ghi nhận ngày giao"]],
+      ["PO-L", "2026-12-04", "Tạm tính về", ["bad:Quá ngày giao 01/12"]],
+      ["PO-D", "2026-12-05", "Dự kiến nhận", []],
     ]);
-    const before = afterLanding(supply({ incoming: [partial, po5] }), projected([7, 4, 1, 0, 0, 6, 3, 0, 0, 0, 0, 0, 0, 3, 0], [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }, { offset: 13, poCode: "PO-5", qty: 5, overdue: false }]));
-    expect(groupsOf(before)?.[0]).toEqual(["2026-12-08", 30, ["PO-1"], "Dự kiến hết hàng ngày 10/12, trước đợt nhận tiếp theo ngày 16/12."]);
-    // Lasting to the end of the projected days.
-    expect(groupsOf(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 30, 27, 24], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }]))))
-      .toEqual([["2026-12-05", 30, ["PO-1"], "Chưa dự kiến hết hàng đến hết ngày 07/12 (hết kỳ dự báo)."]]);
+    expect(view.open.map((row) => [row.counted, row.assumed])).toEqual([[true, true], [true, true], [true, false]]);
+    expect(view.assumedNote).toBe("Ngày tạm tính chỉ dùng trong dự báo tồn kho, không phải lịch giao đã xác nhận.");
+    // An estimate the stock counts on its own day: said as an estimate, never as a day agreed.
+    expect(rows(orderProgress(supply({ incoming: [order({ estimatedArrival: true, arrivalDate: "2026-12-05" })] }), "cái", projected([7, 4, 14, 11], [{ offset: 2, poCode: "PO-1", qty: 10, overdue: false }]))))
+      .toEqual([["PO-1", "2026-12-05", "Ước tính nhận", ["warn:Chưa ghi nhận ngày giao"]]]);
+    // Across the turn of the year.
+    const turn = orderProgress(supply({ evaluatedAt: "2026-12-31T07:00:00.000Z", incoming: [order({ overdue: true, arrivalDate: "2026-12-29" })] }), "cái",
+      projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: true }], { startDate: "2026-12-31" }));
+    expect(rows(turn)).toEqual([["PO-1", "2027-01-01", "Tạm tính về", ["bad:Quá ngày giao 29/12"]]]);
   });
 
-  it("runs out only on an empty day with demand, and calls a landing day short only when the server counted a shortage", () => {
-    const arrival = [{ offset: 2, poCode: "PO-1", qty: 3, overdue: false }];
-    // Empty, but nothing to sell those days: not run out.
-    expect(groupsOf(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 3, 0, 0], arrival, { demand: [3, 3, 4, 0, 0] })))?.[0]).toEqual(["2026-12-05", 3, ["PO-1"], "Chưa dự kiến hết hàng đến hết ngày 07/12 (hết kỳ dự báo)."]);
-    expect(groupsOf(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 0, 0], arrival)))?.[0]).toEqual(["2026-12-05", 3, ["PO-1"], "Ngay ngày nhận, tồn có thể bán dự kiến về 0 vào cuối ngày."]);
-    expect(groupsOf(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 0, 0], arrival, { shortage: [{ fromOffset: 2, toOffset: 3, units: 4 }] })))?.[0])
-      .toEqual(["2026-12-05", 3, ["PO-1"], "Lượng nhận vẫn chưa đủ đáp ứng nhu cầu trong ngày."]);
-  });
-
-  it("says where each day comes from, the orders past the projected days, and nothing when the two were read on different days", () => {
-    const late = order({ overdue: true, arrivalDate: "2026-12-01" });
-    const view = afterLanding(supply({ incoming: [late] }), projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: true }]));
-    expect(view?.kind === "groups" && [view.groups[0].sentence, view.groups[0].orders[0].source]).toEqual(["Đơn quá ngày giao được tạm tính về sớm nhất ngày 04/12.", "Đơn quá ngày giao, ngày nhận tạm tính"]);
-    const guess = afterLanding(supply({ incoming: [{ ...late, estimatedArrival: true }] }), projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: true }]));
-    expect(guess?.kind === "groups" && guess.groups[0].sentence).toBe("Đã qua ngày nhận ước tính; hệ thống tạm tính hàng về ngày 04/12.");
-    const far = afterLanding(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2027-01-30" })] }),
-      projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }, { offset: 58, poCode: "PO-2", qty: 10, overdue: false }]));
-    expect(far?.kind === "groups" && far.outside).toBe("Ngày nhận của đơn PO-2 nằm ngoài kỳ dự báo, chưa tính được tình hình sau nhận.");
-    expect(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }], { startDate: "2026-12-02" }))).toEqual({ kind: "mismatch", reason: "day" });
-    // Read the same day, yet not agreeing: an order the line has and the list does not, or one due within its days it leaves out.
-    expect(afterLanding(supply({ incoming: [partial] }), projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-7", qty: 30, overdue: false }]))).toEqual({ kind: "mismatch", reason: "data" });
-    expect(afterLanding(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2026-12-05" })] }), projected([7, 4, 30, 27, 24, 21, 18, 15], [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }]))).toEqual({ kind: "mismatch", reason: "data" });
-    // One due after the projected days and left out: said to be outside, not a mismatch.
-    const left = afterLanding(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2027-01-30" })] }), projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }]));
-    expect(left?.kind === "groups" && left.outside).toBe("Ngày nhận của đơn PO-2 nằm ngoài kỳ dự báo, chưa tính được tình hình sau nhận.");
-    expect(afterLanding(supply({ incoming: [partial] }), null)).toBeNull();
-  });
-
-  it("says both days for an order due today but counted from tomorrow, without calling it late, and adds the lines of one order", () => {
+  it("says both days for an order due today but counted from tomorrow, without calling it late or moved", () => {
     const today = order({ arrivalDate: "2026-12-03", orderedQty: 10, receivedQty: 0 });
-    expect(orderProgress(supply({ incoming: [today] })).open[0]).toMatchObject({ status: "WAITING", date: { label: "Dự kiến nhận", value: "03/12", note: null } });
-    const view = afterLanding(supply({ incoming: [today] }), projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: false }]));
-    expect(view?.kind === "groups" && [view.groups[0].day, view.groups[0].sentence]).toEqual(["2026-12-04", "Đơn có ngày giao 03/12. Khi tính tồn kho dự kiến, hệ thống tạm tính hàng về ngày 04/12."]);
-    const guess = afterLanding(supply({ incoming: [{ ...today, estimatedArrival: true }] }), projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: false }]));
-    expect(guess?.kind === "groups" && guess.groups[0].sentence).toBe("Đơn có ngày nhận ước tính 03/12. Khi tính tồn kho dự kiến, hệ thống tạm tính hàng về ngày 04/12.");
-    const lines = afterLanding(supply({ incoming: [order({ qty: 4 }), order({ qty: 6 })] }), projected([7, 4, 13, 10], [{ offset: 2, poCode: "PO-1", qty: 4, overdue: false }, { offset: 2, poCode: "PO-1", qty: 6, overdue: false }]));
-    expect(lines?.kind === "groups" && lines.groups.map((group) => [group.total, group.orders.map((o) => [o.poCode, o.qty]), group.sentence])).toEqual([[10, [["PO-1", 10]], "Ngày giao đã ghi nhận."]]);
+    // Without the projected stock: its own day only.
+    expect(rows(orderProgress(supply({ incoming: [today] })))).toEqual([["PO-1", "2026-12-03", "Dự kiến nhận", []]]);
+    const view = orderProgress(supply({ incoming: [today] }), "cái", projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: false }]));
+    expect(rows(view)).toEqual([["PO-1", "2026-12-04", "Ngày tạm dùng để tính", ["neutral:Ngày giao ghi nhận 03/12"]]]);
+    expect(JSON.stringify(view)).not.toMatch(/Quá ngày|xác nhận lại/);
+  });
+
+  it("an order counted on several days: the earliest to sort by, each one in the detail, never all on the first", () => {
+    const view = orderProgress(supply({ incoming: [order({ qty: 4, arrivalDate: "2026-12-05" }), order({ qty: 6, arrivalDate: "2026-12-08" })] }), "cái",
+      projected([7, 4, 8, 5, 2, 8, 5, 2], [{ offset: 2, poCode: "PO-1", qty: 4, overdue: false }, { offset: 5, poCode: "PO-1", qty: 6, overdue: false }]));
+    expect(view.waiting).toEqual({ qty: "10 cái", orders: 1 });
+    expect(rows(view)).toEqual([["PO-1", "2026-12-05", "Dự kiến nhận", ["neutral:Có 2 đợt nhận"]]]);
+    expect(view.open[0].legs).toEqual([{ day: "2026-12-05", qty: 4 }, { day: "2026-12-08", qty: 6 }]);
+  });
+
+  it("an order outside the projected days keeps its own day and says so; a projection read apart or not agreeing lends none of its days", () => {
+    const far = order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2027-01-30" });
+    const outside = orderProgress(supply({ incoming: [partial, far] }), "chai", projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-1", qty: 30, overdue: false }]));
+    expect([outside.mismatch, rows(outside).at(-1)]).toEqual([null, ["PO-2", "2027-01-30", "Dự kiến nhận", ["neutral:Ngoài kỳ dự báo đang xem"]]]);
+    const late = order({ overdue: true, arrivalDate: "2026-12-01" });
+    const apart = orderProgress(supply({ incoming: [late] }), "cái", projected([7, 14, 11, 8], [{ offset: 1, poCode: "PO-1", qty: 10, overdue: true }], { startDate: "2026-12-02" }));
+    expect([apart.mismatch, rows(apart), apart.assumedNote]).toEqual([
+      "Chưa xác định ngày dùng trong dự báo vì danh sách đơn và tồn kho dự kiến không cùng lần tính.",
+      [["PO-1", "2026-12-01", "Hẹn giao", ["bad:Quá ngày giao"]]], null,
+    ]);
+    // Read the same day, yet not agreeing: an order the line has and the list does not, or one due within its days it leaves out.
+    expect(orderProgress(supply({ incoming: [partial] }), "chai", projected([7, 4, 30, 27], [{ offset: 2, poCode: "PO-7", qty: 30, overdue: false }])).mismatch)
+      .toBe("Danh sách đơn đang về chưa khớp với dữ liệu dùng để tính tồn kho dự kiến; ngày nhận hiển thị theo đơn hàng.");
+    const left = orderProgress(supply({ incoming: [partial, order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2026-12-05" })] }), "chai", projected([7, 4, 30, 27, 24, 21, 18, 15], [{ offset: 5, poCode: "PO-1", qty: 30, overdue: false }]));
+    expect([left.mismatch !== null, left.open.every((row) => !row.counted), left.between]).toEqual([true, true, []]);
+  });
+
+  it("tells a run short between two deliveries only when the opening does not, from the server's runs, never from an empty day", () => {
+    const first = order({ poId: "po-1", poCode: "PO-1", arrivalDate: "2026-12-05" });
+    const second = order({ poId: "po-2", poCode: "PO-2", arrivalDate: "2026-12-11" });
+    const stock = [3, 0, 10, 7, 0, 0, 0, 0, 10, 7, 4, 1, 0, 0];
+    const arrivals = [{ offset: 2, poCode: "PO-1", qty: 10, overdue: false }, { offset: 8, poCode: "PO-2", qty: 10, overdue: false }];
+    // The opening tells the run before the first delivery (and the one after, here the one between): nothing more to add.
+    const told = supply({ state: "ORDER_LATE", gapDays: 1, onOrder: 20, incoming: [first, second], shortage: { now: { periods: [run(1, 1), run(4, 7), run(12, 13)], days: 0, units: 0, beyondHorizon: true }, ifOrdered: null, orderArrivalOffset: null } });
+    const shortage = [{ fromOffset: 1, toOffset: 1, units: 3 }, { fromOffset: 4, toOffset: 7, units: 12 }, { fromOffset: 12, toOffset: 13, units: 6 }];
+    expect(orderProgress(told, "cái", projected(stock, arrivals, { shortage })).between).toEqual([]);
+    // Without the run before it: the opening tells the first run after the goods land, the one between the next two is new.
+    const third = order({ poId: "po-3", poCode: "PO-3", arrivalDate: "2026-12-15" });
+    const more = supply({ state: "ORDER_LATE", gapDays: 0, onOrder: 30, incoming: [first, second, third], shortage: { now: { periods: [run(4, 7), run(10, 11)], days: 0, units: 0, beyondHorizon: false }, ifOrdered: null, orderArrivalOffset: null } });
+    const moreStock = [3, 3, 13, 10, 0, 0, 0, 0, 10, 7, 0, 0, 10, 7];
+    const moreArrivals = [...arrivals, { offset: 12, poCode: "PO-3", qty: 10, overdue: false }];
+    expect(orderProgress(more, "cái", projected(moreStock, moreArrivals, { shortage: [{ fromOffset: 4, toOffset: 7, units: 12 }, { fromOffset: 10, toOffset: 11, units: 6 }] })).between)
+      .toEqual(["Có thể thiếu hàng 13/12–14/12 trước đợt nhận 15/12."]);
+    // A delivery only assumed says so.
+    const assumed = supply({ ...more, incoming: [first, second, { ...third, overdue: true, arrivalDate: "2026-12-02" }] });
+    expect(orderProgress(assumed, "cái", projected(moreStock, moreArrivals, { shortage: [{ fromOffset: 4, toOffset: 7, units: 12 }, { fromOffset: 10, toOffset: 11, units: 6 }] })).between)
+      .toEqual(["Có thể thiếu hàng 13/12–14/12 trước đợt nhận 15/12 (nếu nhận ngày 15/12 như tạm tính)."]);
+    // An empty day with no shortage counted by the server, or a run up to the end of the days: nothing said here.
+    expect(orderProgress(more, "cái", projected(moreStock, moreArrivals)).between).toEqual([]);
+    expect(orderProgress(more, "cái", projected(moreStock, moreArrivals, { shortage: [{ fromOffset: 4, toOffset: 7, units: 12 }, { fromOffset: 13, toOffset: 13, units: 3 }] })).between).toEqual([]);
   });
 
   it("offers closing the rest short only for an overdue order that is already partly received", () => {
     const overduePartial = { ...partial, overdue: true };
     const view = orderProgress(supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [overduePartial, order({ poId: "po-2", poCode: "PO-2", overdue: true })] }), "chai");
-    // Both overdue: by their own day, the earlier first.
+    // Both by their own day, the earlier first.
     expect(view.open.map((row) => [row.poCode, row.closeHint])).toEqual([["PO-2", false], ["PO-1", true]]);
     expect(closeShortOrder(supply({ incoming: [overduePartial] }))?.poCode).toBe("PO-1");
     expect(closeShortOrder(supply({ incoming: [partial] }))).toBeNull();

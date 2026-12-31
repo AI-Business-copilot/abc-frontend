@@ -997,7 +997,9 @@ it("shows a covered alert as resolved, with the orders that cover it and nothing
   const opening = await dialog.findByRole("region", { name: "Tình hình tồn kho" });
   // Enough, said once beside the goods on the way and counting them, so the stock alone is not read as enough; no card.
   expect(sentence(opening, ".od-headline")).toBe("10 cái có thể bán");
-  expect([...opening.querySelectorAll(".od-incoming")].map((line) => line.textContent)).toEqual(["40 cái đang về, dự kiến nhận 04/12"]);
+  expect([...opening.querySelectorAll(".od-incoming")].map((line) => line.textContent)).toEqual(["Còn chờ 40 cái · Dự kiến nhận 04/12"]);
+  // One order: its line is enough, the list is right below; no link down to it.
+  expect(within(opening).queryByRole("button", { name: "Xem tình hình nhập hàng" })).not.toBeInTheDocument();
   expect(sentence(opening, ".od-covered p")).toBe("Chưa cần nhập thêm hàng trong thời gian tới, đã tính hàng đang về.");
   expect(within(opening).getAllByText(/Chưa cần nhập thêm hàng/)).toHaveLength(1);
   expect(dialog.queryByRole("region", { name: "Việc cần làm" })).not.toBeInTheDocument();
@@ -1007,14 +1009,19 @@ it("shows a covered alert as resolved, with the orders that cover it and nothing
   const covered = openGuide(dialog, "Vì sao chưa cần nhập thêm?");
   expect(covered.getByRole("button", { name: /^Xem tồn kho có thể bán dự kiến/ })).toBeInTheDocument();
   expect(covered.queryByText(/Chưa cần nhập thêm|đủ đáp ứng nhu cầu/)).not.toBeInTheDocument();
-  expect(block(dialog, "Tình hình nhập hàng").getAllByText("PO-2").length).toBeGreaterThan(0);
+  const orders = block(dialog, "Tình hình nhập hàng");
+  expect(orders.getByText("PO-2")).toBeInTheDocument();
+  // Covered: no advice on the order, nothing said again about being enough.
+  expect(orders.queryByText(/^Nên |đủ hàng|Chưa cần nhập/)).not.toBeInTheDocument();
   expect(dialog.getAllByText(/Tồn kho và đơn đang về cập nhật lúc/)).toHaveLength(1);
-  // The action and the card both open the order: one name for one place, so a list of links says whose order each opens.
+  // The action and the order's detail both open the order: one name for one place, so a list of links says whose order each opens.
+  expect(dialog.getAllByRole("link", { name: "Xem đơn PO-2" })).toHaveLength(1);
+  fireEvent.click(orders.getByRole("button", { name: /PO-2/ }));
   expect(dialog.getAllByRole("link", { name: "Xem đơn PO-2" }).map((link) => link.getAttribute("href"))).toEqual(["/purchases/po-2", "/purchases/po-2"]);
   expect(dialog.queryByRole("link", { name: /Nhập/ })).not.toBeInTheDocument();
 });
 
-it("shows each order still to come as its own card, overdue first, with its history and the stock after it lands behind its buttons", async () => {
+it("lists the orders still to come in one frame by the day the stock counts them on, each opening on its own to its detail and receipts", async () => {
   const overdue = { poId: "po-8", poCode: "PO-8", qty: 8, orderedQty: 10, receivedQty: 2, partlyReceived: true, arrivalDate: "2026-12-01", overdue: true, supplierName: "Xưởng A",
     orderDate: "2026-11-20", receipts: [{ date: "2026-11-28", code: "PN-1", qty: 2 }] };
   const waiting = { poId: "po-9", poCode: "PO-9", qty: 20, arrivalDate: "2026-12-06", overdue: false, supplierName: "Xưởng B" };
@@ -1028,46 +1035,69 @@ it("shows each order still to come as its own card, overdue first, with its hist
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  const orders = block(dialog, "Tình hình nhập hàng");
   const region = dialog.getByRole("region", { name: "Tình hình nhập hàng" });
-  expect([...region.querySelectorAll(".ip-lead p")].map((line) => line.textContent)).toEqual(["2 đơn đang chờ nhận · Còn chờ 28 cái", "1 đơn quá ngày giao"]);
-  const cards = within(orders.getByRole("list", { name: "Các đơn đang chờ nhận" })).getAllByRole("listitem");
-  expect(cards.map((card) => card.querySelector(".ip-status")?.textContent)).toEqual(["Quá ngày giao", "Đang chờ hàng"]);
-  const late = within(cards[0]);
-  expect(cards[0].querySelector(".ip-name")?.textContent).toBe("PO-8 · Xưởng AĐặt ngày 20/11");
-  expect([...cards[0].querySelectorAll(".ip-figures > div")].map((cell) => cell.textContent)).toEqual(["Còn chờ nhận8 cái", "Đã nhận / Đã đặt2/10 cái", "Ngày hẹn giao01/12"]);
-  // The action card already says to confirm the day of this order: not said again here.
+  const orders = within(region);
+  // The opening: what is left in all and the order to look at, never each order again; a way down to the list.
+  const opening = dialog.getByRole("region", { name: "Tình hình tồn kho" });
+  expect([...opening.querySelectorAll(".od-incoming")].map((line) => line.textContent)).toEqual(["Còn chờ 28 cái từ 2 đơn", "1 đơn quá ngày giao"]);
+  expect(opening.querySelector(".od-now")).not.toHaveTextContent(/PO-9/);
+  fireEvent.click(within(opening).getByRole("button", { name: "Xem tình hình nhập hàng" }));
+  expect(document.activeElement).toBe(region.querySelector("h4"));
+  expect([...region.querySelectorAll(".ip-lead p")].map((line) => line.textContent)).toEqual(["Còn chờ 28 cái từ 2 đơn", "1 đơn quá ngày giao"]);
+  // By the day the projected stock counts each on: the late one only assumed, said so beside the day it was due.
+  await waitFor(() => expect(region.querySelector(".ip-day")).toHaveTextContent("04/12 · Tạm tính về"));
+  const items = within(orders.getByRole("list", { name: "Đơn đang chờ nhận" })).getAllByRole("listitem");
+  expect(items.map((item) => [item.querySelector(".ip-day")?.textContent, item.querySelector(".ip-code")?.textContent, item.querySelector(".ip-qty")?.textContent, item.querySelector(".ip-flags")?.textContent ?? null])).toEqual([
+    ["04/12 · Tạm tính về", "PO-8", "Còn chờ8 cái", "Quá ngày giao 01/12·Đã nhận 2 cái"],
+    ["06/12 · Dự kiến nhận", "PO-9", "Còn chờ20 cái", null],
+  ]);
+  expect(items[0].querySelector(".ip-flag.bad")).toHaveTextContent("Quá ngày giao 01/12");
+  expect(orders.getByText("Ngày tạm tính chỉ dùng trong dự báo tồn kho, không phải lịch giao đã xác nhận.")).toBeInTheDocument();
+  // Nothing behind the rows is built before it is opened; no link inside a row's button.
+  expect(orders.queryByRole("link")).not.toBeInTheDocument();
+  const calls = mocks.api.stockProjection.mock.calls.length;
+  const lateRow = within(items[0]).getAllByRole("button")[0];
+  expect(lateRow).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(lateRow);
+  expect(lateRow).toHaveAttribute("aria-expanded", "true");
+  const late = within(items[0]);
+  expect([...items[0].querySelectorAll(".ip-facts > div")].map((cell) => cell.textContent)).toEqual(["Nhà cung cấpXưởng A", "Ngày đặt20/11", "Đã đặt10 cái", "Đã nhận2 cái"]);
+  // The opening already asks to confirm this order's day again: not said twice; what to do with the rest stays.
   expect(late.queryByText("Nên xác nhận lại ngày giao với nhà cung cấp.")).not.toBeInTheDocument();
   expect(late.getByText("Nếu nhà cung cấp xác nhận không giao phần còn lại, hãy xử lý phần giao thiếu tại đơn hàng để hệ thống tính lại nhu cầu nhập.")).toBeInTheDocument();
-  expect(late.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([["Xem đơn để xử lý phần giao thiếu ", "Xem đơn PO-8 để xử lý phần giao thiếu", "/purchases/po-8"]]);
-  fireEvent.click(late.getByRole("button", { name: "Xem lịch sử nhận hàng" }));
+  expect(late.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([["Xem đơn PO-8 ", "Xem đơn PO-8", "/purchases/po-8"]]);
+  fireEvent.click(late.getByRole("button", { name: "Xem lịch sử nhận hàng · 1 phiếu" }));
   const history = within(late.getByRole("region", { name: "Lịch sử nhận hàng PO-8" }));
   expect(history.getAllByRole("row").map((row) => row.textContent)).toEqual(["Ngày nhậnPhiếu nhậpSố đã nhận", "28/11PN-12 cái"]);
-  expect(cards[0].querySelector(".ip-history-total")?.textContent).toBe("Tổng đã nhận2 cái");
-  // An order not received yet has no history to open.
-  const next = within(cards[1]);
-  expect([...cards[1].querySelectorAll(".ip-figures > div")].map((cell) => cell.textContent)).toEqual(["Còn chờ nhận20 cái", "Đã nhận / Đã đặtChưa xác định", "Dự kiến nhận06/12"]);
-  expect(next.queryByRole("button", { name: "Xem lịch sử nhận hàng" })).not.toBeInTheDocument();
-  expect(next.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("aria-label")])).toEqual([["Xem đơn ", "Xem đơn PO-9"]]);
-  // After the goods land: once for all orders, by the day the projected stock counts each delivery on.
-  expect(dialog.getByRole("button", { name: /^Xem tình hình sau khi nhận hàng/ })).toHaveTextContent("Dự kiến hết hàng theo các đợt nhận");
-  const after = openGuide(orders as never, "Xem tình hình sau khi nhận hàng");
-  expect(after.getByText("Tính theo các đơn đã đặt, không tính đơn đang cân nhắc nhập thêm.")).toBeInTheDocument();
-  const first = after.getByRole("region", { name: "Ngày 04/12" });
-  expect([...first.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
-    "Ngày nhận dùng để tính: 04/12 · 8 cái", "PO-8", "Đơn quá ngày giao được tạm tính về sớm nhất ngày 04/12.", "Chưa dự kiến hết hàng trước đợt nhận tiếp theo ngày 06/12.",
-  ]);
-  expect(sentence(after.getByRole("region", { name: "Ngày 06/12" }), ".ip-group-result")).toBe("Dự kiến hết hàng ngày 15/12 nếu không đặt thêm.");
-  // The way to the stock chart opens it where it already is, under the first row of the opening.
-  fireEvent.click(after.getByRole("button", { name: "Xem biểu đồ tồn kho có thể bán" }));
+  // One receipt that is all that came in: no total under it.
+  expect(items[0].querySelector(".ip-history-total")).toBeNull();
+  // Closing the row closes its history with it.
+  fireEvent.click(lateRow);
+  fireEvent.click(lateRow);
+  expect(late.queryByRole("region", { name: "Lịch sử nhận hàng PO-8" })).not.toBeInTheDocument();
+  // An order not received yet: no history to open, nothing made up for what came in.
+  fireEvent.click(within(items[1]).getAllByRole("button")[0]);
+  const next = within(items[1]);
+  expect([...items[1].querySelectorAll(".ip-facts > div")].map((cell) => cell.textContent)).toEqual(["Nhà cung cấpXưởng B", "Đã đặtChưa xác định", "Đã nhậnChưa xác định"]);
+  expect(next.queryByRole("button", { name: /Xem lịch sử nhận hàng/ })).not.toBeInTheDocument();
+  expect(next.queryByText(/^Nên /)).not.toBeInTheDocument();
+  expect(mocks.api.stockProjection.mock.calls.length).toBe(calls);
+  // No list of each delivery again; the way to the chart opens it where it is, as it stands.
+  expect(dialog.queryByRole("button", { name: /^Xem tình hình sau khi nhận hàng/ })).not.toBeInTheDocument();
+  fireEvent.click(orders.getByRole("button", { name: "Xem biểu đồ tồn kho tính cả hàng đang về" }));
   expect(dialog.getByRole("button", { name: /^Xem tồn kho có thể bán dự kiến/, expanded: true })).toBeInTheDocument();
+  // Done lately: folded, how many, never a total.
   expect(orders.queryByRole("list", { name: "Các đơn đã hoàn tất" })).not.toBeInTheDocument();
-  const recent = openGuide(orders as never, "Đơn đã hoàn tất gần đây");
-  expect(dialog.getByRole("button", { name: /^Đơn đã hoàn tất gần đây/ })).toHaveTextContent("1 đơn · Đã nhận 12 cái");
-  const doneCard = within(recent.getByRole("list", { name: "Các đơn đã hoàn tất" })).getByRole("listitem");
-  expect(doneCard.querySelector(".ip-done-line")?.textContent).toBe("Đã nhận 12/12 cái · Nhận đủ ngày 25/11");
-  expect(doneCard.querySelector(".ip-status")?.textContent).toBe("Đã nhận đủ");
+  const recent = openGuide(orders as never, "Đơn đã hoàn tất gần đây · 1 đơn");
+  const doneItem = within(recent.getByRole("list", { name: "Các đơn đã hoàn tất" })).getByRole("listitem");
+  expect(doneItem.querySelector(".ip-done-line")?.textContent).toBe("PO-5 · Đã nhận đủ 12 cái · Nhận đủ ngày 25/11");
+  // Opening the group shows the list only: each order's detail, and its receipts, open one layer at a time.
+  expect(doneItem.querySelector(".ip-detail")).toBeNull();
+  fireEvent.click(within(doneItem).getAllByRole("button")[0]);
+  expect(doneItem.querySelector(".ip-detail")).not.toBeNull();
+  expect(within(doneItem).queryByRole("region", { name: "Lịch sử nhận hàng PO-5" })).not.toBeInTheDocument();
   expect(recent.getByText("Chỉ hiển thị các đơn đã nhận đủ hoặc đã đóng có lần nhận hàng trong 14 ngày gần đây.")).toBeInTheDocument();
+  expect(mocks.api.hide).not.toHaveBeenCalled();
 });
 
 it("does not put the orders and the projected stock together, nor draw a line for the plan, when they were read on different days", async () => {
@@ -1083,8 +1113,12 @@ it("does not put the orders and the projected stock together, nor draw a line fo
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
   const orders = block(dialog, "Tình hình nhập hàng");
-  expect(await orders.findByText("Chưa đủ căn cứ để dự kiến tình hình sau khi nhận hàng vì danh sách đơn và tồn kho dự kiến không cùng lần tính.")).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: /^Xem tình hình sau khi nhận hàng/ })).not.toBeInTheDocument();
+  expect(await orders.findByText("Chưa xác định ngày dùng trong dự báo vì danh sách đơn và tồn kho dự kiến không cùng lần tính.")).toBeInTheDocument();
+  // The order keeps its own day; none of the projected days is lent to it.
+  expect(dialog.getByRole("region", { name: "Tình hình nhập hàng" }).querySelector(".ip-day")).toHaveTextContent("06/12 · Dự kiến nhận");
+  expect(orders.queryByText(/Ngày tạm tính|Tạm tính về/)).not.toBeInTheDocument();
+  // The order is not in the line drawn: the way to the chart does not say it is.
+  expect(orders.getByRole("button", { name: "Xem biểu đồ tồn kho dự kiến" })).toBeInTheDocument();
   const what = openGuide(openGuide(dialog, "Vì sao cần nhập thêm?"), "Xem tồn kho có thể bán dự kiến");
   expect(await what.findByText("Đề xuất và tồn kho dự kiến được tính ở hai ngày khác nhau nên biểu đồ chưa vẽ đường tồn kho có đơn mới.", undefined, { timeout: 15000 })).toBeInTheDocument();
   expect(what.queryByText(/Tồn kho có thể bán nếu đặt thêm/)).not.toBeInTheDocument();
@@ -1125,11 +1159,16 @@ it("offers only the buttons that fit where the orders stand, with no repeated li
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  expect((await dialog.findAllByRole("link", { name: "Xem đơn PO-7" })).map((link) => link.getAttribute("href"))).toEqual(["/purchases/po-7", "/purchases/po-7"]);
+  expect((await dialog.findAllByRole("link", { name: "Xem đơn PO-7" })).map((link) => link.getAttribute("href"))).toEqual(["/purchases/po-7"]);
+  // The order's own detail opens it too; nothing to add there to the opening's "giao sớm hơn".
+  const orders = block(dialog, "Tình hình nhập hàng");
+  fireEvent.click(orders.getByRole("button", { name: /PO-7/ }));
+  expect(dialog.getAllByRole("link", { name: "Xem đơn PO-7" })).toHaveLength(2);
+  expect(orders.queryByText(/giao sớm/)).not.toBeInTheDocument();
   expect(dialog.getByRole("link", { name: "Nhập thêm" })).toHaveAttribute("href", "/app/replenishment?variant=variant");
   // The late order first, its button beside it; the quantity to order besides after it, with its own button last.
   const todoCard = dialog.getByRole("region", { name: "Việc cần làm" });
-  expect(todoCard.querySelector(".od-todo")).toHaveTextContent("Liên hệ nhà cung cấp để đơn PO-7 giao sớm hơn.Xem đơn PO-7");
+  expect(todoCard.querySelector(".od-todo")).toHaveTextContent("Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-7.Xem đơn PO-7");
   expect(todoCard.querySelector(".od-todo")).not.toHaveTextContent(/đặt thêm/);
   const more = within(todoCard).getByRole("group", { name: "Đề xuất đặt thêm" });
   expect(more).toHaveTextContent(/^Đề xuất đặt thêm14 cáiNhà cung cấpAChi phí dự kiến280.000 đNếu đặt thêm hôm nay \(03\/12\)Giao hàng 5 ngày · Dự kiến nhận đơn mới 08\/12/);

@@ -97,12 +97,56 @@ function watchedOrder(supply: SupplyView): IncomingOrder | undefined {
   return [...supply.incoming].sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.arrivalDate.localeCompare(b.arrivalDate))[0];
 }
 
+/** What is said to do about a late order, as data: which order and what kind of step. */
+export type OrderAction = { poId: string; poCode: string; kind: "confirm" | "reconfirm" | "expedite" };
+
+/**
+ * The first delivery after the shortage before the goods land begins (the one that would end it if it came sooner): its
+ * day, the orders landing then and what they bring. An order past its day counts from the day after the reading, as the
+ * walk counts it. Null without a shortage before the goods land, or with no order after it starts.
+ */
+export function gapLanding(supply: SupplyView): { day: string; orders: IncomingOrder[]; qty: number } | null {
+  const run = supply.gapDays !== null && supply.gapDays > 0 ? supply.shortage?.now.periods[0] ?? null : null;
+  const today = readDay(supply);
+  if (!run || !today) return null;
+  const dayOf = (order: IncomingOrder) => (order.overdue ? addDays(today, 1) : order.arrivalDate.slice(0, 10));
+  const after = supply.incoming.filter((order) => order.qty > 0 && dayOf(order) > run.from);
+  if (!after.length) return null;
+  const day = after.map(dayOf).sort()[0];
+  const orders = after.filter((order) => dayOf(order) === day);
+  return { day, orders, qty: orders.reduce((sum, order) => sum + order.qty, 0) };
+}
+
+/**
+ * The order the step beside a late one is about (ORDER_LATE only), read once for the card, its button, the opening and the
+ * order list: one past its day first (confirm the day again, or confirm one never set); otherwise the delivery that comes
+ * after the shortage starts — confirm its day if it has none, else ask whether it can come sooner. Never simply the first
+ * order: one landing before the shortage would not end it. Null where no single order can be named (several orders on that
+ * day, or nothing to go by): the step is then said without one.
+ */
+export function openingAction(supply: SupplyView | null | undefined): OrderAction | null {
+  if (!supply || supply.state !== "ORDER_LATE") return null;
+  const orders = [...supply.incoming].filter((po) => po.qty > 0).sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
+  const of = (po: IncomingOrder, kind: OrderAction["kind"]): OrderAction => ({ poId: po.poId, poCode: po.poCode, kind });
+  const late = orders.find((po) => po.overdue);
+  if (late) return of(late, late.estimatedArrival ? "confirm" : "reconfirm");
+  const landing = gapLanding(supply);
+  if (landing) {
+    const ids = new Set(landing.orders.map((po) => po.poId));
+    return ids.size === 1 ? of(landing.orders[0], landing.orders[0].estimatedArrival ? "confirm" : "expedite") : null;
+  }
+  const guess = orders.find((po) => po.estimatedArrival);
+  if (guess) return of(guess, "confirm");
+  return new Set(orders.map((po) => po.poId)).size === 1 ? of(orders[0], "expedite") : null;
+}
+
 /**
  * The buttons that fit where the product stands, the main one first. Ordering is offered only where there is a quantity
  * left to order, so the replenishment page always has a suggestion to show; an order that is late or tight is watched first.
  */
 export function supplyActions(supply: SupplyView, variantId: string): FindingAction[] {
-  const order = watchedOrder(supply);
+  // Beside a late order, the one the step is about (none when no single order can be named).
+  const order = supply.state === "ORDER_LATE" ? (() => { const action = openingAction(supply); return action ? supply.incoming.find((po) => po.poId === action.poId) : undefined; })() : watchedOrder(supply);
   const watch: FindingAction[] = order ? [{ label: `Xem đơn ${order.poCode}`, to: `/purchases/${order.poId}` }] : [];
   const orderMore: FindingAction[] = supply.suggestion && supply.suggestion.qty > 0
     ? [{ label: supply.onOrder > 0 ? "Nhập thêm" : "Nhập hàng", to: `/app/replenishment?variant=${variantId}` }]

@@ -1,6 +1,6 @@
 import type { ForecastDetail, Insight, ShortagePeriod, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { HISTORY_DAYS, addDays, demandSummary } from "../charts/chart-utils";
-import { TIGHT_TEXT, assumedLanding, readDay } from "../supply/supply-text";
+import { TIGHT_TEXT, assumedLanding, openingAction, readDay } from "../supply/supply-text";
 
 export { assumedLanding };
 
@@ -79,7 +79,6 @@ export function shortageRuns(supply: SupplyView | null | undefined): { gapRun: S
 }
 
 const byArrival = (supply: SupplyView) => [...supply.incoming].sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
-const firstArrival = (supply: SupplyView) => byArrival(supply)[0] ?? null;
 /** The earliest order whose date can be relied on: not overdue and not guessed from the usual lead time. */
 export const firstDated = (supply: SupplyView) => byArrival(supply).find((po) => !po.overdue && !po.estimatedArrival) ?? null;
 export const firstOverdue = (supply: SupplyView) => byArrival(supply).find((po) => po.overdue) ?? null;
@@ -219,10 +218,21 @@ export function shortageFacts(finding: Insight, result: StockProjectionResult | 
   const facts: ShortageFact[] = [];
   if (gapRun) {
     facts.push({ label: "Bắt đầu thiếu hàng", value: shortDate(gapRun.from) });
-    facts.push({ label: "Thời gian thiếu hàng", value: `${days(runSpan(gapRun))} (${runDates(gapRun)})` });
-    if (gapRun.units > 0) facts.push({ label: "Số bán có thể bỏ lỡ", value: `khoảng ${qtyText(Math.round(gapRun.units * 10) / 10, unit)}` });
+    // A run up to the last projected day is said as at least that long, never as ending there.
+    const open = Boolean(supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === gapRun);
+    facts.push({ label: "Thời gian thiếu hàng", value: open ? `Ít nhất ${days(runSpan(gapRun))}, từ ${shortDate(gapRun.from)} đến hết kỳ dự báo (${shortDate(gapRun.to)})` : `${days(runSpan(gapRun))} (${runDates(gapRun)})` });
+    if (gapRun.units > 0) facts.push({ label: "Số bán có thể bỏ lỡ", value: `khoảng ${qtyText(Math.round(gapRun.units * 10) / 10, unit)}${open ? " trong kỳ dự báo" : ""}` });
   }
-  if (finding.valueAtRisk !== null && finding.valueAtRisk > 0) facts.push({ label: "Doanh thu có thể bỏ lỡ", value: money(finding.valueAtRisk) });
+  if (finding.valueAtRisk !== null && finding.valueAtRisk > 0) {
+    // The server counts the money up to the day goods come, at the average pace past the projected days: with a run up to
+    // the last day and the goods after it, the money's own span is said, never set beside the units of the days forecast.
+    const open = Boolean(gapRun && supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === gapRun);
+    const read = supply ? readDay(supply) : null;
+    const restock = read && supply?.restockInDays != null ? addDays(read, supply.restockInDays) : null;
+    facts.push(open && restock && restock > gapRun!.to
+      ? { label: `Doanh thu có thể bỏ lỡ đến ngày nhận hàng ${shortDate(restock)}`, value: `${money(finding.valueAtRisk)} (gồm phần ước tính sau kỳ dự báo)` }
+      : { label: "Doanh thu có thể bỏ lỡ", value: money(finding.valueAtRisk) });
+  }
   if (laterRun) {
     const open = supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === laterRun;
     facts.push({ label: "Ngày dự kiến thiếu hàng tiếp nếu không đặt thêm", value: open ? shortDate(laterRun.from) : runDates(laterRun) });
@@ -255,16 +265,18 @@ export function cardTodo(supply: SupplyView | null, unit = "cái"): string | nul
   const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
   const by = orderBy(supply);
   const when = by === null ? "" : by.kind === "date" ? ` · chậm nhất ${by.day}` : " · ngay hôm nay";
-  const overdue = firstOverdue(supply);
-  const order = overdue ?? firstArrival(supply);
-  const name = order ? `đơn ${order.poCode}` : "đơn đã đặt";
   switch (supply.state) {
     case "NEEDS_ORDER":
       return suggestion ? `Nên đặt **${qtyText(suggestion.qty, unit)}**${when}` : "Chưa đủ số liệu để gợi ý số lượng";
     case "ORDER_PARTIAL":
       return suggestion ? `Nên đặt thêm **${qtyText(suggestion.qty, unit)}**${when}` : "Chưa đủ số liệu để gợi ý lượng bổ sung";
     case "ORDER_LATE":
-      return overdue ? `Xác nhận ${overdue.estimatedArrival ? "" : "lại "}ngày giao của ${name}` : `Liên hệ nhà cung cấp để ${name} giao sớm hơn`;
+    {
+      // The order the step is about, as the opening reads it: never simply the first to land.
+      const action = openingAction(supply);
+      if (!action) return "Liên hệ nhà cung cấp để kiểm tra ngày giao của các đơn đang chờ";
+      return action.kind === "expedite" ? `Liên hệ nhà cung cấp để đơn ${action.poCode} giao sớm hơn` : `Xác nhận ${action.kind === "confirm" ? "" : "lại "}ngày giao của đơn ${action.poCode}`;
+    }
     case "ORDER_TIGHT":
       return "Theo dõi kế hoạch nhập đợt tiếp theo";
   }
@@ -289,8 +301,6 @@ export function actionStory(supply: SupplyView | null, unit = "cái"): string {
   const suggestion = supply.suggestion && supply.suggestion.qty > 0 ? supply.suggestion : null;
   const by = orderBy(supply);
   const late = tooLate(supply, by);
-  const overdue = firstOverdue(supply);
-  const order = overdue ?? firstArrival(supply);
 
   /** A-NEEDS / A-PARTIAL with the variants for a missing supplier, price or lead time; "more" says "đặt thêm". */
   const orderLine = (more: boolean): string => {
@@ -322,10 +332,11 @@ export function actionStory(supply: SupplyView | null, unit = "cái"): string {
         ? orderLine(true)
         : "Nên nhập thêm hàng, nhưng chưa đủ số liệu để xác định cần bổ sung bao nhiêu.";
     case "ORDER_LATE": {
-      const name = order ? `đơn ${order.poCode}` : "đơn đã đặt";
-      const first = overdue
-        ? `Nên **liên hệ nhà cung cấp để xác nhận ${overdue.estimatedArrival ? "" : "lại "}ngày giao** của ${name}.`
-        : `Nên **liên hệ nhà cung cấp để ${name} được giao sớm hơn**.`;
+      // The order the step is about, as the opening reads it: never simply the first to land.
+      const action = openingAction(supply);
+      const first = !action ? "Nên **liên hệ nhà cung cấp để kiểm tra ngày giao** của các đơn đang chờ."
+        : action.kind === "expedite" ? `Nên **liên hệ nhà cung cấp để đơn ${action.poCode} được giao sớm hơn**.`
+          : `Nên **liên hệ nhà cung cấp để xác nhận ${action.kind === "confirm" ? "" : "lại "}ngày giao** của đơn ${action.poCode}.`;
       // With another supplier for the product, buying the gap elsewhere is a real option (A-LATE-02, cheap form).
       const elsewhere = supply.supplierCount != null && supply.supplierCount >= 2 ? " Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." : "";
       if (!suggestion) return `${first}${elsewhere}`;

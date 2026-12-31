@@ -97,11 +97,20 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
     });
   };
   const showPlan = Boolean(supply && (suggestion || plansFromOrders(supply, projection.data)));
+  // From the opening, with several orders on the way: bring "Tình hình nhập hàng" into view and put the focus on its title.
+  // Nothing else opens or closes, nothing is loaded.
+  const ordersId = useId();
+  const showOrders = () => {
+    const block = document.getElementById(ordersId);
+    block?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    const title = block?.querySelector<HTMLElement>("h4");
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+  };
 
   return (
     <div className="sb-stack">
       <SummaryBlock title="Tình hình tồn kho">
-        {decision ? <DecisionView actions={actions} decision={decision} /> : (
+        {decision ? <DecisionView actions={actions} decision={decision} onShowOrders={showOrders} /> : (
           <StaleOpening
             finding={finding} item={item} primary={view.primary}
             source={{ loading: outlook.loading, error: Boolean(outlook.error), retry: outlook.reload }}
@@ -136,7 +145,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         </div>
       </SummaryBlock>
 
-      {supply && <OrderProgressBlock onShowChart={() => showChart(false)} projection={projection.data} supply={supply} unit={unit} />}
+      {supply && <OrderProgressBlock id={ordersId} key={`${finding.id}|${supply.evaluatedAt ?? ""}`} onShowChart={() => showChart(false)} projection={projection.data} supply={supply} unit={unit} />}
 
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các cảnh báo khác…</p>}
       {!outlook.loading && outlook.error && <p className="bd-modal-note" role="alert">Chưa tải được các cảnh báo khác.</p>}
@@ -212,12 +221,15 @@ const isOrderLink = (action: FindingAction) => action.to.startsWith("/app/replen
  * The opening read live: what can be sold and what is on the way, the risk an order on the way leaves, then what to do —
  * the quantity with when to order and what ordering today leads to, in one card before its button.
  */
-function DecisionView({ decision, actions }: { decision: OrderDecision; actions: FindingAction[] }) {
+function DecisionView({ decision, actions, onShowOrders }: { decision: OrderDecision; actions: FindingAction[]; onShowOrders: () => void }) {
   return (
     <>
       <div className="od-now">
         <p className={`od-headline${decision.headline.startsWith("Hiện không") ? " empty" : ""}`}>{decision.headline}</p>
-        {decision.incoming.map((line) => <p className="od-incoming" key={line}>{line}</p>)}
+        {decision.incoming.map((line, index) => <p className={index > 0 ? "od-incoming od-incoming-sub" : "od-incoming"} key={line}>{line}</p>)}
+        {decision.incomingMany && (
+          <button className="od-orders-link" onClick={onShowOrders} type="button">Xem tình hình nhập hàng <ArrowRight aria-hidden="true" size={14} /></button>
+        )}
         {decision.mark && <p className="ov-note">{decision.mark}</p>}
       </div>
       {decision.warning && <RiskBox risk={decision.warning} />}
@@ -447,7 +459,7 @@ function WhatDetail({ finding, projection, planQty, planMismatch, plan, onBase }
       {chartPlan && planFacts?.note && <p className="bd-modal-note">{planFacts.note}</p>}
       {chartPlan && planMoney && <p className="bd-modal-note">{valueNote(finding.type)}</p>}
       {!chartPlan && finding.valueAtRisk !== null && finding.valueAtRisk > 0 && (
-        <p className="bd-modal-note">{facts.some((fact) => fact.label === "Doanh thu có thể bỏ lỡ") ? "" : `Doanh thu có thể bỏ lỡ: ${money(finding.valueAtRisk)}. `}{valueNote(finding.type)}</p>
+        <p className="bd-modal-note">{facts.some((fact) => fact.label.startsWith("Doanh thu có thể bỏ lỡ")) ? "" : `Doanh thu có thể bỏ lỡ: ${money(finding.valueAtRisk)}. `}{valueNote(finding.type)}</p>
       )}
       <p className="bd-modal-note">Cảnh báo lần đầu: {formatDate(finding.firstDetectedAt)} · Lần phân tích gần nhất: {formatDate(finding.lastDetectedAt)}.</p>
     </>

@@ -460,55 +460,71 @@
 
 /* "Tình hình nhập hàng": a card per order with its progress, the plan by date, then the receipt history. */
 /* Tình hình nhập hàng: the orders placed, one card each, then once for all what the stock does after each delivery. */
-.ip { display: grid; gap: 14px; color: #334155; }
+/* Round 3, item 04: what is still to come, then one row per order in one frame, each opening on its own (grey). */
+.ip-anchor { scroll-margin-top: 12px; }
+.ip-anchor .sb-head h4 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.ip-anchor .sb-head h4:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
+.ip { display: grid; gap: 12px; color: #334155; }
 .ip p { margin: 0; }
 .ip-lead { display: grid; gap: 2px; }
-.ip-lead > p:first-child { color: #0f172a; font-size: 15px; line-height: 22px; font-weight: 600; }
-.ip-sub { color: #475569; font-size: 13px; line-height: 20px; }
-.ip-orders, .ip-done { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ip-order { display: grid; gap: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; padding: 14px 16px; }
-.ip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ip-name { display: grid; gap: 2px; min-width: 0; }
-.ip-name p { color: #334155; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
-.ip-name strong { color: #0f172a; font-size: 15px; font-weight: 600; }
-.ip-name small { color: #475569; font-size: 13px; line-height: 19px; }
-.ip-status { flex: none; border-radius: 6px; background: #f1f5f9; padding: 4px 8px; color: #334155; font-size: 12.5px; line-height: 18px; font-weight: 600; }
-.ip-status.ip-overdue { background: #fef2f2; color: #991b1b; }
-.ip-status.ip-past_estimate, .ip-status.ip-no_date { background: #fffbeb; color: #92400e; }
-.ip-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; margin: 0; padding-top: 10px; border-top: 1px solid #f1f5f9; }
-.ip-figures div { display: grid; gap: 2px; min-width: 0; }
-.ip-figures dt { color: #475569; font-size: 13px; line-height: 19px; }
-.ip-figures dd { margin: 0; color: #0f172a; font-size: 17px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ip-figures .main dd { font-size: 22px; line-height: 28px; font-weight: 700; }
-.ip-figures dd.unknown { font-size: 14px; line-height: 21px; font-weight: 500; }
-.ip-figures small { color: #475569; font-size: 12.5px; line-height: 19px; }
-.ip-todo { display: grid; gap: 4px; color: #334155; font-size: 13.5px; line-height: 20px; }
-.ip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
-.ip-link, .ip-chart-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: #0f4c3a; font-size: 14px; font-weight: 600; }
+.ip-total { color: #334155; font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-total strong { color: #0f172a; font-size: 17px; font-weight: 600; }
+.ip-issues, .ip-none { color: #475569; font-size: 13px; line-height: 20px; }
+.ip-none { font-size: 14px; line-height: 21px; color: #334155; }
+.ip-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; overflow: hidden; }
+.ip-row + .ip-row { border-top: 1px solid #e2e8f0; }
+.ip-row-btn { display: flex; align-items: flex-start; gap: 12px; width: 100%; border: 0; background: none; padding: 12px 14px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ip-row-btn:hover { background: #f8fafc; }
+.ip-row-btn:focus-visible { outline: 2px solid #0f4c3a; outline-offset: -2px; border-radius: 10px; }
+.ip-row-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.ip-day { color: #0f172a; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.ip-day strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-code { color: #475569; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.ip-flags { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 13px; line-height: 20px; }
+.ip-flag { display: inline-flex; gap: 6px; color: #475569; }
+.ip-flag.bad { color: #b91c1c; font-weight: 600; }
+.ip-flag.warn { color: #92400e; font-weight: 600; }
+.ip-dot { color: #94a3b8; font-weight: 400; }
+.ip-qty { display: grid; justify-items: end; flex: none; max-width: 40%; text-align: right; }
+.ip-qty small { color: #475569; font-size: 13px; line-height: 18px; }
+.ip-qty strong { color: #0f172a; font-size: 16px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ip-chevron { flex: none; margin-top: 2px; color: #64748b; transition: transform 0.15s; }
+.ip-row.open .ip-chevron { transform: rotate(180deg); }
+.ip-done-line { color: #0f172a; font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ip-done-line strong { font-weight: 600; }
+.ip-detail { display: grid; gap: 10px; border-top: 1px solid #e2e8f0; background: #f5f7f9; padding: 12px 14px 14px; font-size: 14px; line-height: 21px; }
+.ip-facts { display: grid; gap: 4px; margin: 0; }
+.ip-facts div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; }
+.ip-facts dt { color: #475569; font-size: 13px; line-height: 21px; }
+.ip-facts dd { margin: 0; color: #0f172a; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ip-legs { display: grid; gap: 2px; color: #334155; font-size: 13px; line-height: 20px; }
+.ip-legs ul { margin: 0; padding-left: 18px; }
+.ip-todo { display: grid; gap: 4px; color: #0f172a; font-size: 14px; line-height: 21px; }
+.ip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.ip-link, .ip-chart-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: #0f4c3a; font-size: 14px; font-weight: 600; }
 .ip-link:hover, .ip-chart-link:hover { text-decoration: underline; }
 .ip-chart-link { justify-self: start; border: 0; background: none; padding: 0; cursor: pointer; }
-.ip-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; border: 0; background: none; padding: 0; color: #334155; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ip-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; border: 0; background: none; padding: 0; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
 .ip-toggle svg { transition: transform 0.15s; }
 .ip-toggle.open svg { transform: rotate(180deg); }
 .ip-link:focus-visible, .ip-toggle:focus-visible, .ip-chart-link:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
-.ip-history { display: grid; gap: 8px; border-top: 1px solid #e2e8f0; background: #f8fafc; margin: 0 -16px -14px; padding: 12px 16px; border-radius: 0 0 10px 10px; }
-.ip-receipts { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.ip-receipts th { border-bottom: 1px solid #e2e8f0; padding: 8px 0; color: #475569; font-size: 12.5px; font-weight: 600; text-align: left; }
-.ip-receipts td { border-bottom: 1px solid #f1f5f9; padding: 8px 0; color: #0f172a; }
+.ip-history { display: grid; gap: 6px; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+.ip-receipts { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; }
+.ip-receipts th { padding: 4px 0; color: #475569; font-weight: 600; text-align: left; }
+.ip-receipts td { padding: 4px 0; color: #0f172a; }
 .ip-receipts th:last-child, .ip-receipts td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.ip-history-total { display: flex; justify-content: space-between; gap: 12px; color: #334155; font-size: 13.5px; }
+.ip-history-total { display: flex; justify-content: space-between; gap: 12px; color: #334155; font-size: 13px; }
 .ip-history-total strong { color: #0f172a; font-variant-numeric: tabular-nums; }
+.ip-notes { display: grid; gap: 2px; }
 .ip-note { color: #475569; font-size: 13px; line-height: 20px; }
-.ip-after { display: grid; gap: 12px; }
-.ip-group { display: grid; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
-.ip-group-day { color: #0f172a; font-size: 14.5px; line-height: 22px; font-weight: 600; }
-.ip-group-po, .ip-group-source, .ip-group-orders { color: #475569; font-size: 13px; line-height: 20px; }
-.ip-group-orders { margin: 0; padding-left: 18px; }
-.ip-group-result { margin-top: 4px !important; color: #334155; font-size: 14px; line-height: 21px; }
-.ip-done-order { display: grid; gap: 6px; border-bottom: 1px solid #e2e8f0; padding: 4px 0 12px; }
-.ip-done-order:last-child { border-bottom: 0; }
-.ip-done-order .ip-history { margin: 0; border-radius: 8px; }
-.ip-done-line { color: #0f172a; font-size: 14px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-between { display: grid; gap: 2px; color: #92400e; font-size: 13px; line-height: 20px; }
+@media (max-width: 520px) {
+  .ip-row-btn { flex-wrap: wrap; padding: 12px; }
+  .ip-row-text { flex-basis: calc(100% - 30px); }
+  .ip-qty { order: 3; justify-items: start; max-width: none; flex-direction: row; display: flex; gap: 6px; align-items: baseline; padding-left: 0; }
+  .ip-chevron { order: 2; }
+  .ip-facts div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 
 /* "Cảnh báo khác của mặt hàng": one short list, a line per alert with its way to it. */
 .oa { display: grid; gap: 10px; }
@@ -948,6 +964,10 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .od-headline { color: #0f172a; font-size: 21px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .od-headline.empty { color: #991b1b; }
 .od-incoming { color: #334155; font-size: 14px; line-height: 21px; }
+.od-incoming-sub { color: #475569; font-size: 13px; line-height: 20px; }
+.od-orders-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; border: 0; background: none; padding: 0; color: #0f4c3a; font-size: 14px; font-weight: 600; cursor: pointer; }
+.od-orders-link:hover { text-decoration: underline; }
+.od-orders-link:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; border-radius: 4px; }
 .od-covered { display: grid; gap: 10px; color: #0f172a; font-size: 15px; line-height: 23px; font-weight: 600; }
 .od-covered .td-detail-actions { margin: 0; }
 .ov-action > .ov-qty { font-size: 24px; line-height: 30px; font-weight: 600; }

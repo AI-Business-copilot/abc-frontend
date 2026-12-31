@@ -25,7 +25,8 @@ describe("buildStockChart", () => {
     expect(buildStockChart(result(), 10, "chai", "2026-12-03")!.orderWhen).toBe("hôm nay");
     const older = buildStockChart(result(), 10, "chai", "2026-12-28")!;
     expect(older.orderWhen).toBe("ngày 03/12");
-    expect(older.markers).toContainEqual({ key: "08/12", label: "Dự kiến hàng về 08/12 (nếu đặt ngày 03/12)", tone: "info" });
+    expect(older.markers.find((marker) => marker.key === "08/12")).toMatchObject({ label: null, tone: "info" });
+    expect(older.rows.find((row) => row.label === "08/12")?.marks).toEqual(["Dự kiến hàng về nếu đặt ngày 03/12 (ước tính)"]);
     expect(older.keyDates).toContain("Nếu đặt ngày 03/12, hàng về khoảng ngày 08/12 (ước tính).");
     expect(orderLineLabel("12 chai", "hôm nay")).toBe("Tồn kho có thể bán nếu đặt thêm 12 chai hôm nay");
     expect(orderLineLabel("12 chai", "ngày 28/12")).toBe("Tồn kho có thể bán nếu đặt thêm 12 chai ngày 28/12");
@@ -73,11 +74,13 @@ describe("buildStockChart", () => {
     expect(model.rows[1]).toMatchObject({ label: "03/12", stock: 7, demand: 3 });
     expect(model.rows[4]).toMatchObject({ label: "06/12", stock: 0 });
     expect(model.stockoutDate).toBe("2026-12-06");
-    expect(model.shortage).toEqual({ from: "06/12", to: "07/12", days: 2 });
+    expect(model.shortage).toEqual({ from: "06/12", to: "07/12", days: 2, open: false });
+    // Short names on the lines, the one too close to the running out left bare; the full words in the tooltip of each day.
     expect(model.markers).toEqual([
-      { key: "06/12", label: "Dự kiến hết hàng 06/12", tone: "bad" },
-      { key: "08/12", label: "Dự kiến hàng về 08/12 (nếu đặt hôm nay)", tone: "info" },
+      { key: "06/12", label: "Hết hàng", tone: "bad", anchor: "middle" },
+      { key: "08/12", label: null, tone: "info" },
     ]);
+    expect(model.rows.find((row) => row.label === "06/12")?.marks).toEqual(["Dự kiến hết hàng: tồn cuối ngày về 0"]);
     expect(model.withOrderQty).toBe(29);
     expect(model.withOrderFrom).toBe("2026-12-08");
     expect(model.keyDates).toEqual([
@@ -93,8 +96,9 @@ describe("buildStockChart", () => {
       arrivals: [{ offset: 1, poCode: "PO-1", qty: 4, overdue: true }, { offset: 6, poCode: "PO-2", qty: 20, overdue: false }],
       withOrder: null,
     }), 10)!;
-    expect(model.markers.map((marker) => marker.label)).toEqual(["Dự kiến hết hàng 06/12", "Dự kiến nhận 4 cái từ đơn đã đặt (quá ngày giao)", "Dự kiến nhận 20 cái từ đơn đã đặt"]);
-    expect(model.shortage).toEqual({ from: "06/12", to: "08/12", days: 3 });
+    expect(model.markers.map((marker) => [marker.key, marker.label])).toEqual([["04/12", null], ["06/12", "Hết hàng"], ["09/12", null]]);
+    expect(model.rows[2].marks).toEqual(["PO-1: đơn đã quá ngày giao, ngày về được tạm tính"]);
+    expect(model.shortage).toEqual({ from: "06/12", to: "08/12", days: 3, open: false });
     expect(model.rows[2].arrivals).toEqual(["Dự kiến nhận 4 cái · đơn PO-1"]);
     expect(model.keyDates).toContain("PO-1: 4 cái về ngày 04/12 (đã quá ngày giao, ngày về được tạm tính).");
     expect(model.markers.some((marker) => marker.tone === "info")).toBe(false);
@@ -103,7 +107,7 @@ describe("buildStockChart", () => {
 
   it("shows the lines of one order landing the same day as one delivery", () => {
     const model = buildStockChart(result({ arrivals: [{ offset: 6, poCode: "PO-2", qty: 4, overdue: false }, { offset: 6, poCode: "PO-2", qty: 6, overdue: false }], withOrder: null }), 10)!;
-    expect(model.markers.filter((marker) => marker.tone === "good").map((marker) => marker.label)).toEqual(["Dự kiến nhận 10 cái từ đơn đã đặt"]);
+    expect(model.markers.filter((marker) => marker.tone === "good").map((marker) => marker.key)).toEqual(["09/12"]);
     expect(model.rows[7].arrivals).toEqual(["Dự kiến nhận 10 cái · đơn PO-2"]);
     expect(model.milestones.filter((item) => item.key.startsWith("arrival")).map((item) => item.value)).toEqual(["10 cái"]);
   });
@@ -112,7 +116,7 @@ describe("buildStockChart", () => {
     const model = buildStockChart(result({
       arrivals: [{ offset: 1, poCode: "PO-1", qty: 4, overdue: true }, { offset: 6, poCode: "PO-2", qty: 20, overdue: false }], withOrder: null,
     }), 10, "cái", "2026-12-03", new Set(["PO-1", "PO-2"]))!;
-    expect(model.markers.map((marker) => marker.label)).toContain("Dự kiến nhận 4 cái từ đơn đã đặt (đã qua ngày ước tính)");
+    expect(model.rows[2].marks).toEqual(["PO-1: đã qua ngày nhận ước tính, ngày về được tạm tính"]);
     expect(model.keyDates).toContain("PO-1: 4 cái về ngày 04/12 (chưa ghi nhận ngày giao, đã qua ngày nhận ước tính; ngày về được tạm tính).");
     expect(model.keyDates).toContain("PO-2: 20 cái về ngày 09/12 (ngày nhận ước tính).");
     expect(model.milestones.filter((item) => item.key.startsWith("arrival")).map((item) => item.note)).toEqual(["đã qua ngày nhận ước tính", "ngày nhận ước tính"]);
@@ -145,7 +149,31 @@ describe("buildStockChart", () => {
     expect(model.keyDates[1]).toBe("Có thể hết hàng ngay hôm nay.");
     expect(model.shortage).toMatchObject({ from: "03/12", to: "30/12" });
     expect(model.keyDates).toContain("Nếu đặt hôm nay, hàng về sau ngày thứ 28.");
-    expect(model.markers).toEqual([{ key: "03/12", label: "Dự kiến hết hàng 03/12", tone: "bad" }]);
+    expect(model.markers).toEqual([{ key: "03/12", label: "Hết hàng", tone: "bad", anchor: "start" }]);
+    // Nothing to sell now: never "còn … · hết hàng".
+    expect(model.milestones[0]).toMatchObject({ value: "Hiện không còn hàng có thể bán", tone: "bad" });
+  });
+
+  it("tells what there is now from the day expected to end empty, and keeps names off the edges", () => {
+    // 1 left now, gone by the end of today (a day short), goods tomorrow.
+    const model = buildStockChart(result({ stockoutOffset: 0, stock: [0, 12, ...Array(26).fill(10)], arrivals: [{ offset: 1, poCode: "PO-1", qty: 12, overdue: true }], withOrder: null,
+      shortage: { periods: [{ fromOffset: 0, toOffset: 0, from: "2026-12-03", to: "2026-12-03", days: 1, units: 2 }], days: 1, units: 2, beyondHorizon: false } }), 1, "chai")!;
+    expect(model.milestones[0]).toMatchObject({ value: "Hiện còn 1 chai", note: "Dự kiến hết hàng trong hôm nay · thiếu hàng khoảng 1 ngày" });
+    expect(model.markers.map((marker) => [marker.label, marker.anchor ?? null])).toEqual([["Hết hàng", "start"], [null, null]]);
+    // A one-day band holds no words.
+    expect(model.shortageLabel).toBeNull();
+  });
+
+  it("never stretches a shortage past the last projected day to an order landing after it, and says it reaches the end", () => {
+    // Out on day 20, the order lands on day 35 (after the 28 days): short from 20 to the end, never "about 15 days".
+    const stock = [...Array.from({ length: 20 }, (_, index) => 40 - 2 * (index + 1)), ...Array(8).fill(0)];
+    const model = buildStockChart(result({ stock, stockoutOffset: 19, withOrder: null, arrivals: [{ offset: 35, poCode: "PO-1", qty: 30, overdue: false }],
+      shortage: { periods: [{ fromOffset: 20, toOffset: 27, from: "2026-12-23", to: "2026-12-30", days: 8, units: 16 }], days: 8, units: 16, beyondHorizon: true } }), 40)!;
+    expect(model.shortage).toEqual({ from: "23/12", to: "30/12", days: 8, open: true });
+    expect(model.milestones.find((item) => item.key === "stockout")?.note).toBe("thiếu hàng đến hết kỳ dự báo (30/12)");
+    expect(model.keyDates).toContain("Có thể thiếu hàng từ ngày 23/12 đến hết kỳ dự báo (30/12).");
+    expect(model.shortageLabel).toBeNull();
+    expect(JSON.stringify(model)).not.toMatch(/15 ngày/);
   });
 
   it("lists the dates that matter in order, with the stock now, the stockout and when goods come", () => {

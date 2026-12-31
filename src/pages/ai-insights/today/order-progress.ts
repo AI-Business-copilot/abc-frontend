@@ -1,30 +1,35 @@
 import type { IncomingOrder, OrderReceipt, RecentOrder, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
-import { readDay } from "../supply/supply-text";
+import { openingAction, readDay, type OrderAction } from "../supply/supply-text";
+
+export { openingAction, type OrderAction };
 import { shortDate } from "./describe-finding";
-import { firstOverdue, qtyText } from "./stock-summary";
+import { qtyText, shortageRuns } from "./stock-summary";
 
 /**
- * "Tình hình nhập hàng": the orders actually placed for the product (never one only being weighed, that is "Kế hoạch nhập
- * hàng"): what is still to come, what came in of what was ordered, and what kind of day each one is expected on — a
- * delivery day on the order, or only a day the system works out. What the stock does once they land is said once for all
- * of them, by the day the projected stock counts each delivery on.
+ * "Tình hình nhập hàng" (round 3, item 04): the orders actually placed for the product (never a quantity only being tried
+ * in "Kế hoạch nhập hàng"), as one short list in the order the projected stock counts them in: what is still to come in
+ * all, the orders to look at, then one row per order — the day it is counted on and where that day comes from (a delivery
+ * day on the order, the system's estimate, or a day only assumed to work the stock out), what is left, and what is off
+ * about it. The rest of each order (supplier, ordered, received, what to do, the receipts) sits behind its row. What the
+ * stock does then belongs to the opening (the risk), "Kế hoạch nhập hàng" (the next order) and the chart.
  */
 
 export type OrderStatus = "OVERDUE" | "PAST_ESTIMATE" | "NO_DATE" | "PARTIAL" | "WAITING" | "DONE" | "CLOSED_SHORT";
-export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  OVERDUE: "Quá ngày giao",
-  PAST_ESTIMATE: "Đã qua ngày ước tính",
-  NO_DATE: "Chưa có ngày giao",
-  PARTIAL: "Đã nhận một phần",
-  WAITING: "Đang chờ hàng",
-  DONE: "Đã nhận đủ",
-  CLOSED_SHORT: "Đã đóng, nhận thiếu",
-};
 
 export const CLOSE_HINT = "Nếu nhà cung cấp xác nhận không giao phần còn lại, hãy xử lý phần giao thiếu tại đơn hàng để hệ thống tính lại nhu cầu nhập.";
+export const ASSUMED_NOTE = "Ngày tạm tính chỉ dùng trong dự báo tồn kho, không phải lịch giao đã xác nhận.";
 
-/** One order still to come, as its card says it. */
+const ADVICE: Record<OrderAction["kind"], string> = {
+  confirm: "Nên xác nhận ngày giao với nhà cung cấp.",
+  reconfirm: "Nên xác nhận lại ngày giao với nhà cung cấp.",
+  expedite: "Nên liên hệ nhà cung cấp để giao sớm hơn.",
+};
+
+/** A short word on a row, with how much it asks to be looked at. */
+export type RowNote = { text: string; tone: "bad" | "warn" | "neutral" };
+
+/** One order still to come, as its row and its detail say it. */
 export type OpenRow = {
   key: string;
   poId: string;
@@ -37,12 +42,20 @@ export type OpenRow = {
   /** Null when the server sends no line progress (an older server): never worked out from what is left. */
   received: number | null;
   ordered: number | null;
-  /** The day it is expected on (yyyy-mm-dd), to sort on; null without one. */
-  arrival: string | null;
-  /** The day cell: what kind of day it is, the day, and a word on where it comes from. */
-  date: { label: string; value: string; note: string | null };
-  /** What to do, when the action card above does not already say it for this order. */
-  advice: string | null;
+  /** The day the row stands on (yyyy-mm-dd): the one the projected stock counts it on, else its own; null without any. */
+  day: string | null;
+  /** What that day is: "Dự kiến nhận", "Tạm tính về", "Ước tính nhận", "Ngày tạm dùng để tính"… */
+  dayLabel: string;
+  /** The day is the one the projected stock counts it on (else the order's own, or none). */
+  counted: boolean;
+  /** The day is only assumed for the projected stock, not a day the supplier gave. */
+  assumed: boolean;
+  /** What is off about the order beside its day: past its day, no delivery day, part of it received… */
+  notes: RowNote[];
+  /** The days the projected stock counts its goods on, when more than one. */
+  legs: Array<{ day: string; qty: number }>;
+  /** What to do about this order that the opening does not already say. */
+  advice: string[];
   /** Past its day with part of it in: the rest may have to be handled short on the order page. */
   closeHint: boolean;
   receipts: OrderReceipt[];
@@ -58,21 +71,28 @@ export type DoneRow = {
   orderDate: string | null;
   received: number;
   ordered: number;
+  /** The row's line: "Đã nhận đủ 24 chai · Nhận đủ ngày 19/12" / "Đã đóng, nhận thiếu · Đã nhận 15/20 chai". */
   line: string;
+  /** Under it for one closed short: what will not come any more (never counted as still to come). */
+  sub: string | null;
   receipts: OrderReceipt[];
 };
 
 export type OrderProgress = {
-  /** "1 đơn đang chờ nhận", "2 đơn đang chờ nhận · Còn chờ 23 cái"; null when there is no order to show at all. */
-  lead: string | null;
-  /** Under it, with several orders: what came in of what was ordered and the orders to look at. */
-  sub: string | null;
-  /** Orders still to come, the ones to deal with first. */
+  /** What is still to come in all; null without an order on the way. */
+  waiting: { qty: string; orders: number } | null;
+  /** "Không có đơn đang chờ nhận." with only orders done lately; null otherwise. */
+  none: string | null;
+  /** The orders to look at, e.g. "1 đơn quá ngày giao · 1 đơn chưa có ngày giao"; null when none is off. */
+  issues: string | null;
   open: OpenRow[];
-  /** Orders received in full or closed short lately, kept apart. */
   done: DoneRow[];
-  /** The folded line of the done orders, e.g. "2 đơn · Đã nhận 20 cái". */
-  doneSummary: string | null;
+  /** Said once under the list when some day is only assumed. */
+  assumedNote: string | null;
+  /** The projected stock read on another day or not agreeing with the orders: none of its days is used. */
+  mismatch: string | null;
+  /** Runs of missed sales between two deliveries that the opening does not tell. */
+  between: string[];
 };
 
 const count = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -94,36 +114,6 @@ export function orderStatus(order: IncomingOrder): OrderStatus {
 /** The first order past its day with part of the goods already in: the one whose rest may have to be handled short. */
 export const closeShortOrder = (supply: SupplyView | null | undefined): IncomingOrder | null =>
   supply?.incoming.find((order) => order.overdue && partlyIn(order)) ?? null;
-
-const RANK: Record<OrderStatus, number> = { OVERDUE: 0, PAST_ESTIMATE: 1, NO_DATE: 2, PARTIAL: 3, WAITING: 3, DONE: 4, CLOSED_SHORT: 4 };
-
-function dateCell(order: IncomingOrder, status: OrderStatus): OpenRow["date"] {
-  const day = order.arrivalDate ? shortDate(order.arrivalDate.slice(0, 10)) : null;
-  switch (status) {
-    case "OVERDUE": return { label: "Ngày hẹn giao", value: day ?? "Chưa xác định", note: null };
-    case "PARTIAL": return { label: "Dự kiến nhận phần còn lại", value: day ?? "Chưa xác định", note: null };
-    case "WAITING": return { label: "Dự kiến nhận", value: day ?? "Chưa xác định", note: null };
-    case "PAST_ESTIMATE": return day ? { label: "Ngày nhận ước tính cũ", value: day, note: "Chưa ghi nhận ngày giao" } : { label: "Ngày nhận", value: "Chưa xác định", note: null };
-    default: return day ? { label: "Ngày nhận ước tính", value: day, note: "Hệ thống ước tính" } : { label: "Ngày nhận", value: "Chưa xác định", note: null };
-  }
-}
-
-function openRow(order: IncomingOrder, index: number, advised: string | null): OpenRow {
-  const status = orderStatus(order);
-  const said = advised !== null && advised === order.poCode;
-  return {
-    key: `${order.poId}-${index}`, poId: order.poId, poCode: order.poCode, supplierName: order.supplierName ?? null, status,
-    orderDate: order.orderDate ? order.orderDate.slice(0, 10) : null,
-    remaining: order.qty, received: known(order.receivedQty), ordered: known(order.orderedQty),
-    arrival: order.arrivalDate ? order.arrivalDate.slice(0, 10) : null,
-    date: dateCell(order, status),
-    advice: said ? null
-      : status === "OVERDUE" ? "Nên xác nhận lại ngày giao với nhà cung cấp."
-        : status === "PAST_ESTIMATE" || status === "NO_DATE" ? "Nên xác nhận ngày giao với nhà cung cấp." : null,
-    closeHint: order.overdue && partlyIn(order),
-    receipts: byDate(order.receipts ?? []),
-  };
-}
 
 /**
  * The lines of one order for the product as one order. Each line carries its own ordered and received quantities and the
@@ -157,156 +147,185 @@ export function byOrder(incoming: readonly IncomingOrder[]): IncomingOrder[] {
 const byDate = (receipts: readonly OrderReceipt[]) => receipts.map((receipt, index) => ({ receipt, index }))
   .sort((a, b) => a.receipt.date.localeCompare(b.receipt.date) || a.index - b.index).map((entry) => entry.receipt);
 
-function doneRow(order: RecentOrder, index: number, unit: string): DoneRow {
-  const receipts = byDate(order.receipts);
-  const last = receipts.at(-1)?.date ?? null;
-  // Closed, yet everything came in: said as received in full, as it is.
-  const short = order.status === "CLOSED_SHORT" && order.receivedQty < order.orderedQty;
-  const got = `Đã nhận ${count(order.receivedQty)}/${qtyText(order.orderedQty, unit)}`;
-  return {
-    key: `${order.poId}-${index}`, poId: order.poId, poCode: order.poCode, supplierName: order.supplierName, status: short ? "CLOSED_SHORT" : "DONE",
-    orderDate: order.orderDate ? order.orderDate.slice(0, 10) : null, received: order.receivedQty, ordered: order.orderedQty,
-    line: short ? `${got} · ${qtyText(order.orderedQty - order.receivedQty, unit)} còn thiếu không chờ nhận nữa` : `${got}${last ? ` · Nhận đủ ngày ${shortDate(last)}` : ""}`,
-    receipts,
-  };
-}
-
 /** What the receipts add up to, said as the total only when they make up all that was received. */
 export function receiptTotal(receipts: readonly OrderReceipt[], received: number | null): { label: string; value: number } {
   const sum = receipts.reduce((total, receipt) => total + receipt.qty, 0);
   return { label: received !== null && Math.abs(sum - received) < EPS ? "Tổng đã nhận" : "Đã nhận qua các phiếu hiển thị", value: sum };
 }
 
-/** The orders placed for the product: the ones still to come, the ones done lately, and the lines above them. */
-export function orderProgress(supply: SupplyView, unit = "cái"): OrderProgress {
-  const q = (value: number) => qtyText(value, unit);
-  // The action card of a late order already says to confirm the day of this one.
-  const advised = supply.state === "ORDER_LATE" ? firstOverdue(supply)?.poCode ?? null : null;
-  const open = byOrder(supply.incoming).map((order, index) => openRow(order, index, advised))
-    .sort((a, b) => RANK[a.status] - RANK[b.status] || (a.arrival ?? "9999").localeCompare(b.arrival ?? "9999")
-      || (a.orderDate ?? "").localeCompare(b.orderDate ?? "") || a.poCode.localeCompare(b.poCode));
-  const done = (supply.recentOrders ?? []).map((order, index) => doneRow(order, index, unit));
+/** The days the projected stock counts each order on, when it was read with the orders (the same day, the same orders). */
+type Counted = { kind: "ok"; start: string; last: number; days: Map<string, Array<{ offset: number; qty: number }>> } | { kind: "mismatch"; reason: "day" | "data" } | null;
 
-  let lead: string | null = null;
-  let sub: string | null = null;
-  const orders = new Set(open.map((row) => row.poId)).size;
-  if (orders === 1) lead = "1 đơn đang chờ nhận";
-  else if (orders > 1) {
-    lead = `${orders} đơn đang chờ nhận · Còn chờ ${q(open.reduce((sum, row) => sum + row.remaining, 0))}`;
-    const parts: string[] = [];
-    // Only with every line's progress known: no total made up of guesses.
-    if (open.every((row) => row.received !== null && row.ordered !== null)) {
-      parts.push(`Đã nhận ${count(open.reduce((sum, row) => sum + row.received!, 0))}/${q(open.reduce((sum, row) => sum + row.ordered!, 0))}`);
-    }
-    const late = new Set(open.filter((row) => row.status === "OVERDUE").map((row) => row.poId)).size;
-    const past = new Set(open.filter((row) => row.status === "PAST_ESTIMATE").map((row) => row.poId)).size;
-    if (late) parts.push(`${late} đơn quá ngày giao`);
-    if (past) parts.push(`${past} đơn đã qua ngày nhận ước tính`);
-    sub = parts.length ? parts.join(" · ") : null;
-  } else if (done.length) lead = "Không có đơn đang chờ nhận.";
-  const doneSummary = done.length ? `${new Set(done.map((row) => row.poId)).size} đơn · Đã nhận ${q(done.reduce((sum, row) => sum + row.received, 0))}` : null;
-  return { lead, sub, open, done, doneSummary };
-}
-
-// ——— "Xem tình hình sau khi nhận hàng" ———
-
-export type AfterOrder = { poCode: string; qty: number; source: string };
-export type AfterGroup = {
-  /** The day the projected stock counts these deliveries on (yyyy-mm-dd). */
-  day: string;
-  total: number;
-  orders: AfterOrder[];
-  /** For one order: where its day comes from, as a sentence. */
-  sentence: string | null;
-  conclusion: string;
-};
-/** `mismatch`: "day" when the two were read on different days, "data" when they only do not agree (the cause unknown). */
-export type AfterView = { kind: "groups"; groups: AfterGroup[]; outside: string | null } | { kind: "mismatch"; reason: "day" | "data" };
-
-/**
- * Where the day of a delivery in the projected stock comes from: a day past on the order (counted from the day after the
- * line's first day), an estimate already past (the same), an estimate, or the day on the order.
- */
-function sourceOf(order: IncomingOrder | undefined, arrival: { overdue: boolean }, day: string): { short: string; sentence: string } {
-  const estimated = Boolean(order?.estimatedArrival);
-  const counted = shortDate(day);
-  if (arrival.overdue && estimated) return { short: "Đã qua ngày nhận ước tính, ngày nhận tạm tính", sentence: `Đã qua ngày nhận ước tính; hệ thống tạm tính hàng về ngày ${counted}.` };
-  if (arrival.overdue) return { short: "Đơn quá ngày giao, ngày nhận tạm tính", sentence: `Đơn quá ngày giao được tạm tính về sớm nhất ngày ${counted}.` };
-  // Not past its day, yet counted on another (a day of today lands tomorrow in the projected stock): both days said.
-  const dated = order?.arrivalDate?.slice(0, 10);
-  const moved = dated && dated !== day ? shortDate(dated) : null;
-  if (estimated) {
-    return moved
-      ? { short: `Ngày nhận ước tính ${moved}, tạm tính nhận ${counted}`, sentence: `Đơn có ngày nhận ước tính ${moved}. Khi tính tồn kho dự kiến, hệ thống tạm tính hàng về ngày ${counted}.` }
-      : { short: "Chưa có ngày giao, hệ thống ước tính", sentence: "Chưa có ngày giao; hệ thống ước tính ngày nhận." };
-  }
-  if (moved) return { short: `Ngày giao ${moved}, tạm tính nhận ${counted}`, sentence: `Đơn có ngày giao ${moved}. Khi tính tồn kho dự kiến, hệ thống tạm tính hàng về ngày ${counted}.` };
-  return { short: "Ngày giao đã ghi nhận", sentence: "Ngày giao đã ghi nhận." };
-}
-
-/**
- * What the stock does after each day goods land, on the projected stock with the orders already placed (never a quantity
- * only being tried): from that day up to the day before the next delivery, or to the end of the projected days. The shelf
- * runs out on a day it ends empty with demand on it; that very day of landing, a shortage is said only when the server
- * counted demand it could not meet. Null with nothing to say.
- */
-export function afterLanding(supply: SupplyView, result: StockProjectionResult | null | undefined): AfterView | null {
+function countedDays(supply: SupplyView, result: StockProjectionResult | null | undefined): Counted {
   const projection = result?.projection;
   const start = result?.startDate;
   if (!projection || !start || projection.stock.length === 0) return null;
   const read = readDay(supply);
   const last = projection.stock.length;
-  // The orders and the line read on different days: not put together.
   if (read && read !== start) return { kind: "mismatch", reason: "day" };
   const codes = new Set(supply.incoming.map((order) => order.poCode));
   const arrivals = projection.arrivals.filter((arrival) => arrival.qty > 0);
-  const counted = new Set(arrivals.map((arrival) => arrival.poCode));
+  const seen = new Set(arrivals.map((arrival) => arrival.poCode));
   // The day the line would count an order on: from the day after its first day at the earliest.
   const offsetOf = (order: IncomingOrder) => (order.arrivalDate ? Math.max(1, dayDiff(start, order.arrivalDate.slice(0, 10))) : null);
-  const missing = supply.incoming.filter((order) => order.qty > 0 && !counted.has(order.poCode));
+  const missing = supply.incoming.filter((order) => order.qty > 0 && !seen.has(order.poCode));
   // The line counting an order the list does not have, or leaving out one due within its days: they do not agree.
   if (arrivals.some((arrival) => !codes.has(arrival.poCode)) || missing.some((order) => { const at = offsetOf(order); return at === null || at < last; })) {
     return { kind: "mismatch", reason: "data" };
   }
-  const inside = arrivals.filter((arrival) => arrival.offset >= 0 && arrival.offset < last);
-  // Past the projected days: counted there by the server, or left out by one that does not send them.
-  const outsideCodes = [...new Set([...arrivals.filter((arrival) => arrival.offset >= last).map((arrival) => arrival.poCode), ...missing.map((order) => order.poCode)])];
-  const offsets = [...new Set(inside.map((arrival) => arrival.offset))].sort((a, b) => a - b);
-  const shortOn = (day: number) => (projection.shortage?.periods ?? []).some((period) => period.fromOffset <= day && day <= period.toOffset && period.units > 0);
-  const groups: AfterGroup[] = offsets.map((offset, index) => {
-    const day = addDays(start, offset);
-    const next = offsets[index + 1] ?? null;
-    const end = next ?? last;
-    // The lines of one order landing that day: one order, their quantities added.
-    const landing = new Map<string, { poCode: string; qty: number; overdue: boolean }>();
-    for (const arrival of inside.filter((entry) => entry.offset === offset)) {
-      const seen = landing.get(arrival.poCode);
-      landing.set(arrival.poCode, seen ? { ...seen, qty: seen.qty + arrival.qty, overdue: seen.overdue || arrival.overdue } : { poCode: arrival.poCode, qty: arrival.qty, overdue: arrival.overdue });
-    }
-    const orders = [...landing.values()].map((arrival) => {
-      const order = supply.incoming.find((entry) => entry.poCode === arrival.poCode);
-      return { poCode: arrival.poCode, qty: arrival.qty, source: sourceOf(order, arrival, day) };
-    });
-    let out: number | null = null;
-    for (let at = offset; at < end; at++) if (projection.stock[at] <= EPS && (projection.demand[at] ?? 0) > 0) { out = at; break; }
-    const nextDay = next !== null ? shortDate(addDays(start, next)) : null;
-    const conclusion = out === offset
-      ? shortOn(offset) ? "Lượng nhận vẫn chưa đủ đáp ứng nhu cầu trong ngày." : "Ngay ngày nhận, tồn có thể bán dự kiến về 0 vào cuối ngày."
-      : out !== null
-        ? nextDay ? `Dự kiến hết hàng ngày **${shortDate(addDays(start, out))}**, trước đợt nhận tiếp theo ngày ${nextDay}.` : `Dự kiến hết hàng ngày **${shortDate(addDays(start, out))}** nếu không đặt thêm.`
-        : nextDay ? `Chưa dự kiến hết hàng trước đợt nhận tiếp theo ngày ${nextDay}.` : `Chưa dự kiến hết hàng đến hết ngày **${shortDate(addDays(start, last - 1))}** (hết kỳ dự báo).`;
-    return {
-      day, total: orders.reduce((sum, order) => sum + order.qty, 0),
-      orders: orders.map((order) => ({ poCode: order.poCode, qty: order.qty, source: order.source.short })),
-      sentence: orders.length === 1 ? orders[0].source.sentence : null,
-      conclusion,
-    };
-  });
-  const outside = outsideCodes.length === 0 ? null
-    : outsideCodes.length === 1 ? `Ngày nhận của đơn ${outsideCodes[0]} nằm ngoài kỳ dự báo, chưa tính được tình hình sau nhận.`
-      : `Ngày nhận của ${outsideCodes.length} đơn nằm ngoài kỳ dự báo, chưa tính được tình hình sau nhận.`;
-  if (!groups.length && !outside) return null;
-  return { kind: "groups", groups, outside };
+  const days = new Map<string, Array<{ offset: number; qty: number }>>();
+  for (const arrival of arrivals) {
+    const legs = days.get(arrival.poCode) ?? [];
+    const same = legs.find((leg) => leg.offset === arrival.offset);
+    if (same) same.qty += arrival.qty; else legs.push({ offset: arrival.offset, qty: arrival.qty });
+    days.set(arrival.poCode, legs.sort((a, b) => a.offset - b.offset));
+  }
+  return { kind: "ok", start, last, days };
+}
+
+/** The row's day and what it is, and what is off about the order, from its own day and the day the stock counts it on. */
+function dayOf(order: IncomingOrder, status: OrderStatus, counted: Counted, unit: string): Pick<OpenRow, "day" | "dayLabel" | "counted" | "assumed" | "notes" | "legs"> {
+  const own = order.arrivalDate ? order.arrivalDate.slice(0, 10) : null;
+  const ok = counted?.kind === "ok" ? counted : null;
+  const inside = ok ? (ok.days.get(order.poCode) ?? []).filter((leg) => leg.offset < ok.last) : [];
+  const at = ok && inside.length ? addDays(ok.start, inside[0].offset) : null;
+  const notes: RowNote[] = [];
+  let day = own;
+  let dayLabel = own ? "Dự kiến nhận" : "Chưa xác định ngày nhận";
+  let assumed = false;
+  if (status === "OVERDUE") {
+    if (at) { day = at; dayLabel = "Tạm tính về"; assumed = true; notes.push({ text: `Quá ngày giao ${shortDate(own!)}`, tone: "bad" }); }
+    else { dayLabel = own ? "Hẹn giao" : dayLabel; notes.push({ text: "Quá ngày giao", tone: "bad" }); if (counted === null) notes.push({ text: "Chưa xác định ngày dùng trong dự báo", tone: "neutral" }); }
+  } else if (status === "PAST_ESTIMATE") {
+    if (at) { day = at; dayLabel = "Tạm tính về"; assumed = true; notes.push({ text: `Đã qua ngày nhận ước tính ${shortDate(own!)} · Chưa ghi nhận ngày giao`, tone: "warn" }); }
+    else { dayLabel = own ? "Ước tính nhận" : dayLabel; notes.push({ text: "Đã qua ngày nhận ước tính · Chưa ghi nhận ngày giao", tone: "warn" }); if (counted === null) notes.push({ text: "Chưa xác định ngày dùng trong dự báo", tone: "neutral" }); }
+  } else if (status === "NO_DATE") {
+    if (at && own && at !== own) { day = at; dayLabel = "Ngày tạm dùng để tính"; assumed = true; notes.push({ text: `Chưa ghi nhận ngày giao · Ngày nhận ước tính ${shortDate(own)}`, tone: "warn" }); }
+    else { dayLabel = own ? "Ước tính nhận" : dayLabel; notes.push({ text: "Chưa ghi nhận ngày giao", tone: "warn" }); }
+  } else {
+    if (own) dayLabel = status === "PARTIAL" ? "Dự kiến nhận phần còn lại" : "Dự kiến nhận";
+    // A day of today lands tomorrow in the projected stock: both days said, neither called late nor moved by the supplier.
+    if (at && own && at !== own) { day = at; dayLabel = "Ngày tạm dùng để tính"; assumed = true; notes.push({ text: `Ngày giao ghi nhận ${shortDate(own)}`, tone: "neutral" }); }
+  }
+  const received = known(order.receivedQty);
+  if (received !== null && received > 0) notes.push({ text: `Đã nhận ${qtyText(received, unit)}`, tone: "neutral" });
+  else if (received === null && partlyIn(order)) notes.push({ text: "Đã nhận một phần", tone: "neutral" });
+  if (inside.length > 1) notes.push({ text: `Có ${inside.length} đợt nhận`, tone: "neutral" });
+  if (ok && own !== null && inside.length === 0) notes.push({ text: "Ngoài kỳ dự báo đang xem", tone: "neutral" });
+  return {
+    day, dayLabel, counted: at !== null, assumed, notes,
+    legs: ok && inside.length > 1 ? inside.map((leg) => ({ day: addDays(ok.start, leg.offset), qty: leg.qty })) : [],
+  };
+}
+
+function openRow(order: IncomingOrder, index: number, action: OrderAction | null, counted: Counted, unit: string): OpenRow {
+  const status = orderStatus(order);
+  // The step for this order, unless the opening already asks that very step for this very order.
+  const kind: OrderAction["kind"] | null = order.estimatedArrival ? "confirm" : order.overdue ? "reconfirm" : null;
+  const said = action !== null && kind !== null && action.poCode === order.poCode && action.kind === kind;
+  return {
+    key: `${order.poId}-${index}`, poId: order.poId, poCode: order.poCode, supplierName: order.supplierName ?? null, status,
+    orderDate: order.orderDate ? order.orderDate.slice(0, 10) : null,
+    remaining: order.qty, received: known(order.receivedQty), ordered: known(order.orderedQty),
+    ...dayOf(order, status, counted, unit),
+    advice: kind && !said ? [ADVICE[kind]] : [],
+    closeHint: order.overdue && partlyIn(order),
+    receipts: byDate(order.receipts ?? []),
+  };
+}
+
+function doneRow(order: RecentOrder, index: number, unit: string): DoneRow {
+  const receipts = byDate(order.receipts);
+  const last = receipts.at(-1)?.date ?? null;
+  // Closed, yet everything came in: said as received in full, as it is.
+  const short = order.status === "CLOSED_SHORT" && order.receivedQty < order.orderedQty;
+  return {
+    key: `${order.poId}-${index}`, poId: order.poId, poCode: order.poCode, supplierName: order.supplierName, status: short ? "CLOSED_SHORT" : "DONE",
+    orderDate: order.orderDate ? order.orderDate.slice(0, 10) : null, received: order.receivedQty, ordered: order.orderedQty,
+    line: short ? `Đã đóng, nhận thiếu · Đã nhận ${count(order.receivedQty)}/${qtyText(order.orderedQty, unit)}` : `Đã nhận đủ ${qtyText(order.receivedQty, unit)}${last ? ` · Nhận đủ ngày ${shortDate(last)}` : ""}`,
+    sub: short ? `${qtyText(order.orderedQty - order.receivedQty, unit)} còn thiếu không chờ nhận nữa.` : null,
+    receipts,
+  };
+}
+
+/**
+ * The runs of missed sales that end before a later delivery, on the projected stock with the orders placed, other than
+ * the runs the opening already tells (before the goods land, and the next one after): "Có thể thiếu hàng 05/01–06/01
+ * trước đợt nhận 07/01." A delivery only assumed says so. Several orders on one day are one delivery: none is singled out.
+ */
+function betweenRuns(supply: SupplyView, result: StockProjectionResult | null | undefined, counted: Counted, assumedDays: ReadonlySet<string>): string[] {
+  if (counted?.kind !== "ok") return [];
+  const projection = result!.projection!;
+  const { gapRun, laterRun } = shortageRuns(supply);
+  const told = new Set([gapRun, laterRun].filter((run) => run !== null).map((run) => `${run!.fromOffset}-${run!.toOffset}`));
+  const landings = [...new Set(projection.arrivals.filter((arrival) => arrival.qty > 0 && arrival.offset < counted.last).map((arrival) => arrival.offset))].sort((a, b) => a - b);
+  const lines: string[] = [];
+  for (const run of projection.shortage?.periods ?? []) {
+    if (told.has(`${run.fromOffset}-${run.toOffset}`)) continue;
+    const next = landings.find((offset) => offset > run.toOffset);
+    if (next === undefined) continue;
+    const day = addDays(counted.start, next);
+    const from = shortDate(addDays(counted.start, run.fromOffset));
+    const dates = run.fromOffset === run.toOffset ? from : `${from}–${shortDate(addDays(counted.start, run.toOffset))}`;
+    lines.push(assumedDays.has(day) ? `Có thể thiếu hàng ${dates} trước đợt nhận ${shortDate(day)} (nếu nhận ngày ${shortDate(day)} như tạm tính).` : `Có thể thiếu hàng ${dates} trước đợt nhận ${shortDate(day)}.`);
+  }
+  return lines;
+}
+
+/** Counted days first, then days only of the orders' own (none counted), then orders without any day. */
+const rank = (row: OpenRow) => (row.day === null ? 2 : row.counted ? 0 : 1);
+
+/**
+ * The orders placed for the product: what is still to come and the orders to look at, the rows in the order the projected
+ * stock counts them in (`result`: the projection of the same reading, never one with a quantity only being tried), the
+ * orders done lately.
+ */
+export function orderProgress(supply: SupplyView, unit = "cái", result?: StockProjectionResult | null): OrderProgress {
+  const counted = countedDays(supply, result);
+  const action = openingAction(supply);
+  const open = byOrder(supply.incoming).map((order, index) => openRow(order, index, action, counted, unit))
+    .sort((a, b) => rank(a) - rank(b) || (a.day ?? "").localeCompare(b.day ?? "") || a.poCode.localeCompare(b.poCode));
+  const done = (supply.recentOrders ?? []).map((order, index) => doneRow(order, index, unit));
+  const orders = new Set(open.map((row) => row.poId)).size;
+  const of = (status: OrderStatus) => new Set(open.filter((row) => row.status === status).map((row) => row.poId)).size;
+  // An order past only the system's estimate is its own group, never counted again as one without a day, nor as late.
+  const issues = ([[of("OVERDUE"), "quá ngày giao"], [of("PAST_ESTIMATE"), "đã qua ngày nhận ước tính"], [of("NO_DATE"), "chưa có ngày giao"]] as const)
+    .filter(([n]) => n > 0).map(([n, what]) => `${n} đơn ${what}`).join(" · ") || null;
+  const assumedDays = new Set(open.filter((row) => row.assumed && row.day).map((row) => row.day!));
+  return {
+    waiting: orders ? { qty: qtyText(open.reduce((sum, row) => sum + row.remaining, 0), unit), orders } : null,
+    none: !orders && done.length ? "Không có đơn đang chờ nhận." : null,
+    issues, open, done,
+    assumedNote: open.some((row) => row.assumed) ? ASSUMED_NOTE : null,
+    mismatch: orders && counted?.kind === "mismatch"
+      ? counted.reason === "day"
+        ? "Chưa xác định ngày dùng trong dự báo vì danh sách đơn và tồn kho dự kiến không cùng lần tính."
+        : "Danh sách đơn đang về chưa khớp với dữ liệu dùng để tính tồn kho dự kiến; ngày nhận hiển thị theo đơn hàng."
+      : null,
+    between: betweenRuns(supply, result, counted, assumedDays),
+  };
+}
+
+/**
+ * The opening's words on the orders on the way: one order in one line (how much is left and its day, said by what kind of
+ * day it is); several in one line of what is left in all and one of the orders to look at, the list itself below.
+ */
+export function incomingSummary(supply: SupplyView, unit = "cái"): { lines: string[]; many: boolean } {
+  const orders = byOrder(supply.incoming).filter((order) => order.qty > 0);
+  if (orders.length === 0) return { lines: [], many: false };
+  if (orders.length === 1) {
+    const po = orders[0];
+    const day = po.arrivalDate ? shortDate(po.arrivalDate.slice(0, 10)) : null;
+    const status = orderStatus(po);
+    const when = !day ? "Chưa xác định ngày nhận"
+      : status === "OVERDUE" ? `Đã quá ngày giao ${day}`
+        : status === "PAST_ESTIMATE" ? `Đã qua ngày nhận ước tính ${day}`
+          : status === "NO_DATE" ? `Chưa ghi nhận ngày giao, ước tính nhận ${day}`
+            : status === "PARTIAL" ? `Dự kiến nhận phần còn lại ${day}` : `Dự kiến nhận ${day}`;
+    return { lines: [`Còn chờ ${qtyText(po.qty, unit)} · ${when}`], many: false };
+  }
+  const progress = orderProgress({ ...supply, incoming: orders }, unit);
+  return { lines: [`Còn chờ ${progress.waiting!.qty} từ ${progress.waiting!.orders} đơn`, ...(progress.issues ? [progress.issues] : [])], many: true };
 }
 
 /** The card's one line about the orders in the list; null when nothing is on the way. */

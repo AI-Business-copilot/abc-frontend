@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Insight, ShortagePeriod, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { orderDecision, type DecisionOrder, type OrderDecision } from "@/pages/ai-insights/today/order-decision";
 import type { ProjectionState } from "@/pages/ai-insights/today/why-order";
+import { supplyActions } from "@/pages/ai-insights/supply/supply-text";
+import { cardTodo } from "@/pages/ai-insights/today/stock-summary";
 
 // Read on 28/12 (shop time): 07:00 in Hồ Chí Minh City.
 const READ = "2026-12-28T00:00:00.000Z";
@@ -222,7 +224,7 @@ describe("the decision to order — goods on the way", () => {
     const stock = levels(9, DEMAND).map((left, day) => (day >= 3 ? left + 20 : left));
     const decision = decide(live, walk(stock, { arrivals: [{ offset: 3, poCode: "PO-1", qty: 20, overdue: false }] }));
     expect(decision.headline).toBe("9 cái có thể bán");
-    expect(decision.incoming).toEqual(["20 cái đang về, dự kiến nhận 31/12"]);
+    expect(decision.incoming).toEqual(["Còn chờ 20 cái · Dự kiến nhận 31/12"]);
     expect(decision.card).toMatchObject({ kind: "order", title: "Đề xuất nhập thêm", qty: "10 cái" });
     const timing = orderOf(decision).timing;
     expect(timing.timeline?.[2]).toEqual({ label: "Dự kiến hết hàng", value: "17/01", note: "Nếu không đặt thêm · Đã tính hàng đang về" });
@@ -234,9 +236,12 @@ describe("the decision to order — goods on the way", () => {
     expect(decision.warning).toBeNull();
   });
 
-  it("several orders keep each one's line", () => {
-    const live = supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [po({ poCode: "PO-B", qty: 10, arrivalDate: "2027-01-03" }), po()] });
-    expect(decide(live).incoming).toEqual(["Đơn PO-1: 20 cái đang về, dự kiến nhận 31/12", "Đơn PO-B: 10 cái đang về, dự kiến nhận 03/01"]);
+  it("several orders: what is left in all and the orders to look at, the list below", () => {
+    const live = supply({ state: "ORDER_PARTIAL", onOrder: 30, incoming: [po({ poId: "po-b", poCode: "PO-B", qty: 10, arrivalDate: "2027-01-03" }), po()] });
+    expect(decide(live)).toMatchObject({ incoming: ["Còn chờ 30 cái từ 2 đơn"], incomingMany: true });
+    const late = supply({ state: "ORDER_LATE", onOrder: 40, incoming: [po({ poId: "po-b", poCode: "PO-B", qty: 10, arrivalDate: "2027-01-03", estimatedArrival: true }), po({ arrivalDate: "2026-12-29", overdue: true }), po({ poId: "po-c", poCode: "PO-C", qty: 10, arrivalDate: "2026-12-28", overdue: true, estimatedArrival: true })] });
+    // An order past only the estimate is its own group, never counted again as one without a day.
+    expect(decide(late)).toMatchObject({ incoming: ["Còn chờ 40 cái từ 3 đơn", "1 đơn quá ngày giao · 1 đơn đã qua ngày nhận ước tính · 1 đơn chưa có ngày giao"], incomingMany: true });
   });
 
   const overdueLate = (overrides: Partial<SupplyView> = {}) => supply({
@@ -250,7 +255,7 @@ describe("the decision to order — goods on the way", () => {
   it("an order past its day without more to order (AOSOMIOX-L): the order, the risk on the assumed day, what to do; no new order", () => {
     const decision = decide(overdueLate());
     expect(decision.headline).toBe("Hiện không còn hàng có thể bán");
-    expect(decision.incoming).toEqual(["Đơn PO261214-002 còn 20 cái chờ nhận · Quá ngày giao 21/12"]);
+    expect(decision.incoming).toEqual(["Còn chờ 20 cái · Đã quá ngày giao 21/12"]);
     expect(decision.warning).toEqual({ title: "Có nguy cơ thiếu hàng", lines: [
       "Nếu đơn đang chờ về ngày 29/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 28/12. Nếu về muộn hơn, thời gian thiếu hàng có thể kéo dài.",
       "Sau đợt nhận này, nếu không đặt thêm, có thể thiếu tiếp từ 24/01.",
@@ -300,11 +305,11 @@ describe("the decision to order — goods on the way", () => {
       shortage: { now: summary([run(0, overdue ? 0 : 2, TODAY, overdue ? TODAY : "2026-12-30")]), ifOrdered: null, orderArrivalOffset: null },
     });
     const ahead = decide(estimated("2026-12-31", false));
-    expect(ahead.incoming).toEqual(["Đơn PO-1 còn 20 cái chờ nhận · Chưa ghi nhận ngày giao · Ngày nhận ước tính 31/12"]);
+    expect(ahead.incoming).toEqual(["Còn chờ 20 cái · Chưa ghi nhận ngày giao, ước tính nhận 31/12"]);
     expect(ahead.warning?.lines[0]).toBe("Nếu đơn đang chờ về ngày 31/12 như hệ thống tạm tính, có thể thiếu hàng từ 28/12 đến 30/12. Nếu về muộn hơn, thời gian thiếu hàng có thể kéo dài.");
     expect(ahead.card).toMatchObject({ todo: "Xác nhận ngày giao của đơn PO-1." });
     const past = decide(estimated("2026-12-26", true));
-    expect(past.incoming).toEqual(["Đơn PO-1 còn 20 cái chờ nhận · Chưa ghi nhận ngày giao · Đã qua ngày nhận ước tính 26/12"]);
+    expect(past.incoming).toEqual(["Còn chờ 20 cái · Đã qua ngày nhận ước tính 26/12"]);
     // The day the walk counts (tomorrow), not the passed estimate, is the one the risk rests on.
     expect(past.warning?.lines[0]).toMatch(/^Nếu đơn đang chờ về ngày 29\/12 như hệ thống tạm tính/);
     expect(JSON.stringify(past)).not.toMatch(/Quá ngày giao|xác nhận lại/i);
@@ -317,17 +322,45 @@ describe("the decision to order — goods on the way", () => {
       shortage: { now: summary([run(3, 5, "2026-12-31", "2027-01-02")]), ifOrdered: null, orderArrivalOffset: null },
     });
     const decision = decide(live);
-    expect(decision.incoming).toEqual(["20 cái đang về, dự kiến nhận 03/01"]);
-    expect(decision.warning).toEqual({ title: "Có nguy cơ thiếu hàng", lines: ["Dự kiến thiếu hàng từ 31/12 đến 02/01, trước khi nhận đơn đang chờ."] });
-    expect(decision.card).toMatchObject({ todo: "Liên hệ nhà cung cấp để đơn PO-1 giao sớm hơn." });
+    expect(decision.incoming).toEqual(["Còn chờ 20 cái · Dự kiến nhận 03/01"]);
+    expect(decision.warning).toEqual({ title: "Có nguy cơ thiếu hàng", lines: ["Dự kiến thiếu hàng từ 31/12 đến 02/01, trước khi nhận 20 cái vào ngày 03/01."] });
+    expect(decision.card).toMatchObject({ todo: "Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-1." });
     // Another supplier carries it: buying elsewhere stays an option.
-    expect(decide(supply({ ...live, supplierCount: 2 })).card).toMatchObject({ todo: "Liên hệ nhà cung cấp để đơn PO-1 giao sớm hơn. Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." });
+    expect(decide(supply({ ...live, supplierCount: 2 })).card).toMatchObject({ todo: "Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-1. Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." });
+  });
+
+  it("several orders: the step is about the delivery the shortage runs up to, never simply the first order", () => {
+    // PO-A lands 01/01, before the shortage (05/01–08/01); PO-B lands 09/01 and would end it if it came sooner.
+    const two = supply({
+      state: "ORDER_LATE", onOrder: 26, suggestion: null, gapDays: 4, restockSource: "OPEN_PO",
+      incoming: [po({ poId: "po-a", poCode: "PO-A", qty: 6, arrivalDate: "2027-01-01" }), po({ poId: "po-b", poCode: "PO-B", qty: 20, arrivalDate: "2027-01-09" })],
+      shortage: { now: summary([run(5, 8, "2027-01-05", "2027-01-08"), run(19, 27, "2027-01-19", "2027-01-27")]), ifOrdered: null, orderArrivalOffset: null },
+    });
+    const decision = decide(two);
+    expect(decision.warning?.lines).toEqual(["Dự kiến thiếu hàng từ 05/01 đến 08/01, trước khi nhận 20 cái vào ngày 09/01.", "Nếu không đặt thêm, có thể thiếu hàng tiếp từ 19/01."]);
+    expect(decision.card).toMatchObject({ todo: "Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-B." });
+    expect(supplyActions(two, "v")).toEqual([{ label: "Xem đơn PO-B", to: "/purchases/po-b" }]);
+    expect(cardTodo(two)).toBe("Liên hệ nhà cung cấp để đơn PO-B giao sớm hơn");
+    // Two orders landing that day: neither is named on its own.
+    const same = supply({ ...two, incoming: [...two.incoming, po({ poId: "po-c", poCode: "PO-C", qty: 4, arrivalDate: "2027-01-09" })] });
+    expect(decide(same).card).toMatchObject({ todo: "Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm các đơn dự kiến về ngày 09/01." });
+    expect(decide(same).warning?.lines[0]).toBe("Dự kiến thiếu hàng từ 05/01 đến 08/01, trước khi nhận 24 cái vào ngày 09/01.");
+    expect(supplyActions(same, "v")).toEqual([]);
+  });
+
+  it("a shortage up to the last projected day is never said to end there, nor to last until goods land past it", () => {
+    const far = supply({
+      state: "ORDER_LATE", onOrder: 30, suggestion: null, gapDays: 15, restockSource: "OPEN_PO",
+      incoming: [po({ qty: 30, arrivalDate: "2027-02-04" })],
+      shortage: { now: { ...summary([run(20, 27, "2027-01-20", "2027-01-27")]), beyondHorizon: true }, ifOrdered: null, orderArrivalOffset: null },
+    });
+    expect(decide(far).warning?.lines).toEqual(["Dự kiến thiếu hàng từ 20/01 đến hết kỳ dự báo (27/01). Đơn đang chờ dự kiến về ngày 04/02, sau kỳ dự báo."]);
   });
 
   it("covered: one sentence that counts the goods on the way, no card", () => {
     const decision = decide(supply({ state: "COVERED", coveredBy: "ORDER", onOrder: 50, incoming: [po({ qty: 50, arrivalDate: "2027-01-01" })], coverDays: 12, suggestion: null, shortage: null, stockoutInDays: null }));
     expect(decision.headline).toBe("9 cái có thể bán");
-    expect(decision.incoming).toEqual(["50 cái đang về, dự kiến nhận 01/01"]);
+    expect(decision.incoming).toEqual(["Còn chờ 50 cái · Dự kiến nhận 01/01"]);
     expect(decision.covered).toBe("Chưa cần nhập thêm hàng trong 12 ngày tới, đã tính hàng đang về.");
     expect(decision.card).toBeNull();
     expect(decision.warning).toBeNull();
@@ -336,12 +369,12 @@ describe("the decision to order — goods on the way", () => {
 
   it("to watch: the next delivery beside it, the stock-out day once, never 'sát' and no advice to order", () => {
     const decision = decide(supply({ state: "ORDER_TIGHT", onOrder: 20, suggestion: null, incoming: [po({ arrivalDate: "2026-12-30" })], stockoutInDays: 10, stockoutDate: "2027-01-07" }));
-    expect(decision.incoming).toEqual(["20 cái đang về, dự kiến nhận 30/12"]);
+    expect(decision.incoming).toEqual(["Còn chờ 20 cái · Dự kiến nhận 30/12"]);
     expect(decision.card).toEqual({ kind: "story", title: "Việc cần làm", story: "Theo dõi kế hoạch nhập đợt tiếp theo.", lines: ["Dự kiến hết hàng 07/01 nếu không nhập thêm (đã tính hàng đang về)."] });
     expect(JSON.stringify(decision)).not.toMatch(/sát|Nên đặt|Thời gian giao/);
     // The next delivery only estimated is not said as a sure day.
     expect(decide(supply({ state: "ORDER_TIGHT", onOrder: 20, suggestion: null, incoming: [po({ arrivalDate: "2026-12-30", estimatedArrival: true })] })).incoming)
-      .toEqual(["Đơn PO-1 còn 20 cái chờ nhận · Chưa ghi nhận ngày giao · Ngày nhận ước tính 30/12"]);
+      .toEqual(["Còn chờ 20 cái · Chưa ghi nhận ngày giao, ước tính nhận 30/12"]);
   });
 
   it("nothing to order without the figures: what to do, the stock-out day when the walk has it", () => {

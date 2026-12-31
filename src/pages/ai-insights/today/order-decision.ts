@@ -1,10 +1,11 @@
 import type { Insight, ShortagePeriod, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
-import { assumedLanding, readDay } from "../supply/supply-text";
+import { assumedLanding, gapLanding, openingAction, readDay } from "../supply/supply-text";
 import { shortDate } from "./describe-finding";
+import { incomingSummary } from "./order-progress";
 import { reorderPointCheck } from "./quantity-breakdown";
 import { orderTermsNote, stockoutFigure } from "./stock-overview";
-import { cardTodo, coverSpan, markSentence, orderBy, qtyText, sellableNow, shortageRuns, stockFacts } from "./stock-summary";
+import { coverSpan, markSentence, orderBy, qtyText, sellableNow, shortageRuns, stockFacts } from "./stock-summary";
 import { waitingWindow, type ProjectionState, type WaitWindow } from "./why-order";
 
 /**
@@ -48,8 +49,13 @@ export type OrderDecision = {
   headline: string;
   /** The goods at their handling mark; null for none. */
   mark: string | null;
-  /** One line per order on the way, never added to what can be sold. */
+  /**
+   * The goods on the way, never added to what can be sold: one order in one line (what is left and its day); several in
+   * what is left in all and the orders to look at, the list itself in "Tình hình nhập hàng".
+   */
   incoming: string[];
+  /** Several orders on the way: the opening points to "Tình hình nhập hàng" for each one. */
+  incomingMany: boolean;
   /** The risk an order late or past its day leaves, with the day it is only assumed to land. */
   warning: DecisionRisk | null;
   /** Covered: the one sentence that says so. */
@@ -65,6 +71,9 @@ const r1 = (value: number) => Math.round(value * 10) / 10;
 const span = (run: ShortagePeriod) => run.toOffset - run.fromOffset + 1;
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
+/** A run that reaches the last projected day: how long it lasts past it is not known. */
+export const openRun = (supply: SupplyView, run: ShortagePeriod) => Boolean(supply.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === run);
+
 /** "trong ngày 31/12" or "từ 02/01 đến 04/01". */
 export const runSpan = (run: Pick<ShortagePeriod, "from" | "to">) => (run.from === run.to ? `trong ngày ${shortDate(run.from)}` : `từ ${shortDate(run.from)} đến ${shortDate(run.to)}`);
 /** The runs before goods land, said with their days; several runs keep apart, never one false stretch. */
@@ -74,31 +83,12 @@ export function runsText(runs: ShortagePeriod[]): string {
   return `Dự kiến thiếu hàng ${fmt(sum(runs.map(span)))} ngày: ${dates}.`;
 }
 
-/** The status of an order on the way, in the words approved in round 2. */
-function orderStatus(po: SupplyView["incoming"][number]): string {
-  if (po.estimatedArrival) return po.overdue ? `Chưa ghi nhận ngày giao · Đã qua ngày nhận ước tính ${shortDate(po.arrivalDate)}` : `Chưa ghi nhận ngày giao · Ngày nhận ước tính ${shortDate(po.arrivalDate)}`;
-  if (po.overdue) return `Quá ngày giao ${shortDate(po.arrivalDate)}`;
-  return `Dự kiến nhận ${shortDate(po.arrivalDate)}`;
-}
-
-/**
- * The goods on the way, one line per order: an order on its day says how much and when; an order past its day or without
- * a day says so by its code, as the one to deal with. Several orders keep each one's line.
- */
-export function incomingLines(supply: SupplyView, unit: string): string[] {
-  const q = (value: number) => qtyText(value, unit);
-  const orders = [...supply.incoming].filter((po) => po.qty > 0).sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
-  return orders.map((po) => (po.overdue || po.estimatedArrival
-    ? `Đơn ${po.poCode} còn ${q(po.qty)} chờ nhận · ${orderStatus(po)}`
-    : `${orders.length > 1 ? `Đơn ${po.poCode}: ` : ""}${q(po.qty)} đang về, dự kiến nhận ${shortDate(po.arrivalDate)}`));
-}
-
 /**
  * The risk an order on the way leaves before it lands (only when there is one, or nothing can be sold now): with a day
  * only assumed, the shortage on that assumption; then what the goods on the way leave uncovered, when the walk has it.
  */
 function lateWarning(finding: Insight): DecisionRisk | null {
-  const { supply, gap, gapRun, laterRun, sellable } = stockFacts(finding);
+  const { supply, gap, gapRun, laterRun, sellable, unit } = stockFacts(finding);
   if (!supply || supply.onOrder <= 0) return null;
   const short = gap !== null && gap > 0;
   const landing = assumedLanding(supply);
@@ -110,10 +100,21 @@ function lateWarning(finding: Insight): DecisionRisk | null {
     lines.push(gapRun
       ? `${assumption}, có thể thiếu hàng ${runSpan(gapRun)}. Nếu về muộn hơn, thời gian thiếu hàng có thể kéo dài.`
       : `Hệ thống tạm tính đơn đang chờ về ngày ${day}, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.`);
+  } else if (gapRun && openRun(supply, gapRun)) {
+    // Short up to the last projected day: not said to end there, nor to last until the goods land past it.
+    const next = gapLanding(supply);
+    lines.push(`Dự kiến thiếu hàng từ ${shortDate(gapRun.from)} đến hết kỳ dự báo (${shortDate(gapRun.to)}).${next ? ` ${next.orders.length > 1 ? "Các đơn" : "Đơn"} đang chờ dự kiến về ngày ${shortDate(next.day)}, sau kỳ dự báo.` : ""}`);
+  } else if (gapRun) {
+    // The delivery the shortage runs up to, by its day and what it brings (an order landing before the shortage is not it).
+    const next = gapLanding(supply);
+    lines.push(next && next.day > gapRun.to
+      ? `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận ${qtyText(next.qty, unit)} vào ngày ${shortDate(next.day)}.`
+      : `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận đơn đang chờ.`);
   } else {
-    lines.push(gapRun ? `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận đơn đang chờ.` : `Có thể thiếu hàng khoảng ${fmt(gap!)} ngày trước khi nhận đơn đang chờ.`);
+    lines.push(`Có thể thiếu hàng khoảng ${fmt(gap!)} ngày trước khi nhận đơn đang chờ.`);
   }
-  if (laterRun) lines.push(`Sau đợt nhận này, nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}.`);
+  // With several orders "this delivery" names none of them: the later run said on its own.
+  if (laterRun) lines.push(supply.incoming.length > 1 ? `Nếu không đặt thêm, có thể thiếu hàng tiếp từ ${shortDate(laterRun.from)}.` : `Sau đợt nhận này, nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}.`);
   return { title: "Có nguy cơ thiếu hàng", lines };
 }
 
@@ -274,14 +275,18 @@ function orderFacts(finding: Insight, projection: ProjectionState, window: Order
   };
 }
 
-/** The order to deal with beside a late one: past its day first, then one without a day, then the first to land. */
+/** The order to deal with beside a late one (`openingAction`, which the order list reads too so as not to say it twice). */
 function lateTodo(supply: SupplyView): string {
-  const orders = [...supply.incoming].filter((po) => po.qty > 0).sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate));
-  const pick = orders.find((po) => po.overdue) ?? orders.find((po) => po.estimatedArrival) ?? orders[0];
+  const pick = openingAction(supply);
   const elsewhere = supply.supplierCount != null && supply.supplierCount >= 2 ? " Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." : "";
-  if (!pick) return `${cardTodo(supply)}.${elsewhere}`;
-  const what = pick.estimatedArrival ? `Xác nhận ngày giao của đơn ${pick.poCode}.`
-    : pick.overdue ? `Xác nhận lại ngày giao của đơn ${pick.poCode}.` : `Liên hệ nhà cung cấp để đơn ${pick.poCode} giao sớm hơn.`;
+  if (!pick) {
+    // No single order to name: the step said for the delivery as a whole, never pinned on one order.
+    const landing = gapLanding(supply);
+    return landing ? `Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm các đơn dự kiến về ngày ${shortDate(landing.day)}.${elsewhere}`
+      : `Liên hệ nhà cung cấp để kiểm tra ngày giao của các đơn đang chờ.${elsewhere}`;
+  }
+  const what = pick.kind === "confirm" ? `Xác nhận ngày giao của đơn ${pick.poCode}.`
+    : pick.kind === "reconfirm" ? `Xác nhận lại ngày giao của đơn ${pick.poCode}.` : `Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn ${pick.poCode}.`;
   return `${what}${elsewhere}`;
 }
 
@@ -291,6 +296,11 @@ function stockoutLine(finding: Insight): string[] {
   if (!supply || !outCountsOrders || !stockoutDate || out === null || sellableNow(supply) === 0) return [];
   return [`Dự kiến hết hàng ${shortDate(stockoutDate)} nếu không nhập thêm${supply.onOrder > 0 ? " (đã tính hàng đang về)" : ""}.`];
 }
+
+const incomingOf = (supply: SupplyView, unit: string) => {
+  const { lines, many } = incomingSummary(supply, unit);
+  return { incoming: lines, incomingMany: many };
+};
 
 export function orderDecision(finding: Insight, projection: ProjectionState): OrderDecision | null {
   const { supply } = finding;
@@ -306,7 +316,7 @@ export function orderDecision(finding: Insight, projection: ProjectionState): Or
 
   const base = {
     headline: sellable === 0 ? "Hiện không còn hàng có thể bán" : `${q(sellable)} có thể bán`,
-    mark: markSentence(supply, unit), incoming: incomingLines(supply, unit), window,
+    mark: markSentence(supply, unit), ...incomingOf(supply, unit), window,
   };
   if (supply.state === "COVERED") {
     return { ...base, warning: null, card: null, covered: `Chưa cần nhập thêm hàng ${coverSpan(supply)}${supply.coveredBy === "ORDER" && supply.onOrder > 0 ? ", đã tính hàng đang về" : ""}.` };
