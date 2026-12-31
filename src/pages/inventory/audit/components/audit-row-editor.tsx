@@ -377,19 +377,6 @@ export function AuditRowEditor({ rows, onChange, members, disabled }: AuditRowEd
     setScanError(null);
     try {
       const lot: ScannedLotItem = await auditApi.getLotItemByBarcode(code);
-      if (lot.isScrapped) {
-        setScanError('Lô hàng này đã bị hủy nên không thể kiểm kê.');
-        return;
-      }
-      if (lot.isQuarantined) {
-        setScanError('Lô hàng này đang cách ly nên không thể kiểm kê.');
-        return;
-      }
-      if (lot.hasOpenScrapOrder) {
-        setScanError('Lô hàng này đang có phiếu hủy chờ duyệt nên không thể kiểm kê.');
-        return;
-      }
-
       const row = rows.find((entry) => entry.key === rowKey);
       if (!row) return;
       if (lotOnly && row.variant && row.variant.id !== lot.variantId) {

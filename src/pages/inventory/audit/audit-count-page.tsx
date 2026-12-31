@@ -137,25 +137,6 @@ export function AuditCountPage() {
       const lot: ScannedLotItem = await auditApi.getLotItemByBarcode(code);
       setScannedBarcode(lot.barcode ?? code);
 
-      if (lot.isScrapped) {
-        setScannedLotItemId(null);
-        setScanMismatch(true);
-        setScanNotice('Lô hàng này đã bị hủy nên không thể kiểm kê.');
-        return;
-      }
-      if (lot.isQuarantined) {
-        setScannedLotItemId(null);
-        setScanMismatch(true);
-        setScanNotice('Lô hàng này đang cách ly nên không thể kiểm kê.');
-        return;
-      }
-      if (lot.hasOpenScrapOrder) {
-        setScannedLotItemId(null);
-        setScanMismatch(true);
-        setScanNotice('Lô hàng này đang có phiếu hủy chờ duyệt nên không thể kiểm kê.');
-        return;
-      }
-
       if (lot.lotItemId === current.lotItemId) {
         setScannedLotItemId(lot.lotItemId);
         setScanMismatch(false);
