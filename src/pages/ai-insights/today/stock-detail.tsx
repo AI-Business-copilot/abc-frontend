@@ -19,7 +19,7 @@ import {
 } from "./plan-schedule";
 import { shopToday } from "../hide-utils";
 import { STALE_TEXT, whyBasis } from "./why-order";
-import { actionStory, doubtsQuantity, forecastTrust, qtyText, rateTrust, revenueBeyondRun, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
+import { actionStory, doubtsQuantity, forecastTrust, qtyText, revenueBeyondRun, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
 import { overviewFigures, overviewLines, whyRow } from "./stock-overview";
 import { orderDecision, type DecisionCard, type DecisionOrder, type DecisionRisk, type DecisionTiming, type OrderDecision } from "./order-decision";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
@@ -40,7 +40,7 @@ type Projection = { data: StockProjectionResult | null | undefined; loading: boo
 export function StockDetail({ finding, forecast, onShowForecast }: {
   finding: Insight;
   /** The product's forecast, read once for both tabs of the alert. */
-  forecast: { data: ForecastDetail | null | undefined; loading: boolean };
+  forecast: { data: ForecastDetail | null | undefined; loading: boolean; failed?: boolean; reload?: () => void };
   /** Opens the forecast tab, with the waiting demand shown here when it is read from that forecast. */
   onShowForecast: (context?: WaitContext | null) => void;
 }) {
@@ -146,7 +146,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         </div>
       </SummaryBlock>
 
-      {supply && <OrderProgressBlock id={ordersId} key={`${finding.id}|${supply.evaluatedAt ?? ""}`} onShowChart={() => showChart(false)} projection={projection.data} supply={supply} unit={unit} />}
+      {supply && <OrderProgressBlock id={ordersId} key={`${finding.id}|${supply.evaluatedAt ?? ""}`} onShowChart={() => showChart(false)} projection={projection.data} summarized={Boolean(decision && decision.incoming.length > 0)} supply={supply} unit={unit} />}
 
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các cảnh báo khác…</p>}
       {!outlook.loading && outlook.error && <p className="bd-modal-note" role="alert">Chưa tải được các cảnh báo khác.</p>}
@@ -276,8 +276,8 @@ function DecisionCardView({ card, actions }: { card: DecisionCard; actions: Find
         <ActionButtons actions={watch} />
       </div>
       {card.more && (
-        <div aria-label="Đề xuất đặt thêm" className="ov-more" role="group">
-          <small>Đề xuất đặt thêm</small>
+        <div aria-label="Đề xuất nhập thêm" className="ov-more" role="group">
+          <small>Đề xuất nhập thêm</small>
           <OrderFacts part={card.more} />
           <ActionButtons actions={more} outline />
         </div>
@@ -346,16 +346,17 @@ function TimingView({ timing }: { timing: DecisionTiming }) {
  * forecast tab, each behind its own row.
  */
 function WhyDetail({ finding, decision, forecast, projection, planQty, planMismatch, chartPlan, onBaseChart, chartOpen, onChart, waitingOpen, onWaiting, reorderOpen, onReorder, chartId, onShowForecast }: {
-  finding: Insight; decision: OrderDecision | null; forecast: { data: ForecastDetail | null | undefined; loading: boolean }; projection: Projection;
+  finding: Insight; decision: OrderDecision | null; forecast: { data: ForecastDetail | null | undefined; loading: boolean; failed?: boolean; reload?: () => void }; projection: Projection;
   planQty?: number | null; planMismatch: boolean; chartPlan: boolean; onBaseChart: () => void;
   chartOpen: boolean; onChart: () => void; waitingOpen: boolean; onWaiting: () => void; reorderOpen: boolean; onReorder: () => void;
   chartId: string; onShowForecast: (context?: WaitContext | null) => void;
 }) {
   const detail = forecast.data ?? null;
-  const shown = rateTrust(finding, detail, forecast.loading);
   const trust = forecastTrust(detail, finding.metrics, forecast.loading);
+  // What became of the forecast's read, each said as what it is: a failed read is not an old or a missing forecast.
+  const read = forecast.loading ? "loading" : forecast.failed ? "failed" : !detail || detail.status !== "OK" ? "none" : detail.stale ? "stale" : "ok";
   const view = whyBasis(finding, decision?.window ?? null, {
-    stale: shown.kind === "status",
+    stale: read === "stale",
     doubt: doubtsQuantity(trust) && trust.basis === "FORECAST" ? trust.reasons[0] ?? null : null,
     average: trust.basis === "AVERAGE",
   });
@@ -366,10 +367,18 @@ function WhyDetail({ finding, decision, forecast, projection, planQty, planMisma
   return (
     <div className="wo">
       {view.basis.map((line) => <p className="wo-basis" key={line}>{line}</p>)}
+      {read === "loading" && <p className="wo-basis" role="status">Đang tải chi tiết dự báo bán hàng…</p>}
+      {read === "none" && <p className="wo-basis">Chưa có dự báo bán hàng cho mặt hàng này.</p>}
+      {read === "failed" && (
+        <div className="wo-basis" role="alert">
+          <p>Chưa tải được chi tiết dự báo bán hàng.</p>
+          {forecast.reload && <Button className="wo-retry" onClick={forecast.reload} size="sm" type="button" variant="outline">Thử lại</Button>}
+        </div>
+      )}
       {view.alerts.map((alert) => (
         <p className={`wo-alert ${alert.tone}`} key={alert.text} role="note">
           {alert.text === STALE_TEXT
-            ? <><Clock aria-hidden="true" size={16} /><span><strong>Dữ liệu chưa cập nhật</strong> {alert.text}</span></>
+            ? <><Clock aria-hidden="true" size={16} /><span><strong>Dữ liệu dự báo chưa được cập nhật.</strong> {alert.text}</span></>
             : <><AlertTriangle aria-hidden="true" size={16} /><span>{alert.text}</span></>}
         </p>
       ))}

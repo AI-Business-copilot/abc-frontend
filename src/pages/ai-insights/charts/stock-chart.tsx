@@ -30,9 +30,9 @@ export function StockTooltip({ active, payload, orderQty, orderFrom, orderWhen =
       {sold !== null && (
         <dl className="td-tooltip-day">
           <div><dt>Tồn đầu ngày</dt><dd>{fmt(start!)} {unit}</dd></div>
-          {received > 0 && <div><dt>Dự kiến nhận hàng</dt><dd>+{fmt(received)} {unit}</dd></div>}
-          <div><dt>Hàng không còn bán được do đến mốc xử lý</dt><dd>−{fmt(row.writeOff!)} {unit}</dd></div>
-          <div><dt>{short ? "Dự kiến bán được" : "Dự kiến bán"}</dt><dd>−{fmt(sold)} {unit}</dd></div>
+          {received > 0 && <div><dt>Cộng hàng dự kiến nhận</dt><dd>{fmt(received)} {unit}</dd></div>}
+          <div><dt>Trừ hàng không còn bán được do đến mốc xử lý</dt><dd>{fmt(row.writeOff!)} {unit}</dd></div>
+          <div><dt>{short ? "Trừ lượng dự kiến bán được" : "Trừ lượng dự kiến bán"}</dt><dd>{fmt(sold)} {unit}</dd></div>
           {short && <div><dt>Nhu cầu dự báo</dt><dd>{fmt(row.demand!)} {unit}, thiếu {fmt(Math.round((row.demand! - sold) * 10) / 10)} {unit}</dd></div>}
         </dl>
       )}

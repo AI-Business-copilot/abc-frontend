@@ -31,7 +31,8 @@ export async function apiRequest<T>(
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
     // Most modules reply with { error }, the inventory controller replies with { message }.
-    throw new Error(payload.error || payload.message || `Yêu cầu thất bại (${response.status}).`);
+    // The status rides along, so a caller can tell "nothing there" (404) from a failed read.
+    throw Object.assign(new Error(payload.error || payload.message || `Yêu cầu thất bại (${response.status}).`), { status: response.status });
   }
 
   if (response.status === 204) {

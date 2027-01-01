@@ -89,12 +89,6 @@ export function soldOn(start: number, received: number, writeOff: number, end: n
 export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /** A per-day forecast that is flat inside each of the ranges 1–7, 8–14 and 15–28 is a range average, not a day-by-day forecast. */
-function isRangeAverage(demand: number[]) {
-  if (demand.length < 28) return false;
-  const flat = (from: number, to: number) => demand.slice(from, to).every((value) => value === demand[from]);
-  return flat(0, 7) && flat(7, 14) && flat(14, 28);
-}
-
 /**
  * Turns the projection of a stock-risk alert into what the chart draws: the stock now, then each day's stock at its end,
  * the days without stock, and the dates of the stockout, of each order and of a restock if an order were placed today.
@@ -171,7 +165,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     rows[offset + 1].marks = [...(rows[offset + 1].marks ?? []), full];
   };
   if (out !== null) {
-    if (inRange(out) && !plan) mark(out, "Hết hàng", "Dự kiến hết hàng: tồn cuối ngày về 0", "bad");
+    if (inRange(out) && !plan) mark(out, "Hết hàng", "Dự kiến hết hàng: ngày đầu tiên không đủ hàng để bán", "bad");
     if (!plan) keyDates.push(out === 0 ? (isToday ? "Có thể hết hàng ngay hôm nay." : `Có thể hết hàng ngay ngày bắt đầu ${shortDay(start)}.`) : `Dự kiến hết hàng ngày ${shortDay(dayOf(out))}.`);
   } else if (!plan) {
     keyDates.push(`Tồn đủ bán ít nhất ${projection.stock.length} ngày tới, còn khoảng ${fmt(projection.stock[last])} ${unit} vào ngày ${labelOf(last)}.`);
@@ -233,7 +227,7 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     { key: "now", day: start, title: isToday ? "Hôm nay" : "Ngày bắt đầu", value: `Còn ${fmt(Math.max(0, first))} ${unit}`, note: orderByOffset !== null && orderByOffset <= 0 ? "Nên đặt hàng ngay" : undefined, tone: "now" },
   ];
   if (orderByOffset !== null && orderByOffset > 0 && inRange(orderByOffset)) {
-    milestones.push({ key: "order-by", day: dayOf(orderByOffset), title: "Hạn đặt hàng", note: "để hàng về kịp trước khi hết hàng", tone: "info" });
+    milestones.push({ key: "order-by", day: dayOf(orderByOffset), title: "Hạn đặt hàng", note: `Dự kiến nhận hàng ngày ${shortDay(dayOf(orderByOffset + projection.leadTimeDays))} nếu đặt ngày này`, tone: "info" });
   }
   if (plan) {
     // Marks on the same day are one card and one line, their titles together.
@@ -251,7 +245,10 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
     if (risk?.after.length) keyDates.push(risk.after[0].open ? `Nếu không đặt thêm sau đợt này, có thể thiếu hàng từ ngày ${labelOf(risk.after[0].from)} đến hết kỳ dự báo (${labelOf(last)}).` : `Nếu không đặt thêm sau đợt này, có thể thiếu hàng từ ngày ${labelOf(risk.after[0].from)} đến ${labelOf(risk.after[0].to)}.`);
     if (risk && !risk.before && !risk.after.length) keyDates.push(`Theo phương án này, chưa dự kiến thiếu hàng đến hết ${labelOf(last)}.`);
   } else if (out !== null && out > 0 && inRange(out)) {
-    milestones.push({ key: "stockout", day: dayOf(out), title: "Dự kiến hết hàng", value: `Sau ${out} ngày`, note: shortNote ?? undefined, tone: "bad" });
+    // The stockout is the first day sales are not met; when the day before ends at exactly 0, the line reaches 0 a day
+    // earlier than the mark, so the card says so instead of leaving the two to read as different results.
+    const soldOutBefore = projection.stock[out - 1] !== undefined && projection.stock[out - 1] <= 1e-6;
+    milestones.push({ key: "stockout", day: dayOf(out), title: "Dự kiến hết hàng", value: soldOutBefore ? `Tồn cuối ngày ${shortDay(dayOf(out - 1))} về 0` : `Sau ${out} ngày`, note: shortNote ?? undefined, tone: "bad" });
   } else if (out === 0 && !plan) {
     // What there is now and what the day is expected to end with are two things, said apart.
     const now = Math.max(0, first);
@@ -275,7 +272,6 @@ export function buildStockChart(result: StockProjectionResult | null | undefined
   spaceLabels(markers, rows, last, !plan);
   if ((projection.writeOff ?? []).some((units) => units > 0)) notes.push(MARK_NOTE);
   if (projection.basis === "AVERAGE") notes.push("Chưa có dự báo cho mặt hàng này nên tính theo mức bán trung bình 30 ngày gần nhất.");
-  else if (isRangeAverage(projection.demand)) notes.push("Dự báo theo từng đoạn ngày (1–7, 8–14, 15–28), không phải dự báo từng ngày, nên đường tồn thẳng hơn thực tế.");
 
   return {
     rows, markers, shortage, laterShortages,

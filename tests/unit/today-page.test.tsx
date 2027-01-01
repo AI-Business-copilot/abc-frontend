@@ -74,7 +74,8 @@ beforeEach(() => {
   mocks.api.listAll.mockResolvedValue({ page: 1, pageSize: 10, total: 2, items: [stockout, expiring] });
   mocks.api.run.mockResolvedValue({ findings: 2, created: 1, resolved: 0, updated: 1 });
   mocks.api.inventoryOutlook.mockResolvedValue({ state: "NOT_RUN", latestRun: null, page: 1, pageSize: 1, total: null, summary: null, items: null });
-  mocks.api.forecast.mockRejectedValue(new Error("Forecast not found."));
+  // No forecast for the product: the server answers 404.
+  mocks.api.forecast.mockRejectedValue(Object.assign(new Error("Forecast not found."), { status: 404 }));
   mocks.api.forecastHistory.mockReset().mockResolvedValue(null);
   mocks.api.forecastFactors.mockReset().mockResolvedValue({ measuredBy: null, factors: null });
   mocks.api.forecastMethods.mockReset().mockResolvedValue({ asOf: null, products: 0, weeks: 0, units: 0, methods: [], versusReference: { better: 0, equal: 0, worse: 0 } });
@@ -555,7 +556,7 @@ it("reads a stock-risk alert in order: conclusion, three grounds, sales and fore
   expect(waiting.getByText("Tính từ 03/12 đến hết 07/12")).toBeInTheDocument();
   expect(waiting.getByText("Thời gian giao 5 ngày: theo thông tin nhà cung cấp.")).toBeInTheDocument();
   expect([...waiting.getByLabelText("Nhu cầu và lượng hàng trước khi nhận").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
-    "Tồn kho có thể bán hôm nay10 cái", "Dự kiến bán được−10 cái", "Dự kiến còn trước khi nhận đơn mới0 cái",
+    "Tồn kho có thể bán hôm nay10 cái", "Trừ lượng dự kiến bán được10 cái", "Dự kiến còn trước khi nhận đơn mới0 cái",
   ]);
   expect([...waiting.getByLabelText("Nhu cầu chưa được đáp ứng").querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
     "Nhu cầu dự kiến trong thời gian này17 cái", "Số lượng có thể thiếu7 cái",
@@ -934,8 +935,9 @@ it("keeps the grounds when the forecast and the live supply are missing, and say
   expect(block(dialog, "Tình hình tồn kho").getByText("Số lượng tồn kho có thể đã thay đổi.")).toBeInTheDocument();
   expect(block(dialog, "Tình hình tồn kho").getByText("Chưa xác định được số hàng đang về.")).toBeInTheDocument();
   const reason = openGuide(dialog, "Vì sao cần nhập hàng?");
-  // Data that is not fresh is a warning with its icon, not a grade of the forecast.
-  expect(await reason.findByText("Dữ liệu chưa cập nhật")).toBeInTheDocument();
+  // No forecast is said as such: not as old data, not as a failed read, and not as a grade of the forecast.
+  expect(await reason.findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
+  expect(reason.queryByText(/chưa được cập nhật|Chưa tải được/)).not.toBeInTheDocument();
   expect(dialog.getByRole("region", { name: "Vì sao cần nhập hàng?" }).querySelector(".td-badge")).toBeNull();
   expect(block(dialog, "Đề xuất nhập hàng").getByText(/Chưa đủ thông tin để gợi ý nhập hàng/)).toBeInTheDocument();
   expect(dialog.queryByText(/Vì sao dự báo như vậy/)).not.toBeInTheDocument();
@@ -1043,7 +1045,9 @@ it("lists the orders still to come in one frame by the day the stock counts them
   expect(opening.querySelector(".od-now")).not.toHaveTextContent(/PO-9/);
   fireEvent.click(within(opening).getByRole("button", { name: "Xem tình hình nhập hàng" }));
   expect(document.activeElement).toBe(region.querySelector("h4"));
-  expect([...region.querySelectorAll(".ip-lead p")].map((line) => line.textContent)).toEqual(["Còn chờ 28 cái từ 2 đơn", "1 đơn quá ngày giao"]);
+  // What is still to come is said once, in the opening: the list starts at once.
+  expect(region.querySelector(".ip-lead")).toBeNull();
+  expect(region).not.toHaveTextContent(/Còn chờ 28 cái từ 2 đơn|1 đơn quá ngày giao/);
   // By the day the projected stock counts each on: the late one only assumed, said so beside the day it was due.
   await waitFor(() => expect(region.querySelector(".ip-day")).toHaveTextContent("04/12 · Tạm tính về"));
   const items = within(orders.getByRole("list", { name: "Đơn đang chờ nhận" })).getAllByRole("listitem");
@@ -1170,8 +1174,8 @@ it("offers only the buttons that fit where the orders stand, with no repeated li
   const todoCard = dialog.getByRole("region", { name: "Việc cần làm" });
   expect(todoCard.querySelector(".od-todo")).toHaveTextContent("Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-7.Xem đơn PO-7");
   expect(todoCard.querySelector(".od-todo")).not.toHaveTextContent(/đặt thêm/);
-  const more = within(todoCard).getByRole("group", { name: "Đề xuất đặt thêm" });
-  expect(more).toHaveTextContent(/^Đề xuất đặt thêm14 cáiNhà cung cấpAChi phí dự kiến280.000 đNếu đặt thêm hôm nay \(03\/12\)Giao hàng 5 ngày · Dự kiến nhận đơn mới 08\/12/);
+  const more = within(todoCard).getByRole("group", { name: "Đề xuất nhập thêm" });
+  expect(more).toHaveTextContent(/^Đề xuất nhập thêm14 cáiNhà cung cấpAChi phí dự kiến280.000 đNếu đặt thêm hôm nay \(03\/12\)Giao hàng 5 ngày · Dự kiến nhận đơn mới 08\/12/);
   expect(more).not.toHaveTextContent(/Đặt chậm nhất|Đặt ngay/);
   expect(within(more).getByRole("link", { name: "Nhập thêm" })).toBeInTheDocument();
   expect(dialog.queryByRole("link", { name: /gợi ý nhập/i })).not.toBeInTheDocument();
@@ -1232,14 +1236,36 @@ it("says a pace counted from the recent average as its method under the figure, 
   expect(reason.queryByText("Hệ thống đang tính theo mức bán trung bình gần đây.")).not.toBeInTheDocument();
 });
 
+it("says a failed read of the forecast as such, with a way to read it again, and keeps the stock and the suggestion", async () => {
+  mocks.api.forecast.mockRejectedValueOnce(Object.assign(new Error("boom"), { status: 500 }));
+  renderPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  const reason = openGuide(dialog, "Vì sao cần nhập hàng?");
+  expect(await reason.findByText("Chưa tải được chi tiết dự báo bán hàng.")).toBeInTheDocument();
+  expect(reason.queryByText(/chưa được cập nhật|Chưa có dự báo bán hàng/)).not.toBeInTheDocument();
+  expect(block(dialog, "Tình hình tồn kho").getByText("10 cái")).toBeInTheDocument();
+  const calls = mocks.api.forecast.mock.calls.length;
+  fireEvent.click(reason.getByRole("button", { name: "Thử lại" }));
+  await waitFor(() => expect(mocks.api.forecast.mock.calls.length).toBe(calls + 1));
+  // Read again: the product has no forecast (404), said as such.
+  expect(await reason.findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
+});
+
 it("still shows the alert when no forecast exists for the product", async () => {
   renderPage();
   fireEvent.click((await screen.findAllByRole("button", { name: /Xem căn cứ/ }))[0]);
   const dialog = within(await screen.findByRole("dialog"));
-  expect(await openGuide(dialog, "Vì sao cần nhập hàng?").findByText("Dữ liệu chưa cập nhật")).toBeInTheDocument();
+  expect(await openGuide(dialog, "Vì sao cần nhập hàng?").findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
   expect(block(dialog, "Tình hình tồn kho").getByText("10 cái")).toBeInTheDocument();
+  // Opening in place: a chevron down (turned up once open), never the arrow of a way elsewhere.
+  const why = dialog.getByRole("button", { name: /^Vì sao cần nhập hàng/ });
+  expect(why).toHaveAttribute("aria-expanded", "true");
+  expect(why.querySelector(".sb-guide-arrow.down")).not.toBeNull();
+  expect(dialog.getByRole("button", { name: /^Xem chi tiết dự báo bán hàng/ }).querySelector(".sb-guide-arrow.down")).toBeNull();
   fireEvent.click(dialog.getByRole("tab", { name: "Dự báo bán hàng" }));
-  expect(await dialog.findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
+  const forecastTab = within(dialog.getByRole("tabpanel", { name: "Dự báo bán hàng" }));
+  expect(await forecastTab.findByText("Chưa có dự báo bán hàng cho mặt hàng này.")).toBeInTheDocument();
   const trust = within(dialog.getByRole("region", { name: "Chất lượng dự báo" }));
   expect(trust.getByText("Chưa có dự báo")).toHaveClass("td-badge");
   expect(trust.getByText("Chưa có dự báo cho mặt hàng này nên chưa có kết quả kiểm tra.")).toBeInTheDocument();

@@ -87,6 +87,9 @@ export function runsText(runs: ShortagePeriod[]): string {
  * The risk an order on the way leaves before it lands (only when there is one, or nothing can be sold now): with a day
  * only assumed, the shortage on that assumption; then what the goods on the way leave uncovered, when the walk has it.
  */
+/** What is waiting, said so as not to point at one order when several are. */
+const waiting = (supply: SupplyView) => (supply.incoming.length > 1 ? "hàng đang chờ" : "đơn đang chờ");
+
 function lateWarning(finding: Insight): DecisionRisk | null {
   const { supply, gap, gapRun, laterRun, sellable, unit } = stockFacts(finding);
   if (!supply || supply.onOrder <= 0) return null;
@@ -96,10 +99,14 @@ function lateWarning(finding: Insight): DecisionRisk | null {
   const lines: string[] = [];
   if (landing) {
     const day = shortDate(landing.day);
-    const assumption = landing.orders.length > 1 ? `Nếu các đơn đang chờ về ngày ${day} theo lịch nhận hàng hệ thống tạm tính` : `Nếu đơn đang chờ về ngày ${day} như hệ thống tạm tính`;
+    // With other orders waiting, "the order" names none of them: the ones assumed to land that day are named.
+    const named = supply.incoming.length > landing.orders.length;
+    const codes = landing.orders.map((po) => po.poCode).join(", ");
+    const who = landing.orders.length > 1 ? (named ? `các đơn ${codes}` : "các đơn đang chờ") : named ? `đơn ${codes}` : "đơn đang chờ";
+    const assumption = landing.orders.length > 1 ? `Nếu ${who} về ngày ${day} theo lịch nhận hàng hệ thống tạm tính` : `Nếu ${who} về ngày ${day} như hệ thống tạm tính`;
     lines.push(gapRun
       ? `${assumption}, có thể thiếu hàng ${runSpan(gapRun)}. Nếu về muộn hơn, thời gian thiếu hàng có thể kéo dài.`
-      : `Hệ thống tạm tính đơn đang chờ về ngày ${day}, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.`);
+      : `Hệ thống tạm tính ${who} về ngày ${day}, nhưng chưa đủ căn cứ để xác định thời gian thiếu hàng.`);
   } else if (gapRun && openRun(supply, gapRun)) {
     // Short up to the last projected day: not said to end there, nor to last until the goods land past it.
     const next = gapLanding(supply);
@@ -109,9 +116,9 @@ function lateWarning(finding: Insight): DecisionRisk | null {
     const next = gapLanding(supply);
     lines.push(next && next.day > gapRun.to
       ? `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận ${qtyText(next.qty, unit)} vào ngày ${shortDate(next.day)}.`
-      : `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận đơn đang chờ.`);
+      : `Dự kiến thiếu hàng ${runSpan(gapRun)}, trước khi nhận ${waiting(supply)}.`);
   } else {
-    lines.push(`Có thể thiếu hàng khoảng ${fmt(gap!)} ngày trước khi nhận đơn đang chờ.`);
+    lines.push(`Có thể thiếu hàng khoảng ${fmt(gap!)} ngày trước khi nhận ${waiting(supply)}.`);
   }
   // With several orders "this delivery" names none of them: the later run said on its own.
   if (laterRun) lines.push(supply.incoming.length > 1 ? `Nếu không đặt thêm, có thể thiếu hàng tiếp từ ${shortDate(laterRun.from)}.` : `Sau đợt nhận này, nếu không đặt thêm, có thể thiếu tiếp từ ${shortDate(laterRun.from)}.`);
@@ -246,7 +253,7 @@ function lateRunsText(runs: ShortagePeriod[], supply: SupplyView, lands: number 
     && (run.toOffset === shown[index].toOffset || (run.toOffset === landing - 1 && shown[index].toOffset >= landing)));
   if (said) {
     const cut = runs.find((run, index) => run.toOffset !== shown[index].toOffset);
-    const lead = runs.length === 1 ? "Đợt hàng mới không về kịp để tránh đợt thiếu trước khi nhận đơn đang chờ." : "Đơn mới không về kịp để tránh cả hai đợt thiếu hàng nêu trên.";
+    const lead = runs.length === 1 ? `Đợt hàng mới không về kịp để tránh đợt thiếu trước khi nhận ${waiting(supply)}.` : "Đơn mới không về kịp để tránh cả hai đợt thiếu hàng nêu trên.";
     if (!cut) return lead;
     const ends = `Đợt thiếu từ ${shortDate(cut.from)} dự kiến kết thúc khi nhận đơn mới ngày ${shortDate(addDays(cut.to, 1))}.`;
     // One run, cut short by the new order: it does help, so only when that run ends is said.
@@ -285,9 +292,15 @@ function lateTodo(supply: SupplyView): string {
     return landing ? `Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm các đơn dự kiến về ngày ${shortDate(landing.day)}.${elsewhere}`
       : `Liên hệ nhà cung cấp để kiểm tra ngày giao của các đơn đang chờ.${elsewhere}`;
   }
-  const what = pick.kind === "confirm" ? `Xác nhận ngày giao của đơn ${pick.poCode}.`
-    : pick.kind === "reconfirm" ? `Xác nhận lại ngày giao của đơn ${pick.poCode}.` : `Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn ${pick.poCode}.`;
-  return `${what}${elsewhere}`;
+  // An overdue order comes first as a task of its own (its reason said with it), never as the cause of a shortage that runs
+  // up to another order's delivery: that delivery gets its own step.
+  const overdue = supply.incoming.find((po) => po.poId === pick.poId)?.overdue === true;
+  const landing = overdue ? gapLanding(supply) : null;
+  const other = landing && new Set(landing.orders.map((po) => po.poId)).size === 1 && landing.orders[0].poId !== pick.poId ? landing.orders[0] : null;
+  const what = pick.kind === "confirm" ? `Xác nhận ngày giao của đơn ${pick.poCode}${other ? " (đã quá ngày nhận ước tính)" : ""}.`
+    : pick.kind === "reconfirm" ? `Xác nhận lại ngày giao của đơn ${pick.poCode}${other ? " (đã quá ngày giao)" : ""}.` : `Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn ${pick.poCode}.`;
+  const then = other ? ` Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn ${other.poCode}.` : "";
+  return `${what}${then}${elsewhere}`;
 }
 
 /** The stock-out day of the walk, said once beside a card with nothing to order (counting the goods on the way). */

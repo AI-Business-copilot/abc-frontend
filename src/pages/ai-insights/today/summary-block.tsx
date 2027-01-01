@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown, ChevronRight, CircleHelp } from "lucide-react";
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useId, useState, type ReactNode } from "react";
 
 import type { Explanation } from "./forecast-model";
 import { GuideLink } from "./guide-link";
@@ -46,6 +46,13 @@ export function SummaryBlock({ title, children, detail, className, badge }: {
  * A row that leads the owner to the next layer of the alert: a question, what opening it shows and an arrow; the whole row
  * opens its content right under it. Unlike the icon of a block, it says what the owner will learn next.
  */
+/**
+ * Where a row that opens in place shows a chevron down (up once open), as every other row opening in place does; a row
+ * that goes elsewhere keeps its arrow to the right. On for the stockout's "Cảnh báo & xử lý" tab; the other tabs keep
+ * their own look until they are reworked.
+ */
+export const InlineExpandContext = createContext(false);
+
 export function GuideRow({ title, description, open, onToggle, children, id, small = false }: {
   title: string; description?: string; open: boolean; onToggle: () => void; children: ReactNode;
   /** The id of the content, for a link that opens the row from elsewhere and scrolls to it. */
@@ -53,12 +60,13 @@ export function GuideRow({ title, description, open, onToggle, children, id, sma
   small?: boolean;
 }) {
   const generated = useId();
+  const inline = useContext(InlineExpandContext);
   const panel = id ?? generated;
   return (
     <section aria-label={title} className={`sb-guide${open ? " open" : ""}${small ? " small" : ""}`}>
       <button aria-controls={panel} aria-expanded={open} className="sb-guide-row" onClick={onToggle} type="button">
         <span className="sb-guide-text"><strong>{title}</strong>{description && <small>{description}</small>}</span>
-        <ChevronRight aria-hidden="true" className="sb-guide-arrow" size={18} />
+        {inline ? <ChevronDown aria-hidden="true" className="sb-guide-arrow down" size={18} /> : <ChevronRight aria-hidden="true" className="sb-guide-arrow" size={18} />}
       </button>
       <div className="sb-guide-panel" hidden={!open} id={panel}>{open && children}</div>
     </section>

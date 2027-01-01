@@ -13,6 +13,7 @@ import { unitOf } from "./stock-summary";
 import type { WaitContext } from "./sales-overview";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
 import { StockDetail } from "./stock-detail";
+import { InlineExpandContext } from "./summary-block";
 import { DeclineDetail } from "./decline-detail";
 import { ExcessDetail } from "./excess-detail";
 import { ExpiryDetail } from "./expiry-detail";
@@ -123,7 +124,7 @@ function Evidence({ finding, canManage, onLotChanged, forecast, onShowForecast }
   finding: Insight; canManage: boolean; onLotChanged?: (message: string) => void; forecast: Forecast; onShowForecast: ShowForecast;
 }) {
   switch (GROUP_OF_TYPE[finding.type]) {
-    case "out_of_stock": return <StockDetail finding={finding} forecast={forecast} onShowForecast={onShowForecast} />;
+    case "out_of_stock": return <InlineExpandContext.Provider value><StockDetail finding={finding} forecast={forecast} onShowForecast={onShowForecast} /></InlineExpandContext.Provider>;
     case "declining": return <DeclineDetail finding={finding} />;
     case "excess": return <ExcessDetail finding={finding} />;
     case "expiry": return <ExpiryDetail canManage={canManage} finding={finding} onLotChanged={onLotChanged} />;

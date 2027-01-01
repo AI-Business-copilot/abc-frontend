@@ -55,7 +55,7 @@ describe("Vì sao cần nhập hàng? — the basis, not the answer again", () =
     const view = basis(supply(), ready);
     expect(view.waiting).toEqual({
       range: "Tính từ 28/12 đến hết 01/01",
-      rows: [{ label: "Tồn kho có thể bán hôm nay", value: "9 cái" }, { label: "Dự kiến bán được", value: "−2,9 cái" }],
+      rows: [{ label: "Tồn kho có thể bán hôm nay", value: "9 cái" }, { label: "Trừ lượng dự kiến bán được", value: "2,9 cái" }],
       result: { label: "Dự kiến còn trước khi nhận đơn mới", value: "6,1 cái" }, extra: [], rounding: null,
       notes: ["Thời gian giao 5 ngày: theo thông tin nhà cung cấp.", ...WAITING_NOTES],
     });
@@ -82,8 +82,8 @@ describe("Vì sao cần nhập hàng? — the basis, not the answer again", () =
     const view = basis(supply(), projection);
     expect(view.waiting?.rows).toEqual([
       { label: "Tồn kho có thể bán hôm nay", value: "9 cái" },
-      { label: "Hàng không còn bán được khi đến mốc xử lý", value: "−1 cái" },
-      { label: "Dự kiến bán được", value: "−8 cái" },
+      { label: "Trừ hàng không còn bán được khi đến mốc xử lý", value: "1 cái" },
+      { label: "Trừ lượng dự kiến bán được", value: "8 cái" },
     ]);
     expect(view.waiting?.result).toEqual({ label: "Dự kiến còn trước khi nhận đơn mới", value: "0 cái" });
     expect(view.waiting?.extra).toEqual([{ label: "Nhu cầu dự kiến trong thời gian này", value: "10 cái" }, { label: "Số lượng có thể thiếu", value: "2 cái" }]);

@@ -91,9 +91,10 @@ const r1 = (value: number) => Math.round(value * 10) / 10;
 function waitingDetail(window: WaitWindow, unit: string): WhyWaiting {
   const q = (value: number) => qtyText(r1(value), unit);
   const rows: WhyRow[] = [{ label: "Tồn kho có thể bán hôm nay", value: q(window.start) }];
-  if (r1(window.arrived) > 0) rows.push({ label: "Hàng từ đơn đã đặt dự kiến nhận trong thời gian này", value: `+${q(window.arrived)}` });
-  if (r1(window.writtenOff) > 0) rows.push({ label: "Hàng không còn bán được khi đến mốc xử lý", value: `−${q(window.writtenOff)}` });
-  rows.push({ label: "Dự kiến bán được", value: `−${q(window.sold)}` });
+  // Every figure is a plain quantity; whether it adds or takes away is said in its label.
+  if (r1(window.arrived) > 0) rows.push({ label: "Cộng hàng từ đơn đã đặt dự kiến nhận trong thời gian này", value: q(window.arrived) });
+  if (r1(window.writtenOff) > 0) rows.push({ label: "Trừ hàng không còn bán được khi đến mốc xử lý", value: q(window.writtenOff) });
+  rows.push({ label: "Trừ lượng dự kiến bán được", value: q(window.sold) });
   const extra: WhyRow[] = window.short && r1(window.unmet) > 0
     ? [{ label: "Nhu cầu dự kiến trong thời gian này", value: q(window.demand) }, { label: "Số lượng có thể thiếu", value: q(window.unmet) }]
     : [];

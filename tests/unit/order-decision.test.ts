@@ -348,6 +348,28 @@ describe("the decision to order — goods on the way", () => {
     expect(supplyActions(same, "v")).toEqual([]);
   });
 
+  it("Tab 1 review: with several orders the assumed one is named; an overdue order is its own task, not the cause of a shortage up to another delivery", () => {
+    // PO-A overdue (counted from tomorrow, 29/12); PO-B lands 09/01; the shortage 05/01–08/01 runs up to PO-B.
+    const base = {
+      state: "ORDER_LATE" as const, onOrder: 26, suggestion: null, gapDays: 4, restockSource: "OPEN_PO" as const, hasOverdueOrder: true,
+      shortage: { now: summary([run(8, 11, "2027-01-05", "2027-01-08")]), ifOrdered: null, orderArrivalOffset: null },
+    };
+    const late = supply({ ...base, restockInDays: 12, incoming: [po({ poId: "po-a", poCode: "PO-A", qty: 6, arrivalDate: "2026-12-20", overdue: true }), po({ poId: "po-b", poCode: "PO-B", qty: 20, arrivalDate: "2027-01-09" })] });
+    expect(decide(late).card).toMatchObject({ todo: "Xác nhận lại ngày giao của đơn PO-A (đã quá ngày giao). Liên hệ nhà cung cấp để kiểm tra khả năng giao sớm đơn PO-B." });
+    // The overdue order being the one the shortage runs up to: one step, as before.
+    const only = supply({ ...base, restockInDays: 1, shortage: { now: summary([run(0, 0, "2026-12-28", "2026-12-28")]), ifOrdered: null, orderArrivalOffset: null },
+      incoming: [po({ poId: "po-a", poCode: "PO-A", qty: 6, arrivalDate: "2026-12-20", overdue: true }), po({ poId: "po-b", poCode: "PO-B", qty: 20, arrivalDate: "2027-01-09" })] });
+    expect(decide(only).card).toMatchObject({ todo: "Xác nhận lại ngày giao của đơn PO-A." });
+    // Assumed to land tomorrow, beside another order: named, never "the order waiting".
+    expect(decide(only).warning?.lines[0]).toBe("Nếu đơn PO-A về ngày 29/12 như hệ thống tạm tính, có thể thiếu hàng trong ngày 28/12. Nếu về muộn hơn, thời gian thiếu hàng có thể kéo dài.");
+  });
+
+  it("an order due today is counted from tomorrow: the opening gives both days, as the list of orders does", () => {
+    const today = supply({ state: "ORDER_PARTIAL", onOrder: 20, restockSource: "OPEN_PO", restockInDays: 1, incoming: [po({ qty: 20, arrivalDate: "2026-12-28" })] });
+    expect(decide(today).incoming).toEqual(["Còn chờ 20 cái · Ngày giao ghi nhận 28/12 · Ngày tạm dùng để tính 29/12"]);
+    expect(decide(supply({ ...today, incoming: [po({ qty: 20, arrivalDate: "2026-12-31" })] })).incoming).toEqual(["Còn chờ 20 cái · Dự kiến nhận 31/12"]);
+  });
+
   it("a shortage up to the last projected day is never said to end there, nor to last until goods land past it", () => {
     const far = supply({
       state: "ORDER_LATE", onOrder: 30, suggestion: null, gapDays: 15, restockSource: "OPEN_PO",

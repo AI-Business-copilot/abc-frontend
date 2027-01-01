@@ -322,6 +322,12 @@ export function incomingSummary(supply: SupplyView, unit = "cái"): { lines: str
         : status === "PAST_ESTIMATE" ? `Đã qua ngày nhận ước tính ${day}`
           : status === "NO_DATE" ? `Chưa ghi nhận ngày giao, ước tính nhận ${day}`
             : status === "PARTIAL" ? `Dự kiến nhận phần còn lại ${day}` : `Dự kiến nhận ${day}`;
+    // A delivery day of today is counted from tomorrow in the projected stock (goods not in by the reading): both days
+    // said, as the list below says them, so the opening's day is not read against the forecast's.
+    const today = readDay(supply);
+    if (today && po.arrivalDate?.slice(0, 10) === today && (status === "WAITING" || status === "PARTIAL")) {
+      return { lines: [`Còn chờ ${qtyText(po.qty, unit)} · Ngày giao ghi nhận ${day} · Ngày tạm dùng để tính ${shortDate(addDays(today, 1))}`], many: false };
+    }
     return { lines: [`Còn chờ ${qtyText(po.qty, unit)} · ${when}`], many: false };
   }
   const progress = orderProgress({ ...supply, incoming: orders }, unit);

@@ -15,7 +15,7 @@ import { GuideRow, SummaryBlock } from "./summary-block";
  * the runs short between two deliveries the opening does not tell, the way to the chart, and the orders done lately,
  * folded. Nothing at all when there is no order to show.
  */
-export function OrderProgressBlock({ supply, unit, projection, onShowChart, id }: {
+export function OrderProgressBlock({ supply, unit, projection, onShowChart, id, summarized = false }: {
   supply: SupplyView; unit: string;
   /** The projected stock of the same reading, with the orders placed only (never a quantity tried in the plan). */
   projection: StockProjectionResult | null | undefined;
@@ -23,6 +23,8 @@ export function OrderProgressBlock({ supply, unit, projection, onShowChart, id }
   onShowChart?: () => void;
   /** For the opening's link down to this block. */
   id?: string;
+  /** The opening already says what is still to come and what is off: the list starts at once, nothing said twice. */
+  summarized?: boolean;
 }) {
   const progress = orderProgress(supply, unit, projection);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -32,12 +34,12 @@ export function OrderProgressBlock({ supply, unit, projection, onShowChart, id }
     <div className="ip-anchor" id={id}>
       <SummaryBlock title="Tình hình nhập hàng">
         <div className="ip">
-          {progress.waiting ? (
+          {progress.waiting ? (summarized ? null : (
             <div className="ip-lead">
               <p className="ip-total">Còn chờ <strong>{progress.waiting.qty}</strong> từ {progress.waiting.orders} đơn</p>
               {progress.issues && <p className="ip-issues">{progress.issues}</p>}
             </div>
-          ) : <p className="ip-none">{progress.none}</p>}
+          )) : <p className="ip-none">{progress.none}</p>}
           {progress.open.length > 0 && (
             <ul aria-label="Đơn đang chờ nhận" className="ip-list">
               {progress.open.map((row) => <OpenItem key={row.key} row={row} unit={unit} />)}

@@ -41,8 +41,16 @@ export function EvidenceCards({ cards }: { cards: EvidenceCard[] }) {
 }
 
 /** The sales history and forecast of a product; null when there is none. Read once and shared by the parts below. */
+/**
+ * The product's forecast: `data` null when it has none (the server answers 404), `failed` when it could not be read, so
+ * a failed read is never said as an old or a missing forecast. `reload` reads it again.
+ */
 export function useForecast(variantId: string) {
-  return useLoad<ForecastDetail | null>(() => aiInsightsApi.forecast(variantId).catch(() => null), [variantId]);
+  const load = useLoad<{ detail: ForecastDetail | null; failed: boolean }>(() => aiInsightsApi.forecast(variantId).then(
+    (detail) => ({ detail, failed: false }),
+    (error: unknown) => ({ detail: null, failed: (error as { status?: number })?.status !== 404 }),
+  ), [variantId]);
+  return { data: load.data ? load.data.detail : undefined, loading: load.loading, failed: load.data?.failed ?? false, reload: load.reload };
 }
 
 /** What was sold lately and what is expected: the sales of the last days, the expected sales over the next 7, 14 and 28 days with their range, and the days the shop is closed. The chart can be folded away when another chart leads. */

@@ -57,11 +57,11 @@ describe("buildStockChart", () => {
     };
     // 12 + 10 − 3 − 2 = 17.
     const full = terms(day({}));
-    expect(full.rows).toEqual(["Tồn đầu ngày12 chai", "Dự kiến nhận hàng+10 chai", "Hàng không còn bán được do đến mốc xử lý−3 chai", "Dự kiến bán−2 chai"]);
+    expect(full.rows).toEqual(["Tồn đầu ngày12 chai", "Cộng hàng dự kiến nhận10 chai", "Trừ hàng không còn bán được do đến mốc xử lý3 chai", "Trừ lượng dự kiến bán2 chai"]);
     expect(full.text).toContain("Tồn có thể bán cuối ngày: 17 chai");
     // 4 − 3 leaves 1 for a demand of 5: 1 sold, 4 short.
     expect(terms(day({ stock: 0, demand: 5, startOfDay: 4, received: 0, arrivals: [] })).rows).toEqual([
-      "Tồn đầu ngày4 chai", "Hàng không còn bán được do đến mốc xử lý−3 chai", "Dự kiến bán được−1 chai", "Nhu cầu dự báo5 chai, thiếu 4 chai",
+      "Tồn đầu ngày4 chai", "Trừ hàng không còn bán được do đến mốc xử lý3 chai", "Trừ lượng dự kiến bán được1 chai", "Nhu cầu dự báo5 chai, thiếu 4 chai",
     ]);
     // No lot at its mark that day: no breakdown.
     expect(terms(day({ writeOff: null })).rows).toEqual([]);
@@ -80,7 +80,7 @@ describe("buildStockChart", () => {
       { key: "06/12", label: "Hết hàng", tone: "bad", anchor: "middle" },
       { key: "08/12", label: null, tone: "info" },
     ]);
-    expect(model.rows.find((row) => row.label === "06/12")?.marks).toEqual(["Dự kiến hết hàng: tồn cuối ngày về 0"]);
+    expect(model.rows.find((row) => row.label === "06/12")?.marks).toEqual(["Dự kiến hết hàng: ngày đầu tiên không đủ hàng để bán"]);
     expect(model.withOrderQty).toBe(29);
     expect(model.withOrderFrom).toBe("2026-12-08");
     expect(model.keyDates).toEqual([
@@ -183,12 +183,17 @@ describe("buildStockChart", () => {
     ]);
     expect(model.milestones[0]).toMatchObject({ value: "Còn 10 cái", note: "Nên đặt hàng ngay" });
     expect(model.milestones[1]).toMatchObject({ value: "Sau 3 ngày", note: "thiếu hàng khoảng 2 ngày" });
+    // Sold out exactly at the end of the day before the stockout (the first day not met): the card says where the line
+    // reaches 0, so the line and the mark do not read as two results.
+    const exact = buildStockChart(result({ stock: [8, 4, 0, 0, 0], demand: [2, 4, 4, 4, 4], stockoutOffset: 3 }), 10)!;
+    expect(exact.milestones.find((item) => item.key === "stockout")).toMatchObject({ day: "2026-12-06", value: "Tồn cuối ngày 05/12 về 0" });
     expect(model.milestones[2].note).toBe("nếu đặt hôm nay");
   });
 
   it("says by when to order when there is still time, and shows each order on the way instead when one comes", () => {
     const late = buildStockChart(result({ stock: Array.from({ length: 28 }, (_, index) => Math.max(0, 40 - index * 4)), stockoutOffset: 9, leadTimeDays: 4, withOrder: null }), 40)!;
     expect(late.milestones.map((item) => [item.key, item.day])).toContainEqual(["order-by", "2026-12-08"]);
+    expect(late.milestones.find((item) => item.key === "order-by")?.note).toBe("Dự kiến nhận hàng ngày 12/12 nếu đặt ngày này");
     expect(late.milestones[0].note).toBeUndefined();
     const covered = buildStockChart(result({ arrivals: [{ offset: 4, poCode: "PO-9", qty: 30, overdue: false }], stockoutOffset: 3, withOrder: null }), 10)!;
     expect(covered.milestones.map((item) => item.key)).toEqual(["now", "stockout", "arrival-PO-9"]);
@@ -196,10 +201,11 @@ describe("buildStockChart", () => {
     expect(covered.milestones.some((item) => item.key === "order-by")).toBe(false);
   });
 
-  it("says how the sales pace was worked out only when it is not a day-by-day forecast", () => {
+  it("says how the sales pace was worked out only when it is not a forecast; a forecast flat by stretches is not guessed to be one by ranges", () => {
     expect(buildStockChart(result({ basis: "AVERAGE" }), 10)!.notes[0]).toMatch(/mức bán trung bình 30 ngày/);
+    // The server sends the forecast day by day (v2); a flat one is a flat forecast, not a split by ranges.
     const flat = [...Array(7).fill(3), ...Array(7).fill(4), ...Array(14).fill(2)];
-    expect(buildStockChart(result({ demand: flat }), 10)!.notes[0]).toMatch(/không phải dự báo từng ngày/);
+    expect(buildStockChart(result({ demand: flat }), 10)!.notes).toEqual([]);
     expect(buildStockChart(result(), 10)!.notes).toEqual([]);
   });
 
