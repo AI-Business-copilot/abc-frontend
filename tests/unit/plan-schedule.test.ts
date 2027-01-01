@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { stockWithOrder } from "@/pages/ai-insights/today/next-order";
 import {
-  compareLines, ordersOutcome, ordersScenario, planChart, planOutcome, planRisk, planRiskFacts, scenarioLines, scheduleBasis, scheduleView, termsEffect,
+  comparePlans, ordersOutcome, ordersScenario, planChart, planOutcome, planRisk, planRiskFacts, sameLanding, scenarioLines, scheduleView,
 } from "@/pages/ai-insights/today/plan-schedule";
 import { buildStockChart } from "@/pages/ai-insights/charts/stock-chart-data";
 import { withPlannedOrder } from "@/pages/ai-insights/today/next-order";
@@ -37,8 +37,8 @@ describe("Kế hoạch nhập hàng — the next order", () => {
     // 22 lands 05/12 (23), 3 a day: under 5 on 12/12, ordered 2 days before; empty with demand on 13/12.
     expect(view(22)).toEqual({
       pair: { orderOn: "10/12", orderNote: null, arriveBy: "12/12", arriveNote: null, lead: "Giao 2 ngày" },
-      lines: ["Từ 12/12, tồn dự kiến xuống dưới mức dự phòng 5 chai."],
-      empty: { label: "Hết hàng nếu chỉ nhập đợt này", value: "13/12", text: null },
+      lines: ["Để duy trì mức tồn kho dự phòng."],
+      empty: { label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm sau đợt này", value: "13/12", text: null },
     });
   });
 
@@ -46,13 +46,8 @@ describe("Kế hoạch nhập hàng — the next order", () => {
     const zero = view(22, supply({ suggestion: suggestion({ calculation: { rawNeed: 21.4, safetyStock: 0 } }) }), result({ safetyStock: 0 }));
     expect(zero).toEqual({
       pair: { orderOn: "11/12", orderNote: null, arriveBy: "13/12", arriveNote: "Ngày dự kiến hết hàng", lead: "Giao 2 ngày" },
-      lines: ["Để hàng dự kiến về kịp ngày hết hàng.", "Mặt hàng không có lượng dự phòng trong phép tính này."],
+      lines: ["Để hàng về kịp trước ngày dự kiến hết hàng.", "Mặt hàng không có lượng dự phòng trong phép tính này."],
       empty: null,
-    });
-    const outcome = planOutcome(result({ safetyStock: 0 }), supply({ suggestion: suggestion({ calculation: { safetyStock: 0 } }) }), 22, TODAY);
-    expect(scheduleBasis(outcome, "chai")).toEqual({
-      description: "Cách xác định ngày đặt theo mốc hết hàng",
-      lines: ["Mức dự phòng bằng 0, nên lịch đặt đợt sau dựa trên ngày dự kiến hết hàng, tính lùi theo thời gian giao (2 ngày).", "Tồn kho dự kiến tính đến hết 17/12."],
     });
     // Enough to last the range with no reserve: no day to order, and no reserve said kept.
     expect(view(200, supply({ suggestion: suggestion({ calculation: { safetyStock: 0 } }) }), result({ safetyStock: 0 })).lines).toEqual([
@@ -62,13 +57,13 @@ describe("Kế hoạch nhập hàng — the next order", () => {
 
   it("a reserve not known is not 0: no schedule from it, the empty day still said", () => {
     const none = view(22, supply({ suggestion: suggestion({ calculation: { rawNeed: 21.4 } }) }), result({ safetyStock: null }));
-    expect(none).toEqual({ pair: null, lines: ["Chưa có mức dự phòng để tính lịch nhập tiếp."], empty: { label: "Hết hàng nếu chỉ nhập đợt này", value: "13/12", text: null } });
+    expect(none).toEqual({ pair: null, lines: ["Chưa có mức dự phòng để tính lịch nhập tiếp."], empty: { label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm sau đợt này", value: "13/12", text: null } });
   });
 
   it("says no mark in a complete range as the range, never as no need to order; too little to tell is said as such", () => {
     const far = view(200);
     expect(far.lines).toEqual(["Dự kiến giữ được mức dự phòng đến hết 17/12 (hết kỳ dự báo).", "Chưa xác định ngày cần đặt tiếp vì dự báo chỉ đến 17/12."]);
-    expect(far.empty).toEqual({ label: "Hết hàng nếu chỉ nhập đợt này", value: null, text: "Chưa dự kiến hết hàng trong khoảng dự báo sau khi nhận." });
+    expect(far.empty).toEqual({ label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm sau đợt này", value: null, text: "Chưa hết hàng đến hết 17/12 (hết kỳ dự báo)." });
     expect(JSON.stringify(far)).not.toMatch(/Chưa cần/);
     // Landing past the projected days, or a line cut short: too little to tell, not "none".
     expect(view(22, supply({ suggestion: suggestion({ leadTimeDays: 20 }) }))).toEqual({ pair: null, lines: ["Chưa đủ dữ liệu để tính lịch nhập tiếp."], empty: null });
@@ -80,15 +75,15 @@ describe("Kế hoạch nhập hàng — the next order", () => {
   it("says a next order due before or on the day this one lands, and a stock under the reserve on landing", () => {
     // 4 days to deliver: 10 lands 07/12, under 5 on 08/12: ordered 04/12, before it lands.
     expect(view(10, supply({ suggestion: suggestion({ leadTimeDays: 4 }) }))).toMatchObject({
-      pair: { orderOn: "04/12", arriveBy: "08/12" }, lines: ["Từ 08/12, tồn dự kiến xuống dưới mức dự phòng 5 chai.", "Theo phương án này, cần đặt đợt sau trước khi nhận đợt đang xem."],
+      pair: { orderOn: "04/12", arriveBy: "08/12" }, lines: ["Để duy trì mức tồn kho dự phòng.", "Theo phương án này, cần đặt đợt sau trước khi nhận đợt đang xem."],
     });
     // 7 lands 05/12, under 5 on 07/12: ordered the day it lands.
-    expect(view(7).lines).toEqual(["Từ 07/12, tồn dự kiến xuống dưới mức dự phòng 5 chai.", "Theo phương án này, cần đặt đợt sau ngay trong ngày nhận đợt này."]);
+    expect(view(7).lines).toEqual(["Để duy trì mức tồn kho dự phòng.", "Theo phương án này, cần đặt đợt sau ngay trong ngày nhận đợt này."]);
     // 2 on the shelf and 1 ordered: under the reserve and empty at the end of the day it lands; no pair of days.
     const low = view(1, supply({ stockAvailable: 2, sellableStock: 2 }));
     expect(low).toEqual({
       pair: null, lines: ["Ngay cuối ngày nhận đợt này, tồn dự kiến vẫn dưới mức dự phòng 5 chai."],
-      empty: { label: "Hết hàng nếu chỉ nhập đợt này", value: "05/12", text: "Tồn dự kiến về 0 cuối ngày nhận." },
+      empty: { label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm sau đợt này", value: "05/12", text: "Tồn dự kiến về 0 cuối ngày nhận." },
     });
   });
 
@@ -114,17 +109,17 @@ describe("Kế hoạch nhập hàng — the next order", () => {
 
   it("names the first empty day when an order on the way fills the shelf again, and the order the line counts", () => {
     const r = result({ arrivals: [{ offset: 12, poCode: "PO-1", qty: 30, overdue: false }] });
-    expect(view(5, supply(), r).empty).toEqual({ label: "Lần đầu dự kiến hết hàng sau khi nhận đợt này", value: "07/12", text: null });
+    expect(view(5, supply(), r).empty).toEqual({ label: "Lần đầu dự kiến hết hàng", sub: "Sau khi nhận đợt này, trước khi đơn đang về tới", value: "07/12", text: null });
     const outcome = planOutcome(r, supply(), 5, TODAY)!;
-    expect(scenarioLines(outcome, r, supply(), 5, "chai")).toEqual({ main: "Nếu đặt hôm nay (03/12), dự kiến nhận 5 chai ngày 05/12.", orders: ["Đã tính hàng đang về từ đơn PO-1 (30 chai, về 15/12)."] });
+    expect(scenarioLines(outcome, r, supply(), "chai")).toEqual({ main: "Nếu đặt hôm nay (03/12), dự kiến nhận hàng 05/12.", orders: ["Đã tính hàng đang về từ đơn PO-1 (30 chai, về 15/12)."] });
     // An order with no day of its own: the guess the marks rest on.
     const guess = supply({ incoming: [{ poId: "po-2", poCode: "PO-2", qty: 30, arrivalDate: "2026-12-15", overdue: false, estimatedArrival: true }] });
     const r2 = result({ arrivals: [{ offset: 12, poCode: "PO-2", qty: 30, overdue: false }] });
-    expect(scenarioLines(planOutcome(r2, guess, 22, TODAY)!, r2, guess, 22, "chai").orders).toEqual([
+    expect(scenarioLines(planOutcome(r2, guess, 22, TODAY)!, r2, guess, "chai").orders).toEqual([
       "Đã tính hàng đang về từ đơn PO-2 (30 chai). Đơn chưa có ngày giao, được tạm tính về ngày 15/12; các mốc bên dưới phụ thuộc ngày nhận này.",
     ]);
     // Read on another day: that day, never "hôm nay".
-    expect(scenarioLines(planOutcome(r, supply(), 5, "2026-12-04")!, r, supply(), 5, "chai").main).toBe("Theo phương án đặt ngày 03/12, dự kiến nhận 5 chai ngày 05/12.");
+    expect(scenarioLines(planOutcome(r, supply(), 5, "2026-12-04")!, r, supply(), "chai").main).toBe("Theo phương án đặt ngày 03/12, dự kiến nhận hàng 05/12.");
   });
 
   it("with nothing to order, counts from the orders on the way", () => {
@@ -133,72 +128,71 @@ describe("Kế hoạch nhập hàng — the next order", () => {
     const outcome = ordersOutcome(r, orders, TODAY)!;
     expect(ordersScenario(outcome, r, orders, "chai")).toEqual(["Nếu nhận 30 chai từ đơn PO-1 ngày 04/12 như hệ thống tạm tính:"]);
     expect(scheduleView(outcome, "chai", true)).toEqual({
-      pair: { orderOn: "12/12", orderNote: null, arriveBy: "14/12", arriveNote: null, lead: "Giao 2 ngày" }, lines: ["Từ 14/12, tồn dự kiến xuống dưới mức dự phòng 5 chai."], empty: null,
+      pair: { orderOn: "12/12", orderNote: null, arriveBy: "14/12", arriveNote: null, lead: "Giao 2 ngày" }, lines: ["Để duy trì mức tồn kho dự phòng."], empty: null,
     });
-    expect(scheduleBasis(outcome, "chai", true)?.lines[0]).toBe("Hệ thống tìm ngày đầu tiên kể từ ngày nhận hàng mà tồn cuối ngày thấp hơn mức dự phòng (5 chai). Thời điểm đặt được tính lùi theo thời gian giao (2 ngày).");
   });
 });
 
-describe("Kế hoạch nhập hàng — a tried quantity against the suggested one", () => {
-  const compare = (qty: number, s = supply(), r = served(22, s), base = 22) => compareLines(planOutcome(r, s, qty, TODAY), planOutcome(r, s, base, TODAY), qty, base, s, "chai");
+describe("Kế hoạch nhập hàng — a tried quantity beside the suggested one", () => {
+  const compare = (qty: number, s = supply(), r = served(22, s), base = 22) => comparePlans(planOutcome(r, s, qty, TODAY)!, planOutcome(r, s, base, TODAY)!, qty, base, s);
+  const row = (rows: ReturnType<typeof comparePlans>, key: string) => rows.find((item) => item.key === key)!;
 
-  it("says the quantity and cost apart, then how many days the next order moves and the empty day with it", () => {
-    expect(compare(25)).toEqual(["Nhập thêm **3 chai** (+**60.000 đ**), dự kiến đặt đợt sau muộn hơn **1 ngày** (so với 10/12 của đề xuất).", "Ngày dự kiến hết hàng cũng muộn hơn **1 ngày**."]);
-    expect(compare(20)).toEqual(["Nhập ít hơn **2 chai** (giảm **40.000 đ**), dự kiến cần đặt đợt sau sớm hơn **1 ngày** (so với 10/12 của đề xuất).", "Ngày dự kiến hết hàng cũng sớm hơn **1 ngày**."]);
-    expect(compare(23)).toEqual(["Nhập thêm **1 chai** (+**20.000 đ**). Ngày đặt đợt sau không đổi theo dự báo."]);
+  it("sets cost, next order and empty day side by side, each difference beside the tried figure", () => {
+    expect(compare(25)).toEqual([
+      { key: "cost", label: "Chi phí nhập", sub: null, base: { value: "440.000 đ" }, tried: { value: "500.000 đ" }, diff: "Tăng 60.000 đ" },
+      { key: "next", label: "Nên đặt đợt sau", sub: "Để duy trì dự phòng", base: { value: "10/12", note: "Cần nhận 12/12" }, tried: { value: "11/12", note: "Cần nhận 13/12" }, diff: "Muộn hơn 1 ngày" },
+      { key: "empty", label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm", base: { value: "13/12", note: null }, tried: { value: "14/12", note: null }, diff: "Muộn hơn 1 ngày" },
+    ]);
+    const less = compare(20);
+    expect(less.map((item) => item.diff)).toEqual(["Giảm 40.000 đ", "Sớm hơn 1 ngày", "Sớm hơn 1 ngày"]);
+    expect(row(compare(23), "next").diff).toBe("Không đổi");
   });
 
-  it("says a mark found on one side only as it is, with no days apart made up", () => {
-    expect(compare(200)).toEqual([
-      // The group names the suggestion's mark only; what 200 keeps to the horizon is the schedule's to say.
-      "Nhập thêm **178 chai** (+**3.560.000 đ**). Theo đề xuất 22 chai, cần nhận đợt sau chậm nhất ngày 12/12 để giữ mức dự phòng.",
-      "Theo đề xuất 22 chai, dự kiến hết hàng ngày 13/12.",
-    ]);
+  it("says a mark past the forecast as such, with no days apart counted beyond it", () => {
+    const far = compare(200);
+    expect(row(far, "next").tried).toEqual({ value: "Chưa xác định", text: true, note: "Duy trì dự phòng đến hết 17/12.", extra: "Dự báo chưa đủ xa để tính ngày đặt tiếp." });
+    // The cell says why no days apart are counted: no difference is added beside it.
+    expect(row(far, "next").diff).toBeNull();
+    expect(row(far, "empty")).toMatchObject({ tried: { value: "Chưa hết hàng đến 17/12", text: true }, diff: "Duy trì hàng lâu hơn" });
     const big = supply({ suggestion: suggestion({ qty: 200, amount: 4_000_000 }) });
-    expect(compare(22, big, served(200, big), 200)).toEqual([
-      "Nhập ít hơn **178 chai** (giảm **3.560.000 đ**).", "Đề xuất 200 chai chưa xuống dưới mức dự phòng trong kỳ đến 17/12.", "Theo đề xuất 200 chai, chưa dự kiến hết hàng trong kỳ dự báo.",
-    ]);
-    expect(compare(300, big, served(200, big), 200)).toEqual(["Nhập thêm **100 chai** (+**2.000.000 đ**).", "Cả hai phương án chưa xuống dưới mức dự phòng trong kỳ dự báo."]);
+    const fewer = compare(22, big, served(200, big), 200);
+    expect(fewer.map((item) => item.diff)).toEqual(["Giảm 3.560.000 đ", null, "Hết hàng sớm hơn"]);
+    // Neither side with a mark: nothing to set apart.
+    expect(compare(300, big, served(200, big), 200).slice(1).map((item) => item.diff)).toEqual([null, null]);
   });
 
-  it("leaks no money it may not show, and compares no schedule it cannot read", () => {
+  it("warns beside the option's own order day when it asks for the next order before this one lands", () => {
+    // 4 days to deliver: 10 lands 07/12 and is under 5 on 08/12, ordered 04/12 — before it lands.
+    const s = supply({ suggestion: suggestion({ leadTimeDays: 4 }) });
+    const next = row(compare(10, s, served(22, s)), "next");
+    expect(next.tried).toEqual({ value: "04/12", note: "Cần nhận 08/12", warn: "Cần đặt đợt sau trước khi nhận đợt này." });
+    expect(next.base.warn).toBeUndefined();
+  });
+
+  it("leaks no money it may not show, and says a price not set as such", () => {
     const hidden = supply({ suggestion: suggestion({ amount: null, unitCost: null }) });
-    const lines = compare(25, hidden, served(22, hidden));
-    expect(lines[0]).toBe("Nhập thêm **3 chai**, dự kiến đặt đợt sau muộn hơn **1 ngày** (so với 10/12 của đề xuất).");
-    expect(JSON.stringify(lines)).not.toMatch(/đ\b|000/);
-    expect(compareLines(planOutcome(result(), supply(), 25, TODAY), null, 25, 22, supply(), "chai")).toEqual(["Nhập thêm **3 chai** (+**60.000 đ**).", "Chưa đủ dữ liệu để đối chiếu lịch nhập tiếp theo."]);
+    expect(row(compare(25, hidden, served(22, hidden)), "cost")).toEqual({
+      key: "cost", label: "Chi phí nhập", sub: null, base: { value: "Chỉ chủ cửa hàng xem được", text: true }, tried: { value: "Chỉ chủ cửa hàng xem được", text: true }, diff: null,
+    });
+    const free = supply({ suggestion: suggestion({ amount: 0, unitCost: 0 }) });
+    expect(row(compare(25, free, served(22, free)), "cost").tried).toEqual({ value: "Chưa có giá nhập", text: true });
   });
 
-  it("with a reserve of 0, compares the days timed by the empty shelf on both sides", () => {
+  it("with a reserve of 0, times both by the empty shelf; a reserve not known gives no schedule to compare", () => {
     const zero = supply({ suggestion: suggestion({ calculation: { safetyStock: 0 } }) });
     const r = served(22, zero, result({ safetyStock: 0 }));
-    expect(compareLines(planOutcome(r, zero, 25, TODAY), planOutcome(r, zero, 22, TODAY), 25, 22, zero, "chai")).toEqual([
-      "Nhập thêm **3 chai** (+**60.000 đ**), dự kiến đặt đợt sau muộn hơn **1 ngày** (so với 11/12 của đề xuất).",
-    ]);
-  });
-});
-
-describe("Kế hoạch nhập hàng — what the order terms bring", () => {
-  const moq = supply({ suggestion: suggestion({ qty: 40, amount: 800_000, minOrderQty: 40, calculation: { rawNeed: 14.3, safetyStock: 5 } }) });
-
-  it("sets the suggested quantity against the gap rounded to a whole number before the terms, as a comparison only", () => {
-    expect(termsEffect(served(40, moq), moq, TODAY, "chai")).toEqual([
-      "Trước khi áp dụng quy cách đặt hàng, lượng cần bổ sung làm tròn là 15 chai. Đề xuất 40 chai cần thêm 25 chai (500.000 đ).",
-      "Theo kịch bản 15 chai, cần nhận đợt sau chậm nhất 09/12; với 40 chai, dự kiến giữ được mức dự phòng đến hết 17/12.",
-      "Phương án 15 chai chỉ dùng để so sánh, chưa phù hợp quy cách đặt hàng.",
-    ]);
-    // Both sides with an order day: the days apart.
-    const m30 = supply({ suggestion: suggestion({ qty: 30, amount: 600_000, minOrderQty: 30, calculation: { rawNeed: 14.3, safetyStock: 5 } }) });
-    expect(termsEffect(served(30, m30), m30, TODAY, "chai")?.[1]).toBe("Theo kịch bản 15 chai, dự kiến đặt đợt sau 07/12; với 30 chai là 12/12 (muộn hơn 5 ngày).");
+    const rows = comparePlans(planOutcome(r, zero, 25, TODAY)!, planOutcome(r, zero, 22, TODAY)!, 25, 22, zero);
+    expect(row(rows, "next")).toMatchObject({ sub: "Để kịp trước khi hết hàng", base: { value: "11/12" }, diff: "Muộn hơn 1 ngày" });
+    const unknown = supply({ suggestion: suggestion({ calculation: { rawNeed: 21.4 } }) });
+    const r2 = served(22, unknown, result({ safetyStock: null }));
+    const none = comparePlans(planOutcome(r2, unknown, 25, TODAY)!, planOutcome(r2, unknown, 22, TODAY)!, 25, 22, unknown);
+    expect(row(none, "next")).toMatchObject({ base: { value: "Chưa đủ dữ liệu" }, tried: { value: "Chưa đủ dữ liệu" }, diff: null });
+    expect(row(none, "empty").diff).toBe("Muộn hơn 1 ngày");
   });
 
-  it("says nothing without the server's line, for whole-number rounding only, or when the whole number is not sure", () => {
-    expect(termsEffect(result(), moq, TODAY, "chai")).toBeNull();
-    const whole = supply({ suggestion: suggestion({ qty: 15, calculation: { rawNeed: 14.3, safetyStock: 5 } }) });
-    expect(termsEffect(served(15, whole), whole, TODAY, "chai")).toBeNull();
-    // 4,0 could be 3,95–4,05: 4 or 5 before the minimum of 10.
-    const unsure = supply({ suggestion: suggestion({ qty: 10, minOrderQty: 10, calculation: { rawNeed: 4, safetyStock: 5 } }) });
-    expect(termsEffect(served(10, unsure), unsure, TODAY, "chai")).toBeNull();
+  it("says the landing does not move with the quantity", () => {
+    expect(sameLanding(planOutcome(served(22), supply(), 25, TODAY)!)).toBe("Nếu đặt hôm nay, ngày nhận vẫn là 05/12.");
+    expect(sameLanding(planOutcome(served(22), supply(), 25, "2026-12-04")!)).toBe("Theo phương án đặt ngày 03/12, ngày nhận vẫn là 05/12.");
   });
 });
 

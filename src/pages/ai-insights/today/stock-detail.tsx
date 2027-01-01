@@ -12,23 +12,28 @@ import { OrderProgressBlock } from "./order-progress-view";
 import { otherAlertsKey } from "./other-alerts";
 import { OtherAlertsBlock } from "./other-alerts-view";
 import { withPlannedOrder } from "./next-order";
-import { MARK_NOTE, STALE_PLAN, orderTerms, planCost, planDay, planWarnings, serverLineFor, shortBeforeLanding, type PlanDay } from "./order-plan";
+import { STALE_PLAN, orderTerms, planCost, planDay, planWarnings, serverLineFor, shortBeforeLanding, type PlanDay } from "./order-plan";
 import {
-  compareLines, ordersOutcome, ordersScenario, planChart, planOutcome, planRisk, planRiskFacts, scenarioLines, scheduleBasis, scheduleView, termsEffect, timingOf, type ScheduleView,
+  comparePlans, ordersOutcome, ordersScenario, planChart, planOutcome, planRisk, planRiskFacts, sameLanding, scenarioLines, scheduleView, timingOf,
+  type PlanCell, type PlanCompareRow, type ScheduleView,
 } from "./plan-schedule";
 import { shopToday } from "../hide-utils";
 import { STALE_TEXT, whyBasis } from "./why-order";
 import { actionStory, doubtsQuantity, forecastTrust, qtyText, revenueBeyondRun, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
 import { overviewFigures, overviewLines, whyRow } from "./stock-overview";
 import { orderDecision, type DecisionCard, type DecisionOrder, type DecisionRisk, type DecisionTiming, type OrderDecision } from "./order-decision";
-import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
-import { GuideLink } from "./guide-link";
+import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { waitContext, type WaitContext } from "./sales-overview";
-import { reorderPointCheck, type Fact } from "./quantity-breakdown";
-import { quantityFormula } from "./quantity-formula";
+import { quantityFormula, type QuantityFormula } from "./quantity-formula";
+import { whyStory } from "./why-story";
+import { WhyStoryView } from "./why-story-view";
 import { QuantityFormulaView } from "./quantity-formula-view";
+import { outOfStock } from "./out-of-stock";
+import { OutOfStockView } from "./out-of-stock-view";
 
-type Row = "why" | "chart" | "waiting" | "reorder" | "qty" | "plan";
+type Row = "why" | "chart" | "qty" | "plan";
+/** Opens the forecast tab, with the waiting demand to carry over, or at one of its blocks. */
+export type ShowForecast = (context?: WaitContext | null, section?: "quality") => void;
 type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown; reload?: () => void };
 
 /**
@@ -41,7 +46,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   /** The product's forecast, read once for both tabs of the alert. */
   forecast: { data: ForecastDetail | null | undefined; loading: boolean; failed?: boolean; reload?: () => void };
   /** Opens the forecast tab, with the waiting demand shown here when it is read from that forecast. */
-  onShowForecast: (context?: WaitContext | null) => void;
+  onShowForecast: ShowForecast;
 }) {
   const projection = useLoad(() => aiInsightsApi.stockProjection(finding.id), [finding.id]);
   const outlook = useLoad(() => aiInsightsApi.inventoryOutlook({ search: "", type: "", priority: "", page: 1, pageSize: 1, variantId: finding.variantId }), [finding.variantId]);
@@ -83,7 +88,10 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
 
   // One reading of what to do, by when and what ordering today leads to, for the opening and "Vì sao…" alike.
   const decision = orderDecision(finding, projection);
-  const why = whyRow(supply);
+  // Out of stock with goods on the way: a layout of its own, the orders first (see out-of-stock.ts).
+  const oos = decision ? outOfStock(finding, projection.data, unit) : null;
+  const why = oos && suggestion ? { title: "Vì sao cần nhập thêm?", description: "Căn cứ nhập thêm và nguy cơ thiếu hàng" } : whyRow(supply);
+  const whyId = useId();
   const quantity = quantityFormula(supply, unit);
   // From "Vì sao đề xuất nhập…": open the plan where it is, bring it into view and put the focus on it. The quantity tried
   // there stays as it was.
@@ -96,7 +104,8 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
       section?.querySelector<HTMLButtonElement>(".sb-guide-row")?.focus({ preventScroll: true });
     });
   };
-  const showPlan = Boolean(supply && (suggestion || plansFromOrders(supply, projection.data)));
+  // Out of stock with nothing more to order, the next order is a line or two in the opening, not a block of its own.
+  const showPlan = Boolean(supply && (suggestion || (!oos && plansFromOrders(supply, projection.data))));
   // From the opening, with several orders on the way: bring "Tình hình nhập hàng" into view and put the focus on its title.
   // Nothing else opens or closes, nothing is loaded.
   const ordersId = useId();
@@ -110,21 +119,32 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   return (
     <div className="sb-stack">
       <SummaryBlock title="Tình hình tồn kho">
-        {decision ? <DecisionView actions={actions} decision={decision} onShowOrders={showOrders} /> : (
+        {oos ? (
+          <OutOfStockView
+            mark={decision!.mark}
+            orderMore={suggestion ? actions.find(isOrderLink) ?? null : null} unit={unit} view={oos}
+          />
+        ) : decision ? <DecisionView actions={actions} decision={decision} onShowOrders={showOrders} /> : (
           <StaleOpening
             finding={finding} item={item} primary={view.primary}
             source={{ loading: outlook.loading, error: Boolean(outlook.error), retry: outlook.reload }}
           />
         )}
         <div className="sb-guides">
-          <GuideRow description={why.description} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
+          {oos && !suggestion ? (
+            <GuideRow description="Diễn biến tồn kho và nguy cơ thiếu hàng" id={chartId} onToggle={() => toggle("chart")} open={open.has("chart")} title="Xem tồn kho có thể bán dự kiến">
+              <WhatDetail finding={finding} onBase={() => {}} plan={false} planMismatch={false} projection={projection} />
+            </GuideRow>
+          ) : (
+          <GuideRow description={why.description} id={whyId} onToggle={() => toggle("why")} open={open.has("why")} title={why.title}>
             <WhyDetail
-              chartId={chartId} chartOpen={open.has("chart")} decision={decision} finding={finding} forecast={forecast}
+              chartId={chartId} chartOpen={open.has("chart")} decision={decision} finding={finding} forecast={forecast} formula={quantity}
               chartPlan={chartPlan && Boolean(suggestion)} onBaseChart={() => setChartPlan(false)}
-              onChart={() => { setChartPlan(false); toggle("chart"); }} onReorder={() => toggle("reorder")} onShowForecast={onShowForecast} onWaiting={() => toggle("waiting")} waitingOpen={open.has("waiting")}
-              planMismatch={planMismatch} planQty={planQty} projection={projection} reorderOpen={open.has("reorder")}
+              onChart={() => { setChartPlan(false); toggle("chart"); }} onShowForecast={onShowForecast}
+              planMismatch={planMismatch} planQty={planQty} projection={projection}
             />
           </GuideRow>
+          )}
           {quantity && (
             <GuideRow
               description="Nhu cầu bán, hàng có để bán và dự phòng"
@@ -144,7 +164,8 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
         </div>
       </SummaryBlock>
 
-      {supply && <OrderProgressBlock id={ordersId} key={`${finding.id}|${supply.evaluatedAt ?? ""}`} onShowChart={() => showChart(false)} projection={projection.data} summarized={Boolean(decision && decision.incoming.length > 0)} supply={supply} unit={unit} />}
+      {/* Out of stock with goods on the way, the orders are the opening itself: not listed a second time. */}
+      {supply && !oos && <OrderProgressBlock id={ordersId} key={`${finding.id}|${supply.evaluatedAt ?? ""}`} onShowChart={() => showChart(false)} projection={projection.data} summarized={Boolean(decision && decision.incoming.length > 0)} supply={supply} unit={unit} />}
 
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các cảnh báo khác…</p>}
       {!outlook.loading && outlook.error && <p className="bd-modal-note" role="alert">Chưa tải được các cảnh báo khác.</p>}
@@ -343,30 +364,29 @@ function TimingView({ timing }: { timing: DecisionTiming }) {
  * doubt on the forecast not said above, then the walk of the waiting days, the reorder point, the stock chart and the
  * forecast tab, each behind its own row.
  */
-function WhyDetail({ finding, decision, forecast, projection, planQty, planMismatch, chartPlan, onBaseChart, chartOpen, onChart, waitingOpen, onWaiting, reorderOpen, onReorder, chartId, onShowForecast }: {
-  finding: Insight; decision: OrderDecision | null; forecast: { data: ForecastDetail | null | undefined; loading: boolean; failed?: boolean; reload?: () => void }; projection: Projection;
+function WhyDetail({ finding, decision, formula, forecast, projection, planQty, planMismatch, chartPlan, onBaseChart, chartOpen, onChart, chartId, onShowForecast }: {
+  finding: Insight; decision: OrderDecision | null; formula: QuantityFormula | null;
+  forecast: { data: ForecastDetail | null | undefined; loading: boolean; failed?: boolean; reload?: () => void }; projection: Projection;
   planQty?: number | null; planMismatch: boolean; chartPlan: boolean; onBaseChart: () => void;
-  chartOpen: boolean; onChart: () => void; waitingOpen: boolean; onWaiting: () => void; reorderOpen: boolean; onReorder: () => void;
-  chartId: string; onShowForecast: (context?: WaitContext | null) => void;
+  chartOpen: boolean; onChart: () => void; chartId: string; onShowForecast: ShowForecast;
 }) {
   const detail = forecast.data ?? null;
   const trust = forecastTrust(detail, finding.metrics, forecast.loading);
   // What became of the forecast's read, each said as what it is: a failed read is not an old or a missing forecast.
   const read = forecast.loading ? "loading" : forecast.failed ? "failed" : !detail || detail.status !== "OK" ? "none" : detail.stale ? "stale" : "ok";
-  const view = whyBasis(finding, decision?.window ?? null, {
+  const view = whyBasis(decision?.window ?? null, {
     stale: read === "stale",
     doubt: doubtsQuantity(trust) && trust.basis === "FORECAST" ? trust.reasons[0] ?? null : null,
     average: trust.basis === "AVERAGE",
   });
-  const { waiting } = view;
   const context = waitContext(view.wait, projection.data, detail, unitOf(finding));
-  const state = finding.supply?.state;
-  const reorder = state === "NEEDS_ORDER" || state === "ORDER_PARTIAL" || state === "ORDER_LATE" ? reorderPointCheck(finding.supply, unitOf(finding)) : null;
+  const story = decision ? whyStory(finding, decision, formula) : null;
   return (
     <div className="wo">
       {view.basis.map((line) => <p className="wo-basis" key={line}>{line}</p>)}
       {read === "loading" && <p className="wo-basis" role="status">Đang tải chi tiết dự báo bán hàng…</p>}
-      {read === "none" && <p className="wo-basis">Chưa có dự báo bán hàng cho mặt hàng này.</p>}
+      {/* The detail behind the forecast is missing, not the forecast: the stock walked on a forecast says none is lacking. */}
+      {read === "none" && projection.data?.projection?.basis !== "FORECAST" && <p className="wo-basis">Chưa có dự báo bán hàng cho mặt hàng này.</p>}
       {read === "failed" && (
         <div className="wo-basis" role="alert">
           <p>Chưa tải được chi tiết dự báo bán hàng.</p>
@@ -377,47 +397,18 @@ function WhyDetail({ finding, decision, forecast, projection, planQty, planMisma
         <p className={`wo-alert ${alert.tone}`} key={alert.text} role="note">
           {alert.text === STALE_TEXT
             ? <><Clock aria-hidden="true" size={16} /><span><strong>Dữ liệu dự báo chưa được cập nhật.</strong> {alert.text}</span></>
-            : <><AlertTriangle aria-hidden="true" size={16} /><span>{alert.text}</span></>}
+            : <><AlertTriangle aria-hidden="true" size={16} /><span>{alert.text}{alert.link === "quality" && (
+              <> <button className="wo-link" onClick={() => onShowForecast(null, "quality")} type="button">Xem chất lượng dự báo →</button></>
+            )}</span></>}
         </p>
       ))}
-      {view.waitingNote && (
-        <div className="wo-basis">
-          <p>{view.waitingNote}</p>
-          {view.failed && projection.error && projection.reload ? <Button className="wo-retry" onClick={projection.reload} size="sm" type="button" variant="outline">Thử lại</Button> : null}
-        </div>
-      )}
+      {story && <WhyStoryView onRetry={projection.reload} story={story} />}
       <div className="sb-guides">
-        {waiting && (
-          <GuideRow onToggle={onWaiting} open={waitingOpen} small title="Xem nhu cầu và lượng hàng trước khi nhận">
-            <p className="wo-range">{waiting.range}</p>
-            <dl aria-label="Nhu cầu và lượng hàng trước khi nhận" className="wo-sheet">
-              {waiting.rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-              <div className="result"><dt>{waiting.result.label}</dt><dd>{waiting.result.value}</dd></div>
-            </dl>
-            {waiting.extra.length > 0 && (
-              <dl aria-label="Nhu cầu chưa được đáp ứng" className="wo-sheet">
-                {waiting.extra.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-              </dl>
-            )}
-            {waiting.rounding && <p className="wo-fine">{waiting.rounding}</p>}
-            <details className="wo-how">
-              <summary>Cách hệ thống tính thời gian chờ</summary>
-              {waiting.notes.map((note) => <p key={note}>{note}</p>)}
-            </details>
-          </GuideRow>
-        )}
-        {reorder && (
-          <GuideRow description="Hàng hiện có và đang về đã chạm hoặc thấp hơn mức cần đặt hàng" onToggle={onReorder} open={reorderOpen} small title="Xem mức cần đặt hàng">
-            <p>{reorder.what}</p>
-            <FactList facts={reorder.facts} label="Mức cần đặt hàng" />
-            <p className="bd-modal-note">{reorder.note}</p>
-          </GuideRow>
-        )}
         <GuideRow description="Diễn biến tồn kho và nguy cơ thiếu hàng" id={chartId} onToggle={onChart} open={chartOpen} small title="Xem tồn kho có thể bán dự kiến">
           <WhatDetail finding={finding} onBase={onBaseChart} plan={chartPlan} planMismatch={planMismatch} planQty={planQty} projection={projection} />
         </GuideRow>
-        <GuideLinkRow description="Chuyển sang tab Dự báo bán hàng" onClick={() => onShowForecast(context)} title="Xem chi tiết dự báo bán hàng" />
       </div>
+      <button className="wo-link wo-forecast" onClick={() => onShowForecast(context)} type="button">Xem chi tiết dự báo bán hàng →</button>
     </div>
   );
 }
@@ -474,17 +465,13 @@ function WhatDetail({ finding, projection, planQty, planMismatch, plan, onBase }
   );
 }
 
-/** A short table of label and value, as the parts of a figure. */
-function FactList({ facts, label }: { facts: Fact[]; label: string }) {
-  return <dl aria-label={label} className="fc-facts">{facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>;
-}
 
 /**
- * "Kế hoạch nhập hàng": what ordering a quantity leads to. The quantity with its cost and order rules; when another one is
- * tried, one group set against the suggested quantity; the day the order is placed and lands with the orders and guesses
- * the line rests on; then the next order — the day to order and the day it has to land by, joined by the delivery time,
- * with why — and apart from it the empty day if nothing more is ordered. The grounds sit behind one row; the chart opens on
- * the same plan. With nothing to order, only the next order after the orders on the way.
+ * "Kế hoạch nhập hàng": what ordering a quantity leads to. At the suggested quantity: its cost and order rules, the day it
+ * lands with the orders and guesses the line rests on, the next order (the day to order and the day it has to land by,
+ * joined by the delivery time) and the empty day if nothing more is ordered. With another quantity tried, the two side by
+ * side — cost, next order, empty day — each difference beside its figure. The chart opens on the same plan. With nothing
+ * to order, only the next order after the orders on the way.
  */
 function PlanDetail({ finding, projection, text, onText, onShowChart }: {
   finding: Insight; projection: Projection; text: string | null; onText: (text: string | null) => void; onShowChart: (plan: boolean) => void;
@@ -510,7 +497,6 @@ function plansFromOrders(supply: SupplyView, result: StockProjectionResult | nul
 function PlanFromOrders({ finding, projection, onShowChart }: { finding: Insight; projection: Projection; onShowChart: () => void }) {
   const supply = finding.supply!;
   const unit = unitOf(finding);
-  const [basisOpen, setBasisOpen] = useState(false);
   const data = projection.data;
   const day = planDay(data, supply);
   const outcome = ordersOutcome(data, supply, shopToday());
@@ -523,7 +509,6 @@ function PlanFromOrders({ finding, projection, onShowChart }: { finding: Insight
         {day.stale && <p className="pl-day-note">{STALE_PLAN}</p>}
       </div>
       <ScheduleBox view={scheduleView(outcome, unit, true)} />
-      <PlanBasisRow basis={scheduleBasis(outcome, unit, true)} mark={outcome.writeOff} onToggle={() => setBasisOpen((value) => !value)} open={basisOpen} />
       {data.projection && <PlanChartLink label="Xem biểu đồ tồn kho có thể bán" onClick={onShowChart} />}
     </div>
   );
@@ -538,8 +523,6 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
   const suggested = suggestion.qty;
   const inputId = useId();
   const errorId = useId();
-  const [basisOpen, setBasisOpen] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
   const q = (value: number) => qtyText(value, unit);
   // What is typed is kept as typed: a whole number above 0 is the plan, anything else is only pointed out.
   const shown = text ?? String(suggested);
@@ -552,20 +535,20 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
   const day = planDay(data, supply, today);
   const terms = orderTerms(suggestion, unit);
   const warnings = qty !== null ? planWarnings(supply, qty, unit) : [];
-  const cost = qty !== null ? planCost(suggestion, qty) : null;
+  const cost = qty !== null && !tried ? planCost(suggestion, qty) : null;
   const ready = !projection.loading && !projection.error && Boolean(data?.projection) && !day.mismatch;
   const outcome = ready && qty !== null ? planOutcome(data, supply, qty, today) : null;
-  // The suggested quantity is compared with only on the server's own line for it.
+  // The suggested quantity is set beside only on the server's own line for it.
   const base = outcome && tried && serverLineFor(data, suggested) ? planOutcome(data, supply, suggested, today) : null;
-  const compare = tried && outcome && serverLineFor(data, suggested) ? compareLines(outcome, base, qty!, suggested, supply, unit) : null;
-  const scenario = outcome && data ? scenarioLines(outcome, data, supply, qty!, unit) : null;
-  const effect = ready && !tried && qty === suggested ? termsEffect(data, supply, today, unit) : null;
+  const rows = tried && outcome && base ? comparePlans(outcome, base, qty!, suggested, supply) : null;
+  const scenario = outcome && data ? scenarioLines(outcome, data, supply, unit) : null;
+  const view = !rows ? scheduleView(outcome, unit) : null;
   return (
     <div className="pl">
       <section aria-label="Phương án nhập hàng" className="pl-option">
         <div className="pl-inputs">
           <div className="pl-qty">
-            <label htmlFor={inputId}>Số lượng dự định đặt</label>
+            <label htmlFor={inputId}>Số lượng nhập thử</label>
             <div className="pl-qty-field">
               <input
                 aria-describedby={qty === null ? errorId : undefined} aria-invalid={qty === null} id={inputId} min={1}
@@ -575,9 +558,13 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
               <span>{unit}</span>
             </div>
             {qty === null && <p className="pl-qty-error" id={errorId} role="alert">Nhập số nguyên lớn hơn 0.</p>}
-            {changed
-              ? <button className="pl-reset" onClick={() => onText(null)} type="button">Dùng lại đề xuất ({q(suggested)})</button>
-              : <small className="pl-by">Theo đề xuất của hệ thống</small>}
+            {!changed && <small className="pl-by">Theo đề xuất</small>}
+            {changed && (
+              <p className="pl-delta">
+                {tried && <span>{qty! > suggested ? "Nhiều" : "Ít"} hơn <strong>{q(Math.abs(qty! - suggested))}</strong> so với đề xuất</span>}
+                <button className="pl-reset" onClick={() => onText(null)} type="button">Dùng lại đề xuất</button>
+              </p>
+            )}
           </div>
           {cost && (
             <div className="pl-cost">
@@ -589,15 +576,8 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
             </div>
           )}
         </div>
-        {compare && (
-          <div aria-label={`So với đề xuất ${q(suggested)}`} className="pl-vs" role="group">
-            <span className="pl-label">So với đề xuất {q(suggested)}</span>
-            {compare.map((line) => <Spoken key={line} text={line} />)}
-          </div>
-        )}
         {terms && <p className="pl-terms">{terms}</p>}
         {warnings.length > 0 && <ul aria-label="Lưu ý về số lượng" className="pl-warnings">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-        {tried && <p className="pl-tried">Số đang thử chỉ dùng để xem trước. Trang Nhập hàng vẫn sử dụng số lượng đề xuất của hệ thống.</p>}
       </section>
       {projection.loading ? <p className="bd-modal-note" role="status">Đang tính kế hoạch theo số lượng bạn chọn…</p>
         : projection.error ? (
@@ -613,29 +593,32 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
                 : (
                   <>
                     <div className="pl-when">
-                      {scenario ? <p>{scenario.main}</p> : <p>Chưa xác định ngày nhận hàng.</p>}
+                      {!outcome ? <p>Chưa xác định ngày nhận hàng.</p> : rows ? <p>{sameLanding(outcome)}</p> : scenario && <p>{scenario.main}</p>}
                       {day.stale && <p className="pl-day-note">{STALE_PLAN}</p>}
                       {scenario?.orders.map((line) => <p className="pl-assume" key={line}>{line}</p>)}
-                      {outcome && shortBeforeLanding(data, outcome.landing) && (
+                      {outcome && shortBeforeLanding(data, supply, outcome.landing) && (
                         <p className="pl-short" role="note">
                           <AlertTriangle aria-hidden="true" size={16} />
                           <span>Có thể thiếu hàng trước ngày nhận. Thay đổi số lượng không làm hàng về sớm hơn.</span>
                         </p>
                       )}
                     </div>
-                    <section aria-label="Đợt nhập sau" className="pl-next">
-                      <h6>Đợt nhập sau</h6>
-                      <ScheduleBox view={scheduleView(outcome, unit)} />
-                      {tried && <p className="pl-estimate">Kết quả thử là ước tính từ số liệu đã làm tròn.</p>}
-                    </section>
-                    {effect && (
-                      <div className="sb-guides">
-                        <GuideRow description="So với lượng cần bổ sung trước quy cách" onToggle={() => setTermsOpen((value) => !value)} open={termsOpen} small title="Xem ảnh hưởng của quy cách đặt hàng">
-                          <div className="pl-basis">{effect.map((line) => <p key={line}>{line}</p>)}</div>
-                        </GuideRow>
-                      </div>
-                    )}
-                    <PlanBasisRow basis={scheduleBasis(outcome, unit)} mark={Boolean(outcome?.writeOff)} onToggle={() => setBasisOpen((value) => !value)} open={basisOpen} />
+                    {rows ? <PlanCompare rows={rows} suggested={q(suggested)} tried={q(qty)} />
+                      : view && (
+                        <>
+                          {tried && <p className="pl-day-note">Chưa đủ dữ liệu để đặt cạnh đề xuất {q(suggested)}.</p>}
+                          <ScheduleBox view={view} />
+                          {view.empty && (
+                            <div className="pl-empty">
+                              <span className="pl-label">{view.empty.label}</span>
+                              <small>{view.empty.sub}</small>
+                              {view.empty.value && <strong>{view.empty.value}</strong>}
+                              {view.empty.text && <p>{view.empty.text}</p>}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    {tried && <p className="pl-tried">Số lượng thử chỉ dùng để xem trước, không tự chuyển sang trang Nhập hàng.</p>}
                     <PlanChartLink label="Xem biểu đồ tồn kho theo phương án này" onClick={onShowChart} />
                   </>
                 )}
@@ -644,18 +627,56 @@ function PlanOption({ finding, projection, text, onText, onShowChart }: {
 }
 
 /**
+ * The suggestion and the tried quantity side by side: cost, the next order and the empty day, each with how far the tried
+ * one moves from the suggestion right under its own figure. No side is said to be better.
+ */
+function PlanCompare({ rows, suggested, tried }: { rows: PlanCompareRow[]; suggested: string; tried: string }) {
+  const cell = (value: PlanCell) => (
+    <>
+      <span className={value.text ? "pl-cmp-text" : "pl-cmp-value"}>{value.value}</span>
+      {value.note && <small>{value.note}</small>}
+      {value.extra && <small>{value.extra}</small>}
+      {value.warn && <span className="pl-cmp-warn">{value.warn}</span>}
+    </>
+  );
+  return (
+    <table aria-label={`So sánh đề xuất ${suggested} với phương án thử ${tried}`} className="pl-cmp">
+      <thead>
+        <tr>
+          <td />
+          <th scope="col"><span>Đề xuất</span><strong>{suggested}</strong></th>
+          <th className="pl-cmp-tried" scope="col"><span>Phương án thử</span><strong>{tried}</strong></th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            <th scope="row"><span>{row.label}</span>{row.sub && <small>{row.sub}</small>}</th>
+            <td data-label="Đề xuất">{cell(row.base)}</td>
+            <td className="pl-cmp-tried" data-label="Phương án thử">
+              {cell(row.tried)}
+              {row.diff && <em className="pl-cmp-diff">{row.diff}</em>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
  * The next order in one light frame: the day to order and the day it has to land by, joined by the delivery time (the
- * line carries no length of time), why that day, then apart from it the empty day if nothing more is ordered.
+ * line carries no length of time), and why.
  */
 function ScheduleBox({ view }: { view: ScheduleView }) {
   return (
-    <div className="pl-sched">
+    <section aria-label={view.pair ? "Nên đặt đợt tiếp theo" : "Đợt nhập tiếp theo"} className="pl-sched">
+      <h6>{view.pair ? "Nên đặt đợt tiếp theo" : "Đợt nhập tiếp theo"}</h6>
       {view.pair && (
         <div aria-label="Ngày nên đặt đợt sau và ngày cần nhận" className="pl-pair" role="group">
           <div className="pl-end">
-            <span className="pl-label">Nên đặt đợt sau</span>
             <strong>{view.pair.orderOn}</strong>
-            {view.pair.orderNote && <small>{view.pair.orderNote}</small>}
+            <span className="pl-label">{view.pair.orderNote ? `Ngày đặt · ${view.pair.orderNote}` : "Ngày đặt"}</span>
           </div>
           <div aria-label={view.pair.lead} className="pl-lead-track">
             <span aria-hidden="true" className="pl-rail" />
@@ -663,39 +684,16 @@ function ScheduleBox({ view }: { view: ScheduleView }) {
             <span aria-hidden="true" className="pl-rail pl-head" />
           </div>
           <div className="pl-end right">
-            <span className="pl-label">Cần nhận chậm nhất</span>
             <strong>{view.pair.arriveBy}</strong>
+            <span className="pl-label">Cần nhận chậm nhất</span>
             {view.pair.arriveNote && <small>{view.pair.arriveNote}</small>}
           </div>
         </div>
       )}
       {/* At narrow widths the pair is said in two sentences instead of the arrow. */}
-      {view.pair && <p className="pl-pair-text">Nên đặt đợt sau ngày {view.pair.orderOn}. {view.pair.lead} để nhận chậm nhất {view.pair.arriveBy}.</p>}
+      {view.pair && <p className="pl-pair-text">Ngày đặt {view.pair.orderOn}{view.pair.orderNote ? ` (${view.pair.orderNote.toLocaleLowerCase("vi-VN")})` : ""}. {view.pair.lead}, cần nhận chậm nhất {view.pair.arriveBy}.</p>}
       {view.lines.map((line) => <p className="pl-why" key={line}>{line}</p>)}
-      {view.empty && (
-        <div className="pl-empty">
-          <span className="pl-label">{view.empty.label}</span>
-          {view.empty.value && <strong>{view.empty.value}</strong>}
-          {view.empty.text && <p>{view.empty.text}</p>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Behind "Xem căn cứ lịch nhập tiếp theo": how the day is found and what the line covers, nothing said above. */
-function PlanBasisRow({ basis, mark, open, onToggle }: { basis: { description: string; lines: string[] } | null; mark: boolean; open: boolean; onToggle: () => void }) {
-  if (!basis) return null;
-  return (
-    <div className="sb-guides">
-      <GuideRow description={basis.description} onToggle={onToggle} open={open} small title="Xem căn cứ lịch nhập tiếp theo">
-        <div className="pl-basis">
-          {basis.lines.map((line) => <p key={line}>{line}</p>)}
-          {mark && <p className="bd-modal-note">{MARK_NOTE}</p>}
-          <GuideLink section="ton-kho-du-phong" small>Tìm hiểu về tồn kho dự phòng</GuideLink>
-        </div>
-      </GuideRow>
-    </div>
+    </section>
   );
 }
 

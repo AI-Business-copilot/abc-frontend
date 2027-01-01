@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Insight } from "@/api/ai-insights";
 import { Modal } from "@/components/ui/modal";
@@ -12,7 +12,7 @@ import { ForecastTab } from "./forecast-tab";
 import { unitOf } from "./stock-summary";
 import type { WaitContext } from "./sales-overview";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
-import { StockDetail } from "./stock-detail";
+import { StockDetail, type ShowForecast } from "./stock-detail";
 import { InlineExpandContext } from "./summary-block";
 import { DeclineDetail } from "./decline-detail";
 import { ExcessDetail } from "./excess-detail";
@@ -21,7 +21,6 @@ import { ExpiryDetail } from "./expiry-detail";
 type HideHandlers = { onHide: (item: Insight, days: number) => void; onUnhide: (item: Insight) => void };
 type Forecast = ReturnType<typeof useForecast>;
 /** Opens the forecast tab; from the alert tab's waiting demand, with that figure to carry over. */
-type ShowForecast = (context?: WaitContext | null) => void;
 
 export const DETAIL_TABS = [
   { id: "alert", label: "Cảnh báo & xử lý" },
@@ -83,7 +82,27 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
   const top = useRef<HTMLDivElement>(null);
   // A link to another tab opens it from its start, as choosing the tab does, not at the depth the link was read at.
   const goTo = (next: TabId) => { change(next); top.current?.scrollIntoView?.({ block: "start" }); };
-  const showForecast: ShowForecast = (context) => { setWaitContext(context ?? null); goTo("forecast"); };
+  // A link to one block of the forecast tab ("Xem chất lượng dự báo") brings that block into view once the tab is built.
+  const [section, setSection] = useState<"quality" | null>(null);
+  const showForecast: ShowForecast = (context, target) => { setWaitContext(context ?? null); setSection(target ?? null); goTo("forecast"); };
+  const forecastPanel = idOf("forecast", "panel");
+  useEffect(() => {
+    if (tab !== "forecast" || !section) return;
+    let frame = 0;
+    let tries = 0;
+    const find = () => {
+      const block = document.getElementById(forecastPanel)?.querySelector<HTMLElement>(".fq-block");
+      if (block) {
+        block.scrollIntoView?.({ block: "start" });
+        const title = block.querySelector<HTMLElement>("h4");
+        if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+        setSection(null);
+      } else if (tries++ < 60) frame = requestAnimationFrame(find);
+      else setSection(null);
+    };
+    frame = requestAnimationFrame(find);
+    return () => cancelAnimationFrame(frame);
+  }, [tab, section, forecastPanel]);
   const showAdjust = () => goTo("adjust");
   const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (

@@ -118,7 +118,7 @@ describe("Vì sao đề xuất nhập X? — công thức nhu cầu bán − hà
     // Lots reaching their mark in the period: taken out once, said so.
     const lots = quantityFormula(supply({ ...fx, stockWhenLands: 20, lotWriteOffInPeriod: 8, rawNeed: 9.3 }, 10), "chai", TODAY)!;
     expect(sumOf(lots)).toBe("14 − 12 + 7,3 = 9,3");
-    expect(lots.goods!.text).toEqual(["Lượng hàng dự kiến còn trước khi nhận đơn mới.", "Đã trừ lượng hàng dự kiến không còn được bán khi đến mốc xử lý."]);
+    expect(lots.goods!.text).toEqual(["Lượng hàng dự kiến có thể bán trong kỳ, không tính đơn đang đề xuất.", "Đã trừ lượng hàng dự kiến không còn được bán khi đến mốc xử lý."]);
     expect(lots.goods!.detail!.lines.slice(1)).toEqual([
       { label: "Trừ hàng không còn bán được khi đến mốc xử lý trong kỳ", value: "8 chai" }, { label: "Hàng dự kiến có để bán", value: "12 chai", result: true },
     ]);

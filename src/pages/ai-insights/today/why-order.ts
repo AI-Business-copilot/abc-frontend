@@ -1,8 +1,6 @@
-import type { Insight, StockProjectionResult } from "@/api/ai-insights";
+import type { StockProjectionResult } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
-import { shortDate } from "./describe-finding";
-import { leadSourceOf, leadTimeOf } from "./stock-overview";
-import { LARGE_ERROR_REASON, qtyText, stockFacts } from "./stock-summary";
+import { LARGE_ERROR_REASON } from "./stock-summary";
 
 /**
  * "Vì sao cần nhập hàng?" (tab 1, round 3, item 01: `abc-backend/tmp/ABC_Dot3_Tab1_01_De_xuat_va_Vi_sao_can_nhap_Dac_ta_UX_UI.md`):
@@ -11,44 +9,24 @@ import { LARGE_ERROR_REASON, qtyText, stockFacts } from "./stock-summary";
  * number of days.
  */
 
-export type WhyAlert = { tone: "warn" | "danger"; text: string };
-export type WhyRow = { label: string; value: string };
-/** "Xem nhu cầu và lượng hàng trước khi nhận": the walk of the waiting days, cut from the projection. */
-export type WhyWaiting = {
-  range: string; rows: WhyRow[]; result: WhyRow; extra: WhyRow[];
-  /** Said under the figures only when the shown figures do not add up because of rounding. */
-  rounding: string | null;
-  /** How the waiting days are counted, behind its own small row. */
-  notes: string[];
-};
+/** A doubt on the forecast; `link` leads to where it is explained (the forecast tab's quality block). */
+export type WhyAlert = { tone: "warn" | "danger"; text: string; link?: "quality" };
 export type WhyView = {
   /** A short basis not said in the opening; empty for none. */
   basis: string[];
   alerts: WhyAlert[];
-  /** The walk of the waiting days of an order placed today, behind its own row; null without one. */
-  waiting: WhyWaiting | null;
   /** The waiting days whose demand the walk shows, for the forecast tab to carry over. */
   wait: WaitWindow | null;
-  /** Why the waiting days could not be worked out; null when they could (or are loading). */
-  waitingNote: string | null;
-  /** The walk could not be read: reading it again may help. */
-  failed: boolean;
 };
 
 export type ProjectionState = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown };
 /** What the forecast's trust adds here: its data is not fresh, or a doubt not already said on the action card. */
 export type WhyTrust = { stale: boolean; doubt: string | null; average: boolean };
 
-const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
-export const LARGE_ERROR_ALERT = "Dự báo bán hàng còn sai lệch lớn. Các mốc dự kiến có thể thay đổi.";
+export const LARGE_ERROR_ALERT = "Dự báo còn sai lệch lớn.";
 
-export const WAITING_NOTES = [
-  "Hàng được tính là nhận vào đầu ngày; thời gian chờ tính từ hôm nay đến hết ngày trước ngày nhận.",
-  "Hệ thống đang tính nhu cầu cho cả ngày hôm nay, chưa trừ số đã bán trong ngày.",
-];
-export const ROUNDING_NOTE = "Các số liệu đã làm tròn nên phép tính có thể chênh nhẹ.";
 export const DEMAND_FAILED = "Chưa tính được nhu cầu trong thời gian chờ nhận hàng.";
 export const DEMAND_BEYOND = "Chưa đủ phạm vi dự báo để tính nhu cầu đến ngày nhận hàng.";
 export const STALE_TEXT = "Số liệu sử dụng để dự báo có thể chưa phản ánh tình hình bán hàng mới nhất.";
@@ -86,49 +64,24 @@ export function waitingWindow(projection: ProjectionState, today: string | null,
   };
 }
 
-const r1 = (value: number) => Math.round(value * 10) / 10;
-
-function waitingDetail(window: WaitWindow, unit: string): WhyWaiting {
-  const q = (value: number) => qtyText(r1(value), unit);
-  const rows: WhyRow[] = [{ label: "Tồn kho có thể bán hôm nay", value: q(window.start) }];
-  // Every figure is a plain quantity; whether it adds or takes away is said in its label.
-  if (r1(window.arrived) > 0) rows.push({ label: "Cộng hàng từ đơn đã đặt dự kiến nhận trong thời gian này", value: q(window.arrived) });
-  if (r1(window.writtenOff) > 0) rows.push({ label: "Trừ hàng không còn bán được khi đến mốc xử lý", value: q(window.writtenOff) });
-  rows.push({ label: "Trừ lượng dự kiến bán được", value: q(window.sold) });
-  const extra: WhyRow[] = window.short && r1(window.unmet) > 0
-    ? [{ label: "Nhu cầu dự kiến trong thời gian này", value: q(window.demand) }, { label: "Số lượng có thể thiếu", value: q(window.unmet) }]
-    : [];
-  const shown = r1(window.start) + r1(window.arrived) - r1(window.writtenOff) - r1(window.sold);
-  const rounding = Math.abs(shown - r1(window.before)) > 0.05 ? ROUNDING_NOTE : null;
-  return { range: window.from === window.to ? `Tính cho ngày ${shortDate(window.from)}` : `Tính từ ${shortDate(window.from)} đến hết ${shortDate(window.to)}`, rows, result: { label: "Dự kiến còn trước khi nhận đơn mới", value: q(window.before) }, extra, rounding, notes: [...WAITING_NOTES] };
-}
-
 function trustAlerts(trust: WhyTrust): WhyAlert[] {
   const alerts: WhyAlert[] = [];
   if (trust.stale) alerts.push({ tone: "warn", text: STALE_TEXT });
   // A large miss is said by what it means for the dates; its figure is the forecast tab's to explain.
-  else if (trust.doubt?.startsWith(LARGE_ERROR_REASON)) alerts.push({ tone: "warn", text: LARGE_ERROR_ALERT });
+  else if (trust.doubt?.startsWith(LARGE_ERROR_REASON)) alerts.push({ tone: "warn", text: LARGE_ERROR_ALERT, link: "quality" });
   // A specific reason says it all: no general heading before it.
   else if (trust.doubt) alerts.push({ tone: "warn", text: trust.doubt });
   return alerts;
 }
 
 /**
- * What "Vì sao…" adds to the opening: the basis not said above (the forecast's limits, a pace averaged instead of
- * forecast), and the walk of the waiting days behind its own row. The dates and the conclusion are the opening's alone.
+ * What "Vì sao…" says of the forecast it rests on: a pace averaged instead of forecast, and its limits. The days until an
+ * order lands are told in the story (`why-story.ts`).
  */
-export function whyBasis(finding: Insight, window: WaitWindow | "loading" | "failed" | "beyond" | null, trust: WhyTrust): WhyView {
-  const unit = stockFacts(finding).unit;
+export function whyBasis(window: WaitWindow | "loading" | "failed" | "beyond" | null, trust: WhyTrust): WhyView {
   const ready = window !== null && typeof window === "object" ? window : null;
-  const lead = leadTimeOf(finding);
-  const source = leadSourceOf(finding);
-  const waiting = ready ? waitingDetail(ready, unit) : null;
-  // The delivery time the waiting days are counted with, and where it comes from, when the server says so.
-  if (waiting && lead !== null && source) waiting.notes.unshift(`Thời gian giao ${fmt(lead)} ngày: ${source.charAt(0).toLocaleLowerCase("vi-VN")}${source.slice(1)}.`);
   return {
     basis: trust.average ? ["Nhu cầu được tính theo mức bán trung bình gần đây."] : [],
-    alerts: trustAlerts(trust), waiting, wait: ready,
-    waitingNote: window === "failed" ? DEMAND_FAILED : window === "beyond" ? DEMAND_BEYOND : null,
-    failed: window === "failed",
+    alerts: trustAlerts(trust), wait: ready,
   };
 }

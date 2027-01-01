@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ChevronRight, CircleHelp } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleHelp } from "lucide-react";
 import { createContext, Fragment, useContext, useId, useState, type ReactNode } from "react";
 
 import type { Explanation } from "./forecast-model";
@@ -73,15 +73,6 @@ export function GuideRow({ title, description, open, onToggle, children, id, sma
   );
 }
 
-/** A row like GuideRow that goes somewhere else (another tab) instead of opening under itself. */
-export function GuideLinkRow({ title, description, onClick }: { title: string; description: string; onClick: () => void }) {
-  return (
-    <button className="sb-guide-row sb-guide-go small" onClick={onClick} type="button">
-      <span className="sb-guide-text"><strong>{title}</strong><small>{description}</small></span>
-      <ArrowRight aria-hidden="true" className="sb-guide-arrow" size={18} />
-    </button>
-  );
-}
 
 /** A sentence whose `**marked**` parts are the numbers the owner should catch first. */
 export function Spoken({ text, as: Tag = "p", className }: { text: string; as?: "p" | "span" | "li"; className?: string }) {

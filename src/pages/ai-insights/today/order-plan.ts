@@ -92,11 +92,26 @@ export function planDay(result: StockProjectionResult | null | undefined, supply
 
 export const STALE_PLAN = "Cần tính lại theo ngày hiện tại trước khi quyết định đặt.";
 
-/** The days before the goods land with nothing left to sell and some demand: the same whatever the quantity. */
-export function shortBeforeLanding(result: StockProjectionResult | null | undefined, landing: number): boolean {
+/**
+ * A shortage before the goods land, the same whatever the quantity. Read from the server's own count for ordering today,
+ * the one "Vì sao cần nhập hàng?" says; only without it, from the projected line by the server's rule: a day short is one
+ * whose demand the stock cannot meet, not one that merely ends on an empty shelf after selling all it had.
+ */
+export function shortBeforeLanding(result: StockProjectionResult | null | undefined, supply: SupplyView, landing: number): boolean {
+  const counted = supply.shortage?.ifOrdered;
+  if (counted) return counted.periods.some((run) => run.fromOffset < landing);
   const projection = result?.projection;
   if (!projection) return false;
-  return projection.stock.slice(0, landing).some((level, day) => level <= EPS && (projection.demand[day] ?? 0) > 0);
+  const SHORT = 0.05;
+  let level = Math.max(0, projection.sellableStart ?? supply.stockAvailable);
+  for (let day = 0; day < Math.min(landing, projection.stock.length); day++) {
+    const end = projection.stock[day];
+    const received = projection.arrivals.filter((arrival) => arrival.offset === day).reduce((sum, arrival) => sum + arrival.qty, 0);
+    const sold = Math.max(0, level + received - (projection.writeOff?.[day] ?? 0) - end);
+    if (end <= SHORT && (projection.demand[day] ?? 0) - sold > SHORT) return true;
+    level = end;
+  }
+  return false;
 }
 
 /**

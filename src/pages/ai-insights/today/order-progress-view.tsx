@@ -88,7 +88,7 @@ function RowButton({ open, onToggle, panel, children }: { open: boolean; onToggl
   );
 }
 
-function OpenItem({ row, unit }: { row: OpenRow; unit: string }) {
+export function OpenItem({ row, unit }: { row: OpenRow; unit: string }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
   return (

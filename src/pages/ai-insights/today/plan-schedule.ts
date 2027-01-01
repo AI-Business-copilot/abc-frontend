@@ -3,7 +3,6 @@ import { addDays } from "../charts/chart-utils";
 import { shortDate } from "./describe-finding";
 import { stockWithOrder } from "./next-order";
 import { planCost, planDay } from "./order-plan";
-import { orderRounding } from "./quantity-breakdown";
 
 /**
  * "Kế hoạch nhập hàng" (round 3, item 03): what ordering a quantity leads to, read from the projected stock of that
@@ -137,7 +136,7 @@ export type ScheduleView = {
   pair: { orderOn: string; orderNote: string | null; arriveBy: string; arriveNote: string | null; lead: string } | null;
   lines: string[];
   /** The first empty day after this order, apart from the next order's mark; null when it is that mark (reserve 0). */
-  empty: { label: string; value: string | null; text: string | null } | null;
+  empty: { label: string; sub: string; value: string | null; text: string | null } | null;
 };
 
 /**
@@ -168,7 +167,7 @@ export function scheduleView(outcome: Outcome | null, unit = "cái", orders = fa
         orderOn: day(outcome, timing.orderOn), orderNote: timing.today ? "Hôm nay" : null,
         arriveBy: day(outcome, timing.arriveBy), arriveNote: reserveBasis ? null : "Ngày dự kiến hết hàng", lead: `Giao ${fmt(lead!)} ngày`,
       };
-      lines.push(why(timing.arriveBy));
+      lines.push(reserveBasis ? "Để duy trì mức tồn kho dự phòng." : "Để hàng về kịp trước ngày dự kiến hết hàng.");
       if (!orders && timing.before === "before") lines.push("Theo phương án này, cần đặt đợt sau trước khi nhận đợt đang xem.");
       if (!orders && timing.before === "on") lines.push("Theo phương án này, cần đặt đợt sau ngay trong ngày nhận đợt này.");
     } else if (timing.kind === "sameDay") {
@@ -188,24 +187,24 @@ export function scheduleView(outcome: Outcome | null, unit = "cái", orders = fa
   // The empty day apart from the mark, only where the mark is the reserve (or unknown) and the plan is of this order.
   let empty: ScheduleView["empty"] = null;
   if (!orders && outcome.basis !== "stockout" && outcome.empty.state !== "missing") {
-    const label = outcome.empty.state === "known" && outcome.empty.again ? "Lần đầu dự kiến hết hàng sau khi nhận đợt này"
-      : outcome.withOrders ? "Dự kiến hết hàng nếu không đặt thêm sau đợt này" : "Hết hàng nếu chỉ nhập đợt này";
+    const again = outcome.empty.state === "known" && outcome.empty.again;
+    const label = again ? "Lần đầu dự kiến hết hàng" : "Dự kiến hết hàng";
+    const sub = again ? "Sau khi nhận đợt này, trước khi đơn đang về tới" : "Nếu không nhập thêm sau đợt này";
     if (outcome.empty.state === "known") {
-      empty = { label, value: day(outcome, outcome.empty.offset), text: outcome.empty.offset === outcome.landing ? "Tồn dự kiến về 0 cuối ngày nhận." : null };
+      empty = { label, sub, value: day(outcome, outcome.empty.offset), text: outcome.empty.offset === outcome.landing ? "Tồn dự kiến về 0 cuối ngày nhận." : null };
     } else {
-      empty = { label, value: null, text: outcome.mark.state === "none" ? "Chưa dự kiến hết hàng trong khoảng dự báo sau khi nhận." : `Chưa dự kiến hết hàng đến hết ${horizon} (hết kỳ dự báo).` };
+      empty = { label, sub, value: null, text: `Chưa hết hàng đến hết ${horizon} (hết kỳ dự báo).` };
     }
   }
   return { pair, lines, empty };
 }
 
-/** "Nếu đặt hôm nay (31/12), dự kiến nhận 15 cái ngày 05/01." with the orders the line counts and the guesses it rests on. */
-export function scenarioLines(outcome: Outcome, result: StockProjectionResult, supply: SupplyView, qty: number, unit = "cái"): { main: string; orders: string[] } {
-  const q = (value: number) => `${fmt(value)} ${unit}`;
+/** "Nếu đặt hôm nay (31/12), dự kiến nhận hàng 05/01." with the orders the line counts and the guesses it rests on. */
+export function scenarioLines(outcome: Outcome, result: StockProjectionResult, supply: SupplyView, unit = "cái"): { main: string; orders: string[] } {
   const landing = day(outcome, outcome.landing);
   const main = outcome.isToday
-    ? `Nếu đặt hôm nay (${shortDate(outcome.origin)}), dự kiến nhận ${q(qty)} ngày ${landing}.`
-    : `Theo phương án đặt ngày ${shortDate(outcome.origin)}, dự kiến nhận ${q(qty)} ngày ${landing}.`;
+    ? `Nếu đặt hôm nay (${shortDate(outcome.origin)}), dự kiến nhận hàng ${landing}.`
+    : `Theo phương án đặt ngày ${shortDate(outcome.origin)}, dự kiến nhận hàng ${landing}.`;
   return { main, orders: ordersLines(outcome, result, supply, unit) };
 }
 
@@ -265,19 +264,6 @@ export function ordersScenario(outcome: Outcome, result: StockProjectionResult, 
 }
 
 /** The grounds behind "Xem căn cứ lịch nhập tiếp theo": how the day is found, the range, and the lots, nothing said above. */
-export function scheduleBasis(outcome: Outcome | null, unit = "cái", orders = false): { description: string; lines: string[] } | null {
-  if (!outcome || outcome.basis === null || outcome.mark.state === "missing") return null;
-  const q = (value: number) => `${fmt(value)} ${unit}`;
-  const from = orders ? "kể từ ngày nhận hàng" : "kể từ ngày nhận đợt này";
-  const lead = outcome.lead !== null ? ` (${fmt(outcome.lead)} ngày)` : "";
-  const lines = outcome.basis === "reserve"
-    ? [`Hệ thống tìm ngày đầu tiên ${from} mà tồn cuối ngày thấp hơn mức dự phòng (${q(outcome.reserve!)}). Thời điểm đặt được tính lùi theo thời gian giao${lead}.`]
-    : [`Mức dự phòng bằng 0, nên lịch đặt đợt sau dựa trên ngày dự kiến hết hàng, tính lùi theo thời gian giao${lead}.`];
-  if (outcome.basis === "reserve" && outcome.mark.state === "known") lines.push("Xuống dưới mức dự phòng không đồng nghĩa với hết hàng.");
-  lines.push(`Tồn kho dự kiến tính đến hết ${shortDate(outcome.horizon)}.`);
-  return { description: outcome.basis === "reserve" ? "Mức dự phòng và cách xác định ngày đặt" : "Cách xác định ngày đặt theo mốc hết hàng", lines };
-}
-
 /** The day a mark is compared by: the order day when both are plain pairs, else the day the next delivery is needed by. */
 function compareDay(timing: Timing | null): { order: number | null; need: number } | null {
   if (!timing) return null;
@@ -287,112 +273,86 @@ function compareDay(timing: Timing | null): { order: number | null; need: number
   return null;
 }
 
-const daysWord = (value: number) => `**${fmt(Math.abs(value))} ngày**`;
-
 /**
- * "Nhập thêm 5 cái (+475.000 đ), dự kiến đặt đợt sau muộn hơn 6 ngày (so với 14/01 của đề xuất)." The tried quantity
- * against the suggested one, both on the same day, delivery time and range; days apart only between two real marks.
+ * One figure of one option: a date (or amount) set large, or a sentence where there is none; small notes under it, and a
+ * warning where the option asks for the next order before this one lands.
  */
-export function compareLines(tried: Outcome | null, base: Outcome | null, triedQty: number, baseQty: number, supply: SupplyView, unit = "cái"): string[] {
-  const q = (value: number) => `${fmt(value)} ${unit}`;
-  const more = triedQty > baseQty;
-  const cost = supply.suggestion ? planCost(supply.suggestion, triedQty) : null;
-  const money0 = cost?.kind === "amount" && cost.diff !== null && cost.diff !== 0 ? (cost.diff > 0 ? ` (+**${money(cost.diff)}**)` : ` (giảm **${money(-cost.diff)}**)`) : "";
-  const lead = `${more ? "Nhập thêm" : "Nhập ít hơn"} **${q(Math.abs(triedQty - baseQty))}**${money0}`;
-  if (!tried || !base || tried.mark.state === "missing" || base.mark.state === "missing" || tried.basis !== base.basis || tried.basis === null) {
-    return [`${lead}.`, "Chưa đủ dữ liệu để đối chiếu lịch nhập tiếp theo."];
+export type PlanCell = { value: string; text?: boolean; note?: string | null; extra?: string; warn?: string };
+export type PlanCompareRow = { key: "cost" | "next" | "empty"; label: string; sub: string | null; base: PlanCell; tried: PlanCell; diff: string | null };
+
+const NO_DATA: PlanCell = { value: "Chưa đủ dữ liệu", text: true };
+const shiftText = (shift: number) => shift === 0 ? "Không đổi" : `${shift > 0 ? "Muộn" : "Sớm"} hơn ${fmt(Math.abs(shift))} ngày`;
+
+function costCell(cost: ReturnType<typeof planCost>): PlanCell {
+  if (cost.kind === "amount") return { value: money(cost.amount) };
+  return { value: cost.kind === "hidden" ? "Chỉ chủ cửa hàng xem được" : cost.kind === "noPrice" ? "Chưa có giá nhập" : "Chưa tính được", text: true };
+}
+
+function nextCell(outcome: Outcome): PlanCell {
+  const horizon = shortDate(outcome.horizon);
+  if (outcome.basis === null || outcome.mark.state === "missing") return NO_DATA;
+  if (outcome.mark.state === "none") {
+    return {
+      value: "Chưa xác định", text: true, note: outcome.basis === "reserve" ? `Duy trì dự phòng đến hết ${horizon}.` : `Còn hàng đến hết ${horizon}.`,
+      extra: "Dự báo chưa đủ xa để tính ngày đặt tiếp.",
+    };
   }
-  const reserveBasis = tried.basis === "reserve";
-  const label = `Đề xuất ${q(baseQty)}`;
-  const horizon = shortDate(tried.horizon);
-  const lines: string[] = [];
-  let orderShift: number | null = null;
-  if (tried.mark.state === "known" && base.mark.state === "known") {
-    const a = compareDay(timingOf(tried));
-    const b = compareDay(timingOf(base));
-    if (a && b && a.order !== null && b.order !== null) {
-      orderShift = a.order - b.order;
-      const was = day(base, b.order);
-      lines.push(orderShift === 0 ? `${lead}. Ngày đặt đợt sau không đổi theo dự báo.`
-        : orderShift > 0 ? `${lead}, dự kiến đặt đợt sau muộn hơn ${daysWord(orderShift)} (so với ${was} của đề xuất).`
-          : `${lead}, dự kiến cần đặt đợt sau sớm hơn ${daysWord(orderShift)} (so với ${was} của đề xuất).`);
-    } else if (a && b) {
-      // A day to order held at today or already gone is no gain to count: the day the delivery is needed by is compared.
-      orderShift = a.need - b.need;
-      const was = day(base, b.need);
-      lines.push(orderShift === 0 ? `${lead}. Mốc cần nhận đợt sau không đổi theo dự báo.`
-        : orderShift > 0 ? `${lead}, dự kiến lùi mốc cần nhận đợt sau ${daysWord(orderShift)} (so với ${was} của đề xuất).`
-          : `${lead}, mốc cần nhận đợt sau sớm hơn ${daysWord(orderShift)} (so với ${was} của đề xuất).`);
-    } else {
-      lines.push(`${lead}.`, "Chưa đủ dữ liệu để đối chiếu lịch nhập tiếp theo.");
-      return lines;
-    }
-  } else if (tried.mark.state === "none" && base.mark.state === "known") {
-    // The group names the suggestion's mark to set against; what this quantity keeps to the horizon is said once, below.
-    lines.push(reserveBasis
-      ? `${lead}. Theo đề xuất ${q(baseQty)}, cần nhận đợt sau chậm nhất ngày ${day(base, base.mark.offset)} để giữ mức dự phòng.`
-      : `${lead}. Theo đề xuất ${q(baseQty)}, dự kiến hết hàng ngày ${day(base, base.mark.offset)}.`);
-  } else if (tried.mark.state === "known" && base.mark.state === "none") {
-    lines.push(`${lead}.`, reserveBasis ? `${label} chưa xuống dưới mức dự phòng trong kỳ đến ${horizon}.` : `${label} chưa dự kiến hết hàng trong kỳ đến ${horizon}.`);
-  } else {
-    lines.push(`${lead}.`, reserveBasis ? "Cả hai phương án chưa xuống dưới mức dự phòng trong kỳ dự báo." : "Cả hai phương án chưa dự kiến hết hàng trong kỳ dự báo.");
+  const timing = timingOf(outcome)!;
+  if (timing.kind === "pair") {
+    const warn = timing.before === "before" ? "Cần đặt đợt sau trước khi nhận đợt này." : timing.before === "on" ? "Cần đặt đợt sau ngay trong ngày nhận đợt này." : undefined;
+    return { value: day(outcome, timing.orderOn), note: `${timing.today ? "Hôm nay · " : ""}Cần nhận ${day(outcome, timing.arriveBy)}`, ...(warn ? { warn } : {}) };
   }
-  // The empty day, apart from the reserve: only where it says something the order day does not.
-  if (reserveBasis && tried.empty.state !== "missing" && base.empty.state !== "missing") {
-    if (tried.empty.state === "known" && base.empty.state === "known") {
-      const shift = tried.empty.offset - base.empty.offset;
-      if (shift === 0) { if (orderShift !== 0) lines.push("Ngày dự kiến hết hàng không đổi."); }
-      else if (shift === orderShift) lines.push(`Ngày dự kiến hết hàng cũng ${shift > 0 ? "muộn" : "sớm"} hơn ${daysWord(shift)}.`);
-      else lines.push(`Ngày dự kiến hết hàng ${shift > 0 ? "muộn" : "sớm"} hơn ${daysWord(shift)} (so với ${day(base, base.empty.offset)}).`);
-    } else if (tried.empty.state === "none" && base.empty.state === "known") {
-      lines.push(`Theo ${label.toLocaleLowerCase("vi-VN")}, dự kiến hết hàng ngày ${day(base, base.empty.offset)}.`);
-    } else if (tried.empty.state === "known" && base.empty.state === "none") {
-      lines.push(`Theo ${label.toLocaleLowerCase("vi-VN")}, chưa dự kiến hết hàng trong kỳ dự báo.`);
-    }
-  }
-  return lines;
+  if (timing.kind === "sameDay") return { value: day(outcome, timing.day), note: "Cần nhận trong ngày" };
+  if (timing.kind === "late") return { value: "Cần đặt ngay", text: true, note: `Cần nhận ${day(outcome, timing.arriveBy)}` };
+  if (timing.kind === "noLead") return { value: `Cần nhận ${day(outcome, timing.arriveBy)}`, text: true, note: "Chưa có thời gian giao hàng" };
+  return { value: "Ngay khi nhận", text: true, note: outcome.basis === "reserve" ? "Tồn vẫn dưới mức dự phòng" : "Tồn về 0 cuối ngày nhận" };
+}
+
+function emptyCell(outcome: Outcome): PlanCell {
+  if (outcome.empty.state === "missing") return NO_DATA;
+  if (outcome.empty.state === "none") return { value: `Chưa hết hàng đến ${shortDate(outcome.horizon)}`, text: true };
+  const { offset, again } = outcome.empty;
+  return { value: day(outcome, offset), note: offset === outcome.landing ? "Cuối ngày nhận" : again ? "Trước khi đơn đang về tới" : null };
 }
 
 /**
- * "Xem ảnh hưởng của quy cách đặt hàng": the suggested quantity against the gap rounded up to a whole number before the
- * minimum and the multiple (q0), only when those rules really raised it, q0 is known for sure, and the two schedules
- * differ in a way that can be told. A comparison only: q0 is not an order that can be placed.
+ * The tried quantity beside the suggested one, both on the same day, delivery time and projected line: the cost, the next
+ * order and the empty day, each with how far it moves. Days apart are counted only between two real marks; a mark past the
+ * last projected day is said as such, never counted.
  */
-export function termsEffect(result: StockProjectionResult | null | undefined, supply: SupplyView, today: string, unit = "cái"): string[] | null {
-  const suggestion = supply.suggestion;
-  if (!result?.projection || !suggestion || !(suggestion.qty > 0) || result.projection.withOrder?.qty !== suggestion.qty) return null;
-  const raw = num(suggestion.calculation, "rawNeed");
-  if (raw === null || !(raw > 0)) return null;
-  const rounding = orderRounding(raw, suggestion.qty, suggestion.minOrderQty ?? num(suggestion.calculation, "minOrderQty"), suggestion.orderMultiple ?? num(suggestion.calculation, "orderMultiple"), unit);
-  if (rounding.kind !== "steps") return null;
-  const { whole, byMin, byMultiple, wholeKnown } = rounding.path;
-  const Q = suggestion.qty;
-  if (!(byMin || byMultiple) || !wholeKnown || !(whole > 0) || !(Q > whole)) return null;
-  const base = planOutcome(result, supply, Q, today);
-  const lower = planOutcome(result, supply, whole, today);
-  if (!base || !lower || base.basis === null || base.basis !== lower.basis || base.mark.state === "missing" || lower.mark.state === "missing") return null;
-  const q = (value: number) => `${fmt(value)} ${unit}`;
-  const cost = planCost(suggestion, whole);
-  const extra = cost.kind === "amount" && cost.diff !== null && cost.diff < 0 ? ` (${money(-cost.diff)})` : "";
-  const lines = [`Trước khi áp dụng quy cách đặt hàng, lượng cần bổ sung làm tròn là ${q(whole)}. Đề xuất ${q(Q)} cần thêm ${q(Q - whole)}${extra}.`];
-  const reserveBasis = base.basis === "reserve";
-  if (base.mark.state === "known" && lower.mark.state === "known") {
-    const a = compareDay(timingOf(lower));
+export function comparePlans(tried: Outcome, base: Outcome, triedQty: number, baseQty: number, supply: SupplyView): PlanCompareRow[] {
+  const suggestion = supply.suggestion!;
+  const baseCost = planCost(suggestion, baseQty);
+  const triedCost = planCost(suggestion, triedQty);
+  const costDiff = triedCost.kind === "amount" && triedCost.diff !== null && triedCost.diff !== 0
+    ? `${triedCost.diff > 0 ? "Tăng" : "Giảm"} ${money(Math.abs(triedCost.diff))}` : null;
+  const rows: PlanCompareRow[] = [{ key: "cost", label: "Chi phí nhập", sub: null, base: costCell(baseCost), tried: costCell(triedCost), diff: costDiff }];
+
+  const sameBasis = tried.basis !== null && tried.basis === base.basis && tried.mark.state !== "missing" && base.mark.state !== "missing";
+  let nextDiff: string | null = null;
+  if (sameBasis && tried.mark.state === "known" && base.mark.state === "known") {
+    const a = compareDay(timingOf(tried));
     const b = compareDay(timingOf(base));
-    if (!a || !b) return null;
-    const useOrder = a.order !== null && b.order !== null;
-    const from = useOrder ? a.order! : a.need;
-    const to = useOrder ? b.order! : b.need;
-    if (from === to) return null;
-    const what = useOrder ? "dự kiến đặt đợt sau" : "cần nhận đợt sau chậm nhất";
-    lines.push(`Theo kịch bản ${q(whole)}, ${what} ${day(base, from)}; với ${q(Q)} là ${day(base, to)} (${to > from ? "muộn" : "sớm"} hơn ${fmt(Math.abs(to - from))} ngày).`);
-  } else if (lower.mark.state === "known" && base.mark.state === "none") {
-    lines.push(reserveBasis
-      ? `Theo kịch bản ${q(whole)}, cần nhận đợt sau chậm nhất ${day(base, lower.mark.offset)}; với ${q(Q)}, dự kiến giữ được mức dự phòng đến hết ${shortDate(base.horizon)}.`
-      : `Theo kịch bản ${q(whole)}, dự kiến hết hàng ngày ${day(base, lower.mark.offset)}; với ${q(Q)}, dự kiến còn hàng đến hết ${shortDate(base.horizon)}.`);
-  } else return null;
-  lines.push(`Phương án ${q(whole)} chỉ dùng để so sánh, chưa phù hợp quy cách đặt hàng.`);
-  return lines;
+    if (a && b) nextDiff = shiftText(a.order !== null && b.order !== null ? a.order - b.order : a.need - b.need);
+  }
+  // A mark on one side only: the cell past the forecast says why no days apart are counted.
+  rows.push({
+    key: "next", label: "Nên đặt đợt sau", sub: base.basis === "stockout" ? "Để kịp trước khi hết hàng" : "Để duy trì dự phòng",
+    base: sameBasis ? nextCell(base) : NO_DATA, tried: sameBasis ? nextCell(tried) : NO_DATA, diff: nextDiff,
+  });
+
+  let emptyDiff: string | null = null;
+  if (tried.empty.state === "known" && base.empty.state === "known") emptyDiff = shiftText(tried.empty.offset - base.empty.offset);
+  else if (tried.empty.state === "none" && base.empty.state === "known") emptyDiff = "Duy trì hàng lâu hơn";
+  else if (tried.empty.state === "known" && base.empty.state === "none") emptyDiff = "Hết hàng sớm hơn";
+  rows.push({ key: "empty", label: "Dự kiến hết hàng", sub: "Nếu không nhập thêm", base: emptyCell(base), tried: emptyCell(tried), diff: emptyDiff });
+  return rows;
+}
+
+/** "Nếu đặt hôm nay, ngày nhận vẫn là 05/01.": the quantity does not move the landing. */
+export function sameLanding(outcome: Outcome): string {
+  const landing = day(outcome, outcome.landing);
+  return outcome.isToday ? `Nếu đặt hôm nay, ngày nhận vẫn là ${landing}.` : `Theo phương án đặt ngày ${shortDate(outcome.origin)}, ngày nhận vẫn là ${landing}.`;
 }
 
 /** The marks of the plan for the chart, from the same outcome: this landing, the next order, the day it is needed by, the empty day. */

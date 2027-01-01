@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { Insight, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { overviewFigures, stockoutFigure } from "@/pages/ai-insights/today/stock-overview";
-import { DEMAND_BEYOND, DEMAND_FAILED, ROUNDING_NOTE, STALE_TEXT, WAITING_NOTES, waitingWindow, whyBasis, type ProjectionState, type WhyTrust } from "@/pages/ai-insights/today/why-order";
+import { orderDecision } from "@/pages/ai-insights/today/order-decision";
+import { quantityFormula } from "@/pages/ai-insights/today/quantity-formula";
+import { DEMAND_BEYOND, DEMAND_FAILED, STALE_TEXT, waitingWindow, whyBasis, type ProjectionState, type WhyTrust } from "@/pages/ai-insights/today/why-order";
+import { whyStory } from "@/pages/ai-insights/today/why-story";
 
 // Read on 28/12 (shop time): 07:00 in Hồ Chí Minh City.
 const READ = "2026-12-28T00:00:00.000Z";
@@ -45,69 +48,95 @@ const DEMAND = [0.6, 0.5, 0.6, 0.6, 0.6, ...Array(23).fill(0.7)];
 const levels = (start: number, demand: number[]) => { let left = start; return demand.map((day) => { left = Math.max(0, Math.round((left - day) * 10) / 10); return left; }); };
 const ready = walk(DEMAND, levels(9, DEMAND));
 
-const basis = (live: SupplyView, projection: ProjectionState, trust: WhyTrust = none, metrics: Record<string, unknown> = {}) => {
-  const lead = live.suggestion?.leadTimeDays ?? null;
-  return whyBasis(finding(live, metrics), waitingWindow(projection, TODAY, lead), trust);
+const basis = (live: SupplyView, projection: ProjectionState, trust: WhyTrust = none) => whyBasis(waitingWindow(projection, TODAY, live.suggestion?.leadTimeDays ?? null), trust);
+/** The story as the modal tells it, read on 28/12 from this walk. */
+const story = (live: SupplyView, projection: ProjectionState = ready) => {
+  const item = finding(live);
+  return whyStory(item, orderDecision(item, projection)!, quantityFormula(live, "cái", TODAY));
 };
+// The suggestion's own figures: 3 to sell after it lands, 6,1 left before it, a reserve of 3,8, a gap of 0,7 (minimum 10).
+const FULL = {
+  leadTimeDays: 5, leadTimeSource: "SUPPLIER", reorderPoint: 6.6, position: 9, safetyStock: 3.8, reviewPeriodDays: 7, landsInDays: 5,
+  stockWhenLands: 6.1, landingInPeriod: 0, lotWriteOffInPeriod: 0, demandAfterLanding: 3, rawNeed: 0.7, minOrderQty: 10, orderMultiple: 5,
+};
+const full = (calc: Record<string, unknown> = {}, overrides: Partial<SupplyView> = {}) => supply({
+  suggestion: { ...supply().suggestion!, calculation: { ...FULL, ...calc } as Record<string, number | string>, minOrderQty: 10, orderMultiple: 5 }, ...overrides,
+});
 
-describe("Vì sao cần nhập hàng? — the basis, not the answer again", () => {
-  it("puts the walk of the waiting days behind its row, titled by its days, with the delivery time and its source", () => {
-    const view = basis(supply(), ready);
-    expect(view.waiting).toEqual({
-      range: "Tính từ 28/12 đến hết 01/01",
-      rows: [{ label: "Tồn kho có thể bán hôm nay", value: "9 cái" }, { label: "Trừ lượng dự kiến bán được", value: "2,9 cái" }],
-      result: { label: "Dự kiến còn trước khi nhận đơn mới", value: "6,1 cái" }, extra: [], rounding: null,
-      notes: ["Thời gian giao 5 ngày: theo thông tin nhà cung cấp.", ...WAITING_NOTES],
+describe("Vì sao cần nhập hàng? — told as it happens: now, if ordered today, after it lands", () => {
+  it("now: what can be sold, the day it runs out without an order and the timeline the rule ties", () => {
+    const { now } = story(full());
+    expect(now).toMatchObject({ title: "Hiện tại · 28/12", headline: "9 cái có thể bán", empty: false });
+    // The empty day is read on the strip, its condition beneath it: not said again as a line above.
+    expect(now.lines).toEqual([]);
+    expect(now.timeline).toEqual({
+      order: { label: "Đặt chậm nhất", value: "05/01", note: null }, lead: "Giao hàng 5 ngày",
+      out: { label: "Dự kiến hết hàng", value: "10/01", note: "Nếu không đặt thêm" },
     });
-    expect(view.basis).toEqual([]);
-    expect(view.alerts).toEqual([]);
-    // No figures, dates or conclusion of its own: those are the opening's.
-    expect(Object.keys(view).sort()).toEqual(["alerts", "basis", "failed", "wait", "waiting", "waitingNote"]);
-    // A source the server does not name is not guessed.
-    const unnamed = supply({ suggestion: { ...supply().suggestion!, calculation: { leadTimeDays: 5 } } });
-    expect(basis(unnamed, ready).waiting?.notes).toEqual(WAITING_NOTES);
   });
 
-  it("never multiplies the average pace: a slow week ahead reads as its own forecast", () => {
-    const demand = [0.3, 0.3, 0.3, 0.3, ...Array(24).fill(0.4)];
-    const window = waitingWindow(walk(demand, levels(9, demand), { leadTimeDays: 4 }), TODAY, 4);
-    expect(typeof window === "object" && window.demand).toBeCloseTo(1.2);
+  it("if ordered today: the landing day, the demand until then from the walk (never the average × days) and that it lasts", () => {
+    const { today } = story(full());
+    expect(today).toEqual({
+      title: "Nếu đặt hàng hôm nay", landing: "Dự kiến nhận hàng ngày **02/01**.",
+      rows: [{ label: "Nhu cầu bán từ 28/12–01/01", value: "2,9 cái" }, { label: "Lượng còn trước khi nhận hàng", value: "6,1 cái" }],
+      conclusion: { text: "Dự kiến đủ hàng bán đến ngày nhận.", tone: "ok" }, note: null,
+    });
+    // No notes on how the days are counted in the story.
+    expect(JSON.stringify(today)).not.toMatch(/đầu ngày|chưa trừ số đã bán/);
   });
 
-  it("splits the demand from what can be sold when the shelf goes empty while waiting, with the lots at their mark taken out", () => {
+  it("after it lands: the period's sales and reserve in their colours, what is still needed, the terms and the quantity", () => {
+    const { after } = story(full());
+    expect(after).toEqual({
+      title: "Sau khi nhận hàng · 02/01–08/01",
+      rows: [{ label: "Nhu cầu bán dự kiến", value: "3 cái", tone: "demand" }, { label: "Tồn kho dự phòng cần giữ", value: "3,8 cái", tone: "reserve" }],
+      need: "Với lượng hàng còn trước ngày nhận, cần bổ sung khoảng **0,7 cái**.",
+      terms: "Theo quy cách đặt hàng, mỗi lần đặt ít nhất 10 cái.", qty: "10 cái",
+    });
+    // Goods landing in the period: what there will be is its own figure, not the stock left told above.
+    const within = story(full({ demandAfterLanding: 10, landingInPeriod: 4, rawNeed: 3.7 }, { incoming: [po({ arrivalDate: "2027-01-03", qty: 4 })], onOrder: 4 })).after!;
+    expect(within.rows.map((row) => row.label)).toEqual(["Nhu cầu bán dự kiến", "Hàng dự kiến có để bán", "Tồn kho dự phòng cần giữ"]);
+    expect(within.rows[1]).toEqual({ label: "Hàng dự kiến có để bán", value: "10,1 cái", tone: "goods" });
+    expect(within.need).toBe("Cần bổ sung khoảng **3,7 cái**.");
+    // A gap stored as 0: under a tenth, never "khoảng 0".
+    expect(story(full({ stockWhenLands: 6.8, rawNeed: 0 })).after!.need).toBe("Cần bổ sung **dưới 0,1 cái**.");
+    // The suggestion's figures do not make one sum: only the quantity, no need or terms built from them.
+    expect(story(supply()).after).toEqual({ title: "Sau khi nhận hàng", rows: [], need: null, terms: null, qty: "10 cái" });
+  });
+
+  it("short before it lands: what may go unsold in its colour, the lots at their mark, and the runs said by their days", () => {
     const demand = [2, 2, 2, 2, 2, ...Array(23).fill(1)];
     const writeOff = [0, 1, ...Array(26).fill(0)];
     const stock = [7, 4, 2, 0, 0, ...Array(23).fill(0)];
-    const projection = walk(demand, stock, { writeOff, shortage: { periods: [{ fromOffset: 3, toOffset: 27, from: "2026-12-31", to: "2027-01-24", days: 25, units: 27 }], days: 25, units: 27, beyondHorizon: true } });
-    const view = basis(supply(), projection);
-    expect(view.waiting?.rows).toEqual([
-      { label: "Tồn kho có thể bán hôm nay", value: "9 cái" },
-      { label: "Trừ hàng không còn bán được khi đến mốc xử lý", value: "1 cái" },
-      { label: "Trừ lượng dự kiến bán được", value: "8 cái" },
+    const run = { fromOffset: 3, toOffset: 4, from: "2026-12-31", to: "2027-01-01", days: 2, units: 2 };
+    const projection = walk(demand, stock, { writeOff, shortage: { periods: [{ ...run, toOffset: 27, to: "2027-01-24", days: 25, units: 27 }], days: 25, units: 27, beyondHorizon: true } });
+    const live = full({}, { shortage: { ...supply().shortage!, ifOrdered: { periods: [run], days: 2, units: 2, beyondHorizon: false } } });
+    const { today } = story(live, projection);
+    expect(today!.rows).toEqual([
+      { label: "Nhu cầu bán từ 28/12–01/01", value: "10 cái" },
+      { label: "Hàng không còn bán được khi đến mốc xử lý", value: "1 cái" },
+      { label: "Số lượng có thể thiếu", value: "2 cái", tone: "danger" },
+      { label: "Lượng còn trước khi nhận hàng", value: "0 cái" },
     ]);
-    expect(view.waiting?.result).toEqual({ label: "Dự kiến còn trước khi nhận đơn mới", value: "0 cái" });
-    expect(view.waiting?.extra).toEqual([{ label: "Nhu cầu dự kiến trong thời gian này", value: "10 cái" }, { label: "Số lượng có thể thiếu", value: "2 cái" }]);
+    expect(today!.conclusion).toEqual({ text: "Dự kiến thiếu hàng từ 31/12 đến 01/01.", tone: "danger" });
   });
 
-  it("says the rounding when the shown figures do not add up", () => {
-    const odd = walk(DEMAND, [8.44, 7.94, 7.34, 6.74, 6.04, ...Array(23).fill(5)]);
-    expect(basis(supply(), odd).waiting?.rounding).toBe(ROUNDING_NOTE);
-    expect(ROUNDING_NOTE).toBe("Các số liệu đã làm tròn nên phép tính có thể chênh nhẹ.");
-  });
-
-  it("keeps quiet while the walk loads, says why when it fails or does not fit, and never shows a figure of another day", () => {
-    const loading = basis(supply(), { data: undefined, loading: true, error: "" });
-    expect(loading).toMatchObject({ waiting: null, waitingNote: null, failed: false });
-    const failed = basis(supply(), { data: undefined, loading: false, error: "Lỗi" });
-    expect(failed).toMatchObject({ waiting: null, waitingNote: DEMAND_FAILED, failed: true });
+  it("says why the days until it lands are not told: loading, not worked out (to try again), past the forecast", () => {
+    expect(story(full(), { data: undefined, loading: true, error: "" }).today!.note).toEqual({ text: "Đang tính nhu cầu đến ngày nhận hàng…", loading: true, retry: false });
+    expect(story(full(), { data: undefined, loading: false, error: "Lỗi" }).today!.note).toEqual({ text: DEMAND_FAILED, loading: false, retry: true });
+    const far = full({ leadTimeDays: 30 }, { suggestion: { ...full().suggestion!, leadTimeDays: 30 }, shortage: { ...supply().shortage!, orderArrivalOffset: 30 } });
+    expect(story(far, walk(DEMAND, levels(9, DEMAND), { leadTimeDays: 30 })).today!.note).toEqual({ text: DEMAND_BEYOND, loading: false, retry: false });
     // A walk of yesterday, or with another delivery time, is not put beside today's figures.
     expect(waitingWindow({ ...ready, data: { ...ready.data!, startDate: "2026-12-27" } }, TODAY, 5)).toBe("failed");
     expect(waitingWindow(ready, TODAY, 6)).toBe("failed");
-    // A delivery past the 28 projected days.
-    const far = basis(supply({ suggestion: { ...supply().suggestion!, leadTimeDays: 30 } }), walk(DEMAND, levels(9, DEMAND), { leadTimeDays: 30 }));
-    expect(far.waitingNote).toBe(DEMAND_BEYOND);
-    // Nothing to order: no table of a new order.
-    expect(whyBasis(finding(supply({ suggestion: null })), null, none)).toMatchObject({ waiting: null, waitingNote: null });
+  });
+
+  it("tells no stage that does not happen: nothing to order, covered", () => {
+    expect(story(supply({ suggestion: null, state: "ORDER_PARTIAL" }))).toMatchObject({ today: null, after: null });
+    const covered = story(supply({ state: "COVERED", coveredBy: "ORDER", suggestion: null, onOrder: 20, incoming: [po()], shortage: null }));
+    expect(covered.today).toBeNull();
+    expect(covered.now.lines[0].text).toMatch(/^Chưa cần nhập thêm hàng/);
   });
 
   it("says the data is old, or a specific doubt about the forecast once, or that the demand follows the recent average", () => {
@@ -116,11 +145,17 @@ describe("Vì sao cần nhập hàng? — the basis, not the answer again", () =
       // The specific reason alone, without a general heading before it.
       { tone: "warn", text: "Số bán gần đây tăng giảm thất thường." },
     ]);
-    // A large miss: what it means for the dates, its percentage left to the forecast tab.
+    // A large miss: said short, with the way to its grounds in the forecast tab's quality block.
     expect(basis(supply(), ready, { stale: false, doubt: "Các tuần gần đây dự báo còn lệch nhiều so với số bán thực tế (khoảng 73%).", average: false }).alerts).toEqual([
-      { tone: "warn", text: "Dự báo bán hàng còn sai lệch lớn. Các mốc dự kiến có thể thay đổi." },
+      { tone: "warn", text: "Dự báo còn sai lệch lớn.", link: "quality" },
     ]);
     expect(basis(supply(), ready, { stale: false, doubt: null, average: true }).basis).toEqual(["Nhu cầu được tính theo mức bán trung bình gần đây."]);
+  });
+
+  it("never multiplies the average pace: a slow week ahead reads as its own forecast", () => {
+    const demand = [0.3, 0.3, 0.3, 0.3, ...Array(24).fill(0.4)];
+    const window = waitingWindow(walk(demand, levels(9, demand), { leadTimeDays: 4 }), TODAY, 4);
+    expect(typeof window === "object" && window.demand).toBeCloseTo(1.2);
   });
 });
 

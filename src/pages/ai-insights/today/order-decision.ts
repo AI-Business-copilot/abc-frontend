@@ -283,7 +283,7 @@ function orderFacts(finding: Insight, projection: ProjectionState, window: Order
 }
 
 /** The order to deal with beside a late one (`openingAction`, which the order list reads too so as not to say it twice). */
-function lateTodo(supply: SupplyView): string {
+export function lateTodo(supply: SupplyView): string {
   const pick = openingAction(supply);
   const elsewhere = supply.supplierCount != null && supply.supplierCount >= 2 ? " Nếu không thể, có thể chọn nhà cung cấp khác ở trang Nhập hàng." : "";
   if (!pick) {

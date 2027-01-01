@@ -68,6 +68,10 @@ export type QuantityFormula = {
   unit: string;
   /** "Tính cho 7 ngày sau khi nhận hàng (05/01–11/01)." */
   period: string | null;
+  /** The days of that period, when the day the suggestion was counted for is known. */
+  span: { from: string; to: string } | null;
+  /** The server's own figures of one sum (D, P, I, E, H, S, R), only when they make one; for the story of "Vì sao cần nhập". */
+  raw: { D: number; P: number; I: number; E: number; H: number; S: number; R: number } | null;
   /** Null when the numbers do not make one sum (missing, or not of one calculation): `partial` says what is known. */
   demand: Input | null;
   goods: GoodsInput | null;
@@ -122,16 +126,18 @@ export function quantityFormula(supply: SupplyView | null | undefined, unit = "c
 
   const day = today !== null && today !== now ? [`Tính cho phương án đặt ngày ${shortDate(today)}.`, DAY_NOTE] : [];
   let period: string | null = null;
+  let span: QuantityFormula["span"] = null;
   if (lands !== null && review !== null && review >= 1) {
     if (today !== null) {
       const first = addDays(today, lands);
+      span = { from: first, to: addDays(first, review - 1) };
       period = `Tính cho ${fmt(review)} ngày sau khi nhận hàng (${shortDate(first)}–${shortDate(addDays(first, review - 1))}).`;
     } else period = `Tính cho ${fmt(review)} ngày sau khi nhận hàng.`;
   }
   const missedBefore = lands !== null && (supply.shortage?.ifOrdered?.periods ?? []).some((run) => run.fromOffset < lands);
   // A gap stored as 0 with a suggestion was above 0 before it was rounded (the server suggests only for a positive gap).
   const rounding = R !== null && R >= 0 && Q >= R - 0.05 ? termsOf(R, Q, minOrder, multiple, unit) : null;
-  const base = { qty: Q, unit, period, missedBefore, day, terms: rounding?.line ?? null };
+  const base = { qty: Q, unit, period, span, missedBefore, day, terms: rounding?.line ?? null };
   const none = { demand: null, goods: null, reserve: null, need: null };
 
   const D = num(d, "demandAfterLanding");
@@ -147,7 +153,7 @@ export function quantityFormula(supply: SupplyView | null | undefined, unit = "c
     // Missing is not 0: without the gap nothing is built, only the quantity stands.
     const facts: Fact[] = R !== null && R >= 0 ? [{ label: "Lượng cần bổ sung trước quy cách", value: `${needOf(R)} ${unit}` }] : [];
     return {
-      ...base, ...none, terms: null, planLink: Boolean(rounding?.byTerms),
+      ...base, ...none, raw: null, terms: null, planLink: Boolean(rounding?.byTerms),
       partial: { facts: [...facts, { label: "Đề xuất nhập", value: `${fmt(Q)} ${unit}` }], line: NOT_EXPLAINED },
     };
   }
@@ -161,6 +167,7 @@ export function quantityFormula(supply: SupplyView | null | undefined, unit = "c
     demand: { value: amount(D, unit), figure: figureOf(D), text: ["Tổng lượng dự kiến bán trong kỳ này."] },
     goods: goodsOf(supply, { P, I, E, H, lands, review, today }, unit),
     reserve,
+    raw: { D, P, I, E, H, S, R },
     need: { value: `${needOf(R)} ${unit}`, figure: needOf(R), approx },
     partial: null,
     planLink: Boolean(rounding?.byTerms) || reserve.manual,
@@ -184,8 +191,11 @@ function goodsOf(
 
   const text: string[] = [I > 0
     ? "Gồm hàng còn trước khi nhận đơn mới và hàng từ các đơn đã đặt về trong kỳ."
-    : known && before.length > 0
-      ? "Lượng hàng dự kiến còn trước khi nhận đơn mới, đã tính hàng từ đơn đã đặt về trước ngày đó."
+    // Less what reaches its handling mark in the period: no longer the stock left before the order lands.
+    : E > 0
+      ? "Lượng hàng dự kiến có thể bán trong kỳ, không tính đơn đang đề xuất."
+      : known && before.length > 0
+        ? "Lượng hàng dự kiến còn trước khi nhận đơn mới, đã tính hàng từ đơn đã đặt về trước ngày đó."
       : "Lượng hàng dự kiến còn trước khi nhận đơn mới."];
   if (E > 0) text.push("Đã trừ lượng hàng dự kiến không còn được bán khi đến mốc xử lý.");
   // The figure leans on a day the system guessed for an order: said where it is read, not only one step further.

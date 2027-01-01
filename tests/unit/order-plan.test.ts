@@ -86,9 +86,24 @@ describe("Kế hoạch nhập hàng — quantity, cost and warnings", () => {
     expect(planCost(suggestion({ unitCost: null }), 25)).toEqual({ kind: "unknown" });
   });
 
-  it("warns of a shortage before the goods land apart from the quantity", () => {
-    expect(shortBeforeLanding(result([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 2)).toBe(true);
-    expect(shortBeforeLanding(result(), 2)).toBe(false);
+  it("warns of a shortage before the goods land by the server's count for ordering today, the one the story says", () => {
+    const period = { fromOffset: 3, toOffset: 4, from: "2026-12-06", to: "2026-12-07", days: 2, units: 6 };
+    const counted = (periods: typeof period[]) => supply({ shortage: { now: { periods, days: 0, units: 0, beyondHorizon: false }, ifOrdered: { periods, days: 0, units: 0, beyondHorizon: false }, orderArrivalOffset: 5 } });
+    expect(shortBeforeLanding(result(), counted([period]), 5)).toBe(true);
+    expect(shortBeforeLanding(result(), counted([]), 5)).toBe(false);
+    // Landing before the run starts: nothing short before it.
+    expect(shortBeforeLanding(result(), counted([period]), 3)).toBe(false);
+  });
+
+  it("without that count, a day short is one whose demand is not met, not one that ends empty having sold all it had", () => {
+    // 10 on the shelf, 3 a day: 7, 4, 1, then 1 of 3 sold on day 3 — short from day 3.
+    expect(shortBeforeLanding(result(), supply(), 5)).toBe(true);
+    expect(shortBeforeLanding(result(), supply(), 3)).toBe(false);
+    // 6 on the shelf, 2 a day, 12 landing on day 3: the shelf is empty at the end of day 2 with every sale met.
+    const exact = { ...result([4, 2, 0, 10, 8, 6, 4, 2, 0, 0, 0, 0, 0, 0, 0], [{ offset: 3, poCode: "PO-1", qty: 12, overdue: false }]) };
+    exact.projection = { ...exact.projection!, demand: Array(15).fill(2) };
+    expect(shortBeforeLanding(exact, supply({ stockAvailable: 6, sellableStock: 6 }), 5)).toBe(false);
+    expect(shortBeforeLanding(result(Array(15).fill(0)), supply({ stockAvailable: 0, sellableStock: 0 }), 2)).toBe(true);
   });
 
   it("draws no line of a new order on the chart for an invalid quantity", () => {
