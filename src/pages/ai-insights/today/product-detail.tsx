@@ -122,7 +122,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={() => showForecast()} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? null} loading={forecast.loading} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
+        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? forecast.kept?.detail ?? null} failed={forecast.failed && !forecast.kept} loading={forecast.loading && !forecast.kept} onRetry={forecast.reload} refresh={forecast.kept ? { readAt: forecast.kept.readAt, busy: forecast.loading } : null} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
       </div>
       <div aria-labelledby={idOf("adjust", "tab")} className="td-detail-panel" hidden={tab !== "adjust"} id={idOf("adjust", "panel")} role="tabpanel">
         {opened.has("adjust") && <AdjustTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}

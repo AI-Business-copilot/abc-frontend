@@ -1,7 +1,8 @@
-import { Suspense, createContext, lazy, useContext } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useRef } from "react";
 
 import { aiInsightsApi, type ForecastDetail, type InsightType, type InventoryOutlookItem } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
+import { registerSessionCache } from "@/lib/session-cache";
 import { useLoad } from "@/pages/purchases/shared";
 import { demandSummary } from "../charts/chart-utils";
 import { ForecastExplain } from "../charts/forecast-explain";
@@ -50,7 +51,32 @@ export function useForecast(variantId: string) {
     (detail) => ({ detail, failed: false }),
     (error: unknown) => ({ detail: null, failed: (error as { status?: number })?.status !== 404 }),
   ), [variantId]);
-  return { data: load.data ? load.data.detail : undefined, loading: load.loading, failed: load.data?.failed ?? false, reload: load.reload };
+  const result = load.data;
+  // The last forecast read for this product is kept for this session; a 404 says it has none, so it is dropped.
+  useEffect(() => {
+    if (!result) return;
+    if (result.detail) keepForecast(variantId, result.detail);
+    else if (!result.failed) keptForecasts.delete(variantId);
+  }, [result, variantId]);
+  // Once a failed read has fallen back on the kept forecast, it stays on view while it is read again.
+  const fellBack = useRef<string | null>(null);
+  const failed = result?.failed ?? false;
+  const stored = keptForecasts.get(variantId) ?? null;
+  const onKept = !!stored && !result?.detail && (failed || (load.loading && fellBack.current === variantId));
+  fellBack.current = onKept ? variantId : null;
+  return {
+    data: result ? result.detail : undefined, loading: load.loading, failed, reload: load.reload,
+    /** The forecast read earlier in this session, offered only while a new read failed or is being retried after one. */
+    kept: onKept ? stored : null,
+  };
+}
+
+const keptForecasts = new Map<string, { detail: ForecastDetail; readAt: number }>();
+registerSessionCache(() => keptForecasts.clear());
+function keepForecast(variantId: string, detail: ForecastDetail) {
+  keptForecasts.delete(variantId);
+  keptForecasts.set(variantId, { detail, readAt: Date.now() });
+  if (keptForecasts.size > 20) keptForecasts.delete(keptForecasts.keys().next().value!);
 }
 
 /** What was sold lately and what is expected: the sales of the last days, the expected sales over the next 7, 14 and 28 days with their range, and the days the shop is closed. The chart can be folded away when another chart leads. */

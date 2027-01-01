@@ -8,16 +8,15 @@ import { levelCorrectionView } from "./level-correction";
 import {
   checkMetrics, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
 } from "./forecast-summary";
-import { basesDescription, rangeDetailText, rangeText, salesBases, salesBlock, waitContextText, type BaseLine, type SalesBases, type SalesBlock, type ShownQty, type WaitContext } from "./sales-overview";
+import { salesForecast, type WaitContext } from "./sales-overview";
 import { GuideLink } from "./guide-link";
 import { qualityBlock } from "./quality-block";
 import { ForecastQuality } from "./quality-view";
 import { APART, effectWords, factorBlock, LEGACY_NOTE, periodWords, type FactorBlock, type MeasuredRow } from "./factor-block";
-import { GuideRow, Spoken, SummaryBlock } from "./summary-block";
+import { GuideRow, InlineExpandContext, SummaryBlock } from "./summary-block";
 
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
 
-const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const loadingChart = <p className="bd-modal-note" role="status">Đang tải biểu đồ…</p>;
 
 const CHECK_MARKS = { PASS: "Đạt", FAIL: "Chưa đạt", SKIPPED: "Chưa xét" } as const;
@@ -37,162 +36,112 @@ export function LevelChecks({ checks }: { checks: LevelCorrectionChecks }) {
 }
 type LevelCorrectionChecks = NonNullable<ReturnType<typeof levelCorrectionView>>["checks"];
 
-/** A cell's figure: "Khoảng" and the unit beside the number, smaller than it. */
-function CellFigure({ shown }: { shown: ShownQty }) {
+/** What the alert tab's suggestion rests on, carried over from its link: each demand on its own line, only as verified. */
+function CarriedDemand({ context }: { context: WaitContext }) {
   return (
-    <p className="fc-period-figure">
-      {shown.lead && <span className="fc-period-lead">{shown.lead} </span>}
-      <strong>{shown.figure}</strong> <span className="fc-period-unit">{shown.unit}</span>
-    </p>
+    <section aria-label="Nhu cầu bán dùng để tính đề xuất nhập hàng" className="fs-carried">
+      <h5>Nhu cầu bán dùng để tính đề xuất nhập hàng</h5>
+      <dl>
+        {context.wait && <div><dt>Trong thời gian chờ hàng · {daySpan(context.wait.from, context.wait.to)}</dt><dd>{context.wait.value}</dd></div>}
+        {context.after && <div><dt>Sau khi nhận hàng · {daySpan(context.after.from, context.after.to)}</dt><dd>{context.after.value}</dd></div>}
+      </dl>
+    </section>
+  );
+}
+
+/** The chart of what sold and what is expected, as accepted: by week when every day is there, else by day. */
+function SalesChart({ detail, outlook, unit }: { detail: ForecastDetail; outlook: SalesOutlook; unit: string }) {
+  return (
+    <Suspense fallback={loadingChart}>
+      <SalesForecastChart
+        asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
+        stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit} unknownDays={outlook.unknownDays}
+      />
+    </Suspense>
   );
 }
 
 /**
- * The opening of the sales forecast: the 7, 14 and 28 days side by side with their ranges, the one sentence on what they
- * mean and the notes that change how they read, then the rows to the exact figures with the bases and to the chart, folded
- * until asked for. Coming from the alert tab's link, the waiting demand it showed is carried over first.
+ * The sales forecast in one reading (round 3): the 28 days with their range, the 7 and 14 days in a line, the two bases the
+ * 28 days are held against with a verdict naming each, and the chart right under them, nothing folded. A product that sold
+ * nothing and is expected to sell nothing reads in a few lines, with its chart behind one row. Coming from the alert tab's
+ * link, the two demands its suggestion rests on come first.
  */
 function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDetail | null; outlook: SalesOutlook; unit: string; context: WaitContext | null }) {
-  const [open, setOpen] = useState<Set<"detail" | "chart">>(new Set());
-  const block = salesBlock(detail, unit);
-  const bases = salesBases(detail, outlook, unit);
-  const words = basesDescription(bases);
-  const ranged = !!block && block.cells.some((cell) => cell.range !== null);
-  const toggle = (row: "detail" | "chart") => setOpen((rows) => {
-    const nextRows = new Set(rows);
-    if (nextRows.has(row)) nextRows.delete(row); else nextRows.add(row);
-    return nextRows;
-  });
+  const [chartOpen, setChartOpen] = useState(false);
+  const view = salesForecast(detail, unit, shopToday());
+  const stale = view?.stale ?? [];
+  const history = !!detail && detail.history.length > 0;
   return (
     <>
-      {context && <Spoken className="fc-context" text={waitContextText(context)} />}
-      {block && outlook.stale && <p className="fc-stale-note" role="status"><strong>Dự báo chưa cập nhật.</strong> Nên phân tích lại trước khi quyết định nhập hàng.</p>}
-      {block ? (
-        <>
-          <ul aria-label="Dự kiến bán theo từng kỳ" className="fc-periods">
-            {block.cells.map((cell) => (
-              <li className="fc-period" key={cell.key}>
-                <h5>{cell.label}</h5>
-                {cell.shown ? <CellFigure shown={cell.shown} /> : <p className="fc-period-missing">Chưa có dự báo</p>}
-                <p className="fc-period-days">{daySpan(cell.from, cell.to)}</p>
-                {ranged && cell.shown && (
-                  <div className="fc-period-range">
-                    <span>Khoảng có thể bán</span>
-                    {cell.range ? <strong>{rangeText(cell.range, unit)}</strong> : <em>Chưa có khoảng ước tính</em>}
+      {context && <CarriedDemand context={context} />}
+      {stale.length > 0 && (
+        <p className={`fs-stale${detail?.stale ? " warn" : ""}`} role="status">
+          {detail?.stale ? <><strong>{stale[0]}</strong> {stale.slice(1).join(" ")}</> : stale.join(" ")}
+        </p>
+      )}
+      {!view && <p className="fc-sales-message">{detail ? outlook.message : "Chưa có dự báo cho mặt hàng này."}</p>}
+      {view && (
+        <div className="fs-result">
+          <p className="fs-label">{view.label}</p>
+          {view.kind === "ZERO" ? (
+            <>
+              <p className="fs-zero">Dự kiến bán <strong>{view.main}</strong>.</p>
+              {view.zero.map((line) => <p className="fs-line" key={line}>{line}</p>)}
+            </>
+          ) : (
+            <>
+              <div className="fs-main-row">
+                <div className="fs-main">
+                  {view.main ? <strong className="fs-figure">{view.main}</strong> : <p className="fs-missing">{view.missing}</p>}
+                  {view.main && <span className="fs-caption">Dự kiến bán</span>}
+                </div>
+                {view.range && (
+                  <div className="fs-range">
+                    <span className="fs-caption">{view.range.label}</span>
+                    <strong>{view.range.text}</strong>
                   </div>
                 )}
-              </li>
-            ))}
-          </ul>
-          <div className="fc-sales-notes">
-            <p>{block.note}</p>
-            {block.approximate && <p>Khoảng dự báo được ước lượng gần đúng.</p>}
-            {block.closed && <p>{block.closed.line}</p>}
-          </div>
-        </>
-      ) : outlook.message && <p className="fc-sales-message">{outlook.message}</p>}
-      {(block || (detail && detail.history.length > 0)) && (
+              </div>
+              <p className="fs-line">Nếu có đủ hàng để bán.{view.range ? ` ${view.range.note}` : ""}</p>
+              {view.short.length > 0 && <p className="fs-short">{view.short.map((line, index) => <span key={line}>{index > 0 && <span aria-hidden="true" className="fs-dot">·</span>}{line}</span>)}</p>}
+              {view.method && <p className="fs-line">{view.method}</p>}
+            </>
+          )}
+          {view.closed && <p className="fs-line">{view.closed}</p>}
+        </div>
+      )}
+      {view?.compare && (
+        <section aria-label="Đối chiếu trong kỳ 28 ngày" className="fs-compare">
+          <h5>Đối chiếu trong kỳ 28 ngày</h5>
+          {view.compare.rows.length > 0 && (
+            <dl>
+              {view.compare.rows.map((row) => (
+                <div className="fs-base" key={row.key}>
+                  <dt>{row.label}</dt>
+                  <dd className="fs-base-value">{row.value}</dd>
+                  {row.remark && <dd className="fs-base-remark">{row.remark}</dd>}
+                  {row.notes.map((note) => <dd className="fs-base-note" key={note}>{note}</dd>)}
+                </div>
+              ))}
+            </dl>
+          )}
+          {view.compare.joint && <p className="fs-base-remark">{view.compare.joint}</p>}
+          {view.compare.empty && <p className="fs-line">{view.compare.empty}</p>}
+        </section>
+      )}
+      {detail && history && (view?.kind === "ZERO" ? (
         <div className="sb-guides">
-          {block && (
-            <GuideRow description={words.detail} onToggle={() => toggle("detail")} open={open.has("detail")} title="Xem số liệu chi tiết và đối chiếu">
-              <SalesDetail bases={bases} basesWords={words.bases} block={block} ranged={ranged} unit={unit} />
-            </GuideRow>
-          )}
-          {detail && detail.history.length > 0 && (
-            <GuideRow description="Diễn biến bán hàng và dự báo theo tuần hoặc theo ngày" onToggle={() => toggle("chart")} open={open.has("chart")} title="Xem biểu đồ bán hàng">
-              <Suspense fallback={loadingChart}>
-                <SalesForecastChart
-                  asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
-                  stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit} unknownDays={outlook.unknownDays}
-                />
-              </Suspense>
-            </GuideRow>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-/**
- * The exact figures of each period, then the two rows under them: the bases the 28 days are held against, and what the range
- * is. Each row's own rows close with it, as they live in it.
- */
-function SalesDetail({ block, bases, basesWords, ranged, unit }: { block: SalesBlock; bases: SalesBases | null; basesWords: string | null; ranged: boolean; unit: string }) {
-  const [open, setOpen] = useState<"bases" | "range" | null>(null);
-  const approximate = block.approximate;
-  return (
-    <>
-      <div className="fc-period-wrap">
-        <table className="fc-period-table">
-          <caption className="sr-only">Số lượng bán dự kiến theo từng kỳ</caption>
-          <thead><tr><th scope="col">Kỳ dự báo</th><th scope="col">Dự kiến bán</th><th scope="col">Khoảng có thể bán</th></tr></thead>
-          <tbody>{block.cells.map((cell) => (
-            <tr key={cell.key}>
-              <th scope="row">{cell.days} ngày · {daySpan(cell.from, cell.to)}</th>
-              <td>{cell.value === null ? "Chưa có dự báo" : `${num(cell.value)} ${unit}`}</td>
-              <td>{cell.range ? rangeDetailText(cell.range, unit) : "Chưa có"}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-      <p className="fc-sub-note">Các kỳ đều tính từ ngày bắt đầu dự báo.{block.rounded ? " Số ở phần tổng quan được làm tròn để dễ đọc." : ""}</p>
-      {block.closed?.list && <p className="fc-sub-note">{block.closed.list}</p>}
-      {!bases && <p className="fc-sub-note">Chưa đủ số liệu để đối chiếu.</p>}
-      {(bases || ranged) && (
-        <div className="sb-guides fc-sub-guides">
-          {bases && (
-            <GuideRow description={basesWords ?? undefined} onToggle={() => setOpen((row) => row === "bases" ? null : "bases")} open={open === "bases"} small title="Xem các mốc so sánh">
-              <BasesView bases={bases} unit={unit} />
-            </GuideRow>
-          )}
-          {ranged && (
-            <GuideRow onToggle={() => setOpen((row) => row === "range" ? null : "range")} open={open === "range"} small title="Hiểu về khoảng có thể bán">
-              <p>Khoảng dự báo giúp hình dung nhu cầu bán có thể thấp hơn hoặc cao hơn con số dự kiến. Đây là ước tính, không phải số lượng được bảo đảm.</p>
-              {approximate
-                ? <p>Với cách tính theo mức bán trung bình, khoảng này chỉ là ước lượng gần đúng.</p>
-                : <p>Hệ thống hướng tới khoảng 8 trên 10 kỳ tương ứng có số bán thực tế nằm trong khoảng dự báo.</p>}
-              <GuideLink section="khoang-du-bao" small>Tìm hiểu về khoảng có thể bán</GuideLink>
-            </GuideRow>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-/** The 28 days against each base, a name and its value a line, with how they compare when that can be said. */
-function BasesView({ bases, unit }: { bases: SalesBases; unit: string }) {
-  const [open, setOpen] = useState(false);
-  const line = (base: BaseLine) => (
-    <div key={base.label}>
-      <dt>{base.label}</dt>
-      <dd>{base.value}</dd>
-      {base.compare && <dd className="fc-base-compare">{base.compare}</dd>}
-      {base.note && <dd className="fc-base-note">{base.note}</dd>}
-    </div>
-  );
-  return (
-    <>
-      <h5 className="fc-bases-title">{bases.title}</h5>
-      <dl aria-label={bases.title} className="fc-base-list">
-        <div className="fc-base-expected"><dt>Dự kiến bán</dt><dd>{bases.expected}</dd></div>
-        {bases.past && line(bases.past)}
-        {bases.usual && line(bases.usual)}
-      </dl>
-      {bases.usual && (
-        <div className="sb-guides fc-sub-guides">
-          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} small title="Xem cách xác định mức bán ngày thường">
-            <p>Ước tính lượng bán theo thói quen mua hàng vào các ngày thường, dựa trên những ngày còn hàng và không có khuyến mãi.</p>
-            {bases.usualShort.length > 0 && (
-              <dl aria-label="Mức bán ngày thường theo kỳ" className="fc-base-list compact">
-                {bases.usualShort.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-              </dl>
-            )}
-            <p className="fc-sub-note">Mỗi mốc được so riêng với số dự kiến bán 28 ngày. Nếu chênh lệch không quá 10% hoặc không quá 1 {unit}, hệ thống ghi là gần bằng; nếu không, ghi phần trăm chênh lệch so với mốc.</p>
-            <GuideLink section="muc-ban-ngay-thuong" small>Tìm hiểu về mức bán ngày thường</GuideLink>
+          <GuideRow description="Số bán và diễn biến dự kiến" onToggle={() => setChartOpen((value) => !value)} open={chartOpen} title="Xem biểu đồ bán hàng">
+            <SalesChart detail={detail} outlook={outlook} unit={unit} />
           </GuideRow>
         </div>
+      ) : <SalesChart detail={detail} outlook={outlook} unit={unit} />)}
+      {view?.kind === "READY" && (
+        <p className="fs-guides">
+          <GuideLink section="khoang-du-bao" small>Tìm hiểu về khoảng dự báo</GuideLink>
+          {view.compare?.rows.some((row) => row.key === "usual") && <GuideLink section="muc-ban-ngay-thuong" small>Tìm hiểu về mức bán ngày thường</GuideLink>}
+        </p>
       )}
     </>
   );
@@ -384,10 +333,23 @@ function ForecastInfoBody({ tech }: { tech: TechView }) {
 /**
  * The forecast side of an alert, in four blocks with the same layout as the alert tab: the sales forecast (F1), what moves
  * it (F2), how far to trust it (F3) and the forecast's own facts (F5). What the shop's own history adjusted is the next tab.
- * Each block says the main point first; its detail is behind its icon, folded until opened.
+ * Each block says the main point first; its detail is in rows that open in place (a chevron, as on the alert tab).
+ * Loading, a failed read and no forecast at all are one state each, never four blocks saying there is none.
  */
-export function ForecastTab({ detail, loading, variantId, unit = "cái", onShowAdjust, waitContext = null }: {
+const readTime = (at: number) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+
+export function ForecastTab(props: Parameters<typeof ForecastTabBody>[0]) {
+  return <InlineExpandContext.Provider value><ForecastTabBody {...props} /></InlineExpandContext.Provider>;
+}
+
+function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = null, variantId, unit = "cái", onShowAdjust, waitContext = null }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
+  /** The forecast on view was read earlier: reading it again failed (busy while it is being retried). */
+  refresh?: { readAt: number; busy: boolean } | null;
+  /** The forecast could not be read (not the same as none: a 404 is none). */
+  failed?: boolean;
+  /** Reads the forecast again, as the hook does; nothing is worked out anew. */
+  onRetry?: () => void;
   /** The waiting demand the alert tab showed, when the owner came from its link and it is read from this forecast. */
   waitContext?: WaitContext | null;
   /** Opens the tab of the shop's own adjustments. */
@@ -396,33 +358,58 @@ export function ForecastTab({ detail, loading, variantId, unit = "cái", onShowA
   product?: { name: string; sku: string } | null;
 }) {
   const history = useLoad<ForecastHistory | null>(() => aiInsightsApi.forecastHistory(variantId).catch(() => null), [variantId]);
-  if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo…</p>;
+  if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo bán hàng…</p>;
+  if (!detail && failed) {
+    return (
+      <div className="sb-stack fc-tab">
+        <div className="fc-failed" role="alert">
+          <p>Chưa tải được dự báo bán hàng.</p>
+          {onRetry && <Button onClick={onRetry} size="sm" type="button" variant="outline">Thử lại</Button>}
+        </div>
+      </div>
+    );
+  }
   const correction = detail?.forecast.details?.correction;
   const outlook = salesOutlook(detail);
   // The verdict, the totals, the measures and the method table read the same re-run weeks; the forecasts that were given are
   // the check only when there are none, and keep their own section.
   const replay = replayMetrics(detail, 2);
   const metrics = replay ?? checkMetrics(detail, history.data);
-  const quality = qualityBlock(detail, metrics, !replay && history.loading, unit, !!detail?.stale && !!salesBlock(detail, unit));
+  const quality = qualityBlock(detail, metrics, !replay && history.loading, unit, !!detail?.stale && detail.status === "OK" && !!detail.asOf);
   const tech = technicalView(detail);
+  const ready = !!detail && detail.status === "OK" && !!detail.asOf;
 
   return (
     <div className="sb-stack fc-tab">
+      {refresh && detail && (
+        <div className="fc-failed fc-refresh-failed" role="alert">
+          <p>Chưa cập nhật được dự báo bán hàng. Đang hiển thị kết quả đã tải lúc {readTime(refresh.readAt)}.</p>
+          {onRetry && <Button disabled={refresh.busy} onClick={onRetry} size="sm" type="button" variant="outline">{refresh.busy ? "Đang tải lại…" : "Thử lại"}</Button>}
+        </div>
+      )}
       <SummaryBlock title="Dự báo bán hàng">
         <SalesOverview context={waitContext} detail={detail} outlook={outlook} unit={unit} />
       </SummaryBlock>
 
-      <SummaryBlock title="Yếu tố ảnh hưởng đến dự báo">
-        <FactorOverview detail={detail} onShowAdjust={onShowAdjust} unit={unit} />
-      </SummaryBlock>
+      {/* Without a forecast that can be used, the blocks that only explain one are left out, not shown empty. */}
+      {ready && (
+        <SummaryBlock title="Yếu tố ảnh hưởng đến dự báo">
+          <FactorOverview detail={detail} onShowAdjust={onShowAdjust} unit={unit} />
+        </SummaryBlock>
+      )}
 
-      <SummaryBlock badge={quality.label ? { label: quality.label, tone: `q-${quality.tone}` } : undefined} className="fq-block" title="Chất lượng dự báo">
-        <ForecastQuality block={quality} correction={correction} history={history.data ?? null} historyLoading={history.loading} key={variantId} unit={unit} variantId={variantId} />
-      </SummaryBlock>
+      {ready && (
+        <SummaryBlock badge={quality.label ? { label: quality.label, tone: `q-${quality.tone}` } : undefined} className="fq-block" title="Chất lượng dự báo">
+          <ForecastQuality block={quality} correction={correction} history={history.data ?? null} historyLoading={history.loading} key={variantId} unit={unit} variantId={variantId} />
+        </SummaryBlock>
+      )}
 
-      <SummaryBlock className="fi-block" title="Thông tin dự báo">
-        <ForecastInfo tech={tech} variantId={variantId} />
-      </SummaryBlock>
+      {/* The record of a forecast the service could not make still says up to which day its sales go. */}
+      {detail && (
+        <SummaryBlock className="fi-block" title="Thông tin dự báo">
+          <ForecastInfo tech={tech} variantId={variantId} />
+        </SummaryBlock>
+      )}
       <GuideLink section="du-bao-ban-hang">Tìm hiểu cách hệ thống dự báo</GuideLink>
     </div>
   );

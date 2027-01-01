@@ -589,7 +589,7 @@
 .fc-chart-modes button:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 1px; }
 .td-chart-frame.fc-chart-frame { padding: 12px 8px 6px; }
 .td-chart-legend.fc-chart-legend { font-size: 0.8125rem; }
-.sb-guide-panel .fc-chart-note { color: #64748b; font-size: 0.8125rem; line-height: 1.25rem; }
+.sb-guide-panel .fc-chart-note, .fc-tab .sb-body .fc-chart-note { color: #64748b; font-size: 0.8125rem; line-height: 1.25rem; }
 .td-tooltip.fc-tooltip { font-size: 0.8125rem; }
 .fc-note { margin: 0; color: #475569; font-size: 0.88rem; }
 .fc-chart-title { margin: 0 0 0.25rem; color: #334155; font-size: 0.88rem; font-weight: 700; }
@@ -1435,3 +1435,46 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .oos-next ul { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 2px; }
 .oos-landing { margin-top: -4px; color: #475569; font-size: 13px; line-height: 19px; }
 .oos-more-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+
+/* Tab 2 · mục 01 (round 3): the 28 days, the bases and the chart in one reading. */
+.fc-tab .sb-body .fs-carried { display: grid; gap: 6px; border: 1px solid #e2e8f0; border-radius: 0.625rem; background: #f8fafc; padding: 10px 14px; }
+.fs-carried h5 { margin: 0; color: #334155; font-size: 0.8125rem; font-weight: 600; line-height: 1.1875rem; }
+.fs-carried dl { display: grid; gap: 2px; margin: 0; }
+.fs-carried dl > div { display: flex; justify-content: space-between; gap: 16px; font-size: 0.875rem; line-height: 1.375rem; }
+.fs-carried dt { color: #334155; }
+.fs-carried dd { margin: 0; color: #0f172a; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fc-tab .sb-body .fs-stale { margin: 0; color: #475569; font-size: 0.875rem; line-height: 1.25rem; }
+.fc-tab .sb-body .fs-stale.warn { border: 1px solid #fde68a; border-radius: 0.625rem; background: #fffbeb; padding: 0.625rem 0.875rem; color: #713f12; }
+.fs-stale strong { font-weight: 650; }
+.fs-result { display: grid; gap: 4px; }
+.fs-result p { margin: 0; }
+.fs-label { color: #475569; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+.fs-main-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 24px; }
+.fs-main, .fs-range { display: grid; gap: 0; }
+.fs-range { text-align: right; }
+.fs-figure { color: #0f172a; font-size: 1.75rem; font-weight: 700; line-height: 2.125rem; font-variant-numeric: tabular-nums; }
+.fs-range strong { color: #0f172a; font-size: 1.0625rem; font-weight: 600; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.fs-caption { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
+.fs-range .fs-caption { order: -1; }
+.fs-missing { color: #475569; font-size: 0.9375rem; font-weight: 600; }
+.fs-line { color: #475569; font-size: 0.875rem; line-height: 1.25rem; }
+.fs-short { display: flex; flex-wrap: wrap; gap: 2px 0; margin-top: 4px !important; color: #334155; font-size: 0.875rem; line-height: 1.375rem; font-variant-numeric: tabular-nums; }
+.fs-dot { margin: 0 10px; color: #94a3b8; }
+.fs-zero { color: #0f172a; font-size: 1rem; line-height: 1.5rem; }
+.fs-zero strong { font-size: 1.25rem; font-weight: 700; }
+.fc-tab .sb-body .fs-compare { display: grid; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.fs-compare h5 { margin: 0; color: #0f172a; font-size: 0.875rem; font-weight: 650; line-height: 1.25rem; }
+.fs-compare dl { display: grid; margin: 0; }
+.fs-base { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 1px; border-bottom: 1px solid #edf2f7; padding: 8px 0; }
+.fs-base:last-child { border-bottom: 0; }
+.fs-base dt { color: #334155; font-size: 0.875rem; line-height: 1.25rem; }
+.fs-base dd { margin: 0; }
+.fs-base .fs-base-value { color: #0f172a; font-size: 0.9375rem; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fs-base .fs-base-remark, .fs-base .fs-base-note { grid-column: 1 / -1; }
+.fs-base-remark { color: #0f172a; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+.fs-compare > p.fs-base-remark, .fs-compare > p.fs-line { margin: 0; }
+.fs-base-note { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
+.fc-tab .sb-body .fs-guides { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
+.fs-guides .fc-guide-link.small { margin-top: 0; }
+.fc-tab > .fc-failed { display: grid; justify-items: start; gap: 8px; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; padding: 16px; color: #334155; font-size: 0.875rem; }
+.fc-failed p { margin: 0; }

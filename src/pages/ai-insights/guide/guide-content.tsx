@@ -173,7 +173,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
     </>,
   },
   "khoang-du-bao": {
-    quick: <p>Khoảng mà số bán thật nhiều khả năng rơi vào, <strong>khoảng 8 trên 10 lần</strong>. Khoảng càng hẹp thì dự báo càng chắc.</p>,
+    quick: <p>Khoảng mà số bán thật nhiều khả năng rơi vào, <strong>khoảng 8 trên 10 lần</strong>. Độ rộng của khoảng cho biết số bán có thể dao động nhiều hay ít, không cho biết dự báo tốt hay kém: mặt hàng bán thất thường thường có khoảng rộng hơn. Mức độ đáng tin của dự báo xem ở phần Chất lượng dự báo, dựa trên kết quả kiểm tra với số bán thực tế.</p>,
     formula: <>
       <Formula>{"cận dưới = mức mà 10% khả năng bán thấp hơn (phân vị 10)\ncận trên = mức mà 10% khả năng bán cao hơn (phân vị 90)"}</Formula>
       <p>Hiệu chỉnh theo cửa hàng: cận trên và cận dưới được nới rộng hoặc thu hẹp bằng một hệ số riêng cho tuần thường và cho tuần có khuyến mãi hoặc dịp lễ. Hiệu chỉnh chỉ dùng khi có đủ số tuần trọn vẹn (mặc định 60 tuần) và thử trên các tuần gần nhất cho thấy khoảng sát với thực tế hơn.</p>

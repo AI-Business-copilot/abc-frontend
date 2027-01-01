@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { weekBars, weekLabel, type WeekBar } from "../today/sales-overview";
@@ -63,15 +63,36 @@ const splitLabel = (start: string, today: string, stale: boolean) => ({
   value: start === today && !stale ? "Hôm nay" : shortDate(start), position: "top" as const, fill: "#334155", fontSize: 12, fontWeight: 700,
 });
 
+/** A week's days under its bar: on one line, or on two ("30/11–" over "06/12") when eight of them do not fit side by side. */
+function WeekTick({ x, y, payload, byKey, narrow }: { x?: number; y?: number; payload?: { value: string }; byKey: Map<string, WeekBar>; narrow: boolean }) {
+  const bar = payload ? byKey.get(payload.value) : undefined;
+  if (!bar || x === undefined || y === undefined) return null;
+  return (
+    <text fill={axisTick.fill} fontSize={axisTick.fontSize} textAnchor="middle" x={x} y={y + 12}>
+      {narrow ? <><tspan x={x}>{`${shortDate(bar.from)}–`}</tspan><tspan dy={14} x={x}>{shortDate(bar.to)}</tspan></> : weekLabel(bar)}
+    </text>
+  );
+}
+
 function WeekChart({ bars, today, stale, unit }: { bars: WeekBar[]; today: string; stale: boolean; unit: string }) {
   const start = bars.find((bar) => bar.forecast !== null) ?? null;
   const byKey = new Map(bars.map((bar) => [bar.key, bar]));
+  const frame = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    // About 80px a week label on one line: below that the eight labels would run into each other.
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < 680));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div aria-label={`Biểu đồ tổng số lượng bán thực tế và dự báo theo từng 7 ngày, đơn vị ${unit}.`} className="td-chart-frame fc-chart-frame" role="img">
+    <div aria-label={`Biểu đồ tổng số lượng bán thực tế và dự báo theo từng 7 ngày, đơn vị ${unit}.`} className="td-chart-frame fc-chart-frame" ref={frame} role="img">
       <ResponsiveContainer height={PLOT_HEIGHT} initialDimension={{ width: 760, height: PLOT_HEIGHT }} width="100%">
         <ComposedChart accessibilityLayer={false} barCategoryGap="22%" data={bars} margin={{ top: 22, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="key" interval={0} tick={axisTick} tickFormatter={(key: string) => { const bar = byKey.get(key); return bar ? weekLabel(bar) : ""; }} tickLine={false} />
+          <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="key" height={narrow ? 44 : 30} interval={0} tick={<WeekTick byKey={byKey} narrow={narrow} />} tickLine={false} />
           <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={axisTick} tickLine={false} width={36} />
           <Tooltip content={<WeekTooltip unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
           {start && <ReferenceLine label={splitLabel(start.from, today, stale)} position="start" stroke="#64748b" strokeDasharray="4 3" x={start.key} />}
@@ -107,7 +128,7 @@ function DayChart({ rows, today, stale, unit }: { rows: Row[]; today: string; st
  * there (each bar the sum of its own days), else by day; the owner can switch to the days in the same place. The note on
  * stock-outs is said here too, as the chart alone cannot tell a day out of stock from a day without a sale.
  */
-export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái", stale = false, stockoutDays = null, unknownDays = null }: {
+export function SalesForecastChart({ history, daily, asOf, today, closed = [], unit = "cái", stale = false, stockoutDays = null }: {
   history: Array<{ day: string; units: number }>;
   daily: number[] | null | undefined;
   asOf: string | null;
@@ -118,7 +139,7 @@ export function SalesForecastChart({ history, daily, asOf, today, closed = [], u
   stale?: boolean;
   /** Stock-out days in the 28 days of history the forecast counted, when it says. */
   stockoutDays?: number | null;
-  /** Days of those 28 the ledger could not verify; null when the forecast does not say. */
+  /** Days of those 28 the ledger could not verify; null when the forecast does not say. Said in block 1, not on the chart. */
   unknownDays?: number | null;
 }) {
   const bars = useMemo(() => weekBars(history, daily, asOf, closed), [history, daily, asOf, closed]);
@@ -130,11 +151,11 @@ export function SalesForecastChart({ history, daily, asOf, today, closed = [], u
   const hasActual = rows.some((row) => row.actual !== null);
   // The count is of the 28 days before the forecast: said only when the chart shows those very days.
   const outNote = stockoutDays !== null && stockoutDays > 0 && asOf && history.length > 0 && history[history.length - 1].day === asOf
-    ? `Có ${unknownDays === 0 ? "" : "ít nhất "}${stockoutDays} ngày hết hàng trong kỳ lịch sử. Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán.` : null;
+    ? "Biểu đồ chưa phân biệt được ngày hết hàng với ngày không phát sinh số bán." : null;
   return (
     <figure className="td-chart fc-sales-chart">
       <div className="fc-chart-head">
-        <figcaption className="fc-chart-title">{weekly ? "Số lượng bán thực tế và dự báo theo từng 7 ngày" : "Số lượng bán thực tế và dự báo theo ngày"}</figcaption>
+        <figcaption className="fc-chart-title">{!hasForecast ? "Số lượng đã bán theo ngày" : weekly ? "Số lượng bán thực tế và dự báo theo từng 7 ngày" : "Số lượng bán thực tế và dự báo theo ngày"}</figcaption>
         {bars && (
           <div aria-label="Cách xem biểu đồ" className="fc-chart-modes" role="group">
             <button aria-pressed={mode === "week"} className={mode === "week" ? "active" : undefined} onClick={() => setMode("week")} type="button">Theo tuần</button>

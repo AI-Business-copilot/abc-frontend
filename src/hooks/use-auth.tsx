@@ -16,6 +16,7 @@ import {
   isSessionExpiredError,
   markSessionExpired,
 } from "@/lib/api-client";
+import { clearSessionCaches } from "@/lib/session-cache";
 import { supabase } from "@/lib/supabase";
 import type { AuthProfile } from "@/types/auth.types";
 
@@ -86,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       // Khi refresh token định kỳ, cập nhật âm thầm không unmount các component đang mở
       const isSilent = event === "TOKEN_REFRESHED" || Boolean(nextSession && session?.user?.id === nextSession?.user?.id);
+      if (event === "SIGNED_OUT" || nextSession?.user?.id !== session?.user?.id) clearSessionCaches();
       void loadProfile(nextSession, isSilent);
     });
     void supabase.auth
@@ -113,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     ++profileRevision.current;
+    clearSessionCaches();
     await signOut();
     setSession(null);
     setProfile(null);

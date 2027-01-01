@@ -379,7 +379,9 @@ function WhyDetail({ finding, decision, formula, forecast, projection, planQty, 
     doubt: doubtsQuantity(trust) && trust.basis === "FORECAST" ? trust.reasons[0] ?? null : null,
     average: trust.basis === "AVERAGE",
   });
-  const context = waitContext(view.wait, projection.data, detail, unitOf(finding));
+  // The demand after landing as "Vì sao…" says it, with the supply it was worked out on, to carry on only if it checks.
+  const after = formula?.span && formula.raw && finding.supply ? { from: formula.span.from, to: formula.span.to, demand: formula.raw.D, supply: finding.supply } : null;
+  const context = waitContext(view.wait, projection.data, detail, unitOf(finding), after);
   const story = decision ? whyStory(finding, decision, formula) : null;
   return (
     <div className="wo">

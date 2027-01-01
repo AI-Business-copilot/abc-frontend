@@ -1,184 +1,204 @@
-import type { ForecastDetail, StockProjectionResult } from "@/api/ai-insights";
+import type { ForecastDetail, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
-import { shopToday } from "../hide-utils";
-import { buildDemandPlan, periodText } from "./demand-table";
-import { daySpan, type SalesOutlook } from "./forecast-summary";
+import { readDay } from "../supply/supply-text";
+import { buildDemandPlan, periodText, versusReference } from "./demand-table";
+import { daySpan } from "./forecast-summary";
 import { qtyText } from "./stock-summary";
 import type { WaitWindow } from "./why-order";
 
 /**
- * The first block of the forecast tab, "Dự báo bán hàng", as data for the view: the 7, 14 and 28 days side by side (rounded
- * for counted goods only), the notes that change how they read, the exact figures and the two bases they are held against
- * deeper down, the weeks of the chart, and the line that carries over the waiting demand the alert tab showed. Nothing here
- * changes a figure the forecast gives: rounding is for reading only, a missing figure stays missing.
+ * The first block of the forecast tab, "Dự báo bán hàng" (round 3): the 28 days first with their range, the 7 and 14 days in
+ * a line, then the two bases the 28 days are held against, each with its own verdict where it may be given, and the chart
+ * right under them. A product that sold nothing and is expected to sell nothing reads in three lines. Nothing here changes a
+ * figure the forecast gives: figures are shown to one decimal, a missing figure stays missing, 0 is only a real 0.
  */
 
-const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
-const qty = (value: number, unit: string) => `${num(value)} ${unit}`;
-const dm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+const r1 = (value: number) => Math.round(value * 10) / 10;
 const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const count = (value: unknown) => (finite(value) && value >= 0 ? value : null);
+
+/** A forecast figure to one decimal, ",0" dropped; a positive amount under a tenth is said so, never 0. */
+export function amountText(value: number): string {
+  if (value === 0) return "0";
+  if (r1(value) === 0) return "dưới 0,1";
+  return r1(value).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+}
+export const amount = (value: number, unit: string) => `${amountText(value)} ${unit}`;
 
 /**
- * The units a product is sold in whole: the names the shops use, lowercased, without a note in brackets ("Chai (Bottle)").
- * The product data has no field that says whether a unit takes fractions, so only these are rounded; any other unit keeps
- * the exact figure.
+ * The 28-day range: whole bounds, or a decimal when both round to the same whole figure, or one figure when they are alike
+ * even then ("3–3" would look certain). A range above 0 is never said as 0.
  */
-export const COUNT_UNITS: ReadonlySet<string> = new Set(["cái", "chiếc", "chai", "tuýp", "đôi", "hộp", "hũ", "thỏi", "cây", "miếng", "bảng", "gói", "sợi", "bộ", "bao"]);
-
-export function isCountUnit(unit: string): boolean {
-  return COUNT_UNITS.has(unit.replace(/\s*\(.*\)\s*$/, "").trim().toLocaleLowerCase("vi-VN"));
+export function rangeText(p10: number, p90: number, unit: string): string {
+  const low = Math.round(p10);
+  const high = Math.round(p90);
+  if (low !== high) return `${low.toLocaleString("vi-VN")}–${high.toLocaleString("vi-VN")} ${unit}`;
+  const a = amountText(p10);
+  const b = amountText(p90);
+  return a === b ? `${a} ${unit}` : `${a}–${b} ${unit}`;
 }
 
-/** A figure as the overview reads it: "Khoảng 4 cái", "Dưới 1 cái", "0 cái"; `rounded` when it is not the exact figure. */
-export interface ShownQty { lead: "Khoảng" | "Dưới" | null; figure: string; unit: string; rounded: boolean }
-
-export function shownQty(value: number, unit: string): ShownQty {
-  if (value === 0) return { lead: null, figure: "0", unit, rounded: false };
-  if (!isCountUnit(unit)) return { lead: "Khoảng", figure: num(value), unit, rounded: false };
-  const whole = Math.round(value);
-  if (whole === 0) return { lead: "Dưới", figure: "1", unit, rounded: true };
-  // "Rounded" against the figure the deeper table shows (one decimal), so 9,0 shown as 9 is not called rounded.
-  return { lead: "Khoảng", figure: whole.toLocaleString("vi-VN"), unit, rounded: num(value) !== whole.toLocaleString("vi-VN") };
-}
-
-export const shownText = (shown: ShownQty) => `${shown.lead ? `${shown.lead} ` : ""}${shown.figure} ${shown.unit}`;
-
-export interface SalesCell {
-  key: "d7" | "d14" | "d28";
-  days: number;
-  /** "7 ngày tới" when the period starts today, else "Kỳ 7 ngày". */
+export interface BaseRow {
+  key: "past" | "usual";
   label: string;
-  from: string;
-  to: string;
-  /** The forecast over the period, after every adjustment in use; null when the forecast lacks it. */
-  value: number | null;
-  shown: ShownQty | null;
-  /** The p10–p90 range, rounded as everywhere, with the bounds as the forecast gives them; null when it has none. */
-  range: { low: number; high: number; p10: number; p90: number } | null;
+  value: string;
+  /** The verdict against this base, naming it; null when none may be given. */
+  remark: string | null;
+  /** What changes how the base reads, said right under it. */
+  notes: string[];
 }
 
-export interface SalesBlock {
-  cells: SalesCell[];
-  /** The one sentence under the cells. */
-  note: string;
-  approximate: boolean;
-  /** Some overview figure is not the exact one: the deeper table says so once. */
-  rounded: boolean;
-  /** The closed days in the forecast period: one line under the cells, and the full list deeper when there are several. */
-  closed: { line: string; list: string | null } | null;
+export interface SalesForecast {
+  kind: "READY" | "ZERO";
+  /** "28 ngày tới · 01/01–28/01", or "Kỳ 28 ngày · 28/12–24/01" when it does not start today. */
+  label: string;
+  /** The 28 days, or null when the forecast lacks them (then `missing` says so). */
+  main: string | null;
+  missing: string | null;
+  range: { label: string; text: string; note: string } | null;
+  /** "7 ngày đầu: 10,9 chai" and "14 ngày đầu: 18 chai", what there is of them. */
+  short: string[];
+  /** The method when it is not the model: said beside the result. */
+  method: string | null;
+  /** An old forecast: what that means for the figures, said above them. */
+  stale: string[];
+  closed: string | null;
+  compare: { rows: BaseRow[]; joint: string | null; empty: string | null } | null;
+  /** The zero case: the lines under its figure. */
+  zero: string[];
 }
 
-const WINDOWS = [["d7", 7], ["d14", 14], ["d28", 28]] as const;
+const PAST_LIMIT = {
+  out: (out: number, unknown: number | null) => unknown !== null && unknown > 0
+    ? `Có ${out} ngày hết hàng và chưa xác minh tình trạng của ${unknown} ngày khác trong kỳ, số bán ghi nhận có thể thấp hơn nhu cầu thực tế.`
+    : `Có ${out} ngày hết hàng trong kỳ, số bán ghi nhận có thể thấp hơn nhu cầu thực tế.`,
+  unknown: (days: number) => `Chưa xác minh tình trạng hết hàng của ${days} ngày.`,
+  none: "Chưa đủ thông tin hết hàng để nhận xét theo số đã bán.",
+};
 
-/**
- * The range of a period as the overview says it. Two bounds that round to the same figure read "Khoảng 3 cái", never
- * "3–3 cái", which would look certain.
- */
-export function rangeText(range: { low: number; high: number }, unit: string): string {
-  return range.low === range.high ? `Khoảng ${num(range.low)} ${unit}` : `${num(range.low)}–${num(range.high)} ${unit}`;
+/** The forecast against a base, naming it, by the same rule as everywhere (within 10% or 1 unit is about the same); none against 0. */
+function remarkOn(next: number, base: number, name: string): { text: string; equal: boolean } | null {
+  if (!(base > 0)) return null;
+  const versus = versusReference(next, base);
+  if (versus.kind === "EQUAL") return { text: `Dự báo gần bằng ${name}.`, equal: true };
+  if (versus.share === null) return null;
+  const share = Math.round(versus.share * 100);
+  return { text: `Dự báo ${versus.kind === "HIGHER" ? "cao" : "thấp"} hơn khoảng ${share}% so với ${name}.`, equal: false };
 }
 
-/** The range as the deeper table says it: bounds that round alike keep their own figures there (2,6–3,4 cái). */
-export function rangeDetailText(range: { low: number; high: number; p10: number; p90: number }, unit: string): string {
-  if (range.low !== range.high) return `${num(range.low)}–${num(range.high)} ${unit}`;
-  return num(range.p10) === num(range.p90) ? `Khoảng ${num(range.p10)} ${unit}` : `${num(range.p10)}–${num(range.p90)} ${unit}`;
+/** The 28 days of sales right before the forecast, when the history holds every one of them in a row. */
+function pastDays(detail: ForecastDetail): { days: Array<{ day: string; units: number }>; whole: boolean } {
+  const asOf = detail.asOf!;
+  const last = detail.history.slice(-28);
+  const inRow = last.every((point, index) => point.day === addDays(asOf, index - last.length + 1) && finite(point.units));
+  return { days: inRow ? last : [], whole: inRow && last.length === 28 };
 }
 
-/** The three periods of a ready forecast; null without one (its reason is said instead, never three cells of 0). */
-export function salesBlock(detail: ForecastDetail | null, unit: string): SalesBlock | null {
+function averaged(detail: ForecastDetail): string | null {
+  if (detail.forecast.model === "MEAN_28") return "Dự báo theo mức bán trung bình 28 ngày gần đây.";
+  const reason = detail.forecast.details?.selectionReason;
+  return reason && reason !== "MODEL" ? "Dự báo theo mức bán gần đây." : null;
+}
+
+/** The view of block 1 for a forecast that is ready; null without one (its state is said by the tab). */
+export function salesForecast(detail: ForecastDetail | null, unit: string, today: string): SalesForecast | null {
   if (!detail || detail.status !== "OK" || !detail.asOf) return null;
-  const { asOf } = detail;
+  const { asOf, forecast } = detail;
+  const details = forecast.details;
   const from = addDays(asOf, 1);
-  const upcoming = from === shopToday();
-  const totals = detail.forecast.totals as Partial<Record<"d7" | "d14" | "d28", number>> | undefined;
-  const quantiles = detail.forecast.details?.quantiles ?? null;
-  const cells = WINDOWS.map(([key, days]): SalesCell => {
-    const raw = totals?.[key];
-    const value = typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : null;
-    const band = quantiles?.[key];
-    const range = band && Number.isFinite(band.p10) && Number.isFinite(band.p90) && band.p90 >= band.p10
-      ? { low: Math.round(band.p10), high: Math.round(band.p90), p10: band.p10, p90: band.p90 } : null;
-    return {
-      key, days, label: upcoming ? `${days} ngày tới` : `Kỳ ${days} ngày`, from, to: addDays(asOf, days),
-      value, shown: value === null ? null : shownQty(value, unit), range: value === null ? null : range,
-    };
-  });
-  const ranged = cells.some((cell) => cell.range !== null);
+  const to = addDays(asOf, 28);
+  const upcoming = from === today;
+  const label = upcoming ? `28 ngày tới · ${daySpan(from, to)}` : `Kỳ 28 ngày · ${daySpan(from, to)}`;
+  const totals = forecast.totals as Partial<Record<"d7" | "d14" | "d28", number>> | undefined;
+  const total = (key: "d7" | "d14" | "d28") => { const value = totals?.[key]; return finite(value) && value >= 0 ? value : null; };
+  const d7 = total("d7");
+  const d14 = total("d14");
+  const d28 = total("d28");
+  const method = averaged(detail);
+
+  const stale: string[] = [];
+  if (detail.stale) stale.push("Dự báo chưa cập nhật.");
+  if (to < today) stale.push("Kỳ dự báo này đã kết thúc. Nên cập nhật trước khi sử dụng.");
+  else if (from < today) {
+    stale.push("Kết quả này bao gồm cả những ngày đã qua.");
+    if (detail.stale) stale.push("Nên phân tích lại trước khi quyết định nhập hàng.");
+  } else if (detail.stale) stale.push("Nên phân tích lại trước khi quyết định nhập hàng.");
+
+  const band = details?.quantiles?.d28;
+  const validBand = band && finite(band.p10) && finite(band.p90) && band.p90 >= band.p10 && band.p10 >= 0 ? band : null;
+  const approximate = !!details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE");
 
   const plan = buildDemandPlan(detail);
   const periods = plan?.closed ?? [];
-  let closed: SalesBlock["closed"] = null;
-  if (periods.length === 1) {
-    closed = { line: `Cửa hàng dự kiến nghỉ ${periodText(periods[0].from, periods[0].to)}. Dự báo đã tính đến lịch nghỉ này.`, list: null };
-  } else if (periods.length > 1) {
-    // Each closed day once, even where two ranges overlap.
-    const days = new Set<string>();
-    for (const period of periods) {
-      for (let day = period.from; day <= period.to; day = addDays(day, 1)) if (day >= from && day <= addDays(asOf, 28)) days.add(day);
+  const closed = periods.length
+    ? `Cửa hàng nghỉ ${periods.map((period) => periodText(period.from, period.to)).join(", ")}. Dự báo đã tính đến lịch nghỉ này.` : null;
+
+  const out = count(details?.stockoutDays28);
+  const unknown = count(details?.unknownStockoutDays28);
+  const past = pastDays(detail);
+  const sold = past.days.reduce((sum, point) => sum + point.units, 0);
+
+  // A product that sold nothing over the 28 days and is expected to sell nothing at all: three lines, the chart folded.
+  const daily = forecast.dailyRates ?? [];
+  const allZero = d7 === 0 && d14 === 0 && d28 === 0 && daily.length >= 28 && daily.slice(0, 28).every((value) => value === 0)
+    && (!band || (band.p10 === 0 && band.p90 === 0));
+  if (allZero && past.whole && sold === 0) {
+    const zero = ["28 ngày trước chưa ghi nhận số bán."];
+    if (method) zero.push(method);
+    const limit = out !== null && out > 0 ? PAST_LIMIT.out(out, unknown) : out === 0 && unknown !== null && unknown > 0 ? PAST_LIMIT.unknown(unknown) : out === null || unknown === null ? "Chưa xác minh tình trạng hết hàng trong 28 ngày này." : null;
+    if (limit) zero.push(limit);
+    return { kind: "ZERO", label, main: amount(0, unit), missing: null, range: null, short: [], method: null, stale, closed, compare: null, zero };
+  }
+
+  const short = [d7 !== null ? `7 ngày đầu: ${amount(d7, unit)}` : null, d14 !== null ? `14 ngày đầu: ${amount(d14, unit)}` : null].filter((line): line is string => line !== null);
+  const range = d28 !== null && validBand ? {
+    label: approximate ? "Khoảng ước tính" : "Khoảng dự báo",
+    text: rangeText(validBand.p10, validBand.p90, unit),
+    note: approximate ? "Khoảng này chỉ là ước lượng gần đúng." : "Số bán thực tế có thể nằm ngoài khoảng này.",
+  } : null;
+
+  // The bases, held against the 28 days only.
+  let compare: SalesForecast["compare"] = null;
+  if (d28 !== null) {
+    const rows: BaseRow[] = [];
+    let pastRemark: ReturnType<typeof remarkOn> = null;
+    if (past.days.length > 0) {
+      const span = daySpan(past.days[0].day, past.days[past.days.length - 1].day);
+      const notes: string[] = [];
+      if (!past.whole) {
+        notes.push(`Lịch sử bán mới có ${past.days.length} ngày, chưa đủ 28 ngày để đối chiếu.`);
+        if (out !== null && out > 0) notes.push(PAST_LIMIT.out(out, unknown));
+      } else if (method) {
+        // The recent average is worked out from these very sales: no verdict against them, but a known stock-out is said,
+        // since it bears on what the sales (and so the average) mean.
+        if (out !== null && out > 0) notes.push(PAST_LIMIT.out(out, unknown));
+        else if (out === 0 && unknown !== null && unknown > 0) notes.push(PAST_LIMIT.unknown(unknown));
+      } else if (out !== null && out > 0) notes.push(PAST_LIMIT.out(out, unknown));
+      else if (out === null || unknown === null) notes.push(PAST_LIMIT.none);
+      else if (unknown > 0) notes.push(PAST_LIMIT.unknown(unknown));
+      else pastRemark = remarkOn(d28, sold, "số đã bán");
+      rows.push({ key: "past", label: `Đã bán ${span}${past.whole ? "" : ` (${past.days.length} ngày)`}`, value: amount(sold, unit), remark: pastRemark?.text ?? null, notes });
     }
-    closed = {
-      line: `Có ${days.size} ngày nghỉ trong kỳ dự báo. Dự báo đã tính đến lịch nghỉ này.`,
-      list: `Ngày cửa hàng dự kiến nghỉ: ${periods.map((period) => periodText(period.from, period.to)).join(", ")}.`,
-    };
+    const reference = details?.reference?.totals?.d28;
+    let usualRemark: ReturnType<typeof remarkOn> = null;
+    if (finite(reference) && reference >= 0) {
+      usualRemark = remarkOn(d28, reference, "mức này");
+      rows.push({
+        key: "usual", label: "Mức bán ngày thường (ước tính cho 28 ngày)", value: amount(reference, unit), remark: usualRemark?.text ?? null,
+        notes: ["Ước tính từ các ngày mở cửa, còn hàng và không có khuyến mãi giảm giá từ 5% trở lên."],
+      });
+    }
+    // Both about the same, both valid: one verdict under the two.
+    const joint = pastRemark?.equal && usualRemark?.equal ? "Dự báo gần bằng cả hai mốc." : null;
+    if (joint) for (const row of rows) row.remark = null;
+    compare = rows.length ? { rows, joint, empty: null } : { rows, joint: null, empty: "Chưa đủ số liệu để đối chiếu với kỳ trước." };
   }
 
   return {
-    cells,
-    note: ranged ? "Dự báo nhu cầu nếu có đủ hàng để bán. Số bán thực tế có thể nằm ngoài khoảng dự kiến." : "Dự báo nhu cầu nếu có đủ hàng để bán.",
-    approximate: ranged && !!detail.forecast.details?.warnings?.includes("FALLBACK_INTERVALS_APPROXIMATE"),
-    rounded: cells.some((cell) => cell.shown?.rounded),
-    closed,
+    kind: "READY", label, main: d28 === null ? null : amount(d28, unit), missing: d28 === null ? "Chưa có dự báo cho kỳ 28 ngày." : null,
+    range, short, method, stale, closed, compare, zero: [],
   };
-}
-
-/* ------------------------------------------------------------------ the bases, deeper down */
-
-export interface BaseLine { label: string; value: string; compare: string | null; note: string | null }
-
-export interface SalesBases {
-  title: string;
-  expected: string;
-  past: BaseLine | null;
-  usual: BaseLine | null;
-  /** The usual sales over 7 and 14 days, for the row on how the usual level is found. */
-  usualShort: Array<{ label: string; value: string }>;
-}
-
-/**
- * The 28-day forecast against what sold before it and against the usual sales, each on its own. What sold is held against
- * the forecast only over the 28 days right before it, with no stock-out day known in them; with stock-out days its figure
- * stays, with the reason it may be lower than the demand, and no verdict. Null when there is neither base.
- */
-export function salesBases(detail: ForecastDetail | null, outlook: SalesOutlook, unit: string): SalesBases | null {
-  if (!detail || outlook.state !== "READY" || !outlook.next) return null;
-  const { past, next, usual } = outlook;
-  let pastLine: BaseLine | null = null;
-  if (past) {
-    const before = past.to === detail.asOf;
-    const label = past.days >= 28 && before ? "Đã bán trong 28 ngày trước kỳ dự báo"
-      : before ? `Đã bán trong ${past.days} ngày (${daySpan(past.from, past.to)})` : `Đã bán ${daySpan(past.from, past.to)}`;
-    pastLine = { label, value: qty(past.total, unit), compare: outlook.pastCompare?.text ?? null, note: outlook.stockout };
-  }
-  const usualLine: BaseLine | null = usual
-    ? { label: "Mức bán ngày thường (ước tính cho 28 ngày)", value: qty(usual.total, unit), compare: usual.compare?.text ?? null, note: null } : null;
-  if (!pastLine && !usualLine) return null;
-  const reference = detail.forecast.details?.reference?.totals;
-  const usualShort = usual && reference
-    ? ([["d7", 7], ["d14", 14]] as const).filter(([key]) => Number.isFinite(reference[key])).map(([key, days]) => ({ label: `Ước tính cho ${days} ngày`, value: qty(reference[key], unit) }))
-    : [];
-  return {
-    title: `Đối chiếu dự báo 28 ngày (${daySpan(next.from, next.to)})`,
-    expected: qty(next.total, unit),
-    past: pastLine, usual: usualLine, usualShort,
-  };
-}
-
-/** What the row to the bases says it holds, by the bases there are. */
-export function basesDescription(bases: SalesBases | null): { detail: string; bases: string | null } {
-  if (!bases) return { detail: "Số lượng theo từng kỳ", bases: null };
-  if (bases.past && bases.usual) return { detail: "Số lượng theo từng kỳ, số bán trước đây và mức bán ngày thường", bases: "Đối chiếu dự báo với số bán trước đây và mức bán ngày thường" };
-  if (bases.past) return { detail: "Số lượng theo từng kỳ và số bán trước đây", bases: "Đối chiếu dự báo với số bán trước đây" };
-  return { detail: "Số lượng theo từng kỳ và mức bán ngày thường", bases: "Đối chiếu dự báo với mức bán ngày thường" };
 }
 
 /* ------------------------------------------------------------------ the chart by week */
@@ -210,32 +230,52 @@ export function weekBars(history: Array<{ day: string; units: number }>, daily: 
   return bars;
 }
 
+const dm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 /** The days of a week bar, "28/12–03/01". */
 export const weekLabel = (bar: { from: string; to: string }) => `${dm(bar.from)}–${dm(bar.to)}`;
 
-/* ------------------------------------------------------------------ the line from the alert tab */
-
-/** The waiting demand the alert tab showed, carried to the forecast tab when the owner follows its link. */
-export interface WaitContext { from: string; to: string; value: string }
-
-const r1 = (value: number) => Math.round(value * 10) / 10;
+/* ------------------------------------------------------------------ the demand carried from the alert tab */
 
 /**
- * The waiting demand of the alert tab, only when it is read from this very forecast: the stock walk was worked out from the
- * forecast of the same day, starts on the forecast's first day, and its demand is that forecast's day by day (as the walk
- * rounds it). Anything else (another run, the average used without a forecast, a shifted start) gives no line.
+ * The two demands the alert tab's suggestion rests on, carried to the forecast tab when the owner follows its link: over the
+ * wait for the goods, and over the days after they land. Each is carried on its own, only when it is read from this very
+ * forecast.
  */
-export function waitContext(window: WaitWindow | null, projection: StockProjectionResult | null | undefined, detail: ForecastDetail | null, unit: string): WaitContext | null {
-  const walk = projection?.projection;
-  const rates = detail?.forecast.dailyRates;
-  if (!window || !walk || !detail || detail.status !== "OK" || !detail.asOf || !rates) return null;
-  if (projection.forecastAsOf !== detail.asOf || window.from !== addDays(detail.asOf, 1)) return null;
-  const offset = dayDiff(addDays(detail.asOf, 1), window.from);
-  if (offset + window.lands > rates.length || window.lands > walk.demand.length) return null;
-  for (let day = 0; day < window.lands; day++) {
-    if (Math.abs(walk.demand[day] - r1(rates[offset + day])) > 1e-9) return null;
-  }
-  return { from: window.from, to: window.to, value: qtyText(r1(window.demand), unit) };
+export interface WaitContext {
+  wait: { from: string; to: string; value: string } | null;
+  after: { from: string; to: string; value: string } | null;
 }
 
-export const waitContextText = (context: WaitContext) => `Nhu cầu trong thời gian chờ hàng (${daySpan(context.from, context.to)}): khoảng **${context.value}**.`;
+/** The days after landing and their demand as the suggestion worked them out (`demandAfterLanding`), with its supply. */
+export interface AfterWindow { from: string; to: string; demand: number; supply: SupplyView }
+
+/**
+ * The alert tab's demands, each only when it is read from this very forecast.
+ * - The wait: the stock walk was worked out from the forecast of the same day, starts on the forecast's first day, and its
+ *   demand is that forecast's day by day (as the walk rounds it).
+ * - After landing: the supply was worked out from the same forecast starting on its first day, the days lie within it, and
+ *   the server's total over them (one decimal) is the forecast's own sum of those days.
+ * Anything else (another run, the average used without a forecast, a shifted start, days past the forecast) gives nothing.
+ */
+export function waitContext(window: WaitWindow | null, projection: StockProjectionResult | null | undefined, detail: ForecastDetail | null, unit: string, after: AfterWindow | null = null): WaitContext | null {
+  const rates = detail?.forecast.dailyRates;
+  if (!detail || detail.status !== "OK" || !detail.asOf || !rates) return null;
+  const start = addDays(detail.asOf, 1);
+  let wait: WaitContext["wait"] = null;
+  const walk = projection?.projection;
+  if (window && walk && projection.forecastAsOf === detail.asOf && window.from === start && window.lands <= rates.length && window.lands <= walk.demand.length) {
+    let same = true;
+    for (let day = 0; day < window.lands; day++) if (Math.abs(walk.demand[day] - r1(rates[day])) > 1e-9) { same = false; break; }
+    if (same) wait = { from: window.from, to: window.to, value: qtyText(r1(window.demand), unit) };
+  }
+  let carried: WaitContext["after"] = null;
+  if (after && after.supply.forecastAsOf === detail.asOf && readDay(after.supply) === start) {
+    const first = dayDiff(start, after.from);
+    const last = dayDiff(start, after.to);
+    if (first >= 0 && last >= first && last < rates.length && rates.slice(first, last + 1).every((value) => finite(value) && value >= 0)) {
+      const sum = rates.slice(first, last + 1).reduce((total, value) => total + value, 0);
+      if (Math.abs(r1(sum) - r1(after.demand)) <= 1e-9) carried = { from: after.from, to: after.to, value: amount(after.demand, unit) };
+    }
+  }
+  return wait || carried ? { wait, after: carried } : null;
+}
