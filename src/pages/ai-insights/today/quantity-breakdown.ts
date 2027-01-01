@@ -3,7 +3,7 @@ import { readDay } from "../supply/supply-text";
 
 /**
  * The gap and the ordering terms of a suggestion, shared by the opening (orderTermsNote), "Vì sao đề xuất nhập X?"
- * (quantity-split) and the plan: how the server rounds the gap to the quantity, said only as far as the stored gap tells.
+ * (quantity-formula) and the plan: how the server rounds the gap to the quantity, said only as far as the stored gap tells.
  * The page of suggestions (Nhập hàng) keeps its own explanation (explain-replenishment); both read the same numbers.
  */
 

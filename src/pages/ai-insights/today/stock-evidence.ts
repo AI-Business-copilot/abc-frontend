@@ -1,7 +1,6 @@
 import type { ForecastDetail, Insight, StockProjectionResult, SupplyView } from "@/api/ai-insights";
 import { addDays } from "../charts/chart-utils";
 import { shortDay as shortDate } from "../charts/stock-chart-data";
-import { explainReplenishment, type ReplenishmentExplanation } from "../replenishment/explain-replenishment";
 import { stockWithOrder } from "./next-order";
 
 export type EvidenceTone = "good" | "limited" | "missing";
@@ -88,17 +87,3 @@ export function afterOrderCheck(projection: StockProjectionResult | null | undef
   return `Nếu đặt ${fmt(qty)} ${unit} hôm nay, dự kiến nhận hàng ngày ${check.landsOn}. Trong kỳ đánh giá ${fmt(check.days)} ngày kể từ khi nhận hàng (${check.landsOn}–${check.lastOn}), tồn kho cuối ngày dự kiến dao động từ ${fmt(check.low)} đến ${fmt(check.high)} ${unit}, ${reserve}.`;
 }
 
-/** The three steps behind the suggested quantity, from the live numbers; null without a quantity or the numbers to explain it. */
-export function quantityExplanation(supply: SupplyView | null, unit = "cái"): ReplenishmentExplanation | null {
-  const suggestion = supply?.suggestion;
-  if (!supply || !suggestion || suggestion.qty <= 0 || !suggestion.calculation) return null;
-  const details = {
-    ...suggestion.calculation,
-    stockAvailable: supply.stockAvailable,
-    sellableStock: supply.sellableStock,
-    onOrder: supply.onOrder,
-    position: supply.sellableStock + supply.onOrder,
-  };
-  const explanation = explainReplenishment({ details, suggestedQty: suggestion.qty, stockoutDate: suggestion.stockoutDate, supply }, unit);
-  return explanation.complete ? explanation : null;
-}

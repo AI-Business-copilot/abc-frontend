@@ -8,7 +8,6 @@ import { money, useLoad } from "@/pages/purchases/shared";
 import { supplyActions, supplyStamp } from "../supply/supply-text";
 import { Replenishment, StockChart, fmt } from "./detail-parts";
 import { describeFinding, formatDate, shortDate, valueNote, type FindingAction } from "./describe-finding";
-import { quantityExplanation } from "./stock-evidence";
 import { OrderProgressBlock } from "./order-progress-view";
 import { otherAlertsKey } from "./other-alerts";
 import { OtherAlertsBlock } from "./other-alerts-view";
@@ -26,8 +25,8 @@ import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
 import { GuideLink } from "./guide-link";
 import { waitContext, type WaitContext } from "./sales-overview";
 import { reorderPointCheck, type Fact } from "./quantity-breakdown";
-import { quantitySplit } from "./quantity-split";
-import { QuantitySplitView } from "./quantity-split-view";
+import { quantityFormula } from "./quantity-formula";
+import { QuantityFormulaView } from "./quantity-formula-view";
 
 type Row = "why" | "chart" | "waiting" | "reorder" | "qty" | "plan";
 type Projection = { data: StockProjectionResult | null | undefined; loading: boolean; error: unknown; reload?: () => void };
@@ -85,7 +84,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
   // One reading of what to do, by when and what ordering today leads to, for the opening and "Vì sao…" alike.
   const decision = orderDecision(finding, projection);
   const why = whyRow(supply);
-  const quantity = quantitySplit(supply, unit);
+  const quantity = quantityFormula(supply, unit);
   // From "Vì sao đề xuất nhập…": open the plan where it is, bring it into view and put the focus on it. The quantity tried
   // there stays as it was.
   const planId = useId();
@@ -128,13 +127,12 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
           </GuideRow>
           {quantity && (
             <GuideRow
-              description="Nhu cầu bán, dự phòng và quy cách"
+              description="Nhu cầu bán, hàng có để bán và dự phòng"
               onToggle={() => toggle("qty")} open={open.has("qty")} title={`Vì sao đề xuất nhập ${qtyText(quantity.qty, unit)}?`}
             >
-              <QuantitySplitView
+              <QuantityFormulaView
                 key={`${finding.id}|${supply?.evaluatedAt ?? ""}|${quantity.qty}`}
-                older={!quantity.sales && supply && quantityExplanation(supply, unit) ? <OlderQuantityDetail finding={finding} /> : undefined}
-                onShowPlan={showPlan ? showPlanRow : undefined} split={quantity}
+                formula={quantity} onShowPlan={showPlan ? showPlanRow : undefined}
               />
             </GuideRow>
           )}
@@ -481,51 +479,6 @@ function FactList({ facts, label }: { facts: Fact[]; label: string }) {
   return <dl aria-label={label} className="fc-facts">{facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>;
 }
 
-/** A suggestion stored without the day it lands: its three steps and the formula, as before. */
-function OlderQuantityDetail({ finding }: { finding: Insight }) {
-  const supply = finding.supply!;
-  const unit = unitOf(finding);
-  const quantity = quantityExplanation(supply, unit);
-  const suggestion = supply.suggestion;
-  if (!quantity || !suggestion) return null;
-  return (
-    <>
-      <div className="td-steps">
-        {quantity.steps.map((step) => (
-          <article className={`td-step td-step-${step.key}`} key={step.key}>
-            <h6>{step.title}</h6>
-            <Spoken className="td-step-head" text={step.headline} />
-            {step.lines.length > 0 && <ul>{step.lines.map((line) => <Spoken as="li" key={line} text={line} />)}</ul>}
-          </article>
-        ))}
-      </div>
-      {!quantity.sum && quantity.formula && <p className="td-formula"><span>Cách tính số lượng cần nhập:</span> <code>{quantity.formula}</code> <small>{quantity.formulaNote}</small></p>}
-      {quantity.sum && (
-        <section aria-label="Cách tính số lượng cần nhập" className="td-sum">
-          <h6>Cách tính số lượng cần nhập</h6>
-          <div className="td-sum-row">
-            <SumTerm label="Nhu cầu bán dự kiến" tone="demand" value={quantity.sum.demand} />
-            <span aria-hidden className="td-sum-op">+</span>
-            <SumTerm label="Tồn kho dự phòng" tone="safety" value={quantity.sum.safety} />
-            <span aria-hidden className="td-sum-op">−</span>
-            <SumTerm label="Tồn kho khi hàng về" tone="stock" value={quantity.sum.have} />
-            <span aria-hidden className="td-sum-op">=</span>
-            <SumTerm label="Số lượng cần bổ sung" tone="need" value={quantity.sum.need} />
-          </div>
-          <div className="td-sum-result">
-            <div>
-              <strong>Số lượng đề xuất nhập</strong>
-              <small>{suggestion.qty === Math.ceil(quantity.sum.need) ? "Làm tròn lên số nguyên gần nhất." : "Sau khi áp dụng quy định đặt hàng của nhà cung cấp."}</small>
-            </div>
-            <b>{fmt(suggestion.qty)} {unit}</b>
-          </div>
-        </section>
-      )}
-      {quantity.levelNote && <p className="bd-modal-note td-level-note">{quantity.levelNote}</p>}
-    </>
-  );
-}
-
 /**
  * "Kế hoạch nhập hàng": what ordering a quantity leads to. The quantity with its cost and order rules; when another one is
  * tried, one group set against the suggested quantity; the day the order is placed and lands with the orders and guesses
@@ -750,6 +703,3 @@ function PlanChartLink({ label, onClick }: { label: string; onClick: () => void 
   return <button className="pl-chart-link" onClick={onClick} type="button">{label} <ArrowRight aria-hidden="true" size={16} /></button>;
 }
 
-function SumTerm({ label, tone, value }: { label: string; tone: "demand" | "safety" | "stock" | "need"; value: number }) {
-  return <div className={`td-sum-term td-tone-${tone}`}><b>{fmt(value)}</b><span>{label}</span></div>;
-}
