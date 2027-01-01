@@ -1,9 +1,10 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 
 import { aiInsightsApi, type ForecastDetail, type ForecastHistory } from "@/api/ai-insights";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/pages/purchases/shared";
 import { shopToday } from "../hide-utils";
+import { addDays } from "../charts/chart-utils";
 import { levelCorrectionView } from "./level-correction";
 import {
   checkMetrics, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
@@ -12,7 +13,7 @@ import { salesForecast, type WaitContext } from "./sales-overview";
 import { GuideLink } from "./guide-link";
 import { qualityBlock } from "./quality-block";
 import { ForecastQuality } from "./quality-view";
-import { APART, effectWords, factorBlock, LEGACY_NOTE, periodWords, type FactorBlock, type MeasuredRow } from "./factor-block";
+import { DAYS_NOTE, factorView, LEGACY_NOTE, type FactorView } from "./factor-block";
 import { GuideRow, InlineExpandContext, SummaryBlock } from "./summary-block";
 
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
@@ -51,10 +52,12 @@ function CarriedDemand({ context }: { context: WaitContext }) {
 
 /** The chart of what sold and what is expected, as accepted: by week when every day is there, else by day. */
 function SalesChart({ detail, outlook, unit }: { detail: ForecastDetail; outlook: SalesOutlook; unit: string }) {
+  // The shop's closed days as they stand today are not marked on a period that is over.
+  const ended = !!detail.asOf && addDays(detail.asOf, 28) < shopToday();
   return (
     <Suspense fallback={loadingChart}>
       <SalesForecastChart
-        asOf={detail.asOf} closed={detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
+        asOf={detail.asOf} closed={ended ? [] : detail.closedRanges ?? []} daily={detail.status === "OK" ? detail.forecast.dailyRates : null} history={detail.history}
         stale={!!detail.stale} stockoutDays={outlook.stockoutDays} today={shopToday()} unit={unit} unknownDays={outlook.unknownDays}
       />
     </Suspense>
@@ -148,121 +151,112 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
 }
 
 /** A measured share, neutral (a rise or a fall in sales is not good or bad here), with its period under it. */
-function MeasuredList({ rows }: { rows: MeasuredRow[] }) {
-  return (
-    <ul aria-label="Ảnh hưởng do mô hình ước tính" className="fc-measured">
-      {rows.map((row) => (
-        <li key={row.key}>
-          <div className="fc-measured-name">
-            <strong>{row.title}</strong>
-            {row.context && <span>{row.context}</span>}
-          </div>
-          <div className="fc-measured-value">
-            <b>{effectWords(row.effect)}</b>
-            <span>Kỳ đo: {row.days} ngày</span>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Where a link of block 2 opens tab 3: the level correction's basis or the calendar of the days. */
+export type AdjustTarget = "level" | "shop";
 
-/** The second layer: every measured share (any size) with its exact period, then the factors without one. */
-function FactorBasis({ block }: { block: FactorBlock }) {
-  const [open, setOpen] = useState(false);
+/** The second layer: every measured share (any size) with the exact days it covers, then the notes of the result. */
+function FactorBasis({ basis }: { basis: NonNullable<FactorView["basis"]> }) {
   return (
     <>
       <div className="fc-period-wrap">
         <table className="fc-period-table fc-basis-table">
           <caption className="sr-only">Căn cứ các yếu tố ảnh hưởng đến dự báo</caption>
-          <thead><tr><th scope="col">Yếu tố</th><th scope="col">Ảnh hưởng ước tính</th><th scope="col">Kỳ đo</th></tr></thead>
+          <thead><tr><th scope="col">Yếu tố</th><th scope="col">Ảnh hưởng ước tính</th><th scope="col">Phạm vi tính</th></tr></thead>
           <tbody>
-            {block.measured.map((row) => (
+            {basis.rows.map((row) => (
               <tr key={row.key}>
                 <th scope="row">{row.title}{row.context && <small>{row.context}</small>}</th>
-                <td>{effectWords(row.effect)}{!row.significant && row.effect !== 0 && <small>Dưới 3%</small>}</td>
-                <td>{periodWords(row)}</td>
-              </tr>
-            ))}
-            {block.unmeasured.map((row) => (
-              <tr key={row.key}>
-                <th scope="row">{row.title}{row.context && <small>{row.context}</small>}</th>
-                <td className="fc-basis-none">{row.state}</td>
-                <td className="fc-basis-none">{row.period}</td>
+                <td>{row.value}{row.small && <small>Dưới 3%</small>}</td>
+                <td>{row.scope}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {block.overlap && <p className="fc-sub-note">{block.overlap}</p>}
-      {block.legacy && <p className="fc-sub-note">{LEGACY_NOTE}</p>}
-      {block.how.length > 0 && (
-        <div className="sb-guides fc-sub-guides">
-          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} small title="Xem cách ước tính ảnh hưởng">
-            {block.how.map((line) => <p key={line}>{line}</p>)}
-            <GuideLink section="yeu-to-anh-huong" small>Tìm hiểu về các yếu tố ảnh hưởng</GuideLink>
-          </GuideRow>
-        </div>
-      )}
+      {basis.notes.map((note) => <p className="fc-sub-note" key={note}>{note}</p>)}
+      <GuideLink section="yeu-to-anh-huong" small>Tìm hiểu về các yếu tố ảnh hưởng</GuideLink>
     </>
   );
 }
 
 /**
- * What moves the forecast, only as far as it is measured or applied: the factors the model measured at 3% or more, each with
- * the days it is measured on, then what the adjustments did to the 28 days, then one row to the basis. The 28-day mean says
- * why it is used instead. Nothing here explains the forecast against past sales: that is the first block's.
+ * Block 2 (round 3): the factors in the forecast's days, each with its days and facts beside its share, then what the shop's
+ * own data adjusted, short, with the way to its basis in tab 3; one row to the basis. The method and the closed days are
+ * block 1's: only why and how much here.
  */
-function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail | null; unit: string; onShowAdjust?: () => void }) {
+function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail | null; unit: string; onShowAdjust?: (target?: AdjustTarget) => void }) {
   const [open, setOpen] = useState(false);
-  const block = factorBlock(detail, unit);
-  const adjust = block.adjust;
-  const showModel = block.byModel && (block.significant.length > 0 || block.status.length > 0);
+  const view = factorView(detail, unit, shopToday());
+  const adjust = view.adjust;
   return (
     <>
-      {block.note && <p>{block.note}</p>}
-      {block.fallback && (
+      {view.note && <p>{view.note}</p>}
+      {view.period && <p className="fc-factor-period">{view.period}</p>}
+      {view.fallback.length > 0 && (
         <div className="fc-factor-group">
-          <p>{block.fallback}</p>
-          {block.status.map((line) => <p key={line}>{line}</p>)}
+          {view.fallback.map((line) => <p key={line}>{line}</p>)}
           <GuideLink section="phuong-phap-thay-the" small>Tìm hiểu phương pháp dự báo</GuideLink>
         </div>
       )}
-      {showModel && (
-        <section aria-label="Ảnh hưởng do mô hình ước tính" className="fc-factor-group">
-          <h5>Ảnh hưởng do mô hình ước tính</h5>
-          {block.significant.length > 0 && <MeasuredList rows={block.significant} />}
-          {block.status.map((line) => <p key={line}>{line}</p>)}
-          {block.apart && <p className="fc-factor-aside">{APART}</p>}
-          {block.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
-        </section>
+      {view.items.length > 0 && (
+        <ul aria-label="Các yếu tố ảnh hưởng" className="fc-factors">
+          {view.items.map((item) => (
+            <li key={item.key}>
+              <p className="fc-factor-head"><strong>{item.title}</strong>{item.when && <span> · {item.when}</span>}</p>
+              {item.facts.map((fact) => <p className="fc-factor-fact" key={fact}>{fact}</p>)}
+              <p className="fc-factor-note">{item.significant ? marked(item.effect, SHARE) : item.effect}</p>
+              {item.illustration && <p className="fc-factor-dates">{marked(item.illustration, AMOUNT)}</p>}
+            </li>
+          ))}
+        </ul>
       )}
+      {view.summary.map((line) => <p className="fc-factor-line" key={line}>{line}</p>)}
+      {view.apart.map((line) => <p className="fc-factor-period" key={line}>{line}</p>)}
+      {view.limits.map((limit) => <p className="fc-note" key={limit}>{limit}</p>)}
+      {view.legacy && !view.basis && view.byModel && <p className="fc-factor-aside">{LEGACY_NOTE}</p>}
       {adjust && (
-        <section aria-label="Điều chỉnh đã áp dụng" className="fc-factor-group">
-          <h5>Điều chỉnh đã áp dụng</h5>
-          {adjust.pair ? (
-            <div className="fc-adjust-pair">
-              <dl>
-                <div><dt>Dự báo gốc 28 ngày</dt><dd>{adjust.pair.model}</dd></div>
-                <span aria-hidden="true" className="fc-adjust-arrow">→</span>
-                <div><dt>Sau điều chỉnh</dt><dd>{adjust.pair.served}</dd></div>
-              </dl>
-              <p className="fc-adjust-change">{adjust.change}</p>
-              {adjust.source && <p className="fc-adjust-source">{adjust.source}</p>}
+        <section aria-label="Điều chỉnh từ dữ liệu cửa hàng" className="fc-factor-group fc-adjust">
+          <h5>Điều chỉnh từ dữ liệu cửa hàng</h5>
+          {adjust.lines.map((line) => <p key={line}>{line}</p>)}
+          {adjust.days && (
+            <div className="fc-adjust-days">
+              <p>Một số ngày được điều chỉnh nhiều hơn: <strong>{adjust.days}</strong></p>
+              <p className="fc-factor-aside">{DAYS_NOTE}</p>
             </div>
-          ) : <p>{adjust.change}</p>}
-          {onShowAdjust && <Button className="sb-link" onClick={onShowAdjust} size="sm" type="button" variant="link">Xem phần điều chỉnh →</Button>}
+          )}
+          {onShowAdjust && (
+            <p className="fc-adjust-links">
+              {adjust.links.map((link) => (
+                <Button className="sb-link" key={link.label} onClick={() => onShowAdjust(link.target ?? undefined)} size="sm" type="button" variant="link">{link.label} →</Button>
+              ))}
+            </p>
+          )}
         </section>
       )}
-      {block.measured.length > 0 && (
+      {view.basis && (
         <div className="sb-guides">
-          <GuideRow description="Mức ảnh hưởng, kỳ đo và cách hệ thống ước tính" onToggle={() => setOpen((value) => !value)} open={open} title="Xem căn cứ các yếu tố">
-            <FactorBasis block={block} />
+          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} title="Xem căn cứ các yếu tố">
+            <FactorBasis basis={view.basis} />
           </GuideRow>
         </div>
       )}
+      {!view.basis && view.byModel && view.items.length > 0 && <GuideLink section="yeu-to-anh-huong" small>Tìm hiểu về các yếu tố ảnh hưởng</GuideLink>}
     </>
   );
+}
+
+/** The share in a sentence ("tăng 21,2%"), and a day's amount ("3,1 chai"): the figures stand out, never the whole sentence. */
+const SHARE = /(?:tăng|giảm) [\d.,]+%/g;
+const AMOUNT = /(?:dưới )?[\d.,]+ [^\s·.]+(?= ·|\.$)/g;
+function marked(text: string, pattern: RegExp): ReactNode {
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    parts.push(text.slice(at, match.index), <strong key={match.index}>{match[0]}</strong>);
+    at = match.index + match[0].length;
+  }
+  parts.push(text.slice(at));
+  return parts;
 }
 
 /** The run's id, whole and free to wrap, with a button to copy it for a report; says whether the copy worked. */
@@ -353,7 +347,7 @@ function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = n
   /** The waiting demand the alert tab showed, when the owner came from its link and it is read from this forecast. */
   waitContext?: WaitContext | null;
   /** Opens the tab of the shop's own adjustments. */
-  onShowAdjust?: () => void;
+  onShowAdjust?: (target?: AdjustTarget) => void;
   /** The product the tab is about, so the check can say which one it was run on. */
   product?: { name: string; sku: string } | null;
 }) {

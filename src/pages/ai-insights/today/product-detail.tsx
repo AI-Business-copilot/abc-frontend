@@ -8,7 +8,7 @@ import { expectedStockoutDate, hideReminder, isHidden, shopToday } from "../hide
 import { ForecastSummary, useForecast } from "./detail-parts";
 import { SeverityBadge } from "./finding-card";
 import { AdjustTab } from "./adjust-tab";
-import { ForecastTab } from "./forecast-tab";
+import { ForecastTab, type AdjustTarget } from "./forecast-tab";
 import { unitOf } from "./stock-summary";
 import type { WaitContext } from "./sales-overview";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
@@ -103,7 +103,12 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
     frame = requestAnimationFrame(find);
     return () => cancelAnimationFrame(frame);
   }, [tab, section, forecastPanel]);
-  const showAdjust = () => goTo("adjust");
+  // A link of block 2 may open one part of tab 3's block A: each ask is counted, so the same one asked again opens it again.
+  const [adjustAsk, setAdjustAsk] = useState<{ target: AdjustTarget; n: number } | null>(null);
+  const showAdjust = (target?: AdjustTarget) => {
+    if (target) setAdjustAsk((value) => ({ target, n: (value?.n ?? 0) + 1 }));
+    goTo("adjust");
+  };
   const stockAlert = GROUP_OF_TYPE[finding.type] === "out_of_stock";
   return (
     <div className="bd-modal-content td-detail" ref={top}>
@@ -125,7 +130,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {opened.has("forecast") && <ForecastTab detail={forecast.data ?? forecast.kept?.detail ?? null} failed={forecast.failed && !forecast.kept} loading={forecast.loading && !forecast.kept} onRetry={forecast.reload} refresh={forecast.kept ? { readAt: forecast.kept.readAt, busy: forecast.loading } : null} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
       </div>
       <div aria-labelledby={idOf("adjust", "tab")} className="td-detail-panel" hidden={tab !== "adjust"} id={idOf("adjust", "panel")} role="tabpanel">
-        {opened.has("adjust") && <AdjustTab detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
+        {opened.has("adjust") && <AdjustTab ask={adjustAsk} detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
       </div>
       <ErrorBox error={error} />
       {reminder && <p className="td-hide-reminder" role="status">{reminder}</p>}

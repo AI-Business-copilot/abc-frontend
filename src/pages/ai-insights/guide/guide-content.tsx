@@ -16,7 +16,7 @@ const TERMS: Array<[string, string]> = [
   ["Dự báo gốc (của mô hình)", "Số mô hình AI dự báo, trước khi điều chỉnh theo những gì hệ thống học được từ cửa hàng."],
   ["Khoảng có thể bán", "Số bán thật thường rơi vào khoảng này (khoảng 8 trên 10 lần). Số bán thật vẫn có thể nằm ngoài khoảng."],
   ["Mức bán ngày thường", "Số bán trung bình theo từng thứ của những ngày mở cửa, còn hàng và không giảm giá từ 5% trở lên."],
-  ["Yếu tố ảnh hưởng", "Thứ làm dự báo tăng hay giảm mà mô hình tự tính, như khuyến mãi sắp tới hay ngày nghỉ. Phần trăm là dự báo thay đổi bao nhiêu khi bỏ yếu tố đó ra."],
+  ["Yếu tố ảnh hưởng", "Thứ làm dự báo tăng hay giảm mà mô hình tự tính, như khuyến mãi sắp tới hay dịp lễ. Phần trăm là dự báo thay đổi bao nhiêu khi bỏ yếu tố đó ra."],
   ["Điều chỉnh theo cửa hàng", "Phần hệ thống tự sửa thêm sau khi so dự báo trước đây với số bán thật của chính cửa hàng."],
   ["Hệ số", "Con số nhân vào dự báo. ×1,2 là tăng 20% so với trước khi áp hệ số đó; ×1 là không đổi."],
   ["Được sử dụng / áp vào kỳ này", "Một điều chỉnh đã qua kiểm chứng chỉ đổi dự báo vào những ngày nó áp vào. Ví dụ điều chỉnh khuyến mãi đã qua kiểm chứng nhưng 28 ngày tới không có khuyến mãi thì không đổi gì."],
@@ -109,18 +109,23 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
     related: ["mo-hinh-ai"],
   },
   "yeu-to-anh-huong": {
-    quick: <p>Yếu tố ảnh hưởng là phần mô hình tự tính từ kế hoạch sắp tới: khuyến mãi, dịp lễ, ngày nghỉ, đổi giá bán.</p>,
+    quick: <p>Mức ảnh hưởng cho biết dự báo thay đổi bao nhiêu khi hệ thống tính lại mà bỏ đi một yếu tố trong kỳ: khuyến mãi, dịp lễ hoặc đổi giá bán. Đây là phần ước tính riêng của từng yếu tố, không phải lượng bán tăng thêm và không giải thích toàn bộ dự báo.</p>,
     formula: <>
-      <Formula>{"mức ảnh hưởng = dự báo có yếu tố ÷ dự báo khi bỏ yếu tố − 1"}</Formula>
-      <Params label="Phạm vi đo mức ảnh hưởng" rows={[
-        ["Khuyến mãi, đổi giá bán", "Đo trên tổng 14 ngày tới"],
-        ["Dịp lễ, ngày nghỉ", "Đo trên tổng 28 ngày tới"],
-        ["Dưới 3%", "Mức ảnh hưởng cụ thể dưới 3% được hiển thị trong phần căn cứ. Phần tổng quan chỉ tóm tắt để người đọc biết ảnh hưởng nhỏ."],
+      <Params label="Cách tính từng mức ảnh hưởng" rows={[
+        ["Khuyến mãi", "Phần ảnh hưởng của khuyến mãi trên tổng 14 ngày đầu, so với phần còn lại của dự báo 14 ngày đó"],
+        ["Dịp lễ", "Phần ảnh hưởng chung của thông tin các dịp lễ trong và gần kỳ trên tổng 28 ngày, so với phần còn lại; không tách riêng từng dịp"],
+        ["Đổi giá bán", "Tổng 14 ngày đầu so với dự báo tính như khi giá bán không thay đổi"],
+        ["Lịch nghỉ", "Chưa tách được mức ảnh hưởng riêng: phép so sánh hiện có còn gồm cả điều chỉnh theo ngày của cửa hàng, nên chỉ ghi số ngày nghỉ bản dự báo đã ghi nhận"],
+        ["Dưới 3%", "Phần tổng quan chỉ ghi ảnh hưởng nhỏ; giá trị cụ thể ở phần căn cứ"],
       ]} />
     </>,
     body: <>
-      <p>Mức ảnh hưởng được đo bằng cách <strong>bỏ từng yếu tố ra rồi hỏi lại mô hình</strong>. Ví dụ "Khuyến mãi +30%" nghĩa là nếu không có đợt khuyến mãi thì dự báo 14 ngày tới thấp hơn khoảng 30%. Các phần trăm không cộng thẳng với nhau, vì các yếu tố tác động chồng lên nhau.</p>
-      <p>Khác với điều chỉnh theo cửa hàng, đây là những gì mô hình đã học từ dữ liệu huấn luyện, không phải học riêng từ cửa hàng này.</p>
+      <p>Các mức ảnh hưởng được tính trên dự báo đã áp dụng điều chỉnh theo ngày của cửa hàng (thứ trong tuần, khuyến mãi, dịp lễ). Khi tính phần của dịp lễ hoặc khuyến mãi, điều chỉnh tương ứng của cửa hàng cũng được bỏ ra cùng. Tự điều chỉnh mức bán nhân đều mọi ngày nên không làm thay đổi các tỷ lệ này.</p>
+      <p>Khi khuyến mãi trùng những ngày dịp lễ, hai yếu tố cùng tạo ra một phần thay đổi. Hệ thống chia phần chung đó cho từng yếu tố theo ước tính (trung bình của hai thứ tự bỏ yếu tố), nên phần của mỗi yếu tố là phần được phân bổ, không phải chênh lệch khi chỉ bỏ riêng yếu tố đó.</p>
+      <p>Khuyến mãi và đổi giá được tính trên 14 ngày đầu, dịp lễ trên 28 ngày. Vì khác kỳ và có phần tác động chồng lên nhau, các phần trăm không cộng trực tiếp với nhau, cũng không quy cho riêng một ngày.</p>
+      <p>Khuyến mãi hoặc đổi giá chỉ diễn ra sau 14 ngày đầu chưa có mức ảnh hưởng riêng. Phương pháp trung bình 28 ngày không tính mức ảnh hưởng của các yếu tố.</p>
+      <p>Lịch nghỉ trong cài đặt là lịch hiện tại, không lưu kèm từng bản dự báo. Vì vậy phần dự báo chỉ ghi lịch nghỉ hiện được khai báo; khi bản dự báo ghi nhận số ngày nghỉ khác, hoặc được lập khi chưa có ngày nghỉ nào, phần dự báo nói rõ điều đó. Kỳ dự báo đã kết thúc không được gán lịch nghỉ hiện tại.</p>
+      <p>Số "dự kiến bán" của một ngày đi kèm yếu tố là dự báo của chính ngày đó sau khi đã tính chung mọi yếu tố và điều chỉnh, không phải lượng tăng thêm do yếu tố đó.</p>
     </>,
   },
   "lich-su-nhom-hang": {

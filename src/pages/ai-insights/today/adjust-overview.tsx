@@ -27,10 +27,12 @@ const pct = (share: number) => `${Math.round(Math.abs(share) * 100)}%`;
  * rows of one list, each opening its basis right under it. What the adjustments did in past weeks is block B's; what is
  * tracked and eligible is block C's.
  */
-export function AppliedAdjustments({ overview, detail, correction, unit, levelAsk, onShowTracked }: {
+export function AppliedAdjustments({ overview, detail, correction, unit, levelAsk, shopAsk = 0, onShowTracked }: {
   overview: AdjustOverview; detail: ForecastDetail; correction?: ForecastCorrection; unit: string;
   /** Counts the asks from block C to open the level's basis; each new one opens it and scrolls to it. */
   levelAsk: number;
+  /** Counts the asks from the forecast tab to open the calendar of the days; each new one opens it and scrolls to it. */
+  shopAsk?: number;
   /** Opens block C's list at the factors eligible without a day in this period. */
   onShowTracked: () => void;
 }) {
@@ -43,6 +45,12 @@ export function AppliedAdjustments({ overview, detail, correction, unit, levelAs
     const timer = window.setTimeout(() => document.getElementById(LEVEL_BASIS_ID)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     return () => window.clearTimeout(timer);
   }, [levelAsk, overview.level.open]);
+  useEffect(() => {
+    if (!shopAsk || !overview.shop.open) return;
+    setOpen((value) => new Set(value).add("shop"));
+    const timer = window.setTimeout(() => document.getElementById("fc-adjust-days")?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    return () => window.clearTimeout(timer);
+  }, [shopAsk, overview.shop.open]);
   const { totals, level, shop } = overview;
   const scale = appliedScale(detail);
   const adjusted = level.on || shop.on;

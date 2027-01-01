@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -25,13 +25,21 @@ const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
  * The tab "Điều chỉnh theo cửa hàng": what the shop's own history changed in this forecast (A), every adjustment the
  * system keeps track of and where each stands (C), and what the sales history shows of the product's own trade (D).
  */
-export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
+export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = null }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
+  /** From the forecast tab's block 2: the part of block A to open and bring into view, counted per ask. */
+  ask?: { target: "level" | "shop"; n: number } | null;
 }) {
   const factors = useLoad<ForecastFactorsResult>(() => aiInsightsApi.forecastFactors(), []);
   // Each ask from block C opens layer 1's level basis and scrolls to it.
   const [levelAsk, setLevelAsk] = useState(0);
   const [rowAsk, setRowAsk] = useState<RowAsk>(null);
+  const [shopAsk, setShopAsk] = useState(0);
+  useEffect(() => {
+    if (!ask) return;
+    if (ask.target === "level") setLevelAsk((value) => value + 1);
+    else setShopAsk((value) => value + 1);
+  }, [ask]);
   if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo…</p>;
   const ready = detail?.status === "OK";
   const correction = ready ? detail.forecast.details?.correction : undefined;
@@ -50,7 +58,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái" }: {
         {overview && ready
           ? (
             <AppliedAdjustments
-              correction={correction} detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk}
+              correction={correction} detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk} shopAsk={shopAsk}
               onShowTracked={() => (purposes.length ? askRow(overview.idle[0] ?? null) : goTo(TRACKED_ID))} overview={overview} unit={unit}
             />
           )

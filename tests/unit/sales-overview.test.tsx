@@ -71,9 +71,19 @@ describe("the sales forecast in one reading", () => {
     expect(salesForecast(null, "cái", today)).toBeNull();
   });
 
-  it("names the closed days beside the forecast, each once", () => {
-    const closed = salesForecast(detail({ d7: 4, d14: 9, d28: 18 }, {}, { closedRanges: [{ from: "2027-01-01", to: "2027-01-02", note: null }, { from: "2027-01-10", to: "2027-01-10", note: null }] }), "cái", today)!;
-    expect(closed.closed).toBe("Cửa hàng nghỉ 01–02/01, 10/01. Dự báo đã tính đến lịch nghỉ này.");
+  it("names the closed days as the shop lists them now, never as in the forecast; says only what the forecast's own record shows", () => {
+    const ranges = { closedRanges: [{ from: "2027-01-01", to: "2027-01-02", note: null }, { from: "2027-01-10", to: "2027-01-10", note: null }] };
+    const closure = (state: Partial<NonNullable<Details["factorMeasurements"]>[number]>) =>
+      ({ factorMeasurements: [{ key: "closure", status: "MEASURED", effect: -0.1, days: 28, from: "2026-12-28", to: "2027-01-24", ...state }] }) as Partial<Details>;
+    const line = (details: Partial<Details>, at = today) => salesForecast(detail({ d7: 4, d14: 9, d28: 18 }, details, ranges), "cái", at)!.closed;
+    // The same count is not the same days: the list alone, each range once.
+    expect(line(closure({ closedDays: 3 }))).toBe("Lịch nghỉ hiện được khai báo: 01–02/01, 10/01.");
+    expect(line({})).toBe("Lịch nghỉ hiện được khai báo: 01–02/01, 10/01.");
+    expect(line(closure({ closedDays: 2 }))).toBe("Lịch nghỉ hiện được khai báo: 01–02/01, 10/01. Lịch nghỉ hiện tại khác với thông tin dùng khi lập dự báo.");
+    expect(line(closure({ status: "ABSENT", effect: undefined }))).toBe("Lịch nghỉ hiện được khai báo: 01–02/01, 10/01. Bản dự báo được lập khi chưa có lịch nghỉ này.");
+    expect(line({})).not.toMatch(/đã tính đến/);
+    // A period over is not given today's list.
+    expect(line({}, "2027-03-01")).toBeNull();
   });
 
   it("names the average as the method beside the result, and says nothing against the sales it is worked out from", () => {

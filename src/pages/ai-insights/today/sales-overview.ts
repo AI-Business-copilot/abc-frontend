@@ -101,6 +101,18 @@ function averaged(detail: ForecastDetail): string | null {
   return reason && reason !== "MODEL" ? "Dự báo theo mức bán gần đây." : null;
 }
 
+/**
+ * The closed days are the shop's list as it stands, not kept with the forecast: never said to be in it (the same count is
+ * not the same days). A forecast made with no closed day says so; one that counted another number of days, that they differ.
+ */
+function closedLine(detail: ForecastDetail, days: string, count: number): string {
+  const closure = detail.forecast.details?.factorMeasurements?.find((state) => state.key === "closure");
+  const listed = `Lịch nghỉ hiện được khai báo: ${days}.`;
+  if (closure?.status === "ABSENT") return `${listed} Bản dự báo được lập khi chưa có lịch nghỉ này.`;
+  if (closure && typeof closure.closedDays === "number" && closure.closedDays !== count) return `${listed} Lịch nghỉ hiện tại khác với thông tin dùng khi lập dự báo.`;
+  return listed;
+}
+
 /** The view of block 1 for a forecast that is ready; null without one (its state is said by the tab). */
 export function salesForecast(detail: ForecastDetail | null, unit: string, today: string): SalesForecast | null {
   if (!detail || detail.status !== "OK" || !detail.asOf) return null;
@@ -131,8 +143,8 @@ export function salesForecast(detail: ForecastDetail | null, unit: string, today
 
   const plan = buildDemandPlan(detail);
   const periods = plan?.closed ?? [];
-  const closed = periods.length
-    ? `Cửa hàng nghỉ ${periods.map((period) => periodText(period.from, period.to)).join(", ")}. Dự báo đã tính đến lịch nghỉ này.` : null;
+  // A period over is not given the shop's list of today.
+  const closed = periods.length && to >= today ? closedLine(detail, periods.map((period) => periodText(period.from, period.to)).join(", "), plan!.closedDays) : null;
 
   const out = count(details?.stockoutDays28);
   const unknown = count(details?.unknownStockoutDays28);
