@@ -10,6 +10,7 @@ import { Replenishment, StockChart, fmt } from "./detail-parts";
 import { describeFinding, formatDate, shortDate, valueNote, type FindingAction } from "./describe-finding";
 import { quantityExplanation } from "./stock-evidence";
 import { OrderProgressBlock } from "./order-progress-view";
+import { otherAlertsKey } from "./other-alerts";
 import { OtherAlertsBlock } from "./other-alerts-view";
 import { withPlannedOrder } from "./next-order";
 import { MARK_NOTE, STALE_PLAN, orderTerms, planCost, planDay, planWarnings, serverLineFor, shortBeforeLanding, type PlanDay } from "./order-plan";
@@ -18,7 +19,7 @@ import {
 } from "./plan-schedule";
 import { shopToday } from "../hide-utils";
 import { STALE_TEXT, whyBasis } from "./why-order";
-import { actionStory, doubtsQuantity, forecastTrust, qtyText, rateTrust, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
+import { actionStory, doubtsQuantity, forecastTrust, qtyText, rateTrust, revenueBeyondRun, sellableNow, sellableSplit, shortageFacts, unitOf } from "./stock-summary";
 import { overviewFigures, overviewLines, whyRow } from "./stock-overview";
 import { orderDecision, type DecisionCard, type DecisionOrder, type DecisionRisk, type DecisionTiming, type OrderDecision } from "./order-decision";
 import { GuideLinkRow, GuideRow, Spoken, SummaryBlock } from "./summary-block";
@@ -149,7 +150,7 @@ export function StockDetail({ finding, forecast, onShowForecast }: {
 
       {outlook.loading && <p className="bd-modal-note" role="status">Đang tải các cảnh báo khác…</p>}
       {!outlook.loading && outlook.error && <p className="bd-modal-note" role="alert">Chưa tải được các cảnh báo khác.</p>}
-      {!outlook.loading && item && <OtherAlertsBlock item={item} key={finding.id} openingAtMark={supply ? sellableSplit(supply).atMark : 0} skipId={finding.id} unit={unit} />}
+      {!outlook.loading && item && <OtherAlertsBlock item={item} key={otherAlertsKey(finding.id, item)} openingAtMark={supply ? sellableSplit(supply).atMark : 0} skipId={finding.id} skipType={finding.type} suggested={supply ? Boolean(suggestion) : Boolean(item.replenishment?.current && item.replenishment.suggestedQty > 0)} unit={unit} />}
       {/* Said once for the whole modal: which numbers are live and how far the forecast goes. */}
       {supply && <p className="bd-modal-note sb-stamp">{supplyStamp(supply)}.</p>}
     </div>
@@ -458,7 +459,7 @@ function WhatDetail({ finding, projection, planQty, planMismatch, plan, onBase }
       </>}
       {chartPlan && planFacts?.note && <p className="bd-modal-note">{planFacts.note}</p>}
       {chartPlan && planMoney && <p className="bd-modal-note">{valueNote(finding.type)}</p>}
-      {!chartPlan && finding.valueAtRisk !== null && finding.valueAtRisk > 0 && (
+      {!chartPlan && finding.valueAtRisk !== null && finding.valueAtRisk > 0 && !revenueBeyondRun(finding) && (
         <p className="bd-modal-note">{facts.some((fact) => fact.label.startsWith("Doanh thu có thể bỏ lỡ")) ? "" : `Doanh thu có thể bỏ lỡ: ${money(finding.valueAtRisk)}. `}{valueNote(finding.type)}</p>
       )}
       <p className="bd-modal-note">Cảnh báo lần đầu: {formatDate(finding.firstDetectedAt)} · Lần phân tích gần nhất: {formatDate(finding.lastDetectedAt)}.</p>

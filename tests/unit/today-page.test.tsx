@@ -1877,14 +1877,18 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   expect(panel.getByRole("link", { name: "Tìm hiểu cách tính mức điều chỉnh" })).toBeInTheDocument();
 });
 
-it("lists the other alerts by level, the rest behind one row and the ones with old information deeper; says when they cannot be read", async () => {
-  const signal = (id: string, type: Insight["type"], severity: string, current = true) => ({ id, type, severity, status: "OPEN", reasonCode: "SALES_DROP", suggestedAction: "INVESTIGATE", metrics: { periodDays: 14, recentUnits: 2, previousUnits: 6, dropPct: 66.7 }, lotNumber: null, expirationDate: null, lastDetectedAt: "2026-11-30T00:00:00Z", current, dataAsOf: "2026-11-29", finishedAt: null });
+it("lists the other alerts by kind of work: several lots as one closed group at their highest level, opened in place with a link each; a low stock on the same matter left out; old information deeper", async () => {
+  const signal = (id: string, type: Insight["type"], severity: string, extra: Record<string, unknown> = {}) => ({ id, type, severity, status: "OPEN", reasonCode: "SALES_DROP", suggestedAction: "INVESTIGATE", metrics: { periodDays: 14, recentUnits: 2, previousUnits: 6, dropPct: 66.7 }, lotNumber: null, expirationDate: null, lastDetectedAt: "2026-11-30T00:00:00Z", current: true, dataAsOf: "2026-11-29", finishedAt: null, ...extra });
+  const lot = (id: string, severity: string, reasonCode: string, lotNumber: string, suggestedAction = "QUARANTINE") =>
+    signal(id, "EXPIRATION_RISK", severity, { reasonCode, suggestedAction, lotNumber, expirationDate: "2026-12-20", metrics: { lotQuantity: 4 } });
   mocks.api.inventoryOutlook.mockResolvedValue({
     state: "READY", latestRun: run, ruleFresh: true, forecastReady: true, warnings: [], hasSyntheticSku: false,
-    summary: { totalSku: 1, byPriority: { CRITICAL: 0, HIGH: 1, MEDIUM: 0, LOW: 0 }, withoutCurrentPriority: 0 }, page: 1, pageSize: 1, total: 1,
-    items: [{ variantId: "variant", sku: "DEMO-A", productName: "Áo thử", category: "Áo", priority: "HIGH", replenishment: null, signals: [
-      signal("alert", "STOCKOUT_RISK", "HIGH"), signal("a", "SLOW_MOVING", "LOW"), signal("b", "DECLINING_SALES", "MEDIUM"), signal("c", "OVERSTOCK", "LOW"),
-      signal("d", "SLOW_MOVING", "LOW"), signal("old", "DECLINING_SALES", "HIGH", false),
+    summary: { totalSku: 1, byPriority: { CRITICAL: 1, HIGH: 0, MEDIUM: 0, LOW: 0 }, withoutCurrentPriority: 0 }, page: 1, pageSize: 1, total: 1,
+    items: [{ variantId: "variant", sku: "DEMO-A", productName: "Áo thử", category: "Áo", priority: "CRITICAL", replenishment: null, signals: [
+      signal("alert", "STOCKOUT_RISK", "HIGH"),
+      lot("l1", "LOW", "DEMAND_BELOW_STOCK_BEFORE_EXPIRY", "L-NEAR", "PROMOTE"), lot("l2", "CRITICAL", "EXPIRED_IN_STOCK", "L-OUT", "PREPARE_SCRAP"), lot("l3", "HIGH", "AT_HANDLING_MARK", "L-MARK"),
+      signal("b", "DECLINING_SALES", "HIGH", { reasonCode: "DECLINE_POSSIBLY_STOCKOUT" }), signal("low", "LOW_STOCK", "HIGH", { reasonCode: "BELOW_REORDER_POINT" }),
+      signal("old", "OVERSTOCK", "HIGH", { current: false }),
     ] }],
   });
   renderPage();
@@ -1892,15 +1896,46 @@ it("lists the other alerts by level, the rest behind one row and the ones with o
   const dialog = within(await screen.findByRole("dialog"));
   const region = await dialog.findByRole("region", { name: "Cảnh báo khác của mặt hàng" });
   const others = within(region);
-  const titles = () => within(others.getByRole("list", { name: "Các cảnh báo khác hiện tại" })).getAllByRole("listitem").map((row) => row.querySelector(".oa-title")?.textContent ?? row.textContent?.trim());
-  expect(titles()).toEqual(["Số lượng bán giảm · 66,7%", "Bán chậm", "Bán chậm", "Xem thêm 1 cảnh báo"]);
-  fireEvent.click(others.getByRole("button", { name: "Xem thêm 1 cảnh báo" }));
-  expect(titles()).toEqual(["Số lượng bán giảm · 66,7%", "Bán chậm", "Bán chậm", "Tồn kho dư", "Thu gọn"]);
-  // The old one is not counted with them, has no level and no figures, and sits behind its own row.
+  const current = within(others.getByRole("list", { name: "Các cảnh báo khác hiện tại" }));
+  const heads = () => current.getAllByRole("listitem").filter((row) => row.parentElement?.classList.contains("oa-list")).map((row) => row.querySelector(".oa-title")?.textContent);
+  expect(heads()).toEqual(["3 lô có cảnh báo hạn dùng", "Số lượng bán giảm 66,7%"]);
+  // The drop flagged by the server says so at once, under its figure; the low stock on the same matter is nowhere.
+  expect(region).toHaveTextContent("14 ngày đến 29/11 so với 14 ngày trước đóSố bán giảm có thể do có ngày hết hàng.");
+  expect(region).not.toHaveTextContent(/Sắp hết hàng|Xem thêm|cách ly|Nên /);
+
+  // The group: one real button over its whole head, closed, with the group's highest level; no link inside it.
+  const head = others.getByRole("button", { name: /^3 lô có cảnh báo hạn dùng/ });
+  expect(head).toHaveAttribute("aria-expanded", "false");
+  expect(head).toHaveTextContent("3 lô có cảnh báo hạn dùng1 hết hạn · 1 đến mốc xử lý · 1 cận hạnKhẩn cấp");
+  expect(head.querySelector("button, a")).toBeNull();
+  expect(others.queryByRole("button", { name: /lô L-/ })).not.toBeInTheDocument();
+  fireEvent.click(head);
+  expect(head).toHaveAttribute("aria-expanded", "true");
+  const panel = document.getElementById(head.getAttribute("aria-controls")!)!;
+  const lots = within(within(panel).getByRole("list", { name: "3 lô có cảnh báo hạn dùng" }));
+  expect(lots.getAllByRole("listitem").map((row) => [row.querySelector(".oa-title")?.textContent, row.querySelector(".oa-facts")?.textContent?.replace(/\/\d{4}/g, ""), row.querySelector(".oa-note")?.textContent ?? null, row.querySelector(".ai-sev")?.textContent]))
+    .toEqual([
+      ["Lô hàng đã hết hạn", "Lô L-OUT · Hạn dùng 20/12 · 4 cái trong lô theo cảnh báo", "Hướng xử lý: chuẩn bị hủy", "Khẩn cấp"],
+      ["Lô hàng đã đến mốc xử lý", "Lô L-MARK · Hạn dùng 20/12 · 4 cái trong lô theo cảnh báo", null, "Cao"],
+      ["Lô cận hạn", "Lô L-NEAR · Hạn dùng 20/12 · 4 cái trong lô theo cảnh báo", null, "Thấp"],
+    ]);
+  expect(lots.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Đi đến cảnh báo lô L-OUT", "Đi đến cảnh báo lô L-MARK", "Đi đến cảnh báo lô L-NEAR"]);
+  fireEvent.click(head);
+  expect(head).toHaveAttribute("aria-expanded", "false");
+  expect(others.queryByRole("button", { name: "Đi đến cảnh báo lô L-OUT" })).not.toBeInTheDocument();
+
+  // The old one: not counted with them, no level, no figure; its name and the day its data runs to (with its year once the
+  // real clock is far from the fixture's days).
   expect(others.queryByRole("list", { name: "Các cảnh báo có thông tin cũ" })).not.toBeInTheDocument();
   const stale = openGuide(others as never, "Xem 1 cảnh báo có thông tin cũ");
-  expect(stale.getByText("Cần cập nhật hoặc kiểm tra lại dữ liệu trước khi dùng những thông tin này để quyết định.")).toBeInTheDocument();
-  expect([...stale.getByRole("list", { name: "Các cảnh báo có thông tin cũ" }).querySelectorAll(".oa-row")].map((row) => row.textContent)).toEqual(["Số lượng bán giảmThông tin cũĐi đến cảnh báo →"]);
+  expect(stale.getByText("Thông tin này chưa được cập nhật.")).toBeInTheDocument();
+  expect([...stale.getByRole("list", { name: "Các cảnh báo có thông tin cũ" }).querySelectorAll(".oa-row")].map((row) => row.textContent?.replace(/\/\d{4}/g, ""))).toEqual(["Tồn kho dưDữ liệu đến 29/11Đi đến cảnh báo →Thông tin cũ"]);
+
+  // A lot's own link goes to its own alert; one no longer in the list says so instead of opening something else.
+  fireEvent.click(head);
+  fireEvent.click(others.getByRole("button", { name: "Đi đến cảnh báo lô L-MARK" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(await screen.findByText("Cảnh báo này không còn trong danh sách hiện tại, có thể đã hết sau lần phân tích gần nhất.")).toBeInTheDocument();
 });
 
 it("says once when the other alerts cannot be read, without breaking the alert", async () => {

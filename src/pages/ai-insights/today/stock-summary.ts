@@ -164,7 +164,8 @@ export function stockStoryParts(finding: Insight): string[] {
   } else first = `${inStock}, dự kiến bán hết trong **${days(out)}**${stockoutDate ? `, tức vào ngày **${shortDate(stockoutDate)}**` : ""}.`;
 
   // How long the shelf stays empty and what it may cost; the money is left out when it is not known (or not to be shown).
-  const loss = finding.valueAtRisk !== null && finding.valueAtRisk > 0 ? `, bỏ lỡ khoảng **${dong(finding.valueAtRisk)} doanh thu**` : "";
+  // Not beside days the forecast shows when the money spans more days than they do.
+  const loss = finding.valueAtRisk !== null && finding.valueAtRisk > 0 && !revenueBeyondRun(finding) ? `, bỏ lỡ khoảng **${dong(finding.valueAtRisk)} doanh thu**` : "";
   const when = gapRun ? ` (${runDates(gapRun)})` : "";
   const short = gap !== null && gap > 0 ? `Cửa hàng có thể **thiếu hàng khoảng ${days(gap)}**${when}${loss}.` : null;
   // What the goods on the way leave uncovered later on: avoidable by ordering more.
@@ -211,6 +212,19 @@ export type ShortageFact = { label: string; value: string };
  * Layer 2 of "Tình hình tồn kho": the shortage in figures, from the day-by-day walk. The money comes in already
  * formatted (it is hidden from staff upstream). Empty when no shortage is expected.
  */
+/**
+ * Whether the alert's money spans more days than the shortage the forecast shows: the first run goes on to the last
+ * projected day and the goods come after it, so the server counted past the forecast at the average pace.
+ */
+export function revenueBeyondRun(finding: Insight): boolean {
+  const { supply } = finding;
+  const { gapRun } = shortageRuns(supply);
+  if (!gapRun || !supply?.shortage?.now.beyondHorizon || supply.shortage.now.periods.at(-1) !== gapRun) return false;
+  const read = readDay(supply);
+  const restock = read && supply.restockInDays != null ? addDays(read, supply.restockInDays) : null;
+  return restock === null || restock > gapRun.to;
+}
+
 export function shortageFacts(finding: Insight, result: StockProjectionResult | null | undefined, money: (value: number) => string): ShortageFact[] {
   const { supply } = finding;
   const unit = unitOf(finding);
@@ -220,19 +234,12 @@ export function shortageFacts(finding: Insight, result: StockProjectionResult | 
     facts.push({ label: "Bắt đầu thiếu hàng", value: shortDate(gapRun.from) });
     // A run up to the last projected day is said as at least that long, never as ending there.
     const open = Boolean(supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === gapRun);
-    facts.push({ label: "Thời gian thiếu hàng", value: open ? `Ít nhất ${days(runSpan(gapRun))}, từ ${shortDate(gapRun.from)} đến hết kỳ dự báo (${shortDate(gapRun.to)})` : `${days(runSpan(gapRun))} (${runDates(gapRun)})` });
+    facts.push({ label: "Thời gian thiếu hàng", value: open ? `${days(runSpan(gapRun))} trong kỳ dự báo (${runDates(gapRun)})` : `${days(runSpan(gapRun))} (${runDates(gapRun)})` });
     if (gapRun.units > 0) facts.push({ label: "Số bán có thể bỏ lỡ", value: `khoảng ${qtyText(Math.round(gapRun.units * 10) / 10, unit)}${open ? " trong kỳ dự báo" : ""}` });
   }
-  if (finding.valueAtRisk !== null && finding.valueAtRisk > 0) {
-    // The server counts the money up to the day goods come, at the average pace past the projected days: with a run up to
-    // the last day and the goods after it, the money's own span is said, never set beside the units of the days forecast.
-    const open = Boolean(gapRun && supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === gapRun);
-    const read = supply ? readDay(supply) : null;
-    const restock = read && supply?.restockInDays != null ? addDays(read, supply.restockInDays) : null;
-    facts.push(open && restock && restock > gapRun!.to
-      ? { label: `Doanh thu có thể bỏ lỡ đến ngày nhận hàng ${shortDate(restock)}`, value: `${money(finding.valueAtRisk)} (gồm phần ước tính sau kỳ dự báo)` }
-      : { label: "Doanh thu có thể bỏ lỡ", value: money(finding.valueAtRisk) });
-  }
+  // The server counts the money up to the day goods come, at the average pace past the projected days: with a run up to
+  // the last day and the goods after it, the money spans more days than the units above, so it is not set beside them.
+  if (finding.valueAtRisk !== null && finding.valueAtRisk > 0 && !revenueBeyondRun(finding)) facts.push({ label: "Doanh thu có thể bỏ lỡ", value: money(finding.valueAtRisk) });
   if (laterRun) {
     const open = supply?.shortage?.now.beyondHorizon && supply.shortage.now.periods.at(-1) === laterRun;
     facts.push({ label: "Ngày dự kiến thiếu hàng tiếp nếu không đặt thêm", value: open ? shortDate(laterRun.from) : runDates(laterRun) });

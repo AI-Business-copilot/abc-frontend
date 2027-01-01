@@ -6,7 +6,7 @@ import { checkMetrics, fewSalesNote, metricCards, replayMetrics, replayWeeks, sa
 import { groupValue } from "@/pages/ai-insights/today/group-cards";
 import { addDays } from "@/pages/ai-insights/charts/chart-utils";
 import {
-  doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, reasonLines, dong, salesPace, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
+  doubtsQuantity, actionStory, cardTodo, chanceError, checkVerdict, forecastTrust, reasonLines, dong, salesPace, revenueBeyondRun, shortageFacts, stockStory, stockStoryParts } from "@/pages/ai-insights/today/stock-summary";
 import { stockTimeline } from "@/pages/ai-insights/today/stock-timeline";
 import { closeShortOrder, openingAction, orderProgress, orderProgressLine, orderStatus, receiptTotal } from "@/pages/ai-insights/today/order-progress";
 import { Spoken, SummaryBlock } from "@/pages/ai-insights/today/summary-block";
@@ -510,15 +510,19 @@ describe("the day-by-day shortage (level C)", () => {
       { label: "Tồn kho dự kiến ngày 06/12", value: "0 cái (nếu không nhập thêm)" },
     ]);
     expect(shortageFacts(finding({ valueAtRisk: null, supply: supply({ shortage: { now: summary([]), ifOrdered: summary([]), orderArrivalOffset: 8 } }) }), result, String)).toEqual([]);
-    // Short up to the last projected day, the goods past it: at least that long, the units of the days forecast, and the
-    // money with its own span (the server counts it up to the goods, past the days forecast at the average pace).
+    // Short up to the last projected day, the goods past it: the days and units within the forecast; the money, counted by
+    // the server up to the goods and past the forecast at the average pace, spans more days, so it is not set beside them.
     const open = finding({ supply: supply({ state: "ORDER_LATE", onOrder: 30, gapDays: 15, restockSource: "OPEN_PO", restockInDays: 35, incoming: [order({ qty: 30, arrivalDate: "2027-01-07" })],
       shortage: { now: summary([run(20, 27, 16)], true), ifOrdered: null, orderArrivalOffset: null } }) });
-    expect(shortageFacts(open, null, (value) => `${value} đ`).slice(1, 4)).toEqual([
-      { label: "Thời gian thiếu hàng", value: "Ít nhất 8 ngày, từ 23/12 đến hết kỳ dự báo (30/12)" },
+    expect(shortageFacts(open, null, (value) => `${value} đ`)).toEqual([
+      { label: "Bắt đầu thiếu hàng", value: "23/12" },
+      { label: "Thời gian thiếu hàng", value: "8 ngày trong kỳ dự báo (23/12–30/12)" },
       { label: "Số bán có thể bỏ lỡ", value: "khoảng 16 cái trong kỳ dự báo" },
-      { label: "Doanh thu có thể bỏ lỡ đến ngày nhận hàng 07/01", value: "1250000 đ (gồm phần ước tính sau kỳ dự báo)" },
     ]);
+    expect([revenueBeyondRun(open), revenueBeyondRun(item)]).toEqual([true, false]);
+    // Nor in the card's sentence; a run the goods end within the forecast keeps its money.
+    expect(plain(stockStoryParts(open).join(" "))).not.toMatch(/doanh thu|1250000|1\.250\.000/);
+    expect(plain(stockStoryParts(item).join(" "))).toMatch(/doanh thu/);
   });
 
   it("A-LATE-02: another supplier is offered only when the product has one", () => {
