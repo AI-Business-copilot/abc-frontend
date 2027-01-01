@@ -59,6 +59,12 @@ export function replayWeeks(detail: ForecastDetail | null): ReplayWeek[] {
   }));
 }
 
+/** Whether the re-run weeks are the forecast as served (the shop's adjustments in), the same test replayWeeks makes. */
+export function replayServed(detail: ForecastDetail | null): boolean {
+  const weeks = detail?.status === "OK" ? detail.forecast.details?.backtest?.weeks : undefined;
+  return !!weeks?.length && !!servedScore(detail) && weeks.every((week) => typeof week.served === "number");
+}
+
 /**
  * The method in use re-run on the product's past weeks, each with only what was known before it: the same weeks and the
  * same forecast as the "đang dùng" row of the method table, so the MAE, WAPE and bias cards read the same as that row.

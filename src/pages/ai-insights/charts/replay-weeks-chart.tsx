@@ -11,38 +11,48 @@ export const REPLAY_TONES = { forecastFill: SALES_TONES.forecastFill, forecastEd
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const tick = { fill: "#475569", fontSize: 12 };
 
-function WeekTooltip({ active, payload, unit }: { active?: boolean; payload?: Array<{ payload: ReplayWeekBar }>; unit: string }) {
+/** The gap of a week in units, as the table says it: "Cao hơn 8,7 chai", "Bằng nhau". */
+function gapLine(predicted: number, actual: number, unit: string): string {
+  const gap = predicted - actual;
+  if (gap === 0) return "Bằng nhau";
+  const size = Math.round(Math.abs(gap) * 10) === 0 ? "dưới 0,1" : fmt(Math.abs(gap));
+  return `${gap > 0 ? "Cao hơn" : "Thấp hơn"} ${size} ${unit}`;
+}
+
+function WeekTooltip({ active, payload, unit, forecastName }: { active?: boolean; payload?: Array<{ payload: ReplayWeekBar }>; unit: string; forecastName: string }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   return (
     <div className="td-tooltip">
       <strong>Tuần {row.full}</strong>
       {row.days !== "—" && <p>Ngày được tính: <b>{row.days}</b></p>}
-      <p><i className="td-swatch fq-forecast" /> Dự báo: <b>{fmt(row.predicted)} {unit}</b></p>
+      <p><i className="td-swatch fq-forecast" /> {forecastName}: <b>{fmt(row.predicted)} {unit}</b></p>
       <p><i className="td-swatch fq-actual" /> Thực bán: <b>{fmt(row.actual)} {unit}</b></p>
+      <p>Chênh lệch: <b>{gapLine(row.predicted, row.actual, unit)}</b></p>
     </div>
   );
 }
 
 /** Block 3's weeks side by side, oldest first: the forecast re-made for each and what sold, two series only. */
-export function ReplayWeeksChart({ weeks, unit }: { weeks: readonly ReplayWeekBar[]; unit: string }) {
+export function ReplayWeeksChart({ weeks, unit, forecastName = "Dự báo khi kiểm tra" }: { weeks: readonly ReplayWeekBar[]; unit: string; forecastName?: string }) {
   if (weeks.length < 2) return null;
+  const spoken = weeks.map((week) => `${week.label}: ${forecastName.toLowerCase()} ${fmt(week.predicted)}, thực bán ${fmt(week.actual)} ${unit}`).join("; ");
   return (
     <figure className="td-chart fq-chart">
-      <div aria-label={`Biểu đồ so sánh dự báo kiểm tra lại và số thực bán của ${weeks.length} tuần được kiểm tra.`} className="td-chart-frame" role="img">
-        <ResponsiveContainer height={210} initialDimension={{ width: 680, height: 210 }} width="100%">
+      <div aria-label={`Biểu đồ ${forecastName.toLowerCase()} và số thực bán của ${weeks.length} tuần được kiểm tra. ${spoken}.`} className="td-chart-frame" role="img">
+        <ResponsiveContainer height={160} initialDimension={{ width: 680, height: 160 }} width="100%">
           <BarChart accessibilityLayer={false} barCategoryGap="28%" barGap={3} data={[...weeks]} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
             <XAxis axisLine={{ stroke: "#cbd5e1" }} dataKey="label" interval={0} tick={tick} tickLine={false} />
             <YAxis allowDecimals={false} axisLine={false} domain={[0, "auto"]} tick={tick} tickLine={false} width={32} />
-            <Tooltip allowEscapeViewBox={{ x: false, y: true }} content={<WeekTooltip unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
-            <Bar dataKey="predicted" fill={REPLAY_TONES.forecastFill} isAnimationActive={false} maxBarSize={22} name="Dự báo" radius={[4, 4, 0, 0]} stroke={REPLAY_TONES.forecastEdge} strokeWidth={1} />
+            <Tooltip allowEscapeViewBox={{ x: false, y: true }} content={<WeekTooltip forecastName={forecastName} unit={unit} />} cursor={{ fill: "#e2e8f0", fillOpacity: 0.5 }} isAnimationActive={false} />
+            <Bar dataKey="predicted" fill={REPLAY_TONES.forecastFill} isAnimationActive={false} maxBarSize={22} name={forecastName} radius={[4, 4, 0, 0]} stroke={REPLAY_TONES.forecastEdge} strokeWidth={1} />
             <Bar dataKey="actual" fill={REPLAY_TONES.actual} isAnimationActive={false} maxBarSize={22} name="Thực bán" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <figcaption className="td-chart-legend">
-        <span><i className="td-swatch fq-forecast" /> Dự báo</span>
+        <span><i className="td-swatch fq-forecast" /> {forecastName}</span>
         <span><i className="td-swatch fq-actual" /> Thực bán</span>
       </figcaption>
     </figure>

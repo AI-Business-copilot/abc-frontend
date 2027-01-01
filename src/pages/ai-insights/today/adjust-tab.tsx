@@ -28,7 +28,7 @@ const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = null }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
   /** From the forecast tab's block 2: the part of block A to open and bring into view, counted per ask. */
-  ask?: { target: "level" | "shop"; n: number } | null;
+  ask?: { target: "level" | "shop" | "weeks"; n: number } | null;
 }) {
   const factors = useLoad<ForecastFactorsResult>(() => aiInsightsApi.forecastFactors(), []);
   // Each ask from block C opens layer 1's level basis and scrolls to it.
@@ -38,8 +38,27 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
   useEffect(() => {
     if (!ask) return;
     if (ask.target === "level") setLevelAsk((value) => value + 1);
-    else setShopAsk((value) => value + 1);
+    else if (ask.target === "shop") setShopAsk((value) => value + 1);
   }, [ask]);
+  // The quality block's link brings block B into view once the tab is built, and moves the focus to its title; nothing opens.
+  useEffect(() => {
+    if (ask?.target !== "weeks" || loading) return;
+    let frame = 0;
+    let tries = 0;
+    const find = () => {
+      const box = document.getElementById(WEEKS_ID);
+      if (box) {
+        box.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        const title = box.querySelector<HTMLElement>(".sb-head h4");
+        if (title) {
+          title.tabIndex = -1;
+          title.focus({ preventScroll: true });
+        }
+      } else if (tries++ < 60) frame = requestAnimationFrame(find);
+    };
+    frame = requestAnimationFrame(find);
+    return () => cancelAnimationFrame(frame);
+  }, [ask, loading]);
   if (loading) return <p className="bd-modal-note" role="status">Đang tải dự báo…</p>;
   const ready = detail?.status === "OK";
   const correction = ready ? detail.forecast.details?.correction : undefined;

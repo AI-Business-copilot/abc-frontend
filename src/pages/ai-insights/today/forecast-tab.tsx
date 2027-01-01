@@ -152,7 +152,7 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
 
 /** A measured share, neutral (a rise or a fall in sales is not good or bad here), with its period under it. */
 /** Where a link of block 2 opens tab 3: the level correction's basis or the calendar of the days. */
-export type AdjustTarget = "level" | "shop";
+export type AdjustTarget = "level" | "shop" | "weeks";
 
 /** The second layer: every measured share (any size) with the exact days it covers, then the notes of the result. */
 function FactorBasis({ basis }: { basis: NonNullable<FactorView["basis"]> }) {
@@ -363,13 +363,12 @@ function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = n
       </div>
     );
   }
-  const correction = detail?.forecast.details?.correction;
   const outlook = salesOutlook(detail);
   // The verdict, the totals, the measures and the method table read the same re-run weeks; the forecasts that were given are
   // the check only when there are none, and keep their own section.
   const replay = replayMetrics(detail, 2);
   const metrics = replay ?? checkMetrics(detail, history.data);
-  const quality = qualityBlock(detail, metrics, !replay && history.loading, unit, !!detail?.stale && detail.status === "OK" && !!detail.asOf);
+  const quality = qualityBlock(detail, metrics, !replay && history.loading, unit, !!detail?.stale && detail.status === "OK" && !!detail.asOf, history.data ?? null);
   const tech = technicalView(detail);
   const ready = !!detail && detail.status === "OK" && !!detail.asOf;
 
@@ -394,7 +393,8 @@ function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = n
 
       {ready && (
         <SummaryBlock badge={quality.label ? { label: quality.label, tone: `q-${quality.tone}` } : undefined} className="fq-block" title="Chất lượng dự báo">
-          <ForecastQuality block={quality} correction={correction} history={history.data ?? null} historyLoading={history.loading} key={variantId} unit={unit} variantId={variantId} />
+          {/* Tab 3 reads the forecast just loaded: while an older one is shown, its block B is not there to go to. */}
+          <ForecastQuality block={quality} key={variantId} onShowWeeks={onShowAdjust && !refresh ? () => onShowAdjust("weeks") : undefined} unit={unit} />
         </SummaryBlock>
       )}
 

@@ -1073,7 +1073,9 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-block > .sb-body > .fq-scope { margin-bottom: 0.125rem; }
 .fq-totals { display: grid; gap: 0.7rem; border: 1px solid #e2e8f0; border-radius: 0.7rem; background: #f4f6f8; padding: 0.875rem 1rem; }
 .fq-totals dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; margin: 0; }
-.fq-totals dl > div { display: grid; gap: 0.15rem; min-width: 0; }
+.fq-totals dl > div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+/* A label that wraps keeps the two figures on one line. */
+.fq-totals dl > div > dd { margin-top: auto; }
 .fq-totals dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 .fq-totals dd { margin: 0; color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .fq-totals .fq-mae { margin: 0; border-top: 1px solid #e2e8f0; padding-top: 0.7rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
@@ -1119,6 +1121,14 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-list { display: grid; gap: 0.25rem; margin: 0; padding-left: 1.1rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; list-style: disc; }
 .fq-list li::marker { color: #94a3b8; }
 .fq-chart { margin: 0; }
+.fq-chart-part { display: grid; gap: 0.375rem; min-width: 0; }
+.fq-chart-note { margin: 0; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fq-basis { margin: 0; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; }
+.fq-raw { display: block; color: #64748b; font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; }
+.fq-adjust { display: grid; justify-items: start; gap: 0.125rem; }
+.fq-adjust .sb-link { height: auto; padding: 0; white-space: normal; text-align: left; }
+.fq-table tfoot th, .fq-table tfoot td { border-top: 1px solid #cbd5e1; border-bottom: 0; background: #f8fafc; color: #0f172a; font-weight: 600; text-align: left; }
+.fq-table tfoot .fq-num { text-align: right; }
 .td-swatch.fq-forecast { border: 1px solid #64748b; background: #cbd5e1; }
 .td-swatch.fq-actual { background: #64748b; }
 

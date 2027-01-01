@@ -1,75 +1,78 @@
 import { Suspense, lazy, useState } from "react";
 
-import type { ForecastCorrection, ForecastHistory } from "@/api/ai-insights";
-import { ForecastCheck } from "../replenishment/forecast-check-section";
-import { checkWeeks } from "../replenishment/forecast-check";
+import { Button } from "@/components/ui/button";
 import { GuideLink } from "./guide-link";
-import { REPLAY_LEAD, type QualityBlock } from "./quality-block";
+import { type QualityBlock } from "./quality-block";
 import { GuideRow, Spoken } from "./summary-block";
 
 const ReplayWeeksChart = lazy(() => import("../charts/replay-weeks-chart").then((module) => ({ default: module.ReplayWeeksChart })));
 
 const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
-type Row = "weeks" | "chart" | "measures" | "methods" | "choice";
-/** Each row's parent: closing a row closes what opened under it. */
-const PARENT: Partial<Record<Row, Row>> = { chart: "weeks", measures: "weeks", choice: "methods" };
+type Row = "detail" | "methods";
+type Detail = NonNullable<QualityBlock["detail"]>;
 
-/** The re-run weeks, newest first: the forecast re-made for each and what sold, over the same scored days, and the gap in units. */
-function WeeksTable({ block, unit }: { block: QualityBlock; unit: string }) {
+/** The weeks checked, newest first: the forecast and what sold over the same scored days, the gap in units; the totals under them. */
+function WeeksTable({ detail, unit }: { detail: Detail; unit: string }) {
   return (
     <>
       <p className="fq-unit">Đơn vị: {unit}</p>
       <div className="fq-table-wrap">
         <table className="fq-table fq-weeks">
-          <caption className="sr-only">Dự báo kiểm tra lại và số thực bán của từng tuần được kiểm tra</caption>
-          {block.withDays
+          <caption className="sr-only">{detail.forecastName} và số thực bán của từng tuần được kiểm tra</caption>
+          {detail.withDays
             ? <colgroup><col style={{ width: "22%" }} /><col style={{ width: "15%" }} /><col style={{ width: "16%" }} /><col style={{ width: "16%" }} /><col style={{ width: "31%" }} /></colgroup>
             : <colgroup><col style={{ width: "26%" }} /><col style={{ width: "20%" }} /><col style={{ width: "18%" }} /><col style={{ width: "36%" }} /></colgroup>}
-          <thead><tr><th scope="col">Tuần kiểm tra</th>{block.withDays && <th className="fq-num" scope="col">Ngày được tính</th>}<th className="fq-num" scope="col">Dự báo kiểm tra lại</th><th className="fq-num" scope="col">Thực bán</th><th scope="col">Chênh lệch</th></tr></thead>
-          <tbody>{block.weeks.map((week) => (
+          <thead><tr><th scope="col">Tuần</th>{detail.withDays && <th className="fq-num" scope="col">Ngày được tính</th>}<th className="fq-num" scope="col">Dự báo</th><th className="fq-num" scope="col">Thực bán</th><th scope="col">Chênh lệch</th></tr></thead>
+          <tbody>{detail.weeks.map((week) => (
             <tr key={week.key}>
               <th scope="row">{week.span}</th>
-              {block.withDays && <td className="fq-num">{week.days}</td>}
-              <td className="fq-num">{num(week.predicted)}</td>
+              {detail.withDays && <td className="fq-num">{week.days}</td>}
+              <td className="fq-num">{num(week.predicted)}{week.raw !== null && <span className="fq-raw">Dự báo gốc: {num(week.raw)}</span>}</td>
               <td className="fq-num">{num(week.actual)}</td>
               <td>{week.gap}</td>
             </tr>
           ))}</tbody>
+          {detail.totals && (
+            <tfoot><tr><th scope="row">Tổng</th>{detail.withDays && <td />}<td className="fq-num">{num(detail.totals.forecast)}</td><td className="fq-num">{num(detail.totals.actual)}</td><td /></tr></tfoot>
+          )}
         </table>
       </div>
-      {block.weekNotes.map((note) => <p className="fq-note" key={note}>{note}</p>)}
+      {detail.weekNotes.map((note) => <p className="fq-note" key={note}>{note}</p>)}
     </>
   );
 }
 
-/** MAE, WAPE and the lean of the totals, one row each, then the scope and what else holds the result back. */
-function Measures({ block }: { block: QualityBlock }) {
+/** Layer 2's one row: where the figures come from, the weeks, the measures, how the weeks were checked. Nothing opens under it. */
+function CheckDetail({ detail, unit }: { detail: Detail; unit: string }) {
   return (
-    <div className="fq-deep">
-      {block.measures.length > 0 && (
+    <div className="fq-detail">
+      <p className="fq-lead">{detail.lead}</p>
+      {detail.weeks.length > 0 && <WeeksTable detail={detail} unit={unit} />}
+      {detail.measures.length > 0 && (
         <section aria-label="Chỉ số kiểm tra" className="fq-group">
+          <h5>Chỉ số kiểm tra</h5>
           <dl className="fq-measures">
-            {block.measures.map((measure) => (
+            {detail.measures.map((measure) => (
               <div key={measure.key}>
                 <dt><strong>{measure.name}</strong><span>{measure.note}</span></dt>
                 <dd>{measure.value}</dd>
               </div>
             ))}
           </dl>
-          {block.measureNotes.map((note) => <p className="fq-note" key={note}>{note}</p>)}
+          {detail.measureNotes.map((note) => <p className="fq-note" key={note}>{note}</p>)}
         </section>
       )}
-      {block.scopeLines.length > 0 && (
-        <section aria-label="Phạm vi kiểm tra" className="fq-group">
-          <h5>Phạm vi kiểm tra</h5>
-          <ul className="fq-list">{block.scopeLines.map((line) => <li key={line}>{line}</li>)}</ul>
+      {detail.scopeLines.length > 0 && (
+        <section aria-label="Cách kiểm tra" className="fq-group">
+          <h5>Cách kiểm tra</h5>
+          <ul className="fq-list">{detail.scopeLines.map((line) => <li key={line}>{line}</li>)}</ul>
         </section>
       )}
-      {block.notes.length > 0 && (
+      {detail.notes.length > 0 && (
         <section aria-label="Lưu ý về kết quả" className="fq-group">
           <h5>Lưu ý về kết quả</h5>
-          <ul className="fq-list">{block.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+          <ul className="fq-list">{detail.notes.map((note) => <li key={note}>{note}</li>)}</ul>
         </section>
       )}
       <GuideLink section="quy-trinh-kiem-chung" small>Tìm hiểu cách hệ thống kiểm tra dự báo</GuideLink>
@@ -77,22 +80,22 @@ function Measures({ block }: { block: QualityBlock }) {
   );
 }
 
-/** The methods scored on the same weeks: name, error share and lean of the totals, lowest first. */
-function Methods({ methods, open, onToggle }: { methods: NonNullable<QualityBlock["methods"]>; open: boolean; onToggle: () => void }) {
+/** The methods scored on the same weeks: the one in use first, then by error; why it is kept, said under the table. */
+function Methods({ methods }: { methods: NonNullable<QualityBlock["methods"]> }) {
   return (
     <div className="fq-detail">
       {methods.scope && <p className="fq-scope">{methods.scope}</p>}
       <div className="fq-table-wrap">
         <table className="fq-table fq-methods">
           <caption className="sr-only">Tỷ lệ sai số và sai lệch tổng lượng của từng phương pháp trên các tuần được kiểm tra</caption>
-          <colgroup><col style={{ width: "47%" }} /><col style={{ width: "23%" }} /><col style={{ width: "30%" }} /></colgroup>
+          <colgroup><col style={{ width: "50%" }} /><col style={{ width: "20%" }} /><col style={{ width: "30%" }} /></colgroup>
           <thead><tr><th scope="col">Phương pháp</th><th className="fq-num" scope="col">Tỷ lệ sai số</th><th scope="col">Sai lệch tổng lượng</th></tr></thead>
           <tbody>{methods.rows.map((row) => (
             <tr key={row.key}>
               <th scope="row">
                 <span className="fq-method-name">{row.name}</span>
                 {row.inUse && <span className="fq-tag">Đang dùng</span>}
-                {row.lowest && <span className="fq-tag">Thấp nhất trong kỳ</span>}
+                {row.lowest && <span className="fq-tag">Sai số thấp nhất trong kỳ kiểm tra</span>}
               </th>
               <td className="fq-num">{row.wape}</td>
               <td>{row.lean}</td>
@@ -101,92 +104,60 @@ function Methods({ methods, open, onToggle }: { methods: NonNullable<QualityBloc
         </table>
       </div>
       {methods.lines.map((line) => <p className="fq-note" key={line}>{line}</p>)}
-      <p className="fq-note">{methods.caution}</p>
-      {methods.choice && (
-        <GuideRow onToggle={onToggle} open={open} small title="Xem căn cứ lựa chọn phương pháp">
-          <div className="fq-deep">
-            <p>{methods.choice}</p>
-            <GuideLink section="so-sanh-phuong-phap" small>Tìm hiểu các phương pháp được so sánh</GuideLink>
-          </div>
-        </GuideRow>
-      )}
-      {!methods.choice && <GuideLink section="so-sanh-phuong-phap" small>Tìm hiểu các phương pháp được so sánh</GuideLink>}
+      <GuideLink section="so-sanh-phuong-phap" small>Tìm hiểu các phương pháp được so sánh</GuideLink>
     </div>
   );
 }
 
 /**
- * Block 3, "Chất lượng dự báo": what was checked, the forecast and the sales of the weeks checked with the official MAE, one main
- * line; then two rows, the weeks (with the chart and the measures under them) and the methods. Each opens on its own.
+ * Block 3, "Chất lượng dự báo" (round 3): what was checked, the sales a week beside the gap a week, the side, the chart of the
+ * same weeks at once, what the adjustments did with a link to Tab 3's weekly check; then two rows, the figures and the methods,
+ * each one layer deep.
  */
-export function ForecastQuality({ block, unit, correction, history, historyLoading, variantId }: {
-  block: QualityBlock; unit: string; correction?: ForecastCorrection; history: ForecastHistory | null; historyLoading: boolean; variantId: string;
-}) {
+export function ForecastQuality({ block, unit, onShowWeeks }: { block: QualityBlock; unit: string; onShowWeeks?: () => void }) {
   const [open, setOpen] = useState<ReadonlySet<Row>>(new Set());
-  const flip = (row: Row) => setOpen((value) => {
-    const next = new Set(value);
-    if (next.delete(row)) for (const [child, parent] of Object.entries(PARENT)) { if (parent === row) next.delete(child as Row); }
-    else next.add(row);
-    return next;
-  });
-  const hasWeeks = block.weeks.length > 0;
-  const publishedRows = block.published && checkWeeks(history).length > 0;
-  const measuresOnly = !hasWeeks && !block.published && block.measures.length > 0;
+  const flip = (row: Row) => setOpen((value) => { const next = new Set(value); if (!next.delete(row)) next.add(row); return next; });
+  const link = onShowWeeks ? block.adjust?.link ?? null : null;
   return (
     <>
       {block.scope && <p className="fq-scope">{block.scope}</p>}
       {block.lead && <Spoken className="fq-line" text={block.lead} />}
-      {block.totals && (
+      {block.figures && (
         <div aria-label="Kết quả kiểm tra dự báo" className="fq-totals" role="group">
           <dl>
-            <div><dt>Tổng dự báo khi kiểm tra</dt><dd>{block.totals.forecast}</dd></div>
-            <div><dt>Tổng thực bán</dt><dd>{block.totals.actual}</dd></div>
+            <div><dt>Bán trung bình / tuần kiểm tra</dt><dd>{block.figures.sold}</dd></div>
+            <div><dt>Dự báo lệch trung bình / tuần kiểm tra</dt><dd>{block.figures.miss}</dd></div>
           </dl>
-          {block.mae && <Spoken className="fq-mae" text={block.mae} />}
         </div>
       )}
-      {!block.totals && block.mae && <Spoken className="fq-line" text={block.mae} />}
       {block.lines.length > 0 && <div className="fq-lines">{block.lines.map((line) => <Spoken className="fq-line" key={line} text={line} />)}</div>}
       {block.stale && <p className="fq-line">{block.stale}</p>}
-      {(hasWeeks || publishedRows || measuresOnly || block.methods) && (
+      {block.chart && (
+        <div className="fq-chart-part">
+          <Suspense fallback={<p className="fq-note" role="status">Đang tải biểu đồ…</p>}>
+            <ReplayWeeksChart forecastName={block.chart.forecastName} unit={unit} weeks={block.chart.rows.map((row) => ({ key: row.key, label: row.span, full: row.full, days: row.days, predicted: row.predicted, actual: row.actual }))} />
+          </Suspense>
+          <p className="fq-chart-note">{block.chart.source}{block.chart.gaps ? " Các tuần được kiểm tra không liên tiếp; biểu đồ chỉ gồm những tuần có kết quả." : ""}</p>
+          {block.basis && <p className="fq-basis">{block.basis}</p>}
+        </div>
+      )}
+      {!block.chart && block.basis && <p className="fq-basis">{block.basis}</p>}
+      {(block.adjust?.text || link) && (
+        <div className="fq-adjust">
+          {block.adjust?.text && <p className="fq-line">{block.adjust.text}</p>}
+          {link && <Button className="sb-link" onClick={onShowWeeks} size="sm" type="button" variant="link">{link}</Button>}
+        </div>
+      )}
+      {(block.detail || block.methods) && (
         <div className="sb-guides fq-guides">
-          {hasWeeks && (
-            <GuideRow description="Dự báo và thực bán của từng tuần" onToggle={() => flip("weeks")} open={open.has("weeks")} title="Xem kết quả kiểm tra từng tuần">
-              <div className="fq-detail">
-                <p className="fq-lead">{REPLAY_LEAD}</p>
-                <WeeksTable block={block} unit={unit} />
-                {block.chart && (
-                  <GuideRow onToggle={() => flip("chart")} open={open.has("chart")} small title="Xem biểu đồ kết quả kiểm tra">
-                    <Suspense fallback={<p className="fq-note" role="status">Đang tải biểu đồ…</p>}>
-                      <ReplayWeeksChart unit={unit} weeks={[...block.chart].map((row) => ({ key: row.key, label: row.span, full: row.full, days: row.days, predicted: row.predicted, actual: row.actual }))} />
-                    </Suspense>
-                    {block.gaps && <p className="fq-note">Các tuần được kiểm tra không liên tiếp; biểu đồ chỉ gồm những tuần có kết quả.</p>}
-                  </GuideRow>
-                )}
-                <GuideRow onToggle={() => flip("measures")} open={open.has("measures")} small title="Xem chỉ số và phạm vi kiểm tra">
-                  <Measures block={block} />
-                </GuideRow>
-              </div>
-            </GuideRow>
-          )}
-          {publishedRows && !historyLoading && (
-            <GuideRow description="Dự báo đã đưa ra và số bán thực tế sau đó" onToggle={() => flip("weeks")} open={open.has("weeks")} title="Đối chiếu dự báo đã đưa ra với thực tế">
-              <div className="fq-detail">
-                <ForecastCheck correction={correction} heading={false} history={history} loading={historyLoading} variantId={variantId} withShop={false} />
-                <GuideRow onToggle={() => flip("measures")} open={open.has("measures")} small title="Xem chỉ số và phạm vi kiểm tra">
-                  <Measures block={block} />
-                </GuideRow>
-              </div>
-            </GuideRow>
-          )}
-          {measuresOnly && (
-            <GuideRow description="Mức lệch, tỷ lệ sai số và phạm vi kiểm tra" onToggle={() => flip("weeks")} open={open.has("weeks")} title="Xem chỉ số và phạm vi kiểm tra">
-              <Measures block={block} />
+          {block.detail && (
+            <GuideRow onToggle={() => flip("detail")} open={open.has("detail")} title="Xem số liệu kiểm tra chi tiết">
+              <CheckDetail detail={block.detail} unit={unit} />
             </GuideRow>
           )}
           {block.methods && (
-            <GuideRow description="Sai số của các phương pháp trong kỳ kiểm tra" onToggle={() => flip("methods")} open={open.has("methods")} title="So sánh các phương pháp dự báo">
-              <Methods methods={block.methods} onToggle={() => flip("choice")} open={open.has("choice")} />
+            <GuideRow onToggle={() => flip("methods")} open={open.has("methods")} title="So sánh các phương pháp dự báo">
+              <Methods methods={block.methods} />
             </GuideRow>
           )}
         </div>
