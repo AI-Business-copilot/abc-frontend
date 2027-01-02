@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { ForecastDetail, ForecastHistory } from "@/api/ai-insights";
 import { checkMetrics, replayMetrics, type CheckMetrics } from "@/pages/ai-insights/today/forecast-summary";
 import {
-  CHART_SOURCE, FEW_TEXT, gapText, NEAR_TOTAL, NO_DAYS_NOTE, NO_FORECAST_TEXT, NO_SHARE_ZERO, NOT_SERVED_NOTE, POS_SALES, PUBLISHED_LEAD, qtyText, qualityBlock, RAW_NOTE, ADJUST_LINK,
-  REPLAY_LEAD, ROUNDED_NOTE, SCOPE_HORIZON, SCOPE_PARTIAL, SCOPE_PUBLISHED, SCOPE_REPLAY, TOTALS_ROUNDED, WEEKS_RULE,
+  CHECK_RULE, FEW_TEXT, gapText, NEAR_TOTAL, NO_DAYS_NOTE, NO_FORECAST_TEXT, NO_SHARE_ZERO, NOT_SERVED_NOTE, POS_SALES, qtyText, qualityBlock, RAW_NOTE, ADJUST_LINK,
+  ROUNDED_NOTE, SCOPE_PARTIAL, TOTALS_ROUNDED,
 } from "@/pages/ai-insights/today/quality-block";
 import { LOW_VOLUME_REASON } from "@/pages/ai-insights/today/stock-summary";
 
@@ -104,8 +104,8 @@ describe("mục 03: the chart, shown at once with its source", () => {
   it("the same weeks oldest first, named as re-run; the forecasts that were given named as such", () => {
     const view = block(detail(weeksOf([[10, 11], [10, 9], [10, 12]])));
     expect(view.chart?.rows.map((row) => row.key)).toEqual(["2026-12-08", "2026-12-15", "2026-12-22"]);
-    expect([view.chart?.forecastName, view.chart?.source, view.chart?.gaps]).toEqual(["Dự báo khi kiểm tra", CHART_SOURCE.REPLAY, false]);
-    expect(CHART_SOURCE.REPLAY).toBe("Dự báo được tính lại bằng dữ liệu có trước từng tuần. Chỉ tính những ngày đủ điều kiện kiểm tra.");
+    expect([view.chart?.forecastName, view.chart?.rule, view.chart?.gaps]).toEqual(["Dự báo khi kiểm tra", CHECK_RULE.REPLAY, false]);
+    expect(CHECK_RULE.REPLAY).toBe("Chỉ so sánh những ngày còn hàng và có thông tin tồn kho rõ ràng; mỗi tuần cần ít nhất 4 ngày đủ điều kiện.");
   });
 
   it("no chart for one week, or when the forecast and the sales were all 0", () => {
@@ -190,9 +190,9 @@ describe("mục 03 layer 2: Xem số liệu kiểm tra chi tiết", () => {
     expect(rounded.detail?.weekNotes).toContain(ROUNDED_NOTE);
   });
 
-  it("newest first, the totals under them, the measures, the rules and the 7-day line; the re-run named as such", () => {
+  it("newest first, the totals under them and the measures; no long account of the re-run, no 7-day line, no rules said twice", () => {
     const view = block(detail(weeksOf([[10, 11], [10, 9], [10, 12]])));
-    expect(view.detail?.lead).toBe(REPLAY_LEAD);
+    expect(view.detail && ("lead" in view.detail || "scopeLines" in view.detail)).toBe(false);
     expect(view.detail?.weeks.map((row) => [row.span, row.days, row.predicted, row.actual, row.gap])).toEqual([
       ["22–28/12", "7/7", 11, 10, "Cao hơn 1"], ["15–21/12", "7/7", 9, 10, "Thấp hơn 1"], ["08–14/12", "7/7", 12, 10, "Cao hơn 2"],
     ]);
@@ -200,7 +200,8 @@ describe("mục 03 layer 2: Xem số liệu kiểm tra chi tiết", () => {
     expect(view.detail?.measures.map((measure) => [measure.name, measure.value])).toEqual([
       ["Mức lệch trung bình (MAE)", "1,3 cái/tuần"], ["Tỷ lệ sai số (WAPE)", "13,3%"], ["Sai lệch tổng lượng (Bias)", "Cao hơn 7%"],
     ]);
-    expect(view.detail?.scopeLines).toEqual([...SCOPE_REPLAY, SCOPE_HORIZON]);
+    // The rule of the days is beside the chart, so not under the table again.
+    expect(view.detail?.weekNotes).toEqual([]);
     // The sold a week of layer 1 is the mean of the same weeks as the table: 30 over 3.
     expect(view.figures?.sold).toBe("10 cái");
   });
@@ -208,8 +209,9 @@ describe("mục 03 layer 2: Xem số liệu kiểm tra chi tiết", () => {
   it("a week of 4 days and a week missing in the calendar: no row of 0, the span and the rule as they are", () => {
     const view = block(detail([week("2026-12-21", 4, 5, { days: 4 }), week("2026-12-07", 6, 6), week("2026-11-30", 7, 8)]));
     expect(view.detail?.weeks.map((row) => [row.span, row.days, row.gap])).toEqual([["22–28/12", "4/7", "Cao hơn 1"], ["08–14/12", "7/7", "Bằng nhau"], ["01–07/12", "7/7", "Cao hơn 1"]]);
-    expect(view.detail?.weekNotes).toEqual([WEEKS_RULE]);
-    expect(view.detail?.scopeLines).toEqual([...SCOPE_REPLAY, SCOPE_PARTIAL, "Không phải mọi tuần trong khoảng 01/12–28/12/2026 đều được kiểm tra.", SCOPE_HORIZON]);
+    // A row of part of a week says so; the weeks not in a row are said by the chart, once.
+    expect(view.detail?.weekNotes).toEqual([SCOPE_PARTIAL]);
+    expect(view.chart?.gaps).toBe(true);
     // Days the result did not keep: a dash, never 7/7, and no days column when no week kept them.
     const older = block(detail(weeksOf([[10, 11], [10, 9]], { days: undefined })));
     expect([older.detail?.withDays, older.detail?.weeks.map((row) => row.days)]).toEqual([false, ["—", "—"]]);
@@ -241,14 +243,14 @@ describe("mục 03: the forecasts that were given (H)", () => {
     const view = block(forecast, metrics, false, history);
     expect([view.source, view.scope]).toEqual(["PUBLISHED", "Đối chiếu dự báo 7 ngày đã đưa ra · 3 tuần · 30/11–20/12/2026"]);
     expect(view.figures).toEqual({ sold: "10,3 cái", miss: "2,7 cái" });
-    expect([view.chart?.forecastName, view.chart?.source]).toEqual(["Dự báo đã đưa ra", CHART_SOURCE.PUBLISHED]);
-    expect(view.detail?.lead).toBe(PUBLISHED_LEAD);
+    expect([view.chart?.forecastName, view.chart?.rule]).toEqual(["Dự báo đã đưa ra", CHECK_RULE.PUBLISHED]);
     // The forecast given is the one scored; the one before the level correction is beside it for reference only.
     expect(view.detail?.weeks.map((row) => [row.span, row.days, row.predicted, row.raw, row.actual, row.gap])).toEqual([
       ["14–20/12", "—", 14, 10, 10, "Cao hơn 4"], ["07–13/12", "—", 9, null, 11, "Thấp hơn 2"], ["30/11–06/12", "—", 12, null, 10, "Cao hơn 2"],
     ]);
     expect(view.figures?.miss).toBe("2,7 cái");
-    expect([view.detail?.withDays, view.detail?.weekNotes, view.detail?.scopeLines]).toEqual([false, [RAW_NOTE], [SCOPE_PUBLISHED, POS_SALES, SCOPE_HORIZON]]);
+    // The sales not net of returns stay said, under the table of what sold.
+    expect([view.detail?.withDays, view.detail?.weekNotes]).toEqual([false, [POS_SALES, RAW_NOTE]]);
     expect([view.methods, view.adjust, view.basis]).toEqual([null, null, null]);
   });
 
@@ -325,7 +327,7 @@ describe("mục 03 layer 2: So sánh các phương pháp dự báo", () => {
       ["Trung bình 28 ngày", "84%", "Cao hơn 20%", false, false],
     ]);
     expect(view.methods?.scope).toBeNull();
-    expect(view.methods?.lines).toEqual(["Trong 4 tuần kiểm tra, Ưu tiên số bán gần đây (SES) có sai số thấp hơn nhưng chỉ được dùng để đối chiếu. Kỳ kiểm tra còn ngắn, chưa đủ căn cứ để kết luận phương pháp này tiếp tục tốt hơn."]);
+    expect(view.methods?.lines).toEqual(["Trong 4 tuần kiểm tra, phương pháp Ưu tiên số bán gần đây (SES) có sai số thấp hơn nhưng chỉ được dùng để đối chiếu. Chưa đủ căn cứ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn."]);
     expect(view.methods!.lines[0].split(". ").length).toBeLessThanOrEqual(2);
   });
 
@@ -333,7 +335,7 @@ describe("mục 03 layer 2: So sánh các phương pháp dự báo", () => {
     const forecast = detail(weeksOf([[10, 11], [10, 9], [10, 11], [10, 12]]), { model: { wape: 0.57, bias: 0.1 }, mean28: { wape: 0.48, bias: 0 } });
     const view = block(forecast);
     expect(view.methods?.rows[0]).toMatchObject({ name: "Dự báo đang dùng (mô hình AI)", inUse: true });
-    expect(view.methods?.lines).toEqual(["Trung bình 28 ngày có sai số thấp hơn trong kỳ kiểm tra. Hệ thống chỉ chuyển sang cách tính này khi đạt điều kiện lựa chọn phương pháp."]);
+    expect(view.methods?.lines).toEqual(["Phương pháp Trung bình 28 ngày có sai số thấp hơn trong kỳ kiểm tra. Hệ thống chỉ chuyển sang cách tính này khi đạt điều kiện lựa chọn phương pháp."]);
   });
 
   it("the forecast in use the same as its own method on every week: one row, not two", () => {

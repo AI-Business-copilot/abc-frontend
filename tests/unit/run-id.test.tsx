@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ForecastInfo } from "@/pages/ai-insights/today/forecast-tab";
 import type { TechView } from "@/pages/ai-insights/today/forecast-summary";
 
-const view = (id: string): TechView => ({ cutoff: "28/12/2026", empty: null, facts: [], note: null, saved: null, runId: id, warnings: [] });
+const view = (id: string): TechView => ({ cutoff: "28/12/2026", empty: null, facts: [], note: null, saved: null, savedWhat: "Kết quả dự báo", previous: null, runId: id, warnings: [] });
 const open = () => fireEvent.click(screen.getByRole("button", { name: /Xem thông tin kỹ thuật/ }));
 
 describe("the run id of the forecast information block", () => {
@@ -20,7 +20,7 @@ describe("the run id of the forecast information block", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sao chép" }));
     expect(await screen.findByRole("button", { name: "Đã sao chép" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Đã sao chép mã lần dự báo.");
+    expect(screen.getByRole("status")).toHaveTextContent("Đã sao chép mã lần phân tích.");
     expect(writeText).toHaveBeenCalledWith("3e29c036-d5d6-4c62-a73c-589c19eed942");
   });
 

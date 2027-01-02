@@ -44,8 +44,8 @@ describe("the sales forecast in one reading", () => {
   it("leads with the 28 days and their range, the 7 and 14 days in a line, named for today only when the forecast starts today", () => {
     const fresh = salesForecast(detail({ d7: 4.3134, d14: 9.0339, d28: 18.3379 }, { quantiles: { d7: q(1.49, 7.21), d14: q(4.41, 13.09), d28: q(9.71, 24.01) } }), "cái", today)!;
     expect(fresh).toMatchObject({
-      kind: "READY", label: "28 ngày tới · 28/12–24/01", main: "18,3 cái", missing: null,
-      range: { label: "Khoảng dự báo", text: "10–24 cái", note: "Số bán thực tế có thể nằm ngoài khoảng này." },
+      kind: "READY", label: "Dự kiến bán trong 28 ngày tới · 28/12–24/01", main: "18,3 cái", missing: null,
+      range: { label: "Khoảng dự báo", text: "10–24 cái", note: null },
       short: ["7 ngày đầu: 4,3 cái", "14 ngày đầu: 9 cái"], method: null, stale: [], closed: null,
     });
     // A rough range is named as an estimate, said once.
@@ -58,7 +58,7 @@ describe("the sales forecast in one reading", () => {
 
   it("an old forecast keeps its own days, says they include days gone by, or that its period is over", () => {
     const old = salesForecast(detail({ d7: 7, d14: 14, d28: 28 }, {}, { asOf: addDays(today, -5), stale: true }), "cái", today)!;
-    expect([old.label, old.stale]).toEqual(["Kỳ 28 ngày · 24/12–20/01", ["Dự báo chưa cập nhật.", "Kết quả này bao gồm cả những ngày đã qua.", "Nên phân tích lại trước khi quyết định nhập hàng."]]);
+    expect([old.label, old.stale]).toEqual(["Dự kiến bán trong kỳ 28 ngày · 24/12–20/01", ["Dự báo chưa cập nhật.", "Kết quả này bao gồm cả những ngày đã qua.", "Nên phân tích lại trước khi quyết định nhập hàng."]]);
     const over = salesForecast(detail({ d7: 7, d14: 14, d28: 28 }, {}, { asOf: addDays(today, -40), stale: true }), "cái", today)!;
     expect(over.stale).toEqual(["Dự báo chưa cập nhật.", "Kỳ dự báo này đã kết thúc. Nên cập nhật trước khi sử dụng."]);
   });
@@ -93,7 +93,7 @@ describe("the sales forecast in one reading", () => {
     expect(view.method).toBe("Dự báo theo mức bán trung bình 28 ngày gần đây.");
     expect(view.compare!.rows.map((row) => [row.label, row.value, row.remark, row.notes])).toEqual([
       ["Đã bán 30/11–27/12", "4 chai", null, []],
-      ["Mức bán ngày thường (ước tính cho 28 ngày)", "8 chai", "Dự báo thấp hơn khoảng 50% so với mức này.", ["Ước tính từ các ngày mở cửa, còn hàng và không có khuyến mãi giảm giá từ 5% trở lên."]],
+      ["Ước tính cho 28 ngày", "8 chai", "Dự kiến bán thấp hơn khoảng 50% so với mức ngày thường.", []],
     ]);
     // Verified stock-outs: no verdict against the sales the average is worked out from, but they are said beside them.
     const withOut = (out: number, unknown: number) => {
@@ -116,7 +116,7 @@ describe("the bases the 28 days are held against, each naming itself", () => {
   const past = (details: Partial<Details>) => salesForecast(item(details), "đôi", "2026-12-28")!.compare!.rows[0];
 
   it("gives a verdict against what sold only when every one of the 28 days is verified in stock", () => {
-    expect(past({ stockoutDays28: 0, unknownStockoutDays28: 0 })).toEqual({ key: "past", label: "Đã bán 30/11–27/12", value: "8 đôi", remark: "Dự báo cao hơn khoảng 25% so với số đã bán.", notes: [] });
+    expect(past({ stockoutDays28: 0, unknownStockoutDays28: 0 })).toEqual({ key: "past", title: "So với 28 ngày vừa qua", label: "Đã bán 30/11–27/12", value: "8 đôi", remark: "Dự kiến bán nhiều hơn khoảng 25% so với kỳ trước.", notes: [] });
     expect(past({ stockoutDays28: 0, unknownStockoutDays28: 3 })).toMatchObject({ remark: null, notes: ["Chưa xác minh tình trạng hết hàng của 3 ngày."] });
     expect(past({ stockoutDays28: 10, unknownStockoutDays28: 0 })).toMatchObject({ remark: null, notes: ["Có 10 ngày hết hàng trong kỳ, số bán ghi nhận có thể thấp hơn nhu cầu thực tế."] });
     expect(past({ stockoutDays28: 10, unknownStockoutDays28: 2 })).toMatchObject({ remark: null, notes: ["Có 10 ngày hết hàng và chưa xác minh tình trạng của 2 ngày khác trong kỳ, số bán ghi nhận có thể thấp hơn nhu cầu thực tế."] });
@@ -130,24 +130,29 @@ describe("the bases the 28 days are held against, each naming itself", () => {
     const view = salesForecast(hat, "chai", "2026-12-28")!;
     expect(view.compare).toEqual({
       rows: [
-        { key: "past", label: "Đã bán 30/11–27/12", value: "48 chai", remark: "Dự báo thấp hơn khoảng 31% so với số đã bán.", notes: [] },
-        { key: "usual", label: "Mức bán ngày thường (ước tính cho 28 ngày)", value: "29,4 chai", remark: "Dự báo cao hơn khoảng 13% so với mức này.", notes: ["Ước tính từ các ngày mở cửa, còn hàng và không có khuyến mãi giảm giá từ 5% trở lên."] },
+        { key: "past", title: "So với 28 ngày vừa qua", label: "Đã bán 30/11–27/12", value: "48 chai", remark: "Dự kiến bán ít hơn khoảng 31% so với kỳ trước.", notes: [] },
+        { key: "usual", title: "So với mức bán ngày thường", label: "Ước tính cho 28 ngày", value: "29,4 chai", remark: "Dự kiến bán cao hơn khoảng 13% so với mức ngày thường.", notes: [] },
       ],
-      joint: null, empty: null,
+      empty: null,
     });
     // Without the stock-out counts (as Juno's forecasts today): the figure stays, no −31%; the usual base keeps its verdict.
     const real = salesForecast({ ...hat, forecast: { ...hat.forecast, details: { ...hat.forecast.details!, stockoutDays28: undefined, unknownStockoutDays28: undefined } } }, "chai", "2026-12-28")!;
-    expect(real.compare!.rows.map((row) => row.remark)).toEqual([null, "Dự báo cao hơn khoảng 13% so với mức này."]);
+    expect(real.compare!.rows.map((row) => row.remark)).toEqual([null, "Dự kiến bán cao hơn khoảng 13% so với mức ngày thường."]);
   });
 
-  it("says one verdict when both bases are about the same as the forecast", () => {
+  it("says about the same under each base's own heading, the 28 days not said again", () => {
     const same = salesForecast(detail({ d7: 2, d14: 4, d28: 8 }, { ...usual(2, 4, 8.2), stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history([...Array(20).fill(0), ...Array(8).fill(1)]) }), "cái", "2026-12-28")!;
-    expect([same.compare!.rows.map((row) => row.remark), same.compare!.joint]).toEqual([[null, null], "Dự báo gần bằng cả hai mốc."]);
+    expect(same.compare!.rows.map((row) => [row.title, row.remark])).toEqual([
+      ["So với 28 ngày vừa qua", "Dự kiến bán gần bằng kỳ trước."], ["So với mức bán ngày thường", "Dự kiến bán gần bằng mức ngày thường."],
+    ]);
+    // A forecast that did not start today is held against the 28 days before it, named so.
+    const old = salesForecast(detail({ d7: 2, d14: 4, d28: 8 }, { ...usual(2, 4, 8.2), stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history([...Array(20).fill(0), ...Array(8).fill(1)]) }), "cái", "2026-12-30")!;
+    expect(old.compare!.rows[0].title).toBe("So với 28 ngày trước kỳ dự báo");
   });
 
   it("a short history says so, a base of 0 gets no share, a missing base is left out, and none at all says so", () => {
     const young = salesForecast(detail({ d7: 7, d14: 14, d28: 28 }, { stockoutDays28: 0, unknownStockoutDays28: 0 }, { history: history(Array(10).fill(1)) }), "cái", "2026-12-28")!;
-    expect(young.compare!.rows).toEqual([{ key: "past", label: "Đã bán 18/12–27/12 (10 ngày)", value: "10 cái", remark: null, notes: ["Lịch sử bán mới có 10 ngày, chưa đủ 28 ngày để đối chiếu."] }]);
+    expect(young.compare!.rows).toEqual([{ key: "past", title: "So với 28 ngày vừa qua", label: "Đã bán 18/12–27/12 (10 ngày)", value: "10 cái", remark: null, notes: ["Lịch sử bán mới có 10 ngày, chưa đủ 28 ngày để đối chiếu."] }]);
     // Its stock-out days, no longer on the chart, are said here.
     const youngOut = salesForecast(detail({ d7: 7, d14: 14, d28: 28 }, { stockoutDays28: 2, unknownStockoutDays28: 0 }, { history: history(Array(10).fill(1)) }), "cái", "2026-12-28")!;
     expect(youngOut.compare!.rows[0].notes).toEqual(["Lịch sử bán mới có 10 ngày, chưa đủ 28 ngày để đối chiếu.", "Có 2 ngày hết hàng trong kỳ, số bán ghi nhận có thể thấp hơn nhu cầu thực tế."]);
@@ -155,7 +160,7 @@ describe("the bases the 28 days are held against, each naming itself", () => {
     expect(none.compare!.rows.map((row) => [row.value, row.remark])).toEqual([["0 cái", null], ["0 cái", null]]);
     // A history that does not end on the forecast's last day is not taken as the 28 days before it.
     const shifted = salesForecast(detail({ d7: 7, d14: 14, d28: 28 }, {}, { history: history(Array(28).fill(1), "2026-12-26") }), "cái", "2026-12-28")!;
-    expect(shifted.compare).toEqual({ rows: [], joint: null, empty: "Chưa đủ số liệu để đối chiếu với kỳ trước." });
+    expect(shifted.compare).toEqual({ rows: [], empty: "Chưa đủ số liệu để đối chiếu với kỳ trước." });
   });
 });
 

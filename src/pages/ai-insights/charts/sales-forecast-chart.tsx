@@ -5,10 +5,10 @@ import { weekBars, weekLabel, type WeekBar } from "../today/sales-overview";
 import { HISTORY_DAYS, addDays } from "./chart-utils";
 
 /**
- * The colours of the forecast tab: two neutral greys, told apart by more than colour (the expected bars are lighter with a
- * dashed edge, the expected line is dashed). How much is expected is neither good nor bad.
+ * The colours of the forecast tab: what sold in soft teal, what is expected in soft blue, told apart by more than
+ * colour (the expected bars are light with a dashed edge, the expected line is dashed). Neither is good or bad.
  */
-export const SALES_TONES = { actual: "#94a3b8", forecastFill: "#cbd5e1", forecastEdge: "#64748b", forecastLine: "#475569" } as const;
+export const SALES_TONES = { actual: "#34b39a", forecastFill: "#dde8fe", forecastEdge: "#7ba6f8", forecastLine: "#7ba6f8" } as const;
 
 const PLOT_HEIGHT = 260;
 const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;

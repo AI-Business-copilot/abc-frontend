@@ -5,8 +5,8 @@ import { SALES_TONES } from "./sales-forecast-chart";
 /** One re-run week of block 3: the forecast and what sold over its scored days. */
 export interface ReplayWeekBar { key: string; label: string; full: string; days: string; predicted: number; actual: number }
 
-/** The forecast in block 1's neutral grey with its edge; what sold in solid slate, never an action or warning colour. */
-export const REPLAY_TONES = { forecastFill: SALES_TONES.forecastFill, forecastEdge: SALES_TONES.forecastEdge, actual: "#64748b" } as const;
+/** The same colours as block 1's chart: the forecast light blue with its edge, what sold in solid teal. */
+export const REPLAY_TONES = { forecastFill: SALES_TONES.forecastFill, forecastEdge: SALES_TONES.forecastEdge, actual: SALES_TONES.actual } as const;
 
 const fmt = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const tick = { fill: "#475569", fontSize: 12 };

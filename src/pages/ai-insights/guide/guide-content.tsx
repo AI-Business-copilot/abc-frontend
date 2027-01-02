@@ -183,7 +183,7 @@ const BASE_ARTICLES: Record<string, GuideArticle> = {
       <Formula>{"cận dưới = mức mà 10% khả năng bán thấp hơn (phân vị 10)\ncận trên = mức mà 10% khả năng bán cao hơn (phân vị 90)"}</Formula>
       <p>Hiệu chỉnh theo cửa hàng: cận trên và cận dưới được nới rộng hoặc thu hẹp bằng một hệ số riêng cho tuần thường và cho tuần có khuyến mãi hoặc dịp lễ. Hiệu chỉnh chỉ dùng khi có đủ số tuần trọn vẹn (mặc định 60 tuần) và thử trên các tuần gần nhất cho thấy khoảng sát với thực tế hơn.</p>
     </>,
-    body: <p>Muốn hạn chế hết hàng thì nhập gần cận trên; muốn hạn chế tồn kho thì nhập gần cận dưới. Con số 8 trên 10 nói về độ rộng của khoảng, không phải khả năng bán được đúng số dự báo.</p>,
+    body: <p>Dự báo và khoảng dự báo giả định cửa hàng có đủ hàng để bán; số bán thực tế vẫn có thể nằm ngoài khoảng này. Muốn hạn chế hết hàng thì nhập gần cận trên; muốn hạn chế tồn kho thì nhập gần cận dưới. Con số 8 trên 10 nói về độ rộng của khoảng, không phải khả năng bán được đúng số dự báo.</p>,
   },
 
   // ------------------------------------------------------------------ Điều chỉnh

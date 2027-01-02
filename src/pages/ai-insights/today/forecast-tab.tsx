@@ -7,13 +7,13 @@ import { shopToday } from "../hide-utils";
 import { addDays } from "../charts/chart-utils";
 import { levelCorrectionView } from "./level-correction";
 import {
-  checkMetrics, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type SalesOutlook, type TechView,
+  checkMetrics, replayMetrics, daySpan, salesOutlook, technicalView, NO_CUTOFF_TEXT, type LatestRun, type SalesOutlook, type TechView,
 } from "./forecast-summary";
 import { salesForecast, type WaitContext } from "./sales-overview";
 import { GuideLink } from "./guide-link";
 import { qualityBlock } from "./quality-block";
 import { ForecastQuality } from "./quality-view";
-import { DAYS_NOTE, factorView, LEGACY_NOTE, type FactorView } from "./factor-block";
+import { factorView, LEGACY_NOTE, type FactorView } from "./factor-block";
 import { GuideRow, InlineExpandContext, SummaryBlock } from "./summary-block";
 
 const SalesForecastChart = lazy(() => import("../charts/sales-forecast-chart").then((module) => ({ default: module.SalesForecastChart })));
@@ -89,7 +89,7 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
           <p className="fs-label">{view.label}</p>
           {view.kind === "ZERO" ? (
             <>
-              <p className="fs-zero">Dự kiến bán <strong>{view.main}</strong>.</p>
+              <strong className="fs-figure">{view.main}</strong>
               {view.zero.map((line) => <p className="fs-line" key={line}>{line}</p>)}
             </>
           ) : (
@@ -97,7 +97,6 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
               <div className="fs-main-row">
                 <div className="fs-main">
                   {view.main ? <strong className="fs-figure">{view.main}</strong> : <p className="fs-missing">{view.missing}</p>}
-                  {view.main && <span className="fs-caption">Dự kiến bán</span>}
                 </div>
                 {view.range && (
                   <div className="fs-range">
@@ -106,7 +105,7 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
                   </div>
                 )}
               </div>
-              <p className="fs-line">Nếu có đủ hàng để bán.{view.range ? ` ${view.range.note}` : ""}</p>
+              {view.range?.note && <p className="fs-line">{view.range.note}</p>}
               {view.short.length > 0 && <p className="fs-short">{view.short.map((line, index) => <span key={line}>{index > 0 && <span aria-hidden="true" className="fs-dot">·</span>}{line}</span>)}</p>}
               {view.method && <p className="fs-line">{view.method}</p>}
             </>
@@ -114,24 +113,19 @@ function SalesOverview({ detail, outlook, unit, context }: { detail: ForecastDet
           {view.closed && <p className="fs-line">{view.closed}</p>}
         </div>
       )}
+      {/* Each base under its own heading, its verdict first to catch; the 28 days are not said again. */}
       {view?.compare && (
-        <section aria-label="Đối chiếu trong kỳ 28 ngày" className="fs-compare">
-          <h5>Đối chiếu trong kỳ 28 ngày</h5>
-          {view.compare.rows.length > 0 && (
-            <dl>
-              {view.compare.rows.map((row) => (
-                <div className="fs-base" key={row.key}>
-                  <dt>{row.label}</dt>
-                  <dd className="fs-base-value">{row.value}</dd>
-                  {row.remark && <dd className="fs-base-remark">{row.remark}</dd>}
-                  {row.notes.map((note) => <dd className="fs-base-note" key={note}>{note}</dd>)}
-                </div>
-              ))}
-            </dl>
-          )}
-          {view.compare.joint && <p className="fs-base-remark">{view.compare.joint}</p>}
+        <div className="fs-compare">
+          {view.compare.rows.map((row) => (
+            <section aria-label={row.title} className={`fs-base-group ${row.key}`} key={row.key}>
+              <h5>{row.title}</h5>
+              <dl className="fs-base"><div><dt>{row.label}</dt><dd className="fs-base-value">{row.value}</dd></div></dl>
+              {row.remark && <p className="fs-base-remark">{marked(row.remark, VERDICT)}</p>}
+              {row.notes.map((note) => <p className="fs-base-note" key={note}>{note}</p>)}
+            </section>
+          ))}
           {view.compare.empty && <p className="fs-line">{view.compare.empty}</p>}
-        </section>
+        </div>
       )}
       {detail && history && (view?.kind === "ZERO" ? (
         <div className="sb-guides">
@@ -217,13 +211,7 @@ function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail
       {adjust && (
         <section aria-label="Điều chỉnh từ dữ liệu cửa hàng" className="fc-factor-group fc-adjust">
           <h5>Điều chỉnh từ dữ liệu cửa hàng</h5>
-          {adjust.lines.map((line) => <p key={line}>{line}</p>)}
-          {adjust.days && (
-            <div className="fc-adjust-days">
-              <p>Một số ngày được điều chỉnh nhiều hơn: <strong>{adjust.days}</strong></p>
-              <p className="fc-factor-aside">{DAYS_NOTE}</p>
-            </div>
-          )}
+          {adjust.lines.map((line) => <p key={line}>{marked(line, CHANGE, "fc-adjust-change")}</p>)}
           {onShowAdjust && (
             <p className="fc-adjust-links">
               {adjust.links.map((link) => (
@@ -245,14 +233,19 @@ function FactorOverview({ detail, unit, onShowAdjust }: { detail: ForecastDetail
   );
 }
 
-/** The share in a sentence ("tăng 21,2%"), and a day's amount ("3,1 chai"): the figures stand out, never the whole sentence. */
+/**
+ * The share in a sentence ("tăng 21,2%"), a day's amount ("3,1 chai"), the verdict against a base ("nhiều hơn khoảng 25%",
+ * "gần bằng") and what an adjustment changed ("tăng 12%", "giảm 3 chai (khoảng 5%)"): the figures stand out, never the sentence.
+ */
 const SHARE = /(?:tăng|giảm) [\d.,]+%/g;
 const AMOUNT = /(?:dưới )?[\d.,]+ [^\s·.]+(?= ·|\.$)/g;
-function marked(text: string, pattern: RegExp): ReactNode {
+const VERDICT = /(?:nhiều|ít|cao|thấp) hơn khoảng [\d.,]+%|gần bằng/g;
+const CHANGE = /(?:tăng|giảm) (?:dưới )?[\d.,]+(?:%| [^\s(]+(?: \(khoảng [\d.,]+%\))?)/g;
+function marked(text: string, pattern: RegExp, className?: string): ReactNode {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const match of text.matchAll(pattern)) {
-    parts.push(text.slice(at, match.index), <strong key={match.index}>{match[0]}</strong>);
+    parts.push(text.slice(at, match.index), <strong className={className} key={match.index}>{match[0]}</strong>);
     at = match.index + match[0].length;
   }
   parts.push(text.slice(at));
@@ -270,7 +263,7 @@ function RunIdValue({ id }: { id: string }) {
     <dd className="fi-run-id">
       <code>{id}</code>
       <Button className="sb-link" onClick={copy} size="sm" type="button" variant="link">{copied === "done" ? "Đã sao chép" : "Sao chép"}</Button>
-      {copied !== "idle" && <small role="status">{copied === "done" ? "Đã sao chép mã lần dự báo." : "Không sao chép được. Hãy chọn và sao chép mã thủ công."}</small>}
+      {copied !== "idle" && <small role="status">{copied === "done" ? "Đã sao chép mã lần phân tích." : "Không sao chép được. Hãy chọn và sao chép mã thủ công."}</small>}
     </dd>
   );
 }
@@ -286,36 +279,36 @@ export function ForecastInfo({ tech, variantId }: { tech: TechView; variantId: s
 function ForecastInfoBody({ tech }: { tech: TechView }) {
   const [open, setOpen] = useState(false);
   if (tech.empty) return <p className="fi-cutoff">{tech.empty}</p>;
-  const run = !!(tech.saved || tech.runId);
+  // A group of one line keeps no title and no frame of its own.
+  const grouped = tech.facts.length > 1;
   return (
     <>
-      <p className="fi-cutoff">{tech.cutoff ? <>Dữ liệu bán hàng dùng cho dự báo đến hết ngày <strong>{tech.cutoff}</strong>.</> : NO_CUTOFF_TEXT}</p>
-      {(tech.facts.length > 0 || run || tech.warnings.length > 0) && (
+      <div className="fi-lines">
+        <p className="fi-cutoff">{tech.cutoff ? <>Dữ liệu bán hàng được xét đến hết ngày <strong>{tech.cutoff}</strong>.</> : NO_CUTOFF_TEXT}</p>
+        {tech.saved && <p className="fi-cutoff">{tech.savedWhat} được lưu lúc {tech.saved}.</p>}
+        {tech.previous && <p className="fi-cutoff">{tech.previous}</p>}
+      </div>
+      {(tech.facts.length > 0 || tech.runId || tech.warnings.length > 0) && (
         <div className="sb-guides">
-          <GuideRow description="Phương pháp, dữ liệu và mã tra cứu" onToggle={() => setOpen((value) => !value)} open={open} title="Xem thông tin kỹ thuật">
+          <GuideRow onToggle={() => setOpen((value) => !value)} open={open} title="Xem thông tin kỹ thuật">
             <div className="fi-detail">
-              {tech.facts.length > 0 && (
+              {tech.facts.length > 0 && (grouped ? (
                 <section aria-label="Phương pháp và dữ liệu" className="fi-group">
                   <h5>Phương pháp và dữ liệu</h5>
                   <dl className="fi-facts">{tech.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
                   {tech.note && <p className="fi-note">{tech.note}</p>}
                 </section>
-              )}
-              {run && (
-                <section aria-label="Thông tin lần dự báo" className="fi-group">
-                  <h5>Thông tin lần dự báo</h5>
-                  <dl className="fi-facts">
-                    {tech.saved && <div><dt>Bản ghi dự báo cập nhật lúc</dt><dd>{tech.saved}</dd></div>}
-                    {tech.runId && <div><dt>Mã lần dự báo</dt><RunIdValue id={tech.runId} /></div>}
-                  </dl>
-                </section>
-              )}
-              {tech.warnings.length > 0 && (
+              ) : (
+                <dl className="fi-facts fi-plain">{tech.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
+              ))}
+              {tech.runId && <dl className="fi-facts fi-plain"><div><dt>Mã lần phân tích</dt><RunIdValue id={tech.runId} /></div></dl>}
+              {tech.warnings.length > 1 && (
                 <section aria-label="Lưu ý kỹ thuật" className="fi-group">
                   <h5>Lưu ý kỹ thuật</h5>
                   <ul className="fi-warnings">{tech.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
                 </section>
               )}
+              {tech.warnings.length === 1 && <p className="fi-note">Lưu ý kỹ thuật: {tech.warnings[0]}</p>}
             </div>
           </GuideRow>
         </div>
@@ -336,8 +329,10 @@ export function ForecastTab(props: Parameters<typeof ForecastTabBody>[0]) {
   return <InlineExpandContext.Provider value><ForecastTabBody {...props} /></InlineExpandContext.Provider>;
 }
 
-function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = null, variantId, unit = "cái", onShowAdjust, waitContext = null }: {
+function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = null, variantId, unit = "cái", onShowAdjust, waitContext = null, latestRun = null }: {
   detail: ForecastDetail | null; loading: boolean; variantId: string; unit?: string;
+  /** The latest analysis the page read, to tell a forecast of an earlier one; nothing is asked for it. */
+  latestRun?: LatestRun;
   /** The forecast on view was read earlier: reading it again failed (busy while it is being retried). */
   refresh?: { readAt: number; busy: boolean } | null;
   /** The forecast could not be read (not the same as none: a 404 is none). */
@@ -369,11 +364,11 @@ function ForecastTabBody({ detail, loading, failed = false, onRetry, refresh = n
   const replay = replayMetrics(detail, 2);
   const metrics = replay ?? checkMetrics(detail, history.data);
   const quality = qualityBlock(detail, metrics, !replay && history.loading, unit, !!detail?.stale && detail.status === "OK" && !!detail.asOf, history.data ?? null);
-  const tech = technicalView(detail);
+  const tech = technicalView(detail, latestRun);
   const ready = !!detail && detail.status === "OK" && !!detail.asOf;
 
   return (
-    <div className="sb-stack fc-tab">
+    <div className="sb-stack fc-tab fc-forecast">
       {refresh && detail && (
         <div className="fc-failed fc-refresh-failed" role="alert">
           <p>Chưa cập nhật được dự báo bán hàng. Đang hiển thị kết quả đã tải lúc {readTime(refresh.readAt)}.</p>

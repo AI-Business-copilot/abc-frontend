@@ -41,9 +41,11 @@ export function rangeText(p10: number, p90: number, unit: string): string {
 
 export interface BaseRow {
   key: "past" | "usual";
+  /** The base the 28 days are held against, as the heading of its own part: "So với 28 ngày vừa qua". */
+  title: string;
   label: string;
   value: string;
-  /** The verdict against this base, naming it; null when none may be given. */
+  /** The verdict against this base, naming it ("Dự kiến bán nhiều hơn khoảng 25% so với kỳ trước."); null when none may be given. */
   remark: string | null;
   /** What changes how the base reads, said right under it. */
   notes: string[];
@@ -51,12 +53,13 @@ export interface BaseRow {
 
 export interface SalesForecast {
   kind: "READY" | "ZERO";
-  /** "28 ngày tới · 01/01–28/01", or "Kỳ 28 ngày · 28/12–24/01" when it does not start today. */
+  /** "Dự kiến bán trong 28 ngày tới · 01/01–28/01", or "… trong kỳ 28 ngày · 28/12–24/01" when it does not start today. */
   label: string;
   /** The 28 days, or null when the forecast lacks them (then `missing` says so). */
   main: string | null;
   missing: string | null;
-  range: { label: string; text: string; note: string } | null;
+  /** The 28-day range; `note` only when the range is an approximation (what any range means is in the guide). */
+  range: { label: string; text: string; note: string | null } | null;
   /** "7 ngày đầu: 10,9 chai" and "14 ngày đầu: 18 chai", what there is of them. */
   short: string[];
   /** The method when it is not the model: said beside the result. */
@@ -64,7 +67,7 @@ export interface SalesForecast {
   /** An old forecast: what that means for the figures, said above them. */
   stale: string[];
   closed: string | null;
-  compare: { rows: BaseRow[]; joint: string | null; empty: string | null } | null;
+  compare: { rows: BaseRow[]; empty: string | null } | null;
   /** The zero case: the lines under its figure. */
   zero: string[];
 }
@@ -77,14 +80,24 @@ const PAST_LIMIT = {
   none: "Chưa đủ thông tin hết hàng để nhận xét theo số đã bán.",
 };
 
-/** The forecast against a base, naming it, by the same rule as everywhere (within 10% or 1 unit is about the same); none against 0. */
-function remarkOn(next: number, base: number, name: string): { text: string; equal: boolean } | null {
+/** How the 28 days are said against each base: more or less than the period before, higher or lower than the usual level. */
+const BASE_WORDS = {
+  past: { name: "kỳ trước", more: "nhiều", less: "ít" },
+  usual: { name: "mức ngày thường", more: "cao", less: "thấp" },
+} as const;
+
+/**
+ * The forecast against a base, naming it, by the same rule as everywhere (within 10% or 1 unit is about the same); none against 0.
+ * The verdict ("nhiều hơn khoảng 25%", "gần bằng") is what the view makes stand out.
+ */
+function remarkOn(next: number, base: number, key: BaseRow["key"]): string | null {
   if (!(base > 0)) return null;
+  const words = BASE_WORDS[key];
   const versus = versusReference(next, base);
-  if (versus.kind === "EQUAL") return { text: `Dự báo gần bằng ${name}.`, equal: true };
+  if (versus.kind === "EQUAL") return `Dự kiến bán gần bằng ${words.name}.`;
   if (versus.share === null) return null;
   const share = Math.round(versus.share * 100);
-  return { text: `Dự báo ${versus.kind === "HIGHER" ? "cao" : "thấp"} hơn khoảng ${share}% so với ${name}.`, equal: false };
+  return `Dự kiến bán ${versus.kind === "HIGHER" ? words.more : words.less} hơn khoảng ${share}% so với ${words.name}.`;
 }
 
 /** The 28 days of sales right before the forecast, when the history holds every one of them in a row. */
@@ -121,7 +134,7 @@ export function salesForecast(detail: ForecastDetail | null, unit: string, today
   const from = addDays(asOf, 1);
   const to = addDays(asOf, 28);
   const upcoming = from === today;
-  const label = upcoming ? `28 ngày tới · ${daySpan(from, to)}` : `Kỳ 28 ngày · ${daySpan(from, to)}`;
+  const label = `Dự kiến bán trong ${upcoming ? "28 ngày tới" : "kỳ 28 ngày"} · ${daySpan(from, to)}`;
   const totals = forecast.totals as Partial<Record<"d7" | "d14" | "d28", number>> | undefined;
   const total = (key: "d7" | "d14" | "d28") => { const value = totals?.[key]; return finite(value) && value >= 0 ? value : null; };
   const d7 = total("d7");
@@ -167,14 +180,14 @@ export function salesForecast(detail: ForecastDetail | null, unit: string, today
   const range = d28 !== null && validBand ? {
     label: approximate ? "Khoảng ước tính" : "Khoảng dự báo",
     text: rangeText(validBand.p10, validBand.p90, unit),
-    note: approximate ? "Khoảng này chỉ là ước lượng gần đúng." : "Số bán thực tế có thể nằm ngoài khoảng này.",
+    note: approximate ? "Khoảng này chỉ là ước lượng gần đúng." : null,
   } : null;
 
   // The bases, held against the 28 days only.
   let compare: SalesForecast["compare"] = null;
   if (d28 !== null) {
     const rows: BaseRow[] = [];
-    let pastRemark: ReturnType<typeof remarkOn> = null;
+    let pastRemark: string | null = null;
     if (past.days.length > 0) {
       const span = daySpan(past.days[0].day, past.days[past.days.length - 1].day);
       const notes: string[] = [];
@@ -189,22 +202,17 @@ export function salesForecast(detail: ForecastDetail | null, unit: string, today
       } else if (out !== null && out > 0) notes.push(PAST_LIMIT.out(out, unknown));
       else if (out === null || unknown === null) notes.push(PAST_LIMIT.none);
       else if (unknown > 0) notes.push(PAST_LIMIT.unknown(unknown));
-      else pastRemark = remarkOn(d28, sold, "số đã bán");
-      rows.push({ key: "past", label: `Đã bán ${span}${past.whole ? "" : ` (${past.days.length} ngày)`}`, value: amount(sold, unit), remark: pastRemark?.text ?? null, notes });
+      else pastRemark = remarkOn(d28, sold, "past");
+      // A forecast that did not start today is held against the 28 days before it, not the days just gone.
+      const title = upcoming ? "So với 28 ngày vừa qua" : "So với 28 ngày trước kỳ dự báo";
+      rows.push({ key: "past", title, label: `Đã bán ${span}${past.whole ? "" : ` (${past.days.length} ngày)`}`, value: amount(sold, unit), remark: pastRemark, notes });
     }
     const reference = details?.reference?.totals?.d28;
-    let usualRemark: ReturnType<typeof remarkOn> = null;
+    // Which days count towards the usual level is the guide's ("Tìm hiểu về mức bán ngày thường"), not a note here.
     if (finite(reference) && reference >= 0) {
-      usualRemark = remarkOn(d28, reference, "mức này");
-      rows.push({
-        key: "usual", label: "Mức bán ngày thường (ước tính cho 28 ngày)", value: amount(reference, unit), remark: usualRemark?.text ?? null,
-        notes: ["Ước tính từ các ngày mở cửa, còn hàng và không có khuyến mãi giảm giá từ 5% trở lên."],
-      });
+      rows.push({ key: "usual", title: "So với mức bán ngày thường", label: "Ước tính cho 28 ngày", value: amount(reference, unit), remark: remarkOn(d28, reference, "usual"), notes: [] });
     }
-    // Both about the same, both valid: one verdict under the two.
-    const joint = pastRemark?.equal && usualRemark?.equal ? "Dự báo gần bằng cả hai mốc." : null;
-    if (joint) for (const row of rows) row.remark = null;
-    compare = rows.length ? { rows, joint, empty: null } : { rows, joint: null, empty: "Chưa đủ số liệu để đối chiếu với kỳ trước." };
+    compare = rows.length ? { rows, empty: null } : { rows, empty: "Chưa đủ số liệu để đối chiếu với kỳ trước." };
   }
 
   return {

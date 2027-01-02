@@ -384,25 +384,34 @@ describe("the forecast tab in plain words", () => {
     const detail = forecast({ modelCategory: { category: "phu_kien", sector: "fashion", source: "PRODUCT_NAME" } } as Partial<Details>,
       { modelVersion: "v2.1", datasetKind: "synthetic-v3" }, { run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } });
     const view = technicalView(detail);
-    expect([view.cutoff, view.saved, view.runId, view.empty, view.warnings]).toEqual(["02/12/2026", "06:05 ngày 03/12/2026", "run-1", null, []]);
+    expect([view.cutoff, view.saved, view.savedWhat, view.previous, view.runId, view.empty, view.warnings]).toEqual(["02/12/2026", "06:05 ngày 03/12/2026", "Kết quả dự báo", null, "run-1", null, []]);
     const facts = (v: typeof view) => Object.fromEntries(v.facts.map((fact) => [fact.label, fact.value]));
-    // The days abc-ml was sent: "được cung cấp", not "sử dụng" (its features read a fixed window of them).
+    // No days of history sent: easily read against the chart's days, of no use to the owner.
     expect(facts(view)).toEqual({
-      "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Dữ liệu huấn luyện mô hình": "Dữ liệu bán hàng mô phỏng",
-      "Nhóm hàng dùng để dự báo": "Phụ kiện", "Lịch sử bán hàng được cung cấp để dự báo": "60 ngày",
+      "Phương pháp dự báo": "Mô hình AI (LightGBM)", "Phiên bản mô hình": "v2.1", "Dữ liệu huấn luyện": "Dữ liệu bán hàng mô phỏng", "Nhóm hàng dùng để dự báo": "Phụ kiện",
     });
     expect(view.note).toBe(SYNTHETIC_NOTE);
     // The recent average: no model rows at all (not even "not used"), no note, and nothing blocks 1–2 already say.
     const average = technicalView(forecast({ selectionReason: "LOW_VOLUME" } as Partial<Details>, { modelVersion: "v2.1", datasetKind: "synthetic-v3" }));
-    expect(facts(average)).toEqual({ "Phương pháp dự báo": "Mức bán trung bình 28 ngày gần nhất", "Lịch sử bán hàng được cung cấp để dự báo": "60 ngày" });
+    expect(facts(average)).toEqual({ "Phương pháp dự báo": "Mức bán trung bình 28 ngày gần nhất" });
     expect(average.note).toBeNull();
     expect(technicalView(forecast({}, { datasetKind: "shop-v1" })).note).toBeNull();
     // Missing metadata: the rows go, nothing is guessed (no version of today's model, no day worked out from the record's time).
     const bare = technicalView(forecast({}, {}));
-    expect(Object.keys(facts(bare))).toEqual(["Phương pháp dự báo", "Lịch sử bán hàng được cung cấp để dự báo"]);
+    expect(Object.keys(facts(bare))).toEqual(["Phương pháp dự báo"]);
     expect([bare.saved, bare.runId]).toEqual([null, null]);
     expect(technicalView(forecast({}, {}, { asOf: "", run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } })).cutoff).toBeNull();
-    expect(technicalView({ ...detail, stale: true })).toMatchObject({ saved: "06:05 ngày 03/12/2026", cutoff: "02/12/2026" });
+    // An old forecast keeps its own day, time and id; "lần phân tích trước" only from the two run ids, never from stale alone.
+    expect(technicalView({ ...detail, stale: true })).toMatchObject({ saved: "06:05 ngày 03/12/2026", cutoff: "02/12/2026", runId: "run-1", previous: null });
+    expect(technicalView({ ...detail, stale: true }, { id: "run-2", status: "SUCCEEDED" })).toMatchObject({ saved: "06:05 ngày 03/12/2026", runId: "run-1", previous: "Đây là bản dự báo của lần phân tích trước." });
+    expect(technicalView(detail, { id: "run-2", status: "FAILED" }).previous).toBe("Đây là bản dự báo của lần phân tích trước.");
+    expect(technicalView(detail, { id: "run-1", status: "SUCCEEDED" }).previous).toBeNull();
+    // A newer analysis still running has written no forecast yet: nothing said.
+    expect(technicalView(detail, { id: "run-2", status: "RUNNING" }).previous).toBeNull();
+    expect(technicalView(forecast({}, {}), { id: "run-2", status: "SUCCEEDED" }).previous).toBeNull();
+    // No forecast could be made: the analysis's result, its run id alone behind the row, nothing of a method.
+    const none = technicalView({ ...forecast({}, { modelVersion: "v2.1", datasetKind: "synthetic-v3" }, { run: { id: "run-1", madeAt: "2026-12-02T23:05:00.000Z" } }), status: "INSUFFICIENT_DATA" } as ForecastDetail, { id: "run-2", status: "SUCCEEDED" });
+    expect([none.savedWhat, none.previous, none.facts, none.note, none.runId]).toEqual(["Kết quả phân tích", "Đây là kết quả của lần phân tích trước.", [], null, "run-1"]);
     expect(technicalView(null)).toMatchObject({ empty: NO_FORECAST_INFO, facts: [], runId: null, warnings: [] });
     // Warnings said in another block are not repeated; any other is kept, in words when it has some.
     expect(technicalView(forecast({ warnings: ["PROMOTION_DEPTH_CLIPPED", "FALLBACK_INTERVALS_APPROXIMATE", "NEW_CODE"] } as Partial<Details>)).warnings)

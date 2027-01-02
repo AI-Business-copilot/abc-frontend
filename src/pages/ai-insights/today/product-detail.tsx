@@ -9,6 +9,7 @@ import { ForecastSummary, useForecast } from "./detail-parts";
 import { SeverityBadge } from "./finding-card";
 import { AdjustTab } from "./adjust-tab";
 import { ForecastTab, type AdjustTarget } from "./forecast-tab";
+import type { LatestRun } from "./forecast-summary";
 import { unitOf } from "./stock-summary";
 import type { WaitContext } from "./sales-overview";
 import { GROUP_OF_TYPE, TYPE_LABELS } from "./labels";
@@ -60,8 +61,8 @@ function DetailTabs({ active, onChange, idOf }: { active: TabId; onChange: (tab:
  * alert and what to do; the forecast; what the shop's own history adjusted in it) and how to hide it. The forecast is read
  * once for all tabs; each forecast tab is only built the first time it is opened.
  */
-function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, renderEvidence }: {
-  finding: Insight; canManage: boolean; busy: boolean; error: string;
+function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, renderEvidence, latestRun = null }: {
+  finding: Insight; canManage: boolean; busy: boolean; error: string; latestRun?: LatestRun;
   renderEvidence: (forecast: Forecast, showForecast: ShowForecast) => ReactNode;
 } & HideHandlers) {
   const today = shopToday();
@@ -127,7 +128,7 @@ function DetailFrame({ finding, canManage, busy, error, onHide, onUnhide, render
         {!stockAlert && <ForecastSummary detail={forecast.data ?? null} loading={forecast.loading} onShowForecast={() => showForecast()} />}
       </div>
       <div aria-labelledby={idOf("forecast", "tab")} className="td-detail-panel" hidden={tab !== "forecast"} id={idOf("forecast", "panel")} role="tabpanel">
-        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? forecast.kept?.detail ?? null} failed={forecast.failed && !forecast.kept} loading={forecast.loading && !forecast.kept} onRetry={forecast.reload} refresh={forecast.kept ? { readAt: forecast.kept.readAt, busy: forecast.loading } : null} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
+        {opened.has("forecast") && <ForecastTab detail={forecast.data ?? forecast.kept?.detail ?? null} failed={forecast.failed && !forecast.kept} loading={forecast.loading && !forecast.kept} onRetry={forecast.reload} refresh={forecast.kept ? { readAt: forecast.kept.readAt, busy: forecast.loading } : null} latestRun={latestRun} onShowAdjust={showAdjust} product={{ name: finding.productName, sku: finding.sku }} unit={unitOf(finding)} variantId={finding.variantId} waitContext={waitContext} />}
       </div>
       <div aria-labelledby={idOf("adjust", "tab")} className="td-detail-panel" hidden={tab !== "adjust"} id={idOf("adjust", "panel")} role="tabpanel">
         {opened.has("adjust") && <AdjustTab ask={adjustAsk} detail={forecast.data ?? null} loading={forecast.loading} unit={unitOf(finding)} variantId={finding.variantId} />}
@@ -155,15 +156,17 @@ function Evidence({ finding, canManage, onLotChanged, forecast, onShowForecast }
   }
 }
 
-export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide, onLotChanged }: {
+export function ProductDetail({ finding, canManage, busy, error, onClose, onHide, onUnhide, onLotChanged, latestRun = null }: {
   finding: Insight | null; canManage: boolean; busy: boolean; error: string; onClose: () => void;
+  /** The latest analysis the page already read: tells a forecast of an earlier one in the forecast tab. */
+  latestRun?: LatestRun;
   onLotChanged?: (message: string) => void;
 } & HideHandlers) {
   return (
     <Modal onClose={onClose} open={finding !== null} size="insight" title="Căn cứ của cảnh báo">
       {finding && (
         <DetailFrame
-          busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} onHide={onHide} onUnhide={onUnhide}
+          busy={busy} canManage={canManage} error={error} finding={finding} key={finding.id} latestRun={latestRun} onHide={onHide} onUnhide={onUnhide}
           renderEvidence={(forecast, showForecast) => (
             <Evidence canManage={canManage} finding={finding} forecast={forecast} onLotChanged={onLotChanged} onShowForecast={showForecast} />
           )}

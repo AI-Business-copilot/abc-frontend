@@ -49,10 +49,14 @@ export function leanWords(share: number): string {
 }
 
 export const NO_FORECAST_TEXT = "Chưa có dự báo cho mặt hàng này nên chưa có kết quả kiểm tra.";
-export const REPLAY_LEAD = "Hệ thống dự báo lại từng tuần bằng thông tin có trước tuần đó rồi đối chiếu với số bán thực tế. Đây không phải các dự báo đã đưa ra vào thời điểm đó.";
-export const PUBLISHED_LEAD = "Đây là các dự báo 7 ngày đã đưa ra cho cửa hàng, đối chiếu với số bán của đúng tuần đó.";
-export const CHART_SOURCE = { REPLAY: "Dự báo được tính lại bằng dữ liệu có trước từng tuần. Chỉ tính những ngày đủ điều kiện kiểm tra.", PUBLISHED: "Dự báo đã đưa ra cho cửa hàng, đối chiếu với số bán của cùng tuần." } as const;
-export const WEEKS_RULE = "Bảng chỉ hiển thị những tuần đủ điều kiện kiểm tra. Những ngày hết hàng hoặc chưa rõ tồn kho không được dùng để chấm kết quả.";
+/**
+ * Which days and weeks are scored, said once: beside the chart, or over the table when there is no chart. How the weeks are
+ * re-run is the guide's, not a sentence here.
+ */
+export const CHECK_RULE = {
+  REPLAY: "Chỉ so sánh những ngày còn hàng và có thông tin tồn kho rõ ràng; mỗi tuần cần ít nhất 4 ngày đủ điều kiện.",
+  PUBLISHED: "Chỉ tính các tuần đã kết thúc, có dự báo đưa ra trước ngày đầu tuần và không có ngày hết hàng hoặc chưa rõ tồn kho.",
+} as const;
 export const ROUNDED_NOTE = "Các số đã làm tròn nên mức chênh lệch có thể khác nhẹ.";
 export const TOTALS_ROUNDED = "Các số trong bảng đã được làm tròn nên khi cộng lại có thể chênh nhẹ so với dòng tổng.";
 export const BOTH_ROUNDED = "Các số trong bảng đã được làm tròn nên khi cộng lại có thể chênh nhẹ so với dòng tổng, và mức chênh lệch của từng tuần có thể khác nhẹ.";
@@ -63,10 +67,7 @@ export const RAW_NOTE = "Dự báo gốc là dự báo của mô hình trước 
 export const POS_SALES = "Thực bán là số bán tại quầy, chưa trừ hàng trả.";
 /** The link to Tab 3's block B: as it is when Tab 3 compares the very weeks of the sentence, else to the weeks whose total moved. */
 export const ADJUST_LINK = { SAME: "Xem kết quả trước và sau điều chỉnh →", CHANGED: "Xem riêng các tuần có thay đổi tổng dự báo →" } as const;
-export const SCOPE_REPLAY = ["Dự báo của từng tuần được tính lại chỉ bằng dữ liệu có trước tuần đó.", "Chỉ so sánh những ngày còn hàng và có thông tin tồn kho rõ ràng; mỗi tuần cần ít nhất 4 ngày đủ điều kiện."];
 export const SCOPE_PARTIAL = "Cả dự báo và thực bán trong một dòng chỉ tính trên các ngày đủ điều kiện.";
-export const SCOPE_PUBLISHED = "Chỉ tính các tuần đã kết thúc, có dự báo đưa ra trước ngày đầu tuần và không có ngày hết hàng hoặc chưa rõ tồn kho.";
-export const SCOPE_HORIZON = "Kết quả chỉ đánh giá dự báo 7 ngày của mặt hàng này, không phải tỷ lệ chính xác của dự báo 14 hoặc 28 ngày.";
 export const NO_SHARE_ZERO = "Không tính được hai tỷ lệ này vì tổng số bán trong các tuần được kiểm tra bằng 0.";
 export const NO_SHARE_DATA = "Chưa có đủ số liệu để tính hai tỷ lệ này.";
 
@@ -126,13 +127,12 @@ export interface QualityBlock {
   stale: string | null;
   /** Said beside the chart (or under the lines without one): which forecast the check is of, when not the one in use. */
   basis: string | null;
-  /** The chart of the weeks, oldest first, shown at once; null without two weeks with something above 0. */
-  chart: { rows: QualityWeekRow[]; forecastName: string; source: string; gaps: boolean } | null;
+  /** The chart of the weeks, oldest first, shown at once; null without two weeks with something above 0. `rule`: CHECK_RULE. */
+  chart: { rows: QualityWeekRow[]; forecastName: string; rule: string; gaps: boolean } | null;
   /** What the adjustments did on the same weeks (null: nothing to say) and whether Tab 3's block B is there to go to. */
   adjust: { text: string | null; link: string | null } | null;
   /** Layer 2, "Xem số liệu kiểm tra chi tiết"; null when there is nothing behind the first layer. */
   detail: {
-    lead: string;
     forecastName: string;
     /** Newest first. */
     weeks: QualityWeekRow[];
@@ -142,7 +142,6 @@ export interface QualityBlock {
     weekNotes: string[];
     measures: QualityMeasure[];
     measureNotes: string[];
-    scopeLines: string[];
     notes: string[];
   } | null;
   methods: QualityMethods | null;
@@ -252,8 +251,8 @@ function methodsOf(detail: ForecastDetail, metrics: CheckMetrics | null, few: bo
     const shaky = count < FULL_CHECK_WEEKS || (!!soldPerWeek && soldPerWeek > 0 && used.wape - best.wape < chanceError(soldPerWeek));
     const name = METHOD_NAMES[best.method] ?? best.label;
     lines.push(best.method === "MEAN_28"
-      ? "Trung bình 28 ngày có sai số thấp hơn trong kỳ kiểm tra. Hệ thống chỉ chuyển sang cách tính này khi đạt điều kiện lựa chọn phương pháp."
-      : `Trong ${count} tuần kiểm tra, ${name} có sai số thấp hơn nhưng chỉ được dùng để đối chiếu. ${shaky ? "Kỳ kiểm tra còn ngắn, chưa đủ căn cứ để kết luận phương pháp này tiếp tục tốt hơn." : "Sai số thấp hơn trong kỳ này không bảo đảm sẽ thấp hơn ở kỳ tới."}`);
+      ? "Phương pháp Trung bình 28 ngày có sai số thấp hơn trong kỳ kiểm tra. Hệ thống chỉ chuyển sang cách tính này khi đạt điều kiện lựa chọn phương pháp."
+      : `Trong ${count} tuần kiểm tra, phương pháp ${name} có sai số thấp hơn nhưng chỉ được dùng để đối chiếu. ${shaky ? "Chưa đủ căn cứ để kết luận phương pháp này sẽ tiếp tục dự báo tốt hơn." : "Sai số thấp hơn trong kỳ này không bảo đảm sẽ thấp hơn ở kỳ tới."}`);
   } else lines.push("Kết quả chỉ phản ánh các tuần đã kiểm tra.");
   return {
     scope: metrics?.kind === "BACKTEST" && metrics.weeks === count ? null : `${count} tuần kiểm tra · Kỳ dự báo 7 ngày`,
@@ -346,17 +345,20 @@ export function qualityBlock(detail: ForecastDetail | null, metrics: CheckMetric
     raw: typeof week.raw === "number" && Number.isFinite(week.raw) && round1(week.raw) !== round1(week.predicted) ? week.raw : null,
   }));
   const chart = rows.length >= 2 && rows.some((row) => row.predicted > 0 || row.actual > 0)
-    ? { rows, forecastName, source: CHART_SOURCE[source === "PUBLISHED" ? "PUBLISHED" : "REPLAY"], gaps }
+    ? { rows, forecastName, rule: CHECK_RULE[source === "PUBLISHED" ? "PUBLISHED" : "REPLAY"], gaps }
     : null;
 
   // What the adjustments did: the re-run weeks as served only, never the forecasts that were given.
   const adjust = source === "REPLAY" && served && shown.length ? adjustOf(detail, shown, unit, !few && !lead) : null;
 
-  // Layer 2: the weeks with their exact figures, the measures, how the weeks were checked.
+  // Layer 2: the weeks with their exact figures and the measures. Under the table only what changes how its figures read: which
+  // days count (when the chart did not say it), a row of part of a week, the sales not net of returns, the forecast before
+  // the level correction, the rounding.
   const partial = source === "REPLAY" && shown.some((week) => week.days !== null && week.days < 7);
   const weekNotes: string[] = [];
-  const ruled = source === "REPLAY" && shown.length > 0 && (shown.length < FULL_CHECK_WEEKS || gaps || partial);
-  if (ruled) weekNotes.push(WEEKS_RULE);
+  if (!chart && !zeroAll && shown.length > 0 && source) weekNotes.push(CHECK_RULE[source]);
+  if (partial) weekNotes.push(SCOPE_PARTIAL);
+  if (source === "PUBLISHED" && shown.length > 0) weekNotes.push(POS_SALES);
   if (source === "REPLAY" && shown.some((week) => week.days === null)) weekNotes.push(NO_DAYS_NOTE);
   if (rows.some((row) => row.raw !== null)) weekNotes.push(RAW_NOTE);
   const totals = shown.length > 1 ? { forecast: shown.reduce((sum, week) => sum + week.predicted, 0), actual: totalSold } : null;
@@ -367,11 +369,8 @@ export function qualityBlock(detail: ForecastDetail | null, metrics: CheckMetric
 
   const { list: measures, notes: measureNotes } = measuresOf(metrics, unit, zeroSold);
   if (metrics && !zeroSold && (verdict === "FEW_UNITS" || fewSalesNote(metrics, unit))) measureNotes.push(`Khi số bán ít, chênh lệch vài ${unit} có thể tạo ra tỷ lệ sai số và sai lệch tổng lượng rất lớn.`);
-  const scopeLines = !metrics ? [] : source === "PUBLISHED"
-    ? [SCOPE_PUBLISHED, POS_SALES, SCOPE_HORIZON]
-    : [...SCOPE_REPLAY, ...(partial ? [SCOPE_PARTIAL] : []), ...(gaps && range ? [`Không phải mọi tuần trong khoảng ${range} đều được kiểm tra.`] : []), SCOPE_HORIZON];
   const detailPart = metrics && (shown.length || measures.length)
-    ? { lead: source === "PUBLISHED" ? PUBLISHED_LEAD : REPLAY_LEAD, forecastName, weeks: [...rows].reverse(), withDays: shown.some((week) => week.days !== null), totals, weekNotes, measures, measureNotes, scopeLines, notes: reasons }
+    ? { forecastName, weeks: [...rows].reverse(), withDays: shown.some((week) => week.days !== null), totals, weekNotes, measures, measureNotes, notes: reasons }
     : null;
 
   // The methods: only those scored on the same re-run weeks, never set against the forecasts that were given.

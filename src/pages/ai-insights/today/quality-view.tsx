@@ -43,11 +43,10 @@ function WeeksTable({ detail, unit }: { detail: Detail; unit: string }) {
   );
 }
 
-/** Layer 2's one row: where the figures come from, the weeks, the measures, how the weeks were checked. Nothing opens under it. */
+/** Layer 2's one row: the weeks with what changes how they read, the measures, the notes. Nothing opens under it. */
 function CheckDetail({ detail, unit }: { detail: Detail; unit: string }) {
   return (
     <div className="fq-detail">
-      <p className="fq-lead">{detail.lead}</p>
       {detail.weeks.length > 0 && <WeeksTable detail={detail} unit={unit} />}
       {detail.measures.length > 0 && (
         <section aria-label="Chỉ số kiểm tra" className="fq-group">
@@ -61,12 +60,6 @@ function CheckDetail({ detail, unit }: { detail: Detail; unit: string }) {
             ))}
           </dl>
           {detail.measureNotes.map((note) => <p className="fq-note" key={note}>{note}</p>)}
-        </section>
-      )}
-      {detail.scopeLines.length > 0 && (
-        <section aria-label="Cách kiểm tra" className="fq-group">
-          <h5>Cách kiểm tra</h5>
-          <ul className="fq-list">{detail.scopeLines.map((line) => <li key={line}>{line}</li>)}</ul>
         </section>
       )}
       {detail.notes.length > 0 && (
@@ -91,11 +84,11 @@ function Methods({ methods }: { methods: NonNullable<QualityBlock["methods"]> })
           <colgroup><col style={{ width: "50%" }} /><col style={{ width: "20%" }} /><col style={{ width: "30%" }} /></colgroup>
           <thead><tr><th scope="col">Phương pháp</th><th className="fq-num" scope="col">Tỷ lệ sai số</th><th scope="col">Sai lệch tổng lượng</th></tr></thead>
           <tbody>{methods.rows.map((row) => (
-            <tr key={row.key}>
+            <tr className={row.inUse ? "fq-in-use" : row.lowest ? "fq-lowest" : undefined} key={row.key}>
               <th scope="row">
                 <span className="fq-method-name">{row.name}</span>
-                {row.inUse && <span className="fq-tag">Đang dùng</span>}
-                {row.lowest && <span className="fq-tag">Sai số thấp nhất trong kỳ kiểm tra</span>}
+                {row.inUse && <span className="fq-tag in-use">Đang dùng</span>}
+                {row.lowest && <span className="fq-tag lowest">Sai số thấp nhất trong kỳ</span>}
               </th>
               <td className="fq-num">{row.wape}</td>
               <td>{row.lean}</td>
@@ -120,13 +113,15 @@ export function ForecastQuality({ block, unit, onShowWeeks }: { block: QualityBl
   const link = onShowWeeks ? block.adjust?.link ?? null : null;
   return (
     <>
-      {block.scope && <p className="fq-scope">{block.scope}</p>}
+      {/* The two figures sit with the check they were read from; without them, the check is named on its own. */}
+      {block.scope && !block.figures && <p className="fq-scope">{block.scope}</p>}
       {block.lead && <Spoken className="fq-line" text={block.lead} />}
       {block.figures && (
         <div aria-label="Kết quả kiểm tra dự báo" className="fq-totals" role="group">
+          {block.scope && <p className="fq-scope">{block.scope}</p>}
           <dl>
-            <div><dt>Bán trung bình / tuần kiểm tra</dt><dd>{block.figures.sold}</dd></div>
-            <div><dt>Dự báo lệch trung bình / tuần kiểm tra</dt><dd>{block.figures.miss}</dd></div>
+            <div className="fq-sold"><dt>Bán thực tế trung bình mỗi tuần</dt><dd>{block.figures.sold}</dd></div>
+            <div><dt>Mức lệch dự báo trung bình mỗi tuần</dt><dd>{block.figures.miss}</dd></div>
           </dl>
         </div>
       )}
@@ -137,7 +132,7 @@ export function ForecastQuality({ block, unit, onShowWeeks }: { block: QualityBl
           <Suspense fallback={<p className="fq-note" role="status">Đang tải biểu đồ…</p>}>
             <ReplayWeeksChart forecastName={block.chart.forecastName} unit={unit} weeks={block.chart.rows.map((row) => ({ key: row.key, label: row.span, full: row.full, days: row.days, predicted: row.predicted, actual: row.actual }))} />
           </Suspense>
-          <p className="fq-chart-note">{block.chart.source}{block.chart.gaps ? " Các tuần được kiểm tra không liên tiếp; biểu đồ chỉ gồm những tuần có kết quả." : ""}</p>
+          <p className="fq-chart-note">{block.chart.rule}{block.chart.gaps ? " Các tuần được kiểm tra không liên tiếp; biểu đồ chỉ gồm những tuần có kết quả." : ""}</p>
           {block.basis && <p className="fq-basis">{block.basis}</p>}
         </div>
       )}

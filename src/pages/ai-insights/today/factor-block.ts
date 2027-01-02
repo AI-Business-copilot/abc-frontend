@@ -56,7 +56,6 @@ export const NO_DETAILS = "Chưa có thông tin chi tiết về các yếu tố 
 export const NOT_WHOLE = "Các mức ảnh hưởng này không giải thích toàn bộ dự báo; mô hình còn sử dụng lịch sử bán hàng và các thông tin khác.";
 export const LEGACY_NOTE = "Kết quả đang xem chưa lưu đầy đủ thông tin về phép đo.";
 export const NOT_ADDED = "Không cộng trực tiếp các tỷ lệ ảnh hưởng.";
-export const DAYS_NOTE = "So với dự báo trước khi áp dụng điều chỉnh theo ngày.";
 const ILLUSTRATION = "đã tính chung các yếu tố";
 
 /** What one factor is in these days and what is known of its share: one row of the first part. */
@@ -83,7 +82,8 @@ export interface BasisRow { key: FactorKey; title: string; context: string | nul
 export interface AdjustPart {
   /** What the level correction and the shop's day factors did, in one or two sentences. */
   lines: string[];
-  /** The days the shop's factors moved most, "01/01: giảm 50% · 02/01: giảm 49,1%", with DAYS_NOTE; null when none. */
+  /** The days the shop's factors moved most, "01/01: giảm 50% · 02/01: giảm 49,1%"; null when none. Not said in block 2: it
+   * only picks the link to tab 3's calendar of the days. */
   days: string | null;
   /** Where tab 3 shows the basis: the level's, the days' calendar, or the block. */
   links: Array<{ target: "level" | "shop" | null; label: string }>;
@@ -245,6 +245,9 @@ function eventRun(inside: EventDay[]): string[] {
 
 /* ------------------------------------------------------------------ what the shop's own data adjusted */
 
+/** The shop's own factors, when how they moved the total is not the point: one sentence, no technical detail. */
+export const SHOP_LINE = "Dự báo còn được điều chỉnh theo đặc điểm bán hàng của cửa hàng.";
+
 const pctWords = (ratio: number) => `${ratio > 0 ? "tăng" : "giảm"} ${num(Math.round(Math.abs(ratio) * 1000) / 10)}%`;
 
 /** The shop's day factors worth showing on their own: 1–2 days moved by 20% and more, the largest first, then by day. */
@@ -275,27 +278,28 @@ export function adjustPart(detail: ForecastDetail | null, unit: string): AdjustP
   if (!levelOn && !shopMoves) return null;
   const lines: string[] = [];
   if (levelOn) {
-    lines.push(`Tự điều chỉnh mức bán: ${pctWords(scale! - 1)} trên toàn kỳ.`);
     // A reason only when the decision kept with the forecast is the scale it was served with.
     const correction = detail.forecast.details?.correction;
-    if (correction?.reason === "APPLIED" && finite(correction.scale) && Math.abs(correction.scale - scale!) <= 1e-6) {
-      lines.push(`Các tuần đối chiếu gần đây có số bán ngày thường ${scale! > 1 ? "cao" : "thấp"} hơn dự báo gốc.`);
-    }
+    const why = correction?.reason === "APPLIED" && finite(correction.scale) && Math.abs(correction.scale - scale!) <= 1e-6
+      ? `, vì các tuần đối chiếu gần đây có số bán ngày thường ${scale! > 1 ? "cao" : "thấp"} hơn dự báo gốc` : "";
+    lines.push(`Dự báo được tự điều chỉnh ${pctWords(scale! - 1)} trên toàn kỳ${why}.`);
   }
   const amount = (value: number) => `${value > 0 && value < 0.05 ? "dưới 0,1" : num(value)} ${unit}`;
   const gap = totals.served !== null && totals.base !== null ? totals.served - totals.base : null;
   const levelOnly = levelOn && totals.afterLevel === null;
+  // The shop's factors said in one sentence when they only spread the forecast over the days (or moved its total by under 1%);
+  // the change of the total only when it is known; the days themselves are tab 3's calendar.
   if (shopMoves && shop.value === "Phân bổ lại theo ngày") {
-    lines.push(levelOn ? "Yếu tố của cửa hàng chỉ phân bổ lại lượng dự báo giữa các ngày, không thay đổi tổng." : "Phân bổ lại lượng dự báo giữa các ngày, không thay đổi tổng 28 ngày.");
+    lines.push(SHOP_LINE);
   } else if (totals.kind === "small") {
-    lines.push(totals.dailyChanged ? "Tổng dự báo 28 ngày thay đổi dưới 1%; lượng dự báo từng ngày có thay đổi." : "Tổng dự báo 28 ngày thay đổi dưới 1%.");
+    if (shopMoves) lines.push(SHOP_LINE);
   } else if (totals.kind === "moved" && gap !== null && totals.base !== null && !levelOnly) {
     const share = totals.base > 0 ? ` (khoảng ${Math.round(Math.abs(gap / totals.base) * 100)}%)` : "";
     lines.push(`Sau điều chỉnh, tổng dự báo 28 ngày ${gap > 0 ? "tăng" : "giảm"} ${amount(Math.abs(gap))}${share} so với dự báo gốc.`);
   } else if (totals.kind === "noBase" || totals.kind === "noServed") {
-    if (shopMoves) lines.push("Có điều chỉnh theo yếu tố của cửa hàng; chưa đủ thông tin để xác định mức thay đổi tổng 28 ngày.");
-  } else if (shopMoves && !levelOn && shop.value === "Chưa xác định") {
-    lines.push("Có điều chỉnh theo yếu tố của cửa hàng; chưa đủ thông tin để xác định mức điều chỉnh theo ngày.");
+    if (shopMoves) lines.push(`${SHOP_LINE.slice(0, -1)}; chưa xác định được mức thay đổi của tổng 28 ngày.`);
+  } else if (shopMoves) {
+    lines.push(SHOP_LINE);
   }
   const days = shopMoves ? notableDays(detail) : null;
   const links: AdjustPart["links"] = [];

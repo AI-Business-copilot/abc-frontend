@@ -287,7 +287,7 @@ function TodayWorkspace() {
       </section>
 
       <GoToAlertContext.Provider value={goToAlert}>
-        <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} onClose={() => setDetail(null)} onLotChanged={lotChanged} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
+        <ProductDetail busy={action.busy} canManage={canManage} error={action.error} finding={detail} latestRun={summary.data?.latestRun ?? null} onClose={() => setDetail(null)} onLotChanged={lotChanged} onHide={(entry, days) => void hide(entry, days)} onUnhide={(entry) => void unhide(entry)} />
       </GoToAlertContext.Provider>
       <SettingsDialog onClose={() => setSettings(null)} onSaved={settingsSaved} screen={settings} />
     </main>

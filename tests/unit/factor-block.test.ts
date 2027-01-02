@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FactorMeasurement, ForecastDetail } from "@/api/ai-insights";
-import { adjustPart, DAYS_NOTE, effectWords, factorView, LEGACY_NOTE, NOT_ADDED, NOT_WHOLE } from "@/pages/ai-insights/today/factor-block";
+import { adjustPart, effectWords, factorView, LEGACY_NOTE, NOT_ADDED, NOT_WHOLE, SHOP_LINE } from "@/pages/ai-insights/today/factor-block";
 
 type Details = NonNullable<ForecastDetail["forecast"]["details"]>;
 const ASOF = "2026-12-31";
@@ -222,13 +222,12 @@ describe("block 2, part 2: what the shop's own data adjusted", () => {
     correction: { reason: "INCONSISTENT", scale: 1, windows: 6, medianRatio: 1.4 } as Details["correction"], ...extra,
   }, { dailyRates: multipliers.map((value) => base * value * (extra.calibrationScale ?? 1)) });
 
-  it("B: the total moved a little, two days a lot: both said, the days against the forecast before the day factors, no cause given", () => {
+  it("B: the total moved: its change said short, no cause given; the days a lot only pick the link to tab 3's calendar", () => {
     const multipliers = [0.5, 0.509, ...Array<number>(26).fill(1)];
     const part = adjustPart(shop(multipliers, { adjustments: { weekday, events: { gift: { after: 0.5 } } } }), "chai")!;
     expect(part.lines).toEqual(["Sau điều chỉnh, tổng dự báo 28 ngày giảm 1,4 chai (khoảng 4%) so với dự báo gốc."]);
     expect(part.days).toBe("01/01: giảm 50% · 02/01: giảm 49,1%");
     expect(part.links.map((link) => link.target)).toEqual(["shop"]);
-    expect(DAYS_NOTE).toBe("So với dự báo trước khi áp dụng điều chỉnh theo ngày.");
     expect(part.lines.join(" ")).not.toMatch(/quà|dịp lễ/);
   });
 
@@ -239,9 +238,10 @@ describe("block 2, part 2: what the shop's own data adjusted", () => {
     expect(adjustPart(shop(flat(0.7)), "cái")!.days).toBeNull();
   });
 
-  it("A/D: the day factors only moved the days: one line, no pair of totals", () => {
+  it("A/D: the day factors only moved the days: one plain sentence, no technical detail", () => {
     const part = adjustPart(shop(weekdayDays()), "cái")!;
-    expect(part.lines).toEqual(["Phân bổ lại lượng dự báo giữa các ngày, không thay đổi tổng 28 ngày."]);
+    expect(SHOP_LINE).toBe("Dự báo còn được điều chỉnh theo đặc điểm bán hàng của cửa hàng.");
+    expect(part.lines).toEqual([SHOP_LINE]);
     expect(part.days).toBeNull();
   });
 
@@ -249,28 +249,26 @@ describe("block 2, part 2: what the shop's own data adjusted", () => {
     const applied = { reason: "APPLIED", scale: 0.7, windows: 6, medianRatio: 0.41 } as Details["correction"];
     const part = adjustPart(shop(weekdayDays(), { calibrationScale: 0.7, correction: applied }, 0.53), "chai")!;
     expect(part.lines).toEqual([
-      "Tự điều chỉnh mức bán: giảm 30% trên toàn kỳ.",
-      "Các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc.",
-      "Yếu tố của cửa hàng chỉ phân bổ lại lượng dự báo giữa các ngày, không thay đổi tổng.",
+      "Dự báo được tự điều chỉnh giảm 30% trên toàn kỳ, vì các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc.",
+      SHOP_LINE,
     ]);
     expect(part.links.map((link) => link.target)).toEqual(["level"]);
     // A decision that does not match the scale served: the share alone, no reason made up.
     const odd = adjustPart(shop(weekdayDays(), { calibrationScale: 0.7, correction: { reason: "INCONSISTENT", scale: 1, windows: 6, medianRatio: 1 } as Details["correction"] }, 0.53), "chai")!;
-    expect(odd.lines[0]).toBe("Tự điều chỉnh mức bán: giảm 30% trên toàn kỳ.");
-    expect(odd.lines).not.toContain("Các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc.");
+    expect(odd.lines[0]).toBe("Dự báo được tự điều chỉnh giảm 30% trên toàn kỳ.");
   });
 
   it("E: the simpler method still says its level correction; F: nothing applied, no part at all", () => {
     const applied = { reason: "APPLIED", scale: 0.7, windows: 6, medianRatio: 0.5 } as Details["correction"];
     const mean = forecast({ selectionReason: "LOW_VOLUME", calibrationScale: 0.7, correction: applied, factorMultipliers: flat() }, { model: "MEAN_28", dailyRates: flat(0.125) });
-    expect(adjustPart(mean, "chai")!.lines).toEqual(["Tự điều chỉnh mức bán: giảm 30% trên toàn kỳ.", "Các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc."]);
+    expect(adjustPart(mean, "chai")!.lines).toEqual(["Dự báo được tự điều chỉnh giảm 30% trên toàn kỳ, vì các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc."]);
     const plain = forecast({ selectionReason: "LOW_VOLUME", calibrationScale: 1, correction: { reason: "INCONSISTENT", scale: 1, windows: 6, medianRatio: 1 } as Details["correction"], factorMultipliers: flat() }, { model: "MEAN_28" });
     expect(adjustPart(plain, "chai")).toBeNull();
   });
 
   it("without the day factors stored, says it is adjusted but not by how much, and shows no days", () => {
     const part = adjustPart(forecast({ adjustments: { weekday }, calibrationScale: 0.7, correction: { reason: "APPLIED", scale: 0.7, windows: 6, medianRatio: 0.5 } as Details["correction"] }), "cái")!;
-    expect(part.lines[0]).toBe("Tự điều chỉnh mức bán: giảm 30% trên toàn kỳ.");
+    expect(part.lines[0]).toBe("Dự báo được tự điều chỉnh giảm 30% trên toàn kỳ, vì các tuần đối chiếu gần đây có số bán ngày thường thấp hơn dự báo gốc.");
     expect(part.days).toBeNull();
   });
 });

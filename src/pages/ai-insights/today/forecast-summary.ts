@@ -390,7 +390,11 @@ const CATEGORY_NAMES: Record<string, string> = {
 const WARNING_TEXT: Record<string, string> = {
   MODEL_TRAINED_ON_SYNTHETIC_DATA: "Mô hình được huấn luyện bằng dữ liệu bán hàng mô phỏng.",
 };
-export const NO_CUTOFF_TEXT = "Chưa xác định ngày cuối của dữ liệu bán hàng dùng cho dự báo.";
+export const NO_CUTOFF_TEXT = "Chưa xác định ngày cuối của dữ liệu bán hàng được xét.";
+/** The forecast on view belongs to an analysis before the latest one (known from the two run ids, never guessed). */
+export const PREVIOUS_RUN = { FORECAST: "Đây là bản dự báo của lần phân tích trước.", ANALYSIS: "Đây là kết quả của lần phân tích trước." } as const;
+/** The latest analysis as the page read it: only its id and whether it is still running. */
+export type LatestRun = { id: string; status: string } | null;
 export const NO_FORECAST_INFO = "Chưa có thông tin dự báo vì mặt hàng này chưa có dự báo.";
 export const SYNTHETIC_NOTE = "Mô hình được huấn luyện bằng dữ liệu mô phỏng, nhưng sử dụng dữ liệu bán hàng đã ghi nhận của cửa hàng khi dự báo.";
 
@@ -405,6 +409,10 @@ export interface TechView {
   note: string | null;
   /** "02:03 ngày 25/12/2026": when the forecast's record was saved; null when not known. */
   saved: string | null;
+  /** "Kết quả dự báo" for a forecast made, "Kết quả phân tích" when none could be made. */
+  savedWhat: "Kết quả dự báo" | "Kết quả phân tích";
+  /** Said when the forecast's analysis is known to be before the latest one; null otherwise. */
+  previous: string | null;
   runId: string | null;
   /** Warnings of the service not said in another block, in words when they have some. */
   warnings: string[];
@@ -414,8 +422,8 @@ export interface TechView {
  * Block 4, "Thông tin dự báo": up to which day the sales go, then, folded, how the forecast was made and what to quote when
  * reporting it. Every fact comes from that same forecast (its model version is saved with it); what blocks 1–2 say is not repeated.
  */
-export function technicalView(detail: ForecastDetail | null): TechView {
-  if (!detail) return { cutoff: null, empty: NO_FORECAST_INFO, facts: [], note: null, saved: null, runId: null, warnings: [] };
+export function technicalView(detail: ForecastDetail | null, latestRun: LatestRun = null): TechView {
+  if (!detail) return { cutoff: null, empty: NO_FORECAST_INFO, facts: [], note: null, saved: null, savedWhat: "Kết quả dự báo", previous: null, runId: null, warnings: [] };
   const clock = detail.run?.madeAt ? shopClock(detail.run.madeAt) : null;
   const { forecast } = detail;
   const details = forecast.details;
@@ -427,17 +435,20 @@ export function technicalView(detail: ForecastDetail | null): TechView {
   if (ready) facts.push({ label: "Phương pháp dự báo", value: methodName(detail) });
   if (byModel) {
     if (forecast.modelVersion) facts.push({ label: "Phiên bản mô hình", value: forecast.modelVersion });
-    if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện mô hình", value: synthetic ? "Dữ liệu bán hàng mô phỏng" : forecast.datasetKind });
+    if (forecast.datasetKind) facts.push({ label: "Dữ liệu huấn luyện", value: synthetic ? "Dữ liệu bán hàng mô phỏng" : forecast.datasetKind });
     const category = details?.modelCategory?.category;
     if (category) facts.push({ label: "Nhóm hàng dùng để dự báo", value: CATEGORY_NAMES[category] ?? category });
   }
-  // abc-ml reports the days of history it was sent; its features read at most a fixed window of them.
-  if (Number.isFinite(forecast.seriesDays)) facts.push({ label: "Lịch sử bán hàng được cung cấp để dự báo", value: `${forecast.seriesDays.toLocaleString("vi-VN")} ngày` });
 
   const note = byModel && synthetic ? SYNTHETIC_NOTE : null;
+  // Before the latest analysis only when both ids are known and the latest is not still running (its forecasts not yet written).
+  const runId = detail.run?.id ?? null;
+  const previous = !!runId && !!latestRun?.id && latestRun.status !== "RUNNING" && latestRun.id !== runId;
   return {
     cutoff: detail.asOf ? dmy(detail.asOf) : null, empty: null, facts, note,
     saved: clock ? `${clock.time} ngày ${clock.date}` : null,
+    savedWhat: ready ? "Kết quả dự báo" : "Kết quả phân tích",
+    previous: previous ? PREVIOUS_RUN[ready ? "FORECAST" : "ANALYSIS"] : null,
     runId: detail.run?.id ?? null,
     warnings: (details?.warnings ?? [])
       .filter((code) => !SAID_ELSEWHERE.has(code) && !(note && code === "MODEL_TRAINED_ON_SYNTHETIC_DATA"))

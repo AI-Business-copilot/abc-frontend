@@ -594,9 +594,9 @@
 .fc-note { margin: 0; color: #475569; font-size: 0.88rem; }
 .fc-chart-title { margin: 0 0 0.25rem; color: #334155; font-size: 0.88rem; font-weight: 700; }
 .fc-swatch { display: inline-block; width: 0.8rem; height: 0.55rem; margin-right: 0.25rem; border-radius: 2px; vertical-align: middle; }
-.fc-swatch.actual { background: #94a3b8; }
-.fc-swatch.forecast-bar { background: #cbd5e1; border: 1.5px dashed #64748b; }
-.fc-swatch.forecast-line { height: 0; border-top: 2px dashed #475569; border-radius: 0; background: transparent; }
+.fc-swatch.actual { background: #34b39a; }
+.fc-swatch.forecast-bar { background: #dde8fe; border: 1.5px dashed #7ba6f8; }
+.fc-swatch.forecast-line { height: 0; border-top: 2px dashed #7ba6f8; border-radius: 0; background: transparent; }
 .fc-period-table th small, .fc-trait-table th small { display: block; color: #64748b; font-size: 0.8rem; font-weight: 400; }
 
 /* Third layer: a question icon beside a hard figure opens what it is, what it is for and how it is worked out. */
@@ -1066,7 +1066,8 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 
 /* Block 3, "Chất lượng dự báo": what was checked, the two totals with the MAE under a hairline, one main line, then two rows. */
 .sb.fq-block { gap: 0.45rem; }
-.fq-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 650; }
+/* Every block title of the forecast tabs alike (Tab 3 blocks set the same). */
+.fc-tab .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
 .fq-block .sb-head .td-badge { font-size: 0.75rem; line-height: 1.125rem; font-weight: 600; padding: 0.125rem 0.5rem; }
 .fq-block > .sb-body { gap: 0.625rem; }
 .fq-scope { margin: 0; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
@@ -1077,6 +1078,7 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 /* A label that wraps keeps the two figures on one line. */
 .fq-totals dl > div > dd { margin-top: auto; }
 .fq-totals dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.fq-totals .fq-sold dd { color: #0f766e; }
 .fq-totals dd { margin: 0; color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .fq-totals .fq-mae { margin: 0; border-top: 1px solid #e2e8f0; padding-top: 0.7rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .fq-totals .fq-mae strong { font-weight: 650; color: #0f172a; }
@@ -1094,7 +1096,6 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-block .sb-guide.small > .sb-guide-panel { background: #fff; border-radius: 0 0 0.75rem 0.75rem; }
 .fq-detail, .fq-deep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; min-width: 0; }
 .fq-detail > .sb-guide { margin-top: 0.125rem; }
-.fq-lead { margin: 0; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .fq-unit { margin: 0 0 -0.375rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 .fq-note { margin: -0.375rem 0 0; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 .fq-note + .fq-note { margin-top: -0.625rem; }
@@ -1107,7 +1108,13 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-table .fq-num { text-align: right; font-variant-numeric: tabular-nums; }
 .fq-methods tbody th { font-weight: 500; }
 .fq-method-name { margin-right: 0.375rem; }
-.fq-tag { display: inline-block; margin: 0.125rem 0.375rem 0 0; border: 1px solid #cbd5e1; border-radius: 999px; padding: 0 0.5rem; background: #fff; color: #334155; font-size: 0.75rem; line-height: 1.125rem; font-weight: 600; white-space: nowrap; }
+.fq-tag { display: inline-block; margin: 0.125rem 0.375rem 0 0; border: 1px solid #cbd5e1; border-radius: 999px; padding: 0 0.5rem; background: #fff; color: #475569; font-size: 0.75rem; line-height: 1.125rem; font-weight: 500; white-space: nowrap; }
+/* Colours by state, never by method: in use green, lowest error in the period blue; a method that is both keeps the green row
+   and both tags. The method's name stays neutral. */
+.fq-tag.in-use { border-color: #bbf7d0; background: #fff; color: #15803d; font-weight: 600; }
+.fq-tag.lowest { border-color: #bfdbfe; background: #fff; color: #2563eb; font-weight: 600; }
+.fq-methods tbody tr.fq-in-use > th, .fq-methods tbody tr.fq-in-use > td { background: #f0fdf4; }
+.fq-methods tbody tr.fq-lowest > th, .fq-methods tbody tr.fq-lowest > td { background: #eff6ff; }
 .fq-group { display: grid; gap: 0.5rem; }
 .fq-group h5 { margin: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
 .fq-group .fq-note { margin: 0; }
@@ -1129,14 +1136,15 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fq-adjust .sb-link { height: auto; padding: 0; white-space: normal; text-align: left; }
 .fq-table tfoot th, .fq-table tfoot td { border-top: 1px solid #cbd5e1; border-bottom: 0; background: #f8fafc; color: #0f172a; font-weight: 600; text-align: left; }
 .fq-table tfoot .fq-num { text-align: right; }
-.td-swatch.fq-forecast { border: 1px solid #64748b; background: #cbd5e1; }
-.td-swatch.fq-actual { background: #64748b; }
+.td-swatch.fq-forecast { border: 1px solid #7ba6f8; background: #dde8fe; }
+.td-swatch.fq-actual { background: #34b39a; }
 
 /* Block 4, "Thông tin dự báo": one sentence with the last sales day, then one row that opens two small tables. */
 .sb.fi-block { gap: 0.75rem; padding: 1.25rem; }
 .fi-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
 .fi-block > .sb-body { gap: 0.9375rem; }
-.fc-tab .fi-block .sb-body > p.fi-cutoff { margin: 0; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
+.fi-lines { display: grid; gap: 0.25rem; }
+.fc-tab .fi-block .sb-body p.fi-cutoff { margin: 0; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .fi-cutoff strong { color: #0f172a; font-weight: 600; }
 .fi-block .sb-guide { border-radius: 0.75rem; }
 .fi-block .sb-guide-row { padding: 0.75rem 1rem; }
@@ -1149,6 +1157,9 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fi-facts { display: grid; margin: 0; border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 0 0.875rem; }
 .fi-facts > div { display: grid; grid-template-columns: 42fr 58fr; gap: 0.75rem; align-items: baseline; border-bottom: 1px solid #f1f5f9; padding: 0.5625rem 0; }
 .fi-facts > div:last-child { border-bottom: 0; }
+/* One line, or the run id alone: no frame of its own. */
+.fi-facts.fi-plain { border: 0; border-radius: 0; padding: 0 0.875rem; }
+.fi-facts.fi-plain > div { padding: 0; }
 .fi-facts dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 .fi-facts dd { margin: 0; min-width: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; overflow-wrap: anywhere; }
 .fi-run-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; }
@@ -1462,27 +1473,29 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fs-main-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 24px; }
 .fs-main, .fs-range { display: grid; gap: 0; }
 .fs-range { text-align: right; }
-.fs-figure { color: #0f172a; font-size: 1.75rem; font-weight: 700; line-height: 2.125rem; font-variant-numeric: tabular-nums; }
-.fs-range strong { color: #0f172a; font-size: 1.0625rem; font-weight: 600; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.fs-figure { color: #1e40af; font-size: 1.75rem; font-weight: 700; line-height: 2.125rem; font-variant-numeric: tabular-nums; }
+.fs-range strong { color: #1e40af; font-size: 1.0625rem; font-weight: 600; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
 .fs-caption { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
 .fs-range .fs-caption { order: -1; }
 .fs-missing { color: #475569; font-size: 0.9375rem; font-weight: 600; }
 .fs-line { color: #475569; font-size: 0.875rem; line-height: 1.25rem; }
 .fs-short { display: flex; flex-wrap: wrap; gap: 2px 0; margin-top: 4px !important; color: #334155; font-size: 0.875rem; line-height: 1.375rem; font-variant-numeric: tabular-nums; }
 .fs-dot { margin: 0 10px; color: #94a3b8; }
-.fs-zero { color: #0f172a; font-size: 1rem; line-height: 1.5rem; }
-.fs-zero strong { font-size: 1.25rem; font-weight: 700; }
-.fc-tab .sb-body .fs-compare { display: grid; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
-.fs-compare h5 { margin: 0; color: #0f172a; font-size: 0.875rem; font-weight: 650; line-height: 1.25rem; }
-.fs-compare dl { display: grid; margin: 0; }
-.fs-base { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 1px; border-bottom: 1px solid #edf2f7; padding: 8px 0; }
-.fs-base:last-child { border-bottom: 0; }
-.fs-base dt { color: #334155; font-size: 0.875rem; line-height: 1.25rem; }
+/* Each base in its own part under its heading: the figure on the right, the verdict under it with its words in bold. */
+.fc-tab .sb-body .fs-compare { display: grid; gap: 12px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.fs-compare > p.fs-line { margin: 0; }
+.fs-base-group { display: grid; gap: 2px; }
+.fs-base-group + .fs-base-group { border-top: 1px solid #edf2f7; padding-top: 12px; }
+.fs-base-group h5 { margin: 0 0 2px; color: #0f172a; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+.fs-base { margin: 0; }
+.fs-base > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.fs-base dt { color: #475569; font-size: 0.875rem; line-height: 1.25rem; }
 .fs-base dd { margin: 0; }
-.fs-base .fs-base-value { color: #0f172a; font-size: 0.9375rem; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fs-base .fs-base-remark, .fs-base .fs-base-note { grid-column: 1 / -1; }
-.fs-base-remark { color: #0f172a; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
-.fs-compare > p.fs-base-remark, .fs-compare > p.fs-line { margin: 0; }
+.fs-base .fs-base-value { color: #0f172a; font-size: 0.9375rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fs-base-group.past .fs-base-value { color: #0f766e; }
+.fs-base-group p { margin: 0; }
+.fs-base-remark { color: #334155; font-size: 0.9375rem; line-height: 1.375rem; }
+.fs-base-remark strong { color: #0f172a; font-weight: 650; }
 .fs-base-note { color: #64748b; font-size: 0.8125rem; line-height: 1.1875rem; }
 .fc-tab .sb-body .fs-guides { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
 .fs-guides .fc-guide-link.small { margin-top: 0; }
@@ -1508,6 +1521,6 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .fc-tab .sb-body > p.fc-factor-line { color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .fc-factor-line { color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .fc-adjust { border-top: 1px solid #e2e8f0; padding-top: 12px; }
-.fc-adjust-days { display: grid; gap: 2px; }
-.fc-adjust-days strong { font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+/* What an adjustment changed, in the adjustments' purple (as on the alert tab): the figure only, never the sentence. */
+.fc-forecast .fc-adjust strong.fc-adjust-change { color: #6b21a8; font-weight: 600; }
 .fc-adjust-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
