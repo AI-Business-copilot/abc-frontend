@@ -59,10 +59,7 @@ body .erp-workspace .app-footer { min-height: 38px; padding: 8px 32px; backgroun
 .erp-launcher-toggle span { display: none; }
 .erp-launcher-toggle:hover, .erp-account summary:hover { background: #ffffff1a; }
 .erp-globalbar :focus-visible { outline-color: white; }
-.erp-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.erp-brand>strong { font-size: 30px; font-weight: 750; line-height: 1; letter-spacing: -2px; }
-.erp-brand>strong span { color: #e3cfde; }
-.erp-brand>span { font-size: 12px; font-weight: 500; }
+.erp-brand { display: inline-flex; align-items: center; flex-shrink: 0; gap: 10px; white-space: nowrap; }
 .erp-header-divider { height: 22px; width: 1px; background: #ffffff40; }
 .erp-module-name { font-size: 16px; font-weight: 600; white-space: nowrap; }
 .erp-globalbar-right { display: flex; margin-left: auto; gap: 16px; align-items: center; min-width: 0; }
@@ -219,7 +216,6 @@ body:has(.erp-form-actions) .assistant-widget { bottom: 86px; }
 @media (min-width: 1920px) { body .erp-workspace .app-content { padding-top: 28px; } }
 @media (max-width: 1280px) {
   .erp-globalbar { gap: 12px; padding: 0 20px; }
-  .erp-brand>span { display: none; }
   .erp-module-nav { gap: 20px; }
   .erp-kpi { padding: 16px; }
 }
@@ -234,6 +230,9 @@ body:has(.erp-form-actions) .assistant-widget { bottom: 86px; }
 }
 @media (max-width: 767px) {
   .erp-globalbar { padding: 0 12px; gap: 10px; height: 56px; }
+  .erp-globalbar .abc-brand-title { font-size: 20px; }
+  .erp-globalbar .abc-brand-subtitle { font-size: 8px; }
+  .erp-globalbar .abc-brand-rule { width: 6px; }
   .erp-business { display: none; }
   .erp-globalbar-right { gap: 6px; }
   .erp-header-divider { display: none; }

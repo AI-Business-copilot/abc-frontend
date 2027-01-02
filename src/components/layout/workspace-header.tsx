@@ -1,6 +1,7 @@
 import { BriefcaseBusiness, ChevronDown, Grid2X2, LogOut, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { Brand } from "@/components/layout/brand";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { useAuth } from "@/hooks/use-auth";
 import { currentModule } from "@/app/navigation/model";
@@ -43,7 +44,7 @@ export function WorkspaceHeader({ tools, navigation, moduleLabel }: { tools?: Re
     <header className="erp-header">
       <div className="erp-globalbar">
         <button className="erp-launcher-toggle" type="button" aria-label="Mở ứng dụng" aria-haspopup="dialog" aria-expanded={launcherOpen} onClick={() => setLauncherOpen(true)}><Grid2X2 size={20} /><span>Ứng dụng</span></button>
-        <Link className="erp-brand" to="/app" aria-label="ABC Copilot không gian làm việc"><strong>abc<span>.</span></strong><span>Business Copilot</span></Link>
+        <Brand compact className="erp-brand" tone="inverse" to="/app" ariaLabel="ABC Copilot không gian làm việc" />
         <span className="erp-header-divider" />
         <span className="erp-module-name">{moduleLabel || active?.label || "Tài khoản"}</span>
         <div className="erp-globalbar-right">

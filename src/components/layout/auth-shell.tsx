@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Brand } from "@/components/layout/brand";
 import { supabaseConfigured } from "@/lib/supabase";
 
 interface AuthShellProps { eyebrow?: string; title: string; description?: string; children: ReactNode }
 export function AuthShell({ title, description, children }: AuthShellProps) {
   return <main className="erp-auth">
-    <Link className="erp-brand erp-auth-brand" to="/" aria-label="ABC Copilot trang chủ"><strong>abc<span>.</span></strong><span>Business Copilot</span></Link>
+    <Brand compact className="erp-brand erp-auth-brand" />
     <section className="erp-auth-card" aria-label={title}>
       <h1>{title}</h1>
       {description && <p className="erp-auth-description">{description}</p>}
