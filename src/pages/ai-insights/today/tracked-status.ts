@@ -7,14 +7,9 @@ import type { FactorRow } from "../replenishment/forecast-factors";
  */
 export type TrackedStatus = "READY" | "NO_CHANGE" | "NOT_USED" | "DATA" | "CHECK" | "UNKNOWN";
 
-export const TRACKED_ORDER: TrackedStatus[] = ["READY", "NO_CHANGE", "NOT_USED", "DATA", "CHECK", "UNKNOWN"];
-
 export const STATUS_LABELS: Record<TrackedStatus, string> = {
   READY: "Đủ điều kiện sử dụng", NO_CHANGE: "Không cần chỉnh", NOT_USED: "Chưa sử dụng", DATA: "Chờ dữ liệu", CHECK: "Chờ kiểm chứng", UNKNOWN: "Chưa xác định",
 };
-
-/** The same states on the filter chips, short. */
-export const FILTER_LABELS: Record<TrackedStatus, string> = { ...STATUS_LABELS, READY: "Đủ điều kiện" };
 
 /** A shop factor or range calibration still waiting: for data or for its check, as stored; an older one without a reason only when its counts say so. */
 function waiting(row: FactorRow): TrackedStatus {

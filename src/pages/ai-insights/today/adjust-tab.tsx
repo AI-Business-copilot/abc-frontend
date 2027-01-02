@@ -6,9 +6,10 @@ import { aiInsightsApi, type ForecastDetail, type ForecastFactorsResult } from "
 import { useLoad } from "@/pages/purchases/shared";
 import { factorRows } from "../replenishment/forecast-factors";
 import { adjustOverview } from "./adjust-summary";
-import { snapshotNote, trackedPurposes } from "./tracked-factors";
+import { snapshotNote, trackedBlock } from "./tracked-factors";
 import { TrackedFactorsView, type RowAsk } from "./tracked-factors-view";
 import { AppliedAdjustments } from "./adjust-overview";
+import { levelBasis } from "./applied-view";
 import { weeklyCheck } from "./weekly-check";
 import { WeeklyCheckView } from "./weekly-check-view";
 import { historyTraits } from "./history-traits";
@@ -19,6 +20,7 @@ import { SummaryBlock } from "./summary-block";
 /** Where layer 1's links take the owner: the weekly check and the tracked adjustments, further down the tab. */
 const WEEKS_ID = "fc-adjust-weeks";
 const TRACKED_ID = "fc-adjust-tracked";
+const HISTORY_ID = "fc-adjust-history";
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /**
@@ -64,14 +66,26 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
   const correction = ready ? detail.forecast.details?.correction : undefined;
   const overview = adjustOverview(detail, unit);
   const rows = factors.data?.factors ? factorRows(factors.data.factors, correction, variantId) : [];
-  const purposes = trackedPurposes(rows, detail, factors.data?.factors, variantId);
-  const traits = historyTraits(factors.data?.factors, variantId, new Set(purposes.flatMap((purpose) => purpose.items.map((item) => item.key))));
+  const tracked = trackedBlock(rows, detail, factors.data?.factors, variantId);
+  const hasTracked = !!factors.data?.factors && (tracked.groups.length > 0 || !!tracked.range);
+  const traits = historyTraits(factors.data?.factors, variantId, new Set(tracked.items.map((item) => item.key)));
   const askRow = (key: string | null) => setRowAsk((value) => ({ key, n: (value?.n ?? 0) + 1 }));
   const check = weeklyCheck(detail, unit);
   const viewKey = `${variantId}:${detail?.run?.id ?? ""}:${detail?.asOf ?? ""}`;
-  const levelLink = overview && ready && correction ? () => setLevelAsk((value) => value + 1) : null;
+  // Block A's level basis, named by what it explains; only when block A shows that basis (the level applied, or decided against).
+  const level = overview && ready && correction ? levelBasis(detail) : null;
+  const levelLink = level && (level.state === "applied" || level.state === "off") && level.view
+    ? { text: level.state === "applied" ? "Xem căn cứ tự điều chỉnh mức bán →" : "Vì sao chưa tự điều chỉnh mức bán? →", open: () => setLevelAsk((value) => value + 1) }
+    : null;
   // Block A's calendar of the days, from block B when every checked total was held: only when this forecast has one to show.
   const currentDays = overview?.shop.open && ready && detail.forecast.details?.selectionReason === "MODEL" ? () => setShopAsk((value) => value + 1) : null;
+  // Block D from block C, only when it has traits to show: brought into view, the keyboard on its title.
+  const showHistory = traits.kind === "ready" && traits.traits.length ? () => {
+    const box = document.getElementById(HISTORY_ID);
+    box?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    const title = box?.querySelector<HTMLElement>(".sb-head h4");
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+  } : null;
 
   return (
     <div className="sb-stack fc-tab">
@@ -80,7 +94,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
           ? (
             <AppliedAdjustments
               detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk} shopAsk={shopAsk}
-              onShowTracked={() => (purposes.length ? askRow(overview.idle[0] ?? null) : goTo(TRACKED_ID))} overview={overview} unit={unit}
+              onShowTracked={() => (hasTracked ? askRow(overview.idle[0] ?? null) : goTo(TRACKED_ID))} overview={overview} unit={unit}
             />
           )
           : <p>Chưa có dự báo để xác định các điều chỉnh đang áp dụng.</p>}
@@ -103,12 +117,18 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
                 <Button className="sb-link" onClick={factors.reload} size="sm" type="button" variant="link">Thử lại</Button>
               </p>
             )
-              : purposes.length && factors.data?.factors
-                ? <TrackedFactorsView ask={rowAsk} detail={detail} key={`${viewKey}:${factors.data.measuredBy ?? ""}`} note={snapshotNote(factors.data.measuredBy, detail)} onLevelBasis={levelLink} purposes={purposes} />
+              : hasTracked
+                ? (
+                  <TrackedFactorsView
+                    ask={rowAsk} block={tracked} detail={detail} key={`${viewKey}:${factors.data?.measuredBy ?? ""}`}
+                    links={{ onLevelBasis: levelLink, onShowDays: currentDays, onShowHistory: showHistory }} note={snapshotNote(factors.data?.measuredBy, detail)}
+                  />
+                )
                 : <p>Chưa có kết quả học và kiểm chứng các điều chỉnh để hiển thị.</p>}
         </SummaryBlock>
       </div>
 
+      <div id={HISTORY_ID}>
       <SummaryBlock className="ht-block" title="Đặc điểm bán hàng trong lịch sử">
         {factors.loading ? <p className="ht-empty" role="status">Đang tải thông tin đặc điểm bán hàng…</p>
           : factors.error ? (
@@ -119,6 +139,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
           )
             : <HistoryTraitsView key={`${variantId}:${factors.data?.measuredBy ?? ""}`} onRow={askRow} view={traits} />}
       </SummaryBlock>
+      </div>
 
       <GuideLink section="dieu-chinh">Tìm hiểu cách hệ thống tự điều chỉnh</GuideLink>
     </div>
