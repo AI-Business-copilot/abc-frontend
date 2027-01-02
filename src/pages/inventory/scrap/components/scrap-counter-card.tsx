@@ -40,6 +40,7 @@ export function ScrapCounterCard({
   label,
   value,
   note,
+  countLabel,
 }: {
   count: ScrapOrderCount;
   /** The photos filed by this counter (or by the order creator, for the first card). */
@@ -53,6 +54,8 @@ export function ScrapCounterCard({
   value: number;
   /** The reason this counter gave; falls back to the order's causeDetail for the creator. */
   note?: string | null;
+  /** Which counter's number this card shows ("Số đếm của người thứ nhất/thứ hai"). */
+  countLabel?: string | null;
 }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const viewerImages: ViewerImage[] = images.map((image) => ({
@@ -78,7 +81,7 @@ export function ScrapCounterCard({
 
       <div className="mt-3 grid grid-cols-1 gap-2 text-center">
         <div className="rounded-md bg-slate-50 p-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-500">{countLabel ?? label}</p>
           <p className="text-base font-semibold text-slate-900">{value}</p>
         </div>
       </div>

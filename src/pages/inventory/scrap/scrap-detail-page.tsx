@@ -195,11 +195,13 @@ export function ScrapDetailPage() {
               <Card>
                 <CardHeader><CardTitle>Hai người kiểm kê độc lập</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
-                  {(visibleCounts ?? []).length === 0 ? (                    <p className="text-sm text-slate-500">Chưa có số đếm nào được gửi.</p>
+                  {(visibleCounts ?? []).length === 0 ? (
+                    <p className="text-sm text-slate-500">Chưa có số đếm nào được gửi.</p>
                   ) : (
                     (visibleCounts ?? []).map((count) => (
                       <ScrapCounterCard
                         count={count}
+                        countLabel={count.counterUserId === order.createdBy ? "Số đếm của người thứ nhất" : "Số đếm của người thứ hai"}
                         extraLabel={
                           count.counterUserId === order.createdBy && order.scrapQty !== null
                             ? String(order.scrapQty)
@@ -231,6 +233,7 @@ export function ScrapDetailPage() {
                           note: order.causeDetail,
                           submittedAt: order.createdAt,
                         }}
+                        countLabel="Số đếm của người thứ nhất"
                         images={creatorPhotos(visibleImages, order.createdByUser)}
                         key={`creator-${order.id}`}
                         label={scrapCounterTileLabel(order)}

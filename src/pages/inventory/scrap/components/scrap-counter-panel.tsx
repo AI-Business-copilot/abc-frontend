@@ -76,7 +76,11 @@ export function ScrapCounterPanel({
   const isCreator = Boolean(currentUserId && order.createdBy === currentUserId);
   const isAssigned = Boolean(currentUserId && order.secondCounterUserId === currentUserId);
   const myCount = order.counts?.find((c) => c.counterUserId === currentUserId);
-  const secondCount = order.counts?.[0];
+  // The creator's count row is written first when the order is created, so `counts[0]` is theirs,
+  // never the second counter's. Pick the second counter's row by assignee (legacy rows had none).
+  const secondCount = [...(order.counts ?? [])].reverse().find((c) =>
+    c.counterUserId ? c.counterUserId === order.secondCounterUserId : Boolean(c.submittedAt),
+  );
   const agreement = order.countAgreement ?? null;
   // Both counters have sent their numbers, so there is nothing left to hand out.
   const bothCounted = agreement === "AGREED" || agreement === "CONFLICT";
@@ -181,7 +185,11 @@ export function ScrapCounterPanel({
           <div className="rounded-xl border border-slate-200 p-3">
             <p className="font-medium text-slate-700">Người lập phiếu</p>
             <p className="text-slate-900">{hideCreator ? "—" : (order.createdByUser?.fullName ?? "—")}</p>
-            {isOwner && <p className="mt-1 text-slate-600">Số đếm: <b>{order.scrapQty}</b></p>}
+            {isOwner && (
+              <p className="mt-1 text-slate-600">
+                Số đếm của người thứ nhất: <b>{order.scrapQty ?? "—"}</b>
+              </p>
+            )}
             {!isOwner && isCreator && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
           </div>
           <div className="rounded-xl border border-slate-200 p-3">
@@ -193,10 +201,9 @@ export function ScrapCounterPanel({
               </p>
             )}
             {!hideSecond && order.secondCounterNote && <p className="mt-1 text-slate-500">Lý do từ chối: {order.secondCounterNote}</p>}
-            {isOwner && secondCount && (
+            {isOwner && (
               <p className="mt-1 text-slate-600">
-                Số đếm thứ hai: <b>{secondCount.countedQty + secondCount.countedDamagedQty}</b>
-                {secondCount.submittedAt ? "" : " (chưa gửi)"}
+                Số đếm của người thứ hai: <b>{secondCount?.submittedAt ? secondCount.countedQty + secondCount.countedDamagedQty : "— (chưa gửi)"}</b>
               </p>
             )}
             {!isOwner && !isCreator && myCount && <p className="mt-1 text-slate-600">Số của bạn: <b>{myCount.countedQty + myCount.countedDamagedQty}</b></p>}
@@ -205,19 +212,28 @@ export function ScrapCounterPanel({
           );
         })()}
 
-        {(isOwner || isCreator) && pending && !bothCounted && !order.secondCounterUserId && (
+        {(isOwner || isCreator) && pending && !bothCounted &&
+          (isOwner
+            ? (!order.secondCounterUserId || order.secondCounterStatus === "PENDING")
+            : !order.secondCounterUserId) && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-56 flex-1">
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">Gán người kiểm kê thứ hai</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="second-counter-pick">
+                {order.secondCounterUserId ? "Gán lại người kiểm kê thứ hai" : "Gán người kiểm kê thứ hai"}
+              </label>
               <select className={inputClass} disabled={busy || membersLoading} id="second-counter-pick" onChange={(e) => setPickId(e.target.value)} value={pickId}>
                 <option value="">— Chọn nhân viên —</option>
-                {members.filter((m) => m.user.id !== order.createdBy && m.user.id !== currentUserId).map((m) => (
+                {members.filter((m) =>
+                  m.user.id !== order.createdBy &&
+                  m.user.id !== currentUserId &&
+                  m.user.id !== order.secondCounterUserId,
+                ).map((m) => (
                   <option key={m.user.id} value={m.user.id}>{m.user.fullName} ({m.user.email})</option>
                 ))}
               </select>
             </div>
-            <Button disabled={busy || !pickId} onClick={() => void run(() => scrapApi.assignScrapSecondCounter(order.id, pickId), "Đã giao việc đếm thứ hai, đang chờ người được giao xác nhận.")} type="button" variant="outline">
-              {busy && <Spinner className="h-4 w-4" />}Gán người đếm thứ hai
+            <Button disabled={busy || !pickId} onClick={() => void run(() => scrapApi.assignScrapSecondCounter(order.id, pickId), order.secondCounterUserId ? "Đã giao việc đếm thứ hai cho người khác, đang chờ xác nhận." : "Đã giao việc đếm thứ hai, đang chờ người được giao xác nhận.")} type="button" variant="outline">
+              {busy && <Spinner className="h-4 w-4" />}{order.secondCounterUserId ? "Gán lại" : "Gán người đếm thứ hai"}
             </Button>
           </div>
         )}
