@@ -16,6 +16,7 @@ permissions:
 jobs:
   deploy:
     name: Build & Deploy to Cloudflare Pages
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -34,8 +35,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck application and test fixtures
+        run: npm run test:types
+
       - name: Run unit & legacy tests
-        continue-on-error: true
         run: npm test
 
       - name: Build production bundle

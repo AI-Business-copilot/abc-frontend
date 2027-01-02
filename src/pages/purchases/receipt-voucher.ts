@@ -5,7 +5,8 @@ const date = (value: string | null | undefined) => value ? new Intl.DateTimeForm
 
 // A separate document keeps application controls and unrelated print CSS off the voucher.
 // User-provided values are always inserted as text.
-export function renderReceiptVoucher(doc: Document, receipt: ReceiptDetail) {
+export function renderReceiptVoucher(doc: Document, receipt: ReceiptDetail, showFinance = true) {
+  const finance = showFinance && receipt.paidAmount !== undefined && receipt.debtAmount !== undefined;
   const snapshot = receipt.documentSnapshot;
   const business = snapshot?.business ?? receipt.business;
   const supplier = snapshot?.supplier ?? receipt.supplier;
@@ -85,15 +86,15 @@ export function renderReceiptVoucher(doc: Document, receipt: ReceiptDetail) {
   }
   table.append(thead, tbody); main.append(table);
   const summary = el("section", "", "summary");
-  for (const [label, value] of [["Tổng tiền hàng", receipt.totalAmount], ["Đã thanh toán", receipt.paidAmount], ["Giảm trừ trả hàng", receipt.returnCreditAmount ?? "0"], ["Bù trừ vào", receipt.creditAppliedAmount ?? "0"], ["Chuyển tín dụng", receipt.creditTransferredAmount ?? "0"], ["Còn phải trả NCC", receipt.debtAmount], ["Tín dụng còn bù trừ", receipt.creditAmount ?? "0"]]) {
+  for (const [label, value] of [["Tổng tiền hàng", receipt.totalAmount], ...(finance ? [["Đã thanh toán", receipt.paidAmount], ["Giảm trừ trả hàng", receipt.returnCreditAmount ?? "0"], ["Bù trừ vào", receipt.creditAppliedAmount ?? "0"], ["Chuyển tín dụng", receipt.creditTransferredAmount ?? "0"], ["Còn phải trả NCC", receipt.debtAmount], ["Tín dụng còn bù trừ", receipt.creditAmount ?? "0"]] : [])]) {
     const line = el("p"); line.append(el("span", label), el("strong", money(value))); summary.append(line);
   }
-  main.append(summary, el("p", "Thanh toán và số lượng/giá trên phiếu phản ánh dữ liệu đã lưu tại thời điểm xuất bản in.", "sub"));
-  if (receipt.inventoryLedger.some(entry => entry.transactionType !== "PURCHASE_RECEIPT")) main.append(el("p", "Phiếu đã có điều chỉnh. Số liệu trên là số liệu sau điều chỉnh.", "notice"));
+  main.append(summary, el("p", finance ? "Thanh toán và số lượng/giá trên phiếu phản ánh dữ liệu đã lưu tại thời điểm xuất bản in." : "Số lượng và giá trên phiếu phản ánh dữ liệu đã lưu tại thời điểm xuất bản in.", "sub"));
+  if ((receipt.inventoryLedger ?? []).some(entry => entry.transactionType !== "PURCHASE_RECEIPT")) main.append(el("p", "Phiếu đã có điều chỉnh. Số liệu trên là số liệu sau điều chỉnh.", "notice"));
   const signatures = el("section", "", "signatures");
   for (const [label, name] of [["Người giao hàng", ""], ["Người nhận hàng", ""], ["Người lập phiếu", creatorName || ""]]) {
     const signature = el("div"); signature.append(el("strong", label), el("span", "(Ký, ghi rõ họ tên)"), el("p", name, "signature-name")); signatures.append(signature);
   }
-  main.append(signatures, el("footer", `Mã phiếu: ${receipt.receiptCode} · Lưu tại mục Phiếu nhận & thanh toán.`));
+  main.append(signatures, el("footer", `Mã phiếu: ${receipt.receiptCode} · Lưu tại mục Phiếu nhận hàng.`));
   doc.body.append(main);
 }

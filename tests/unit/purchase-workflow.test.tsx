@@ -8,9 +8,9 @@ import { OrderDetail } from "@/pages/purchases/orders";
 import { PaymentDialog } from "@/pages/purchases/payment-dialog";
 import { ReceiveForm } from "@/pages/purchases/receive-form";
 
-const mocks = vi.hoisted(() => ({ isOwner: true, order: vi.fn(), confirmDraft: vi.fn(), receipt: vi.fn(), pay: vi.fn(), shift: vi.fn() }));
+const mocks = vi.hoisted(() => ({ isOwner: true, finance: true, order: vi.fn(), confirmDraft: vi.fn(), receipt: vi.fn(), pay: vi.fn(), shift: vi.fn() }));
 vi.mock("@/api/purchases", () => ({ purchasesApi: mocks }));
-vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, isOwner: mocks.isOwner }) }));
+vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: (code: string) => code !== "finance.read" || mocks.finance, isOwner: mocks.isOwner }) }));
 vi.mock("@/pages/purchases/purchase-dialog", () => ({ PurchaseDialog: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 const order = {
   id: "po", approvalFingerprint: "review-1", poCode: "PO-01", supplierId: "ncc", supplier: { id: "ncc", name: "NCC A" }, status: "DRAFT",
@@ -19,7 +19,7 @@ const order = {
 } as Order;
 
 beforeEach(() => {
-  vi.resetAllMocks(); mocks.isOwner = true;
+  vi.resetAllMocks(); mocks.isOwner = true; mocks.finance = true;
   mocks.confirmDraft.mockResolvedValue({}); mocks.pay.mockResolvedValue({});
   mocks.shift.mockResolvedValue({ id: "shift" });
   mocks.receipt.mockResolvedValue({ id: "pr", receiptCode: "PR-01", status: "RECEIVED", supplier: { name: "NCC A" }, totalAmount: "100.00", paidAmount: "10.00", debtAmount: "90.00", payableAmount: "70.00" });
@@ -51,11 +51,13 @@ it("staff see a pending-approval summary and cannot access payment confirmation"
 });
 
 it("staff receiving cannot change approved prices or include an immediate supplier payment", async () => {
-  mocks.isOwner = false;
+  mocks.isOwner = false; mocks.finance = false;
   const approved = { ...order, status: "ORDERED", purchaseOrderItems: [{ id: "line", variantId: "sku", orderedQty: 10, receivedQty: 0, remainingQty: 10, unitPrice: "100", subtotal: "1000", variant: { id: "sku", sku: "SKU-A", template: { name: "Hàng A", unitOfMeasure: "Cái", hasLotTracking: false } } }] } as Order;
   render(<ReceiveForm order={approved} onClose={vi.fn()} onSaved={vi.fn()} />);
   expect(screen.getByLabelText("Giá nhận / Cái (đ)")).toHaveAttribute("readonly");
   expect(screen.queryByLabelText("Trả ngay NCC (đ)")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Trả ngay:/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Còn nợ:/)).not.toBeInTheDocument();
 });
 
 it("copies the supplier policy and requires an agreed limit for installments", async () => {
