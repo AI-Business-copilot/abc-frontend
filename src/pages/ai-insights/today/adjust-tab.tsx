@@ -70,6 +70,8 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
   const check = weeklyCheck(detail, unit);
   const viewKey = `${variantId}:${detail?.run?.id ?? ""}:${detail?.asOf ?? ""}`;
   const levelLink = overview && ready && correction ? () => setLevelAsk((value) => value + 1) : null;
+  // Block A's calendar of the days, from block B when every checked total was held: only when this forecast has one to show.
+  const currentDays = overview?.shop.open && ready && detail.forecast.details?.selectionReason === "MODEL" ? () => setShopAsk((value) => value + 1) : null;
 
   return (
     <div className="sb-stack fc-tab">
@@ -87,7 +89,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
       {check && (
         <div id={WEEKS_ID}>
           <SummaryBlock className="wc-block" title="Kết quả kiểm tra từng tuần">
-            <WeeklyCheckView check={check} key={viewKey} unit={unit} />
+            <WeeklyCheckView check={check} key={viewKey} onShowCurrent={currentDays} unit={unit} />
           </SummaryBlock>
         </div>
       )}

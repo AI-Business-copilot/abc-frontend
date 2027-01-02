@@ -190,6 +190,30 @@ export function levelOffSentence(correction: ForecastCorrection): string {
 }
 
 /**
+ * Why an applied level decision was made, from that decision alone: "N tuần gần nhất" only from `recent` and only when those
+ * weeks are all on its side; the pooled share from `noise.ratio`; the limit when the rule cut what was worked out. For block A
+ * (today's decision) and for a checked week's own decision in block B.
+ */
+export function appliedReasons(correction: ForecastCorrection, view: LevelCorrectionView): { reason: string; pooled: string | null; limit: LevelLimit | null } {
+  const used = correction.scale;
+  const up = used > 1;
+  const recent = view.weeks.filter((week) => week.recent);
+  const sided = !!correction.recent && recent.length === correction.recent && recent.every((week) => week.ratio !== null && (up ? week.ratio > 1 : week.ratio < 1));
+  const reason = sided
+    ? `Trong ${correction.recent} tuần đối chiếu gần nhất, số bán đều ${up ? "cao" : "thấp"} hơn dự báo gốc.`
+    : `Các tuần đối chiếu gần đây có số bán ở ngày thường ${up ? "cao" : "thấp"} hơn dự báo gốc.`;
+  const noise = correction.noise;
+  const pooled = noise && finite(noise.ratio) && view.weeks.length === correction.windows && correction.windows >= 1
+    ? `Tính trên ${correction.windows} tuần đối chiếu, số bán ${noise.ratio < 1 ? "chỉ " : ""}bằng ${Math.round(noise.ratio * 100)}% dự báo gốc.`
+    : null;
+  const way = up ? "tăng" : "giảm";
+  const limit: LevelLimit | null = view.limited && view.needed !== null && (view.needed > 1) === up
+    ? { way, needed: pct(view.needed - 1), applied: pct(used - 1), note: `Hệ thống giới hạn mức ${way} tối đa ở ${pct(used - 1)}.` }
+    : null;
+  return { reason, pooled, limit };
+}
+
+/**
  * The level correction of block A. Its reason, the pooled weeks and the limit come from the stored decision, and only when
  * that decision is the scale the forecast was served with. "3 tuần" only from `recent`, and only when those weeks are all on
  * the side of the correction; the pooled share is the decision's own total sold ÷ total forecast over all its weeks
@@ -201,22 +225,7 @@ export function levelBasis(detail: ForecastDetail): LevelBasis {
   const scale = appliedScale(detail);
   const view = levelCorrectionView(correction);
   if (correction?.reason === "APPLIED" && finite(correction.scale) && (scale === null || Math.abs(scale - correction.scale) <= 1e-6) && view) {
-    const used = correction.scale;
-    const up = used > 1;
-    const recent = view.weeks.filter((week) => week.recent);
-    const sided = !!correction.recent && recent.length === correction.recent && recent.every((week) => week.ratio !== null && (up ? week.ratio > 1 : week.ratio < 1));
-    const reason = sided
-      ? `Trong ${correction.recent} tuần đối chiếu gần nhất, số bán đều ${up ? "cao" : "thấp"} hơn dự báo gốc.`
-      : `Các tuần đối chiếu gần đây có số bán ở ngày thường ${up ? "cao" : "thấp"} hơn dự báo gốc.`;
-    const noise = correction.noise;
-    const pooled = noise && finite(noise.ratio) && view.weeks.length === correction.windows && correction.windows >= 1
-      ? `Tính trên ${correction.windows} tuần đối chiếu, số bán ${noise.ratio < 1 ? "chỉ " : ""}bằng ${Math.round(noise.ratio * 100)}% dự báo gốc.`
-      : null;
-    const way = up ? "tăng" : "giảm";
-    const limit: LevelLimit | null = view.limited && view.needed !== null && (view.needed > 1) === up
-      ? { way, needed: pct(view.needed - 1), applied: pct(used - 1), note: `Hệ thống giới hạn mức ${way} tối đa ở ${pct(used - 1)}.` }
-      : null;
-    return { state: "applied", value: shareText(used, true), reason, pooled, limit, view };
+    return { state: "applied", value: shareText(correction.scale, true), ...appliedReasons(correction, view), view };
   }
   if (scale !== null && !isOne(scale)) return { state: "unmatched", value: shareText(scale, true), note: UNMATCHED_NOTE };
   if (correction) return { state: "off", sentence: levelOffSentence(correction), view };

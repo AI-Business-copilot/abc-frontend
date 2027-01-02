@@ -7,7 +7,7 @@ import { replayServed, replayWeeks, type CheckMetrics } from "./check-metrics";
 import { chanceError, checkVerdict, FULL_CHECK_WEEKS, leanVerdict, LOW_VOLUME_REASON, MIN_CHECK_WEEKS, TRUST_LABELS, type QualityTone } from "./stock-summary";
 import { fewSalesNote, trustView } from "./forecast-summary";
 import { productMethodRows } from "./forecast-model";
-import { weeklyCheck } from "./weekly-check";
+import { meanGapChange, weeklyCheck } from "./weekly-check";
 
 /**
  * Block 3 of the forecast tab, "Chất lượng dự báo", as data for the view (round 3). The first layer answers what the owner asks:
@@ -198,7 +198,7 @@ function adjustOf(detail: ForecastDetail, weeks: readonly Week[], unit: string, 
   const scope = same ? all : changed;
   // Tab 3 compares the weeks whose total moved: the same weeks as the sentence, or fewer.
   const link = same && changed.length < all.length ? ADJUST_LINK.CHANGED : ADJUST_LINK.SAME;
-  const change = (scope.reduce((sum, row) => sum + row.after!, 0) - scope.reduce((sum, row) => sum + row.before!, 0)) / scope.length;
+  const change = meanGapChange(scope);
   if (!judged || Math.abs(change) < EQUAL) return { text: null, link };
   const each = scope.length > 1 ? " mỗi tuần" : "";
   const amount = Math.abs(change) < 0.1 ? `dưới 0,1 ${unit}` : `khoảng ${qtyText(Math.abs(change), unit)}`;

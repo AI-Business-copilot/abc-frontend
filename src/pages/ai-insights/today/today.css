@@ -1286,55 +1286,140 @@ tr.fc-recent-week th, tr.fc-recent-week td { font-weight: 650; }
 .aa-day-parts li { display: flex; justify-content: space-between; gap: 0.75rem; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; }
 .aa-day-parts li small { margin-left: 0.375rem; color: #64748b; }
 
-/* Tab 3 block B, "Kết quả kiểm tra từng tuần": the scope, one box of figures in units with the verdict, one row to the weeks. */
+/* Tab 3 block B, "Kết quả kiểm tra từng tuần": the scope, the weeks closer and farther, the mean gap before → after, the weeks
+   on one shared axis; the exact figures, each week's own basis and the measures behind one row. Text at 13px or more. */
 .sb.wc-block { gap: 0.75rem; padding: 1.25rem; border-radius: 0.75rem; }
 .wc-block .sb-head h4 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: #0f172a; }
 .wc-block > .sb-body { gap: 0; }
-.wc { display: grid; grid-template-columns: minmax(0, 1fr); }
+.wc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
 .wc p { margin: 0; }
-.wc-scope { display: grid; margin-bottom: 0.625rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
-.wc-box { border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #f8fafc; padding: 0.9375rem; }
-.wc-box-title { margin-bottom: 0.5rem !important; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; }
-.wc-grid { display: grid; gap: 1rem; margin: 0; }
-.wc-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.wc-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wc-grid > div { display: grid; grid-template-rows: auto auto auto; align-content: start; min-width: 0; }
-.wc-grid dt { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
-.wc-grid dd { margin: 0; color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.wc-grid dd.wc-gap { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; }
-.wc-verdict { display: grid; gap: 0.375rem; margin-top: 0.75rem; border-top: 1px solid #e2e8f0; padding-top: 0.75rem; }
-.wc-verdict-text { color: #334155; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
-.wc-limit, .wc-note, .wc-sub { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
-.wc-note { margin-top: 0.5rem !important; }
+.wc-head { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-summary { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.75rem; }
+.wc-tally { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.wc-tile { display: grid; align-content: center; gap: 0.125rem; min-width: 9.5rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #f8fafc; padding: 0.75rem 1rem; }
+.wc-tile strong { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wc-tile span { font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; }
+.wc-tile.closer { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+.wc-tile.farther { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
+.wc-tile.same { color: #475569; }
+.wc-tile.same strong { color: #334155; }
+.wc-pair { display: grid; align-content: center; gap: 0.375rem; flex: 1 1 18rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #f8fafc; padding: 0.75rem 1rem; }
+.wc-pair-label { color: #334155; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; }
+.wc-pair-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.25rem 1.25rem; }
+.wc-pair-row > div { display: grid; gap: 0.125rem; }
+.wc-pair-row span { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-pair-row strong { color: #0f172a; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wc-pair-row .wc-arrow { color: #64748b; font-size: 1.25rem; line-height: 1.75rem; }
+.wc-verdict { color: #334155; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.wc-note, .wc-sub, .wc-all, .wc-chart-note { color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-all { color: #334155; }
 .wc-none { display: grid; gap: 0.375rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
-.wc > .sb-guide { margin-top: 0.75rem; }
+.wc .wc-link { height: auto; font-size: 0.8125rem; }
+.wc > .sb-guide { margin-top: 0.25rem; }
+
+/* The chart: one row a week on one axis from 0; words at the end of the row say closer or farther. */
+.wg { display: grid; gap: 0.25rem; container-type: inline-size; }
+.wg-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wg-legend span { display: inline-flex; align-items: center; gap: 0.375rem; }
+.wg-key { display: inline-block; flex: none; }
+.wg-key.before { width: 0.75rem; height: 0.75rem; border: 2px solid #3b6fd8; border-radius: 50%; background: #fff; }
+.wg-key.after { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: #7c3aed; }
+.wg-key.actual { width: 3px; height: 1rem; border-radius: 2px; background: #1f9e84; }
+.wg-key.held { width: 0.625rem; height: 0.625rem; background: #64748b; transform: rotate(45deg); }
+.wg-rows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.wg-row { position: relative; }
+.wg-hit, .wg-axis { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 10.5rem; grid-template-areas: "week track result"; align-items: center; column-gap: 1rem; width: 100%; padding: 0.3125rem 0.5rem; }
+.wg.long .wg-hit, .wg.long .wg-axis { grid-template-columns: 11.5rem minmax(0, 1fr) 10.5rem; }
+.wg.long .wg-tip { left: 12.5rem; }
+.wg-hit { border: 0; border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wg-hit:hover, .wg-hit[aria-expanded="true"] { background: #f8fafc; }
+.wg-hit:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 1px; }
+.wg-week { grid-area: week; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.wg-track { grid-area: track; position: relative; height: 1.75rem; }
+.wg-plot { position: absolute; inset: 0 0.5rem; }
+.wg-plot > i { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.wg-grid { width: 1px; height: 100%; background: #eef2f7; }
+.wg-actual { z-index: 1; width: 3px; height: 1.375rem; border-radius: 2px; background: #1f9e84; }
+.wg-plot > i.wg-move { z-index: 1; height: 2px; transform: translateY(-50%); background: #a78bfa; }
+.wg-move::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%); border: 4px solid transparent; }
+.wg-move.up::after { right: -1px; border-left: 6px solid #7c3aed; border-right: 0; }
+.wg-move.down::after { left: -1px; border-right: 6px solid #7c3aed; border-left: 0; }
+.wg-dot { box-sizing: border-box; border-radius: 50%; }
+.wg-dot.before { z-index: 2; width: 0.875rem; height: 0.875rem; border: 2px solid #3b6fd8; background: #fff; }
+.wg-dot.after { z-index: 3; width: 0.5625rem; height: 0.5625rem; background: #7c3aed; }
+.wg-dot.held { z-index: 2; width: 0.625rem; height: 0.625rem; border-radius: 1px; background: #64748b; transform: translate(-50%, -50%) rotate(45deg); }
+.wg-row.small .wg-dot, .wg-row.small .wg-move { opacity: 0.6; }
+.wg-empty { position: absolute; top: 50%; left: 0; transform: translateY(-50%); color: #64748b; font-size: 0.8125rem; line-height: 1.25rem; white-space: nowrap; }
+.wg-result { grid-area: result; display: grid; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.wg-result strong { font-weight: 600; }
+.wg-result small { color: #64748b; font-size: 0.8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.wg-row.closer .wg-result strong { color: #15803d; }
+.wg-row.farther .wg-result strong { color: #b45309; }
+.wg-row.same .wg-result strong, .wg-row.neutral .wg-result strong { color: #475569; font-weight: 500; }
+.wg-axis { padding-top: 0; padding-bottom: 0; }
+.wg-axis .wg-track { height: 1.25rem; }
+.wg-axis .wg-plot > span { position: absolute; top: 0; transform: translateX(-50%); color: #64748b; font-size: 0.8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.wg-axis .wg-result { color: #64748b; }
+.wg-tip { pointer-events: none; position: absolute; top: calc(100% - 0.125rem); left: 8.5rem; z-index: 5; display: grid; gap: 0.25rem; min-width: 15rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #fff; padding: 0.5rem 0.75rem; box-shadow: 0 4px 12px rgb(15 23 42 / 0.12); color: #334155; font-size: 0.8125rem; line-height: 1.25rem; }
+.wg-tip dl { display: grid; grid-template-columns: auto auto; gap: 0 1rem; margin: 0; }
+.wg-tip dl > div { display: contents; }
+.wg-tip dt { color: #475569; }
+.wg-tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.wg-tip p { font-weight: 600; }
+@container (max-width: 36rem) {
+  .wg .wg-hit, .wg.long .wg-hit { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "week result" "track track"; row-gap: 0.125rem; }
+  .wg-result { text-align: right; }
+  .wg .wg-axis, .wg.long .wg-axis { grid-template-columns: minmax(0, 1fr); grid-template-areas: "track" "result"; }
+  .wg-axis .wg-week { display: none; }
+  .wg .wg-tip, .wg.long .wg-tip { left: 0.5rem; }
+}
+
+/* The deep layer: the exact figures, a week's own basis (dated, grey, no condition cards), the measures. */
 .wc-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; color: #334155; font-size: 0.875rem; line-height: 1.3125rem; }
 .wc-notes { display: grid; gap: 0.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 .wc-table thead th { background: #f8fafc; font-size: 0.8125rem; line-height: 1.1875rem; vertical-align: bottom; }
 .wc-table th.wc-group { text-align: center; border-bottom: 1px solid #e2e8f0; }
-.wc-table th, .wc-table td { padding: 0.625rem 0.625rem; font-variant-numeric: tabular-nums; }
+.wc-table th, .wc-table td { padding: 0.5rem 0.625rem; font-size: 0.8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
 .wc-table .num { text-align: right; }
 .wc-table tr.wc-compared > th, .wc-table tr.wc-compared > td { background: #f8fafc; }
-.wc-table tr.wc-compared .wc-result { font-weight: 600; color: #0f172a; }
-.wc-table th[scope="row"] { white-space: nowrap; }
-.wc-mark { display: block; color: #475569; font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; white-space: normal; }
-.wc-result { display: block; }
+.wc-table th[scope="row"] { min-width: 7rem; max-width: 17rem; white-space: normal; }
+.wc-table td[data-label="Kết quả"] { min-width: 10.5rem; }
+.wc-table .wc-gaps { white-space: nowrap; }
+.wc-detail { container-type: inline-size; }
+@container (max-width: 40rem) {
+  .wc-table th[scope="row"], .wc-table td[data-label="Kết quả"] { min-width: 0; }
+  .wc-table .wc-gaps { white-space: normal; }
+}
+.wc-table th[scope="row"] small, .wc-table .wc-mark, .wc-table .wc-used, .wc-table .wc-gaps { display: block; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; white-space: normal; }
+.wc-table th[scope="row"] small.wc-used { color: #6b21a8; }
+.wc-result { display: block; color: #475569; }
+.wc-result.closer, .wc-result.farther { font-weight: 600; }
+.wc-result.closer { color: #15803d; }
+.wc-result.farther { color: #b45309; }
 .wc-basis-toggle { display: inline-flex; align-items: center; min-height: 1.5rem; margin-top: 0.125rem; border: 0; background: transparent; padding: 0; color: #0f4c3a; font-size: 0.8125rem; line-height: 1.25rem; text-decoration: underline; cursor: pointer; }
 .wc-basis-toggle:focus-visible { outline: 2px solid #0f4c3a; outline-offset: 2px; }
+.wc-basis { display: grid; gap: 0.375rem; border-radius: 0.5rem; background: #f1f5f9; padding: 0.75rem; color: #334155; font-size: 0.8125rem; line-height: 1.25rem; }
+.wc-basis h6 { margin: 0; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
+.wc-basis p { margin: 0; }
+.wc-basis-date { color: #475569; }
+.wc-basis .sb-guide { margin-top: 0.25rem; border-radius: 0.5rem; background: #fff; }
+.wc-basis-more { display: grid; gap: 0.5rem; }
+.wc-checks { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.wc-checks li { display: flex; align-items: baseline; gap: 0.5rem; }
+.wc-checks .fc-check-state { flex: none; min-width: 4.25rem; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; }
+.wc-checks li.pass .fc-check-state { color: #15803d; }
+.wc-checks li.fail .fc-check-state { color: #b45309; }
+.wc-checks li.skipped .fc-check-state { color: #64748b; }
 .wc-detail .sb-guide { border-radius: 0.5rem; background: #fff; }
 .wc-detail .sb-guide-row { padding: 0.625rem 0.75rem; }
 .wc-detail .sb-guide-text strong { font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
 .wc-detail .sb-guide-panel { padding: 0.75rem; }
-.wc-chart { margin: 0; }
-.wc-swatch { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; vertical-align: middle; }
 .wc-measures { display: grid; gap: 0.75rem; }
 .wc-mtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .wc-mtable caption { caption-side: top; text-align: left; padding-bottom: 0.375rem; color: #0f172a; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 600; }
 .wc-mtable th, .wc-mtable td { border-bottom: 1px solid #e2e8f0; padding: 0.5rem 0.625rem; text-align: right; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 500; color: #0f172a; }
 .wc-mtable thead th { background: #f8fafc; color: #475569; font-size: 0.8125rem; line-height: 1.1875rem; }
 .wc-mtable th[scope="row"] { text-align: left; color: #475569; font-size: 0.8125rem; font-weight: 400; }
-.wc-table .fc-check-state { font-size: 0.75rem; line-height: 1.125rem; }
-.wc-defs { display: grid; gap: 0.125rem; margin: 0; padding-left: 1.1rem; list-style: disc; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
 
 /* Tab 3 block C, "Các điều chỉnh hệ thống theo dõi": two guide rows by purpose, each opening one list with its chips and one
    three-column table; a row opens full width to its reason, and from there to its check and data. */
