@@ -27,11 +27,11 @@ export const workspaceModules: WorkspaceModule[] = [
     { to: "/inventory/scrap", label: "Phiếu hủy hàng", all: ["inventory.lot.read"] },
   ] },
   { id: "purchases", label: "Mua hàng", icon: Truck, tone: "teal", items: [
-    { to: "/purchases", label: "Đơn đặt mua", all: ["inventory.read", "finance.read"], end: true },
-    { to: "/purchases/receipts", label: "Nhận hàng & thanh toán", all: ["inventory.read", "finance.read"] },
+    { to: "/purchases", label: "Đơn đặt mua", any: [["inventory.read", "finance.read"], ["inventory.read", "inventory.receive"]], end: true },
+    { to: "/purchases/receipts", label: "Nhận hàng & thanh toán", any: [["inventory.read", "finance.read"], ["inventory.read", "inventory.receive"]], labelWithout: { permission: "finance.read", label: "Phiếu nhận hàng" } },
     { to: "/purchases/suppliers", label: "Nhà cung cấp & công nợ", all: ["inventory.read", "finance.read"] },
     { to: "/purchases/returns", label: "Xuất trả hàng NCC", all: ["inventory.read"] },
-    { to: "/app/orders", label: "Đơn hàng & Thanh toán", any: [["orders.read"], ["inventory.read", "finance.read"]] },
+    { to: "/app/orders", label: "Đơn hàng & Thanh toán", any: [["orders.read"], ["inventory.read", "finance.read"], ["inventory.read", "inventory.receive"]] },
   ] },
   { id: "reports", label: "Báo cáo", icon: BarChart3, tone: "blue", items: [
     { to: "/business-data", label: "Báo cáo kinh doanh", any: [["business_data.manage"], ["analytics.read", "finance.read"]] },

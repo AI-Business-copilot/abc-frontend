@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { purchasesApi } from "@/api/purchases";
+import { usePermissions } from "@/hooks/use-permissions";
 import { PurchaseDialog } from "./purchase-dialog";
 import { Empty, ErrorBox, useAction, useLoad } from "./shared";
 import { renderReceiptVoucher } from "./receipt-voucher";
@@ -11,6 +12,7 @@ export function ReceiptVoucherButton({ receiptId }: { receiptId: string }) {
 }
 
 export function ReceiptVoucherDialog({ receiptId, onClose }: { receiptId: string; onClose: () => void }) {
+  const { can } = usePermissions(); const finance = can("finance.read");
   const result = useLoad(() => purchasesApi.receipt(receiptId), [receiptId]);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
@@ -18,9 +20,9 @@ export function ReceiptVoucherDialog({ receiptId, onClose }: { receiptId: string
   useEffect(() => {
     setReady(false);
     if (!result.data || !frame.current?.contentDocument) return;
-    try { renderReceiptVoucher(frame.current.contentDocument, result.data); setReady(true); }
+    try { renderReceiptVoucher(frame.current.contentDocument, result.data, finance); setReady(true); }
     catch (error) { action.setError(error instanceof Error ? error.message : "Không thể tạo bản in."); }
-  }, [result.data]);
+  }, [result.data, finance]);
   return <PurchaseDialog title="Phiếu nhập hàng" description="Phiếu đã lưu có thể mở lại để in hoặc lưu PDF bất cứ lúc nào." className="purchase-voucher-dialog" onClose={onClose} footer={<><button type="button" onClick={onClose}>Đóng</button><button type="button" className="purchase-primary" disabled={!ready || result.loading || action.busy} onClick={() => void action.run(async () => {
     const target = frame.current?.contentWindow;
     if (!target) throw new Error("Không thể mở bản in. Vui lòng tải lại phiếu.");

@@ -7,7 +7,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 export function OrdersOperationsPage() {
   const { profile } = useAuth();
   const { can } = usePermissions();
-  const canReadPurchases = can("inventory.read") && can("finance.read");
+  const canReadPurchases = can("inventory.read") && (can("finance.read") || can("inventory.receive"));
   return (
     <AppLayout>
       <div className="dashboard-breadcrumb">
@@ -33,8 +33,8 @@ export function OrdersOperationsPage() {
               <ShoppingCart size={22} />
             </span>
             <span className="ops-tile-body">
-              <strong>Mua hàng &amp; thanh toán NCC</strong>
-              <small>Đặt mua, nhận hàng vào kho, thanh toán và công nợ nhà cung cấp.</small>
+              <strong>{can("finance.read") ? "Mua hàng & thanh toán NCC" : "Đề nghị mua & nhận hàng NCC"}</strong>
+              <small>{can("finance.read") ? "Đặt mua, nhận hàng vào kho, thanh toán và công nợ nhà cung cấp." : "Tạo đơn nháp, chờ chủ duyệt và nhận hàng vào kho."}</small>
             </span>
             <span className="ops-tile-arrow">
               <ArrowRight size={17} />

@@ -15,7 +15,7 @@ export function PurchasesPage() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
   const active = location.pathname.startsWith("/purchases/receipts") ? "receipts" : location.pathname.startsWith("/purchases/suppliers") ? "suppliers" : "orders";
-  const allowed = can("inventory.read") && can("finance.read");
+  const allowed = can("inventory.read") && (can("finance.read") || can("inventory.receive"));
   const search = () => {
     const target = active === "orders" ? "/purchases" : `/purchases/${active}`;
     navigate(`${target}${keyword.trim() ? `?${new URLSearchParams({ search: keyword.trim() })}` : ""}`);
@@ -33,7 +33,7 @@ export function PurchasesPage() {
             <Route path=":id" element={<OrderDetail />} />
             <Route path="receipts" element={<ReceiptList />} />
             <Route path="receipts/:id" element={<ReceiptView />} />
-            <Route path="suppliers" element={<Suppliers />} />
+            <Route path="suppliers" element={can("finance.read") ? <Suppliers /> : <Navigate replace to="/purchases" />} />
             <Route path="*" element={<p>Không tìm thấy trang mua hàng. <Link to="/purchases">Về danh sách đơn đặt mua</Link></p>} />
           </Routes>
         )}
