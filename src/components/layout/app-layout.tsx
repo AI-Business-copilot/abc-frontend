@@ -76,7 +76,7 @@ const navigation: NavigationGroup[] = [
     items: [
       { to: "/products", label: "Sản phẩm & Biến thể", icon: Boxes, permission: "products.read" },
       { to: "/inventory", label: "Quản lý kho & FEFO", icon: PackageSearch },
-      { to: "/purchases", label: "Mua hàng & Nhập kho NCC", icon: Truck },
+      { to: "/purchases", label: "Mua hàng & Nhập kho NCC", icon: Truck, permissionGroups: [["inventory.read", "finance.read"], ["inventory.read", "inventory.receive"]] },
       { to: "/purchases/returns", label: "Xuất trả hàng NCC", icon: RotateCcw, permission: "inventory.read" },
       {
         to: "/business-data",

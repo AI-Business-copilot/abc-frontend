@@ -53,6 +53,29 @@ it("prints saved identities with current receipt amounts and safely renders user
   expect(doc.querySelectorAll(".signatures > div")).toHaveLength(3);
 });
 
+it("keeps operational receipt values but excludes finance from a staff printout", () => {
+  const doc = document.implementation.createHTMLDocument();
+  renderReceiptVoucher(doc, receipt(), false);
+  expect(doc.querySelector(".summary")?.textContent).toContain("Tổng tiền hàng");
+  expect(doc.querySelector(".summary")?.textContent).toContain("24.691,34");
+  for (const label of ["Đã thanh toán", "Còn phải trả NCC", "Tín dụng còn bù trừ", "Bù trừ vào"]) {
+    expect(doc.body.textContent).not.toContain(label);
+  }
+  expect(doc.body.textContent).toContain("SKU-001");
+  expect(doc.querySelectorAll(".signatures > div")).toHaveLength(3);
+});
+
+it("prints an operational response with finance and inventory ledger omitted", () => {
+  const doc = document.implementation.createHTMLDocument();
+  const data = receipt();
+  for (const field of ["paidAmount", "debtAmount", "inventoryLedger"]) Reflect.deleteProperty(data, field);
+  renderReceiptVoucher(doc, data);
+  expect(doc.body.textContent).toContain("PR-001");
+  expect(doc.body.textContent).not.toContain("Đã thanh toán");
+  expect(doc.body.textContent).not.toContain("Còn phải trả NCC");
+  expect(doc.body.textContent).not.toContain("NaN");
+});
+
 it("prints original purchase-unit price and quantity alongside the converted stock quantity", () => {
   const doc = document.implementation.createHTMLDocument();
   const data = receipt();
