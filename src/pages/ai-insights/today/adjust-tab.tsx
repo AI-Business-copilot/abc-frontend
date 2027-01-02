@@ -77,7 +77,7 @@ export function AdjustTab({ detail, loading, variantId, unit = "cái", ask = nul
         {overview && ready
           ? (
             <AppliedAdjustments
-              correction={correction} detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk} shopAsk={shopAsk}
+              detail={detail} key={`${variantId}:${detail.run?.id ?? ""}:${detail.asOf ?? ""}`} levelAsk={levelAsk} shopAsk={shopAsk}
               onShowTracked={() => (purposes.length ? askRow(overview.idle[0] ?? null) : goTo(TRACKED_ID))} overview={overview} unit={unit}
             />
           )

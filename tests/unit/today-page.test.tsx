@@ -1933,14 +1933,13 @@ it("shows how past forecasts compared with sales, and the correction they led to
   expect(scrolled.mock.contexts[0]).toHaveClass("td-detail");
   const applied = within(await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" }));
   // …at the part the link named: the level correction's basis is open, then brought into view.
-  expect(applied.getByRole("button", { name: /^Tự điều chỉnh mức bán: Giảm 30%/ })).toHaveAttribute("aria-expanded", "true");
+  const level = within(applied.getByRole("region", { name: "Tự điều chỉnh mức bán" }));
+  expect(level.getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "true");
   await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" }));
-  // Layer 1: the two kinds of adjustment as rows, each with its value and one line; only what is kept is said.
-  expect(applied.getByRole("button", { name: "Tự điều chỉnh mức bán: Giảm 30%. Ẩn căn cứ tự điều chỉnh mức bán" }))
-    .toHaveTextContent("Tự điều chỉnh mức bánỞ ngày thường, số bán các tuần đối chiếu gần đây thấp hơn dự báo gốc.Giảm 30%");
-  // No day multipliers kept: the shop's part is not known, and nothing opens.
-  expect(applied.getByRole("region", { name: "Yếu tố của cửa hàng" })).toHaveTextContent("Yếu tố của cửa hàngKết quả đang xem chưa lưu đủ thông tin về điều chỉnh theo ngày.Chưa xác định");
-  expect(applied.queryByRole("button", { name: /^Yếu tố của cửa hàng/ })).not.toBeInTheDocument();
+  // The level's part: its value by its title and the reason, read whole without opening anything.
+  expect(applied.getByRole("region", { name: "Tự điều chỉnh mức bán" })).toHaveTextContent(/^Tự điều chỉnh mức bánGiảm 30%/);
+  // No day multipliers kept: no calendar to open.
+  expect(applied.queryByRole("button", { name: "Xem lịch điều chỉnh từng ngày" })).not.toBeInTheDocument();
   expect(applied.getByText("Chưa đủ thông tin để xác định dự báo 28 ngày.")).toBeInTheDocument();
   expect(dialog.getByRole("link", { name: "Tìm hiểu cách hệ thống tự điều chỉnh" })).toHaveAttribute("href", "/app/forecast-guide#dieu-chinh");
 });
@@ -2022,11 +2021,13 @@ it("opens, from the forecast tab, the part of the shop's adjustments its link na
   fireEvent.click(factors.getByRole("button", { name: "Xem lịch điều chỉnh từng ngày →" }));
   expect(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" })).toHaveAttribute("aria-selected", "true");
   const applied = within(await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" }));
-  // The shop's row open at its calendar, brought into view; the level correction's left closed.
-  expect(applied.getByRole("button", { name: /^Yếu tố của cửa hàng/ })).toHaveAttribute("aria-expanded", "true");
+  // The calendar open, brought into view, the focus on its row; the level correction's basis left closed.
+  const calendarRow = applied.getByRole("button", { name: "Xem lịch điều chỉnh từng ngày" });
+  expect(calendarRow).toHaveAttribute("aria-expanded", "true");
   expect(document.getElementById("fc-adjust-days")).not.toBeNull();
   await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" }));
-  expect(applied.queryByRole("button", { name: /^Tự điều chỉnh mức bán.*Ẩn căn cứ/ })).not.toBeInTheDocument();
+  await waitFor(() => expect(document.activeElement).toBe(calendarRow));
+  expect(applied.getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "false");
 });
 
 it("lists, under the reliability cards, the past weeks they were scored on instead of the forecasts given, when the method was re-run", async () => {
@@ -2105,7 +2106,7 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   await waitFor(() => expect(document.activeElement).toBe(within(landed).getByRole("heading", { level: 4, name: "Kết quả kiểm tra từng tuần" })));
   expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
   expect(scrolled.mock.contexts.some((element) => (element as HTMLElement).id === "fc-adjust-weeks")).toBe(true);
-  expect(dialog.getByRole("button", { name: "Tự điều chỉnh mức bán: Chưa áp dụng. Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "false");
+  expect(within(dialog.getByRole("region", { name: "Điều chỉnh đang áp dụng" })).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "false");
   expect(within(landed).getByRole("button", { name: /^Xem kết quả từng tuần/ })).toHaveAttribute("aria-expanded", "false");
   expect([mocks.api.forecast.mock.calls.length, mocks.api.forecastHistory.mock.calls.length]).toEqual(requests);
   const weekRows = [
@@ -2115,9 +2116,9 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   // Today's decision against its four conditions, the weeks it read and, behind the icon, how it works: in the adjustment tab.
   fireEvent.click(dialog.getByRole("tab", { name: "Điều chỉnh theo cửa hàng" }));
   await dialog.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-  // Forecast adjustment = the level correction + the shop's factors: the tab opens on whether each is in use, said once.
-  const levelRow = dialog.getByRole("button", { name: "Tự điều chỉnh mức bán: Chưa áp dụng. Xem căn cứ tự điều chỉnh mức bán" });
-  expect(levelRow).toHaveTextContent("Tự điều chỉnh mức bánSai lệch giữa các tuần chưa đủ nhất quán để tự điều chỉnh.Chưa áp dụng");
+  // Not applied: one sentence by the stored reason, the basis closed under it.
+  const card = within(dialog.getByRole("region", { name: "Tự điều chỉnh mức bán" }));
+  expect(card.getByText("Chưa tự điều chỉnh mức bán vì các tuần đối chiếu còn lệch khác nhau.")).toBeInTheDocument();
   expect(dialog.queryByRole("region", { name: "Mức bán của mặt hàng" })).not.toBeInTheDocument();
   // The same weeks, open in the adjustment tab, with from which week the forecast was adjusted.
   const weeksBlock = within(dialog.getByRole("region", { name: "Kết quả kiểm tra từng tuần" }));
@@ -2165,21 +2166,15 @@ it("lists, under the reliability cards, the past weeks they were scored on inste
   ]);
   fireEvent.click(weeksBlock.getByRole("button", { name: "Thu gọn căn cứ điều chỉnh tuần 29/11–05/12" }));
   expect(weeksBlock.queryByRole("region", { name: /Căn cứ điều chỉnh tuần/ })).not.toBeInTheDocument();
-  // Today's own basis opens under the level's row: the decision, the days compared, then the weeks and the conditions by name.
-  const card = within(dialog.getByRole("region", { name: "Tự điều chỉnh mức bán" }));
+  // Today's own basis behind one row: the weeks it read first, the conditions of this decision under them.
   expect(card.queryByRole("list", { name: "Điều kiện tự điều chỉnh" })).not.toBeInTheDocument();
-  fireEvent.click(levelRow);
-  const panel = within(card.getByRole("region", { name: "Căn cứ tự điều chỉnh mức bán" }));
-  expect(panel.getByText(/^Hệ thống chỉ đối chiếu những ngày thường/)).toBeInTheDocument();
-  fireEvent.click(panel.getByRole("button", { name: /^Xem điều kiện và cách tính mức điều chỉnh/ }));
-  expect(within(panel.getByRole("list", { name: "Điều kiện tự điều chỉnh" })).getAllByRole("listitem").map((item) => item.querySelector(".fc-check-state")?.textContent))
+  fireEvent.click(card.getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" }));
+  expect(within(card.getByRole("list", { name: "Điều kiện tự điều chỉnh" })).getAllByRole("listitem").map((item) => item.querySelector(".fc-check-state")?.textContent))
     .toEqual(["Đạt", "Chưa đạt", "Chưa xét", "Chưa xét"]);
-  expect(panel.queryByText(/Đạt 1\/4/)).not.toBeInTheDocument();
-  fireEvent.click(panel.getByRole("button", { name: /^Xem các tuần dùng để đối chiếu/ }));
-  expect(within(panel.getByRole("table")).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent))).toEqual([
-    ["20–26/11", "5/7", "4", "6", "Cao hơn 2 (50%)"], ["06–12/11", "7/7", "6", "4", "Thấp hơn 2 (33%)"],
-  ]);
-  expect(panel.getByRole("link", { name: "Tìm hiểu cách tính mức điều chỉnh" })).toBeInTheDocument();
+  expect(card.getByRole("link", { name: "Tìm hiểu cách tính mức điều chỉnh" })).toBeInTheDocument();
+  // Two weeks, one drawn per chart… read by a screen reader from oldest to newest, the newest marked in words.
+  expect(card.getByText("Chỉ đối chiếu ngày thường còn hàng để bán, không khuyến mãi hoặc thuộc dịp lễ.")).toBeInTheDocument();
+  expect(card.getByRole("img").getAttribute("aria-label")).toContain("06–12/11 (gần nhất): dự báo gốc 6, thực bán 4 cái; 20–26/11 (gần nhất): dự báo gốc 4, thực bán 6 cái");
 });
 
 it("lists the other alerts by kind of work: several lots as one closed group at their highest level, opened in place with a link each; a low stock on the same matter left out; old information deeper", async () => {

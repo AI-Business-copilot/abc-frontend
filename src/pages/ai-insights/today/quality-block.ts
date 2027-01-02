@@ -215,7 +215,7 @@ function adjustOf(detail: ForecastDetail, weeks: readonly Week[], unit: string, 
 }
 
 const METHOD_NAMES: Record<string, string> = {
-  MODEL: "Mô hình AI gốc", MEAN_28: "Trung bình 28 ngày", WEEKDAY_MEAN: "Mức bán ngày thường",
+  MODEL: "Mô hình AI gốc", MEAN_28: "Trung bình 28 ngày", WEEKDAY_MEAN: "Trung bình theo thứ trong tuần (8 tuần)",
   SES: "Ưu tiên số bán gần đây (SES)", CROSTON_SBA: "Dự báo cho hàng bán không đều (Croston-SBA)",
 };
 

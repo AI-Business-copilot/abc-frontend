@@ -372,7 +372,7 @@ function levelRow(correction: ForecastCorrection | undefined, scale: number | nu
 }
 
 /** The shop's factor a row key of `appliedDays` stands for, by name. */
-function shopItemLabel(key: string, keys: string[], withPhase = false): string | null {
+export function shopItemLabel(key: string, keys: string[], withPhase = false): string | null {
   if (key === "WEEKDAY") return "Thứ trong tuần";
   if (key === "MONTH_CYCLE") return "Chu kỳ tháng";
   if (key === "PROMOTION") return "Khuyến mãi";

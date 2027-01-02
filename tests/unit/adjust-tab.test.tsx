@@ -188,10 +188,13 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
     expect(opened).toHaveTextContent("Ở ngày thường, số bán các tuần đối chiếu gần đây thấp hơn dự báo gốc.Phạm vi học: Riêng mặt hàng này.Mức đang áp dụng: Giảm 20%");
     expect(within(opened).queryByRole("button", { name: /Xem kết quả kiểm chứng|Xem dữ liệu/ })).toBeNull();
     fireEvent.click(within(opened).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán →" }));
-    // Block A's level row opens at its basis, and the page scrolls to it.
-    expect(await screen.findByRole("button", { name: "Tự điều chỉnh mức bán: Giảm 20%. Ẩn căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("region", { name: "Căn cứ tự điều chỉnh mức bán" })).toHaveTextContent("Mức điều chỉnh đang áp dụngGiảm 20%");
+    // Block A's level basis opens (no weeks kept: the conditions), the page scrolls to it and the focus lands on its row.
+    const applied = screen.getByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    const row = within(applied).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" });
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(within(applied).getByRole("list", { name: "Điều kiện tự điều chỉnh" })).toBeInTheDocument();
     await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    await vi.waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it("renders after the forecast loads", async () => {
@@ -239,61 +242,59 @@ describe("Tab 3 block C, the adjustments the system keeps track of", () => {
 });
 
 describe("Tab 3 block A, the adjustments applied", () => {
-  it("puts the result first: the 28 days before and after, then the two kinds as rows, with no colour badges or caution", async () => {
+  it("puts the result first: the 28 days before and after, the level with its reason, the weekday pattern; nothing to open to read them", async () => {
     render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
     const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-    const summary = within(block).getByRole("group", { name: "Dự báo 28 ngày trước và sau điều chỉnh" });
-    expect(summary).toHaveTextContent("Dự báo 28 ngày · 03–30/12");
-    expect(summary).toHaveTextContent("Dự báo gốc84 cái→Sau điều chỉnh67,2 cái");
-    expect(summary).toHaveTextContent("Giảm 16,8 cái (20%)");
-    const level = within(block).getByRole("button", { name: "Tự điều chỉnh mức bán: Giảm 20%. Xem căn cứ tự điều chỉnh mức bán" });
-    expect(level).toHaveTextContent("Ở ngày thường, số bán các tuần đối chiếu gần đây thấp hơn dự báo gốc.");
-    const shop = within(block).getByRole("button", { name: "Yếu tố của cửa hàng: Phân bổ lại theo ngày. Xem lịch điều chỉnh từng ngày" });
-    expect(shop).toHaveTextContent("Điều chỉnh lượng dự báo giữa các ngày, không làm thay đổi tổng.");
-    expect(level).toHaveAttribute("aria-expanded", "false");
+    const total = within(block).getByRole("group", { name: "Tổng dự báo 28 ngày" });
+    // The level alone moved the total (the weekday only spread it): one pair, the change under it, no steps.
+    expect(total.textContent).toBe("Kỳ dự báo 28 ngày · 03–30/12Trước điều chỉnh84 cái→Sau điều chỉnh67,2 cáiGiảm 16,8 cái (20%)");
+    expect(within(block).queryByText(/Xem từng bước|Chỉ tính tự điều chỉnh/)).toBeNull();
+    // No weeks or pooled share kept with this decision: the reason in general words, no "3 tuần", no made-up figures.
+    const level = within(block).getByRole("region", { name: "Tự điều chỉnh mức bán" });
+    expect(level).toHaveTextContent(/^Tự điều chỉnh mức bánGiảm 20%Các tuần đối chiếu gần đây có số bán ở ngày thường thấp hơn dự báo gốc\.Xem căn cứ tự điều chỉnh mức bán$/);
+    // The weekday chart, from the days as served: Sundays −41,7%, the other days +6,9% (7 ÷ 7,2 × 1,1), one direction sentence.
+    const chart = within(block).getByRole("list", { name: "Mức thay đổi dự báo theo thứ trong tuần" });
+    expect(within(chart).getAllByRole("listitem").map((bar) => bar.getAttribute("aria-label"))).toEqual([
+      "Thứ Hai: tăng 6,9%, 4 ngày trong kỳ", "Thứ Ba: tăng 6,9%, 4 ngày trong kỳ", "Thứ Tư: tăng 6,9%, 4 ngày trong kỳ", "Thứ Năm: tăng 6,9%, 4 ngày trong kỳ",
+      "Thứ Sáu: tăng 6,9%, 4 ngày trong kỳ", "Thứ Bảy: tăng 6,9%, 4 ngày trong kỳ", "Chủ nhật: giảm 41,7%, 4 ngày trong kỳ",
+    ]);
+    expect(within(chart).getAllByRole("listitem").map((bar) => bar.querySelector("b")?.textContent)).toEqual(["+7%", "+7%", "+7%", "+7%", "+7%", "+7%", "−42%"]);
+    // The chart says it: no sentence repeating it.
+    expect(block).not.toHaveTextContent("Dự báo được điều chỉnh");
+    expect(within(block).getByRole("button", { name: "Xem lịch điều chỉnh từng ngày" })).toHaveAttribute("aria-expanded", "false");
     expect(block.querySelector(".fc-caution, .badge")).toBeNull();
     expect(block.querySelector("button button")).toBeNull();
-
-    // The steps: only with both kinds, each number exact.
-    fireEvent.click(within(block).getByRole("button", { name: "Xem từng bước điều chỉnh" }));
-    expect(within(block).getByRole("button", { name: "Xem từng bước điều chỉnh" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(block).getByText("Dự báo gốc", { selector: "dt" }).nextSibling).toHaveTextContent("84 cái");
-    expect(within(block).getByText("Sau tự điều chỉnh mức bán").nextSibling).toHaveTextContent("67,2 cái");
   });
 
-  it("opens the calendar at the first changed day, and closing a row closes what was opened inside it", async () => {
+  it("opens the calendar with no day chosen, a day on choosing it, and the conditions each behind its own row", async () => {
     render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
     const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-    fireEvent.click(within(block).getByRole("button", { name: /^Yếu tố của cửa hàng/ }));
-    const calendar = within(block).getByRole("region", { name: "Lịch điều chỉnh từng ngày" });
-    // 03/12 a Thursday: every day rescaled (7 / 7,2), Sundays down.
-    const selected = within(calendar).getAllByRole("button", { pressed: true });
-    expect(selected).toHaveLength(1);
-    expect(selected[0]).toHaveTextContent("03/12");
+    fireEvent.click(within(block).getByRole("button", { name: "Xem lịch điều chỉnh từng ngày" }));
+    const calendar = within(block).getByRole("table", { name: "Mức điều chỉnh theo yếu tố của cửa hàng trong 28 ngày" });
+    expect(within(calendar).queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(block).toHaveTextContent("Chọn một ngày để xem chi tiết.");
+    expect(block).toHaveTextContent("Mức thay đổi dự báo theo yếu tố cửa hàng, chưa tính tự điều chỉnh mức bán · 03–30/12");
+    expect(block).not.toHaveTextContent("Dự báo gốc được xác định từ");
     expect(within(calendar).getByRole("button", { name: /06\/12/ })).toHaveTextContent("−41,7%");
     fireEvent.click(within(calendar).getByRole("button", { name: /06\/12/ }));
     expect(within(calendar).getByRole("button", { name: /06\/12/ })).toHaveAttribute("aria-pressed", "true");
-    expect(calendar).not.toHaveTextContent("Yếu tố khác");
-
-    // The level's nested rows close with it.
-    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
-    fireEvent.click(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" }));
-    expect(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" })).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
-    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
-    expect(within(block).getByRole("button", { name: "Xem điều kiện và cách tính mức điều chỉnh" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(block).getByRole("region", { name: "Chi tiết ngày Chủ Nhật, 06/12" })).toHaveTextContent("Tự điều chỉnh mức bánGiảm 20%Thứ trong tuầnGiảm 41,7%");
+    expect(block).not.toHaveTextContent("Yếu tố khác");
+    fireEvent.click(within(block).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" }));
+    expect(within(block).getByRole("list", { name: "Điều kiện tự điều chỉnh" })).toBeInTheDocument();
+    expect(within(block).getByRole("button", { name: "Xem lịch điều chỉnh từng ngày" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("starts closed again on another product, and points to block C for what is eligible without a day", async () => {
     const { rerender } = render(<AdjustTab detail={detail("MODEL")} loading={false} variantId="v" />);
     const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-    fireEvent.click(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ }));
-    expect(within(block).getByRole("button", { name: /^Tự điều chỉnh mức bán/ })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(within(block).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" }));
+    expect(within(block).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "true");
     const other = detail("MODEL");
     other.forecast.details!.adjustments = { weekday: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.6], events: { shopping_day: { buildup: 1.5 } } };
     rerender(<AdjustTab detail={other} loading={false} variantId="w" />);
     const again = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-    expect(within(again).getByRole("button", { name: /^Tự điều chỉnh mức bán/ })).toHaveAttribute("aria-expanded", "false");
+    expect(within(again).getByRole("button", { name: "Xem căn cứ tự điều chỉnh mức bán" })).toHaveAttribute("aria-expanded", "false");
     expect(again).toHaveTextContent("Có điều chỉnh đã đủ điều kiện nhưng chưa áp dụng trong kỳ này.");
     fireEvent.click(within(again).getByRole("button", { name: "Xem các điều chỉnh hệ thống theo dõi →" }));
     // The list of quantities opens; the factor A pointed to is not tracked here, so no row is opened in its place.
@@ -304,19 +305,26 @@ describe("Tab 3 block A, the adjustments applied", () => {
     await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
   });
 
-  it("says when the forecast is made another way, and when there is none", async () => {
+  it("says when the forecast is made another way, when the days were not kept, and when there is none", async () => {
     const { rerender } = render(<AdjustTab detail={detail("LOW_VOLUME")} loading={false} variantId="v" />);
     const block = await screen.findByRole("region", { name: "Điều chỉnh đang áp dụng" });
-    expect(within(block).getByText("Không áp dụng")).toBeInTheDocument();
-    expect(within(block).getByText("Không áp dụng với phương pháp đang dùng.")).toBeInTheDocument();
-    // No day multipliers kept and no level applied: one number, no label claiming it was adjusted, no second "Dự báo 28 ngày".
+    // Another method: the level alone moved it (its days are all ×1 there); no weekday chart, no calendar.
+    expect(within(block).getByRole("group", { name: "Tổng dự báo 28 ngày" }).textContent).toContain("Trước điều chỉnh");
+    expect(block).toHaveTextContent("Phương pháp trung bình 28 ngày không sử dụng các điều chỉnh theo từng ngày.");
+    expect(within(block).queryByRole("list", { name: "Mức thay đổi dự báo theo thứ trong tuần" })).toBeNull();
+    expect(within(block).queryByRole("button", { name: "Xem lịch điều chỉnh từng ngày" })).toBeNull();
+    // No day multipliers kept and no level applied: the forecast in use, what cannot be told, one reason; nothing drawn.
     const older = detail("MODEL");
     delete older.forecast.details!.factorMultipliers;
     older.forecast.details!.calibrationScale = 1;
     older.forecast.details!.correction = { scale: 1, reason: "INCONSISTENT", windows: 3, medianRatio: 1 };
     rerender(<AdjustTab detail={older} loading={false} variantId="w" />);
-    const summary = await screen.findByRole("group", { name: "Dự báo 28 ngày trước và sau điều chỉnh" });
-    expect(summary.textContent).toBe("Dự báo 28 ngày · 03–30/1267,2 cáiChưa đủ thông tin để xác định mức thay đổi so với dự báo gốc.");
+    const summary = await screen.findByRole("group", { name: "Tổng dự báo 28 ngày" });
+    expect(summary.textContent).toBe("Kỳ dự báo 28 ngày · 03–30/12Dự báo 28 ngày đang dùng: 67,2 cái.Chưa đủ thông tin để xác định mức thay đổi so với dự báo gốc.");
+    const again = screen.getByRole("region", { name: "Điều chỉnh đang áp dụng" });
+    expect(again).toHaveTextContent("Kết quả đang xem chưa lưu đủ thông tin về điều chỉnh theo ngày.");
+    expect(again).toHaveTextContent("Chưa tự điều chỉnh mức bán vì các tuần đối chiếu còn lệch khác nhau.");
+    expect(within(again).queryByRole("list", { name: "Mức thay đổi dự báo theo thứ trong tuần" })).toBeNull();
     rerender(<AdjustTab detail={null} loading={false} variantId="v" />);
     expect(await screen.findByText("Chưa có dự báo để xác định các điều chỉnh đang áp dụng.")).toBeInTheDocument();
   });

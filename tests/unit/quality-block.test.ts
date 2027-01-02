@@ -321,7 +321,7 @@ describe("mục 03 layer 2: So sánh các phương pháp dự báo", () => {
     expect(view.methods?.rows.map((row) => [row.name, row.wape, row.lean, row.inUse, row.lowest])).toEqual([
       ["Dự báo đang dùng (mô hình AI có điều chỉnh)", "66%", "Cao hơn 17%", true, false],
       ["Ưu tiên số bán gần đây (SES)", "61%", "Cao hơn 49%", false, true],
-      ["Mức bán ngày thường", "68%", "Thấp hơn 7%", false, false],
+      ["Trung bình theo thứ trong tuần (8 tuần)", "68%", "Thấp hơn 7%", false, false],
       ["Mô hình AI gốc", "74%", "Cao hơn 9%", false, false],
       ["Dự báo cho hàng bán không đều (Croston-SBA)", "76%", "Thấp hơn 7%", false, false],
       ["Trung bình 28 ngày", "84%", "Cao hơn 20%", false, false],
